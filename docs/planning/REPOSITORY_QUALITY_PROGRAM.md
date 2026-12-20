@@ -24,9 +24,9 @@ The initial branch checkpoint is `c700293` (`feat(ui): establish FireCraft desig
 
 This is an initial evidence snapshot, not a repository-wide pass/fail score. Work items and receipts live in the [quality task ledger](../tasks/REPOSITORY-QUALITY-TASKS.md).
 
-## Current checkpoint — 2026-12-20 (GitHub `main` `b7dd06f7`)
+## Current checkpoint — 2026-12-20 (GitHub `main` `24de0a2c`)
 
-This checkpoint supersedes the earlier PR #288 snapshot below. PR #290, #291, #293 and #294 are merged; PR #292 is the only product integration candidate, and PR #295 carries this documentation/task refresh. At the latest check, PR #292 had 10 passing, zero failing and one pending check; PR #295 had five pending checks. Review found a malformed non-string native freshness marker can be treated as trusted in PR #292 and should be covered/fixed before merge. Real Adobe Fireworks round-trip evidence is also absent. Current remote/worktree counts and preservation decisions are in the [2026-12-20 branch inventory](../audits/BRANCH-INVENTORY-2026-12-20.md).
+This checkpoint supersedes the earlier PR #288 snapshot below. PR #300 is the sole open product integration candidate at `a8b1be4f`; PRs #297–#299 are closed/superseded and their changes are included in #300. Exact-head Windows, coverage, CodeQL and backup CI pass. The macOS job was cancelled before runner setup (`steps=[]`) and a targeted retry is pending. Real Adobe Fireworks round-trip evidence is absent. Current remote/worktree counts and preservation decisions are in the [2026-12-20 branch inventory](../audits/BRANCH-INVENTORY-2026-12-20.md).
 
 The design detector returned no findings for `site/index.html` or `site/` on this exact source checkout. The earlier pasted hook findings therefore remain a historical, unreproduced report; no ignore values were added. The current design plan still requires the complete shared-component, theme, accessibility and platform audit.
 

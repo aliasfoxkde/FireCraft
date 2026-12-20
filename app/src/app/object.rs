@@ -386,7 +386,7 @@ impl FireCraft {
         self.doc_mut().styles.push(StylePreset {
             name: name.clone(),
             fill: obj.fill,
-            gradient_end: obj.gradient.map(|g| g.end),
+            gradient_end: obj.gradient.as_ref().map(|g| g.end),
             stroke: obj.stroke,
             stroke_width: obj.width,
             effects: obj.effects.clone(),

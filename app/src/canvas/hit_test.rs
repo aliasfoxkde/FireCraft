@@ -16,10 +16,11 @@ pub enum GradientHandle {
 
 pub fn gradient_handle_positions(app: &FireCraft) -> Option<(Vec2, Vec2)> {
     let obj = app.selected_object()?;
-    let gradient = obj.gradient.or_else(|| match &obj.kind {
+    let fallback_gradient = match &obj.kind {
         Shape::Gradient { from, to, .. } => Some(GradientFill::new(*from, *to)),
         _ => None,
-    })?;
+    };
+    let gradient = obj.gradient.as_ref().or(fallback_gradient.as_ref())?;
     super::gradient_handle_points(&obj, gradient)
 }
 

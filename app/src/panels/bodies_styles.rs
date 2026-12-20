@@ -53,7 +53,7 @@ pub(in crate::panels) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
                 let preset = crate::doc::StylePreset {
                     name: format!("Session: {}", obj.name),
                     fill: obj.fill,
-                    gradient_end: obj.gradient.map(|g| g.end),
+                    gradient_end: obj.gradient.as_ref().map(|g| g.end),
                     stroke: obj.stroke,
                     stroke_width: obj.width,
                     effects: obj.effects.clone(),

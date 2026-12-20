@@ -759,7 +759,7 @@ pub fn execute_catalog_command(app: &mut FireCraft, cmd: &str) -> Result<String,
             crate::doc::GradientKind::Diamond,
         )),
         "gradient.reverse" => {
-            if let Some(mut g) = app.selected_object().and_then(|o| o.gradient) {
+            if let Some(mut g) = app.selected_object().and_then(|o| o.gradient.clone()) {
                 g.reverse();
                 app.set_selected_gradient(Some(g));
             }
@@ -861,7 +861,7 @@ fn set_tool_cmd(app: &mut FireCraft, tool: crate::app::Tool) -> String {
 fn set_gradient_kind_cmd(app: &mut FireCraft, kind: crate::doc::GradientKind) -> String {
     let mut g = app
         .selected_object()
-        .and_then(|o| o.gradient)
+        .and_then(|o| o.gradient.clone())
         .unwrap_or_else(|| crate::doc::GradientFill::new(app.fill, app.stroke));
     g.kind = kind;
     app.set_selected_gradient(Some(g));

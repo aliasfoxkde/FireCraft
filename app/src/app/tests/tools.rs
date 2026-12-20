@@ -47,7 +47,7 @@ fn gradient_tool_drag_changes_selected_fill_direction_and_undo_restores_it() {
     let gradient = fixture
         .app
         .selected_object()
-        .and_then(|obj| obj.gradient)
+        .and_then(|obj| obj.gradient.clone())
         .expect("gradient fill remains attached");
     assert!((gradient.start_pos - Vec2::new(0.0, 0.5)).length() < 0.001);
     assert_eq!(
@@ -60,7 +60,7 @@ fn gradient_tool_drag_changes_selected_fill_direction_and_undo_restores_it() {
     let restored = fixture
         .app
         .selected_object()
-        .and_then(|obj| obj.gradient)
+        .and_then(|obj| obj.gradient.clone())
         .expect("undo preserves the gradient fill");
     assert_eq!(restored.start_pos, Vec2::new(0.5, 0.0));
 }

@@ -130,6 +130,12 @@ impl FireCraft {
 
     pub fn save_to(&mut self, path: &Path) -> Result<(), String> {
         self.file_io.save(self.doc(), path)?;
+        // The native chunk cache still describes the source tree. A successful
+        // save may have generated a new `mkTS` tree, so it cannot prove the
+        // cached chunks match the now-clean document on a later save.
+        if let Some(source) = &mut self.doc_mut().native_source {
+            source.mkts_marker = None;
+        }
         let pb = path.to_path_buf();
         self.current_path = Some(pb.clone());
         self.doc_mut().file_path = Some(pb.clone());

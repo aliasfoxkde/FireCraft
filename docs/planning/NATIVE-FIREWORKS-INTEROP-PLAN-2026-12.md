@@ -59,6 +59,17 @@ Exit: a new FireCraft layered file opens in Fireworks CS6 without error and supp
 
 Exit: the user's four-rectangle gradient sample opens with matching appearance and editable supported properties; unsupported fields survive no-op save.
 
+### Engineering decision — retain native `FGVv` overflow
+
+- **Failure:** the core Fireworks reader accepts the complete legacy vertex ramp, but the standalone app stores only the first 12 vertices. An edited save then rebuilds `FGVv` from that truncated app model.
+- **Owner and callers:** `app/src/doc/gradient.rs` owns the app gradient model; `app/src/formats/fw_adapter.rs` maps core `doc::model::Gradient` to and from it. No other renderer or adapter needs the overflow values.
+- **Interface/invariant:** retain the existing fixed 12-entry array for editable UI operations and add serde-defaulted raw native records for both the editable prefix and overflow. When a prefix slot still matches its imported app representation, export reuses the original `f64` position and raw ABGR integer; changed slots export their current app value. Vertices beyond the prefix remain exact and in source order. Older FireCraft payloads deserialize with empty preservation vectors.
+- **Implementation hides:** allocation and serialization of values the current UI cannot edit. It does not change rendering, UI stop limits, native chunk freshness, or Fireworks semantics.
+- **Dependencies:** deterministic in-process model conversion; Fireworks file adapter is the production path. No external dependency or mock is needed.
+- **Alternatives:** raising the fixed array cap wastes memory on every gradient and still imposes another arbitrary truncation limit; retaining overflow by object index in `NativeFireworksSource` breaks when objects reorder. The per-gradient overflow field keeps the data with its owner.
+- **Verification:** open a native file with more than 12 `FGVv` vertices, including non-`f32` positions and a transparent RGB value, mark it edited, save through the app format path, reopen through the core Fireworks reader, and compare every position and raw color in the ordered ramp. Removing prefix or overflow preservation must make this regression fail.
+- **Migration/rollback:** additive JSON field with a default; rollback removes the field and mapping but restores the known data-loss regression. No file schema bump is required for older readers because unknown fields are preserved.
+
 ### Gate 3 — Round-trip preservation and representation authority
 
 1. Retain original chunk stream and UnknownBag for imported native documents; define stable identity/ownership rules when replacing nodes and tiles.
@@ -92,7 +103,7 @@ Exit: both applications can perform supported edit/save/reopen workflows without
 - [ ] Fireworks-created .fw.png opens in FireCraft with matching supported appearance and editable structure.
 - [ ] Linear, radial, multi-stop and opacity gradients are covered by genuine CS6 tests.
 - [x] Live Filter metadata is mapped or preserved. (Native `EFLv` records are carried verbatim through the app model; the app's typed effects are not written back.)
-- [x] Unknown chunks/nodes and unsupported fields survive no-op open/save. (No-op saves reuse the native tree; opaque chunks survive edited saves.)
+- [x] Unknown chunks/nodes and unsupported fields survive no-op open/save when a valid native-tree freshness marker is present. (For legacy markerless files, saves regenerate the native tree from FireCraft's model; unmodeled native fields are not guaranteed. Opaque PNG chunks survive edited saves.)
 - [x] Fireworks edits are not masked by stale FireCraft iTXt. (Recorded `mkTS` marker decides authority; see the capability matrix.)
 - [ ] Cross-application edit/save/reopen passes in both directions.
 - [ ] Capability documentation and #289 match verified coverage.

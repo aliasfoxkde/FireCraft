@@ -1259,6 +1259,7 @@ fn the_adapter_round_trip_keeps_a_gradient() {
     let back = fw_adapter::from_core_document(&core, Path::new("gradient.fw.png"));
     let restored = back.pages[0].layers[0].objects[0]
         .gradient
+        .as_ref()
         .expect("the gradient survives the round trip");
     assert_eq!(restored.start, Color32::from_rgb(200, 0, 0));
     assert_eq!(restored.end, Color32::from_rgb(0, 0, 200));
@@ -1739,16 +1740,17 @@ fn native_gradient_import_keeps_full_rgb_alpha_vertices_and_handles() {
             stamping: None,
             hard_edge: false,
             gradient: Some(::doc::model::Gradient {
-                vertices: vec![
-                    ::doc::model::GradientStop {
-                        position: 0.0,
-                        color_raw: abgr(1, 2, 3, 255),
-                    },
-                    ::doc::model::GradientStop {
-                        position: 1.0,
-                        color_raw: abgr(4, 5, 6, 255),
-                    },
-                ],
+                vertices: (0..15)
+                    .map(|index| ::doc::model::GradientStop {
+                        position: f64::from(index) / 17.0 + f64::EPSILON * f64::from(index + 1),
+                        color_raw: abgr(
+                            index,
+                            index + 1,
+                            index + 2,
+                            if index == 0 { 0 } else { 255 },
+                        ),
+                    })
+                    .collect(),
                 rgb: vec![
                     ::doc::model::GradientStop {
                         position: 0.0,
@@ -1783,16 +1785,208 @@ fn native_gradient_import_keeps_full_rgb_alpha_vertices_and_handles() {
     let native = ::io::fireworks::save(&core, &::doc::fwmap::UnknownBag::default(), &[])
         .expect("native file");
     let opened = open_bytes(Path::new("native.fw.png"), &native).expect("open native");
-    let gradient = app_path_object(&opened).gradient.expect("gradient");
+    let gradient = app_path_object(&opened).gradient.clone().expect("gradient");
 
     assert_eq!(gradient.kind, crate::doc::GradientKind::Linear);
     assert_eq!(gradient.stop_count, 3, "all RGB stops, not the first six");
     assert_eq!(gradient.stops[1].color, Color32::from_rgb(0, 255, 0));
     assert_eq!(gradient.opacity_stop_count, 2, "alpha is its own ramp");
     assert!((gradient.opacity_stops[1].opacity - 0.0).abs() < 1.0e-3);
-    assert_eq!(gradient.vertex_count, 2, "legacy vertices survive");
+    assert_eq!(
+        gradient.vertex_count as usize,
+        crate::doc::MAX_GRADIENT_STOPS,
+        "the editable legacy vertex ramp retains its supported prefix"
+    );
+    assert_eq!(gradient.preserved_extra_vertices.len(), 3);
     assert!((gradient.start_pos - Vec2::new(0.0, 0.0)).length() < 1.0e-3);
     assert!((gradient.end_pos - Vec2::new(1.0, 1.0)).length() < 1.0e-3);
+
+    let mut edited = opened;
+    edited.dirty = true;
+    let edited_bytes = save_bytes(&edited, Path::new("edited-native.fw.png"))
+        .expect("save edited native document");
+    let reloaded = ::io::fireworks::open(&edited_bytes)
+        .expect("read edited native document")
+        .document;
+    let object_id = reloaded.pages[0].layers.layers[0].cells[0].elements[0];
+    let ::doc::ObjectData::Path(path) = reloaded
+        .registry
+        .get(object_id)
+        .expect("native vector object")
+    else {
+        panic!("saved object remains a path")
+    };
+    let saved_vertices = &path
+        .paint
+        .as_ref()
+        .and_then(|paint| paint.fill.as_ref())
+        .and_then(|fill| fill.gradient.as_ref())
+        .expect("saved gradient")
+        .vertices;
+    assert_eq!(
+        saved_vertices.len(),
+        15,
+        "edited save keeps every FGVv vertex"
+    );
+    for (index, saved) in saved_vertices.iter().enumerate() {
+        assert_eq!(
+            saved.position,
+            index as f64 / 17.0 + f64::EPSILON * (index + 1) as f64
+        );
+        assert_eq!(
+            saved.color_raw as u32,
+            abgr(
+                index as u8,
+                index as u8 + 1,
+                index as u8 + 2,
+                if index == 0 { 0 } else { 255 }
+            ) as u32
+        );
+    }
+}
+
+#[test]
+fn native_single_alpha_stop_is_imported_as_constant_opacity() {
+    let mut path = ::doc::model::PathObject::neutral(vec![::doc::model::Contour {
+        closed: true,
+        point_count: 4,
+        points: vec![(0.0, 0.0), (100.0, 0.0), (100.0, 60.0), (0.0, 60.0)]
+            .into_iter()
+            .map(|(x, y)| ::doc::model::PathPoint {
+                anchor: ::geom::Point::new(x, y),
+                primary: None,
+                secondary: None,
+                is_curve: false,
+            })
+            .collect(),
+    }]);
+    path.paint = Some(::doc::model::PaintStyle {
+        stroke_raw: 0,
+        fill_raw: abgr(20, 40, 60, 128),
+        fill: Some(::doc::model::Fill {
+            shape: ::doc::model::FillShape::Linear,
+            shape_extended: true,
+            texture_blend: 0,
+            feather: 0,
+            stamping: None,
+            hard_edge: false,
+            gradient: Some(::doc::model::Gradient {
+                vertices: vec![::doc::model::GradientStop {
+                    position: 0.25,
+                    color_raw: abgr(7, 8, 9, 255),
+                }],
+                rgb: vec![
+                    ::doc::model::GradientStop {
+                        position: 0.0,
+                        color_raw: abgr(20, 40, 60, 255),
+                    },
+                    ::doc::model::GradientStop {
+                        position: 1.0,
+                        color_raw: abgr(80, 100, 120, 255),
+                    },
+                ],
+                alpha: vec![::doc::model::GradientStop {
+                    position: 0.0,
+                    color_raw: abgr(0, 0, 0, 128),
+                }],
+            }),
+            dither: None,
+            pattern: None,
+        }),
+    });
+    let core = core_with_object(::doc::ObjectData::Path(path));
+    let opened = super::fw_adapter::from_core_document(&core, Path::new("single-alpha.fw.png"));
+    let gradient = app_path_object(&opened)
+        .gradient
+        .as_ref()
+        .expect("gradient");
+
+    assert_eq!(gradient.opacity_stop_count, 2);
+    assert_eq!(gradient.opacity_stops[0].opacity, 128.0 / 255.0);
+    assert_eq!(gradient.opacity_stops[1].opacity, 128.0 / 255.0);
+    assert_eq!(gradient.opacity_stops[1].offset, 1.0);
+    assert_eq!(gradient.vertex_count, 1);
+
+    let exported = super::fw_adapter::to_core_document(&opened);
+    let object_id = exported.pages[0].layers.layers[0].cells[0].elements[0];
+    let ::doc::ObjectData::Path(path) = exported.registry.get(object_id).expect("path") else {
+        panic!("the gradient remains attached to a path");
+    };
+    let vertices = &path
+        .paint
+        .as_ref()
+        .and_then(|paint| paint.fill.as_ref())
+        .and_then(|fill| fill.gradient.as_ref())
+        .expect("exported gradient")
+        .vertices;
+    assert_eq!(vertices.len(), 1);
+    assert_eq!(vertices[0].position, 0.25);
+    assert_eq!(vertices[0].color_raw as u32, abgr(7, 8, 9, 255) as u32);
+}
+
+#[test]
+fn native_gradient_handles_normalize_to_rendered_bezier_bounds() {
+    let mut path = ::doc::model::PathObject::neutral(vec![::doc::model::Contour {
+        closed: false,
+        point_count: 2,
+        points: vec![
+            ::doc::model::PathPoint {
+                anchor: ::geom::Point::new(0.0, 0.0),
+                primary: None,
+                secondary: Some(::geom::Point::new(100.0, 0.0)),
+                is_curve: true,
+            },
+            ::doc::model::PathPoint {
+                anchor: ::geom::Point::new(10.0, 10.0),
+                primary: Some(::geom::Point::new(100.0, 10.0)),
+                secondary: None,
+                is_curve: true,
+            },
+        ],
+    }]);
+    path.fill_start = Some(::geom::Point::new(0.0, 0.0));
+    path.fill_end = Some(::geom::Point::new(76.25, 10.0));
+    path.paint = Some(::doc::model::PaintStyle {
+        stroke_raw: 0,
+        fill_raw: abgr(255, 0, 0, 255),
+        fill: Some(::doc::model::Fill {
+            shape: ::doc::model::FillShape::Linear,
+            shape_extended: true,
+            texture_blend: 0,
+            feather: 0,
+            stamping: None,
+            hard_edge: false,
+            gradient: Some(::doc::model::Gradient {
+                vertices: Vec::new(),
+                rgb: vec![
+                    ::doc::model::GradientStop {
+                        position: 0.0,
+                        color_raw: abgr(255, 0, 0, 255),
+                    },
+                    ::doc::model::GradientStop {
+                        position: 1.0,
+                        color_raw: abgr(0, 0, 255, 255),
+                    },
+                ],
+                alpha: Vec::new(),
+            }),
+            dither: None,
+            pattern: None,
+        }),
+    });
+    let core = core_with_object(::doc::ObjectData::Path(path));
+    let opened = super::fw_adapter::from_core_document(&core, Path::new("curve-gradient.fw.png"));
+    let gradient = app_path_object(&opened)
+        .gradient
+        .as_ref()
+        .expect("gradient");
+
+    assert!(
+        (0.99..=1.0).contains(&gradient.end_pos.x),
+        "end handle should normalize to the true curve bounds: {:?}",
+        gradient.end_pos
+    );
+    assert!((gradient.end_pos.y - 1.0).abs() < 1.0e-4);
 }
 
 #[test]
@@ -1845,6 +2039,46 @@ fn app_gradient_export_keeps_multi_stops_independent_alpha_and_handles() {
 }
 
 #[test]
+fn native_gradient_export_preserves_unmultiplied_translucent_rgb_channels() {
+    let mut doc = Document::new(100.0, 80.0);
+    let gradient = crate::doc::GradientFill::with_stops(
+        crate::doc::GradientKind::Linear,
+        &[
+            (0.0, Color32::from_rgba_unmultiplied(255, 0, 0, 128)),
+            (1.0, Color32::from_rgb(0, 0, 255)),
+        ],
+    );
+    let mut obj = Obj::new(
+        Shape::Rect {
+            min: Vec2::ZERO,
+            max: Vec2::new(100.0, 80.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::RED),
+        None,
+    );
+    obj.gradient = Some(gradient);
+    doc.page_mut().layers[0].objects.push(obj);
+
+    let core = super::fw_adapter::to_core_document(&doc);
+    let path_id = core.pages[0].layers.layers[0].cells[0].elements[0];
+    let ::doc::ObjectData::Path(path) = core.registry.get(path_id).expect("gradient path") else {
+        panic!("gradient object is a native path");
+    };
+    let gradient = path
+        .paint
+        .as_ref()
+        .and_then(|paint| paint.fill.as_ref())
+        .and_then(|fill| fill.gradient.as_ref())
+        .expect("native gradient");
+    assert_eq!(
+        gradient.rgb[0].color_raw as u32,
+        abgr(255, 0, 0, 128) as u32
+    );
+}
+
+#[test]
 fn native_mkts_edit_wins_over_stale_layered_payload() {
     use super::fw_adapter::{DetectedFormat, detect_format};
 
@@ -1863,6 +2097,33 @@ fn native_mkts_edit_wins_over_stale_layered_payload() {
     );
     let reopened = open_bytes(Path::new("stale.fw.png"), &native_edited).expect("reopen");
     assert_eq!(reopened.pages[0].layers[0].name, "Fireworks Edited");
+}
+
+#[test]
+fn malformed_native_freshness_marker_does_not_trust_layered_payload() {
+    use super::fw_adapter::{DetectedFormat, NATIVE_MKTS_MARKER_KEY, detect_format};
+
+    let saved = save_bytes(&golden_doc(), Path::new("marker.fw.png")).expect("layered save");
+    let chunks = ::fwpng::chunk::parse_chunks(&saved).expect("saved PNG chunks");
+    let mut native_only = Vec::from(::fwpng::chunk::PNG_SIGNATURE);
+    for chunk in chunks {
+        if &chunk.ctype == b"iTXt" && chunk.data.starts_with(b"FireCraft\0") {
+            continue;
+        }
+        ::fwpng::chunk::write_chunk(&mut native_only, &chunk.ctype, &chunk.data);
+    }
+    let malformed_payload = serde_json::to_vec(&serde_json::json!({
+        NATIVE_MKTS_MARKER_KEY: 42
+    }))
+    .expect("malformed marker payload");
+    let with_malformed_marker =
+        embed_firecraft_payload_bytes(&native_only, &malformed_payload).expect("embed payload");
+
+    assert_eq!(
+        detect_format(Path::new("marker.fw.png"), &with_malformed_marker),
+        DetectedFormat::NativeFireworksPng,
+        "an invalid marker cannot establish that layered JSON matches the native tree"
+    );
 }
 
 #[test]
@@ -1913,6 +2174,55 @@ fn opaque_chunks_survive_an_edited_native_save() {
         .find(|chunk| &chunk.ctype == b"zzZz")
         .expect("opaque chunk");
     assert_eq!(kept.data, b"opaque-native-data");
+}
+
+#[test]
+fn native_pre_idat_chunks_keep_png_order_without_duplicate_singletons() {
+    let mut png = Vec::from(::fwpng::chunk::PNG_SIGNATURE);
+    ::fwpng::chunk::write_chunk(&mut png, b"IHDR", &[0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0]);
+    ::fwpng::chunk::write_chunk(&mut png, b"pHYs", &[0, 0, 0, 1, 0, 0, 0, 1, 1]);
+    ::fwpng::chunk::write_chunk(&mut png, b"IDAT", &[]);
+    ::fwpng::chunk::write_chunk(&mut png, b"IEND", &[]);
+    let native = [
+        ::fwpng::chunk::RawChunk {
+            ctype: *b"gAMA",
+            data: vec![0, 0, 0, 1],
+            offset: 0,
+            crc: 0,
+        },
+        ::fwpng::chunk::RawChunk {
+            ctype: *b"pHYs",
+            data: vec![0, 0, 0, 2, 0, 0, 0, 2, 1],
+            offset: 0,
+            crc: 0,
+        },
+        ::fwpng::chunk::RawChunk {
+            ctype: *b"zzZz",
+            data: b"opaque".to_vec(),
+            offset: 0,
+            crc: 0,
+        },
+    ];
+
+    let spliced = super::fw_adapter::splice_native_chunks(&png, &native).expect("splice chunks");
+    let chunks = ::fwpng::chunk::parse_chunks(&spliced).expect("spliced PNG chunks");
+    let index = |kind: &[u8; 4]| {
+        chunks
+            .iter()
+            .position(|chunk| &chunk.ctype == kind)
+            .expect("chunk exists")
+    };
+
+    assert!(index(b"gAMA") < index(b"IDAT"));
+    assert!(index(b"IDAT") < index(b"zzZz"));
+    assert_eq!(
+        chunks
+            .iter()
+            .filter(|chunk| &chunk.ctype == b"pHYs")
+            .count(),
+        1,
+        "the destination's existing singleton is retained once"
+    );
 }
 
 #[test]

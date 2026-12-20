@@ -215,7 +215,7 @@ fn collect_selection_colors(app: &FireCraft) -> Vec<(&'static str, egui::Color32
     if let Some(stroke) = obj.stroke {
         push_unique("Stroke", stroke);
     }
-    if let Some(grad) = obj.gradient {
+    if let Some(grad) = obj.gradient.as_ref() {
         push_unique("Gradient Start", grad.start);
         push_unique("Gradient End", grad.end);
     }
