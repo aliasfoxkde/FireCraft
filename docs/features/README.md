@@ -68,7 +68,7 @@ for actual behavior and limits.
 
 - [All 36 Tools Reference](TOOLS-REFERENCE.md) — Every tool, shortcut, implemented behavior, and current limitation
 - [Panels, Live Filters, Styles & Smart Shapes](PANELS-AND-EFFECTS.md) — Workspace panels, filter stack, blend modes, and Auto Shapes
-- [API, CLI, MCP, Intelligence & SDK Reference](API-MCP-SDK-REFERENCE.md) — Headless CLI, MCP JSON-RPC, opt-in local HTTP API (`/docs` & webhook tester), and Memory/RAG
+- [API, CLI, MCP, Intelligence & SDK Reference](API-MCP-SDK-REFERENCE.md) — Headless CLI, MCP JSON-RPC, opt-in local HTTP API (`/docs`), and Memory/RAG
 - [Documentation Capture & AI-Polish Pipeline](../planning/DOCS-PIPELINE-AND-AI-POLISH.md) — Automated Playwright + FFmpeg screenshot/video workflow
 
 ## Automation

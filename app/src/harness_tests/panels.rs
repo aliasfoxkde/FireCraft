@@ -16,6 +16,109 @@ fn panel_toggles_survive_a_frame_at_the_minimum_size() {
     assert!(shapes > 20, "restored dock layout painted {shapes} shapes");
 }
 
+#[test]
+fn floating_tools_palette_moves_from_its_header() {
+    let mut harness = Harness::new();
+    harness.app.show_welcome = false;
+    harness.app.tools_zone = crate::app::ToolsDockMode::Floating;
+    harness.app.tools_floating_pos = egui::pos2(200.0, 200.0);
+    harness.frame(1360.0, 860.0, Vec::new());
+
+    let start = harness.app.tools_floating_pos;
+    let grip = harness
+        .app
+        .tools_drag_grip_rect
+        .expect("floating tools header exposes a drag region");
+    harness.drag(
+        1360.0,
+        860.0,
+        grip.center(),
+        grip.center() + egui::vec2(40.0, 30.0),
+    );
+
+    assert_eq!(
+        harness.app.tools_floating_pos,
+        start + egui::vec2(40.0, 30.0),
+        "dragging the floating tools header should move the palette by the pointer delta"
+    );
+}
+
+#[test]
+fn floating_main_toolbar_moves_from_its_grip() {
+    let mut harness = Harness::new();
+    harness.app.show_welcome = false;
+    let floating_id = egui::Id::unique("main_toolbar_floating");
+    let position_id = egui::Id::unique("main_toolbar_floating_pos");
+    harness.ctx.data_mut(|data| {
+        data.insert_temp(floating_id, true);
+        data.insert_temp(position_id, egui::pos2(220.0, 100.0));
+    });
+    harness.frame(1360.0, 860.0, Vec::new());
+
+    let grip = harness
+        .app
+        .main_toolbar_grip_rect
+        .expect("floating main toolbar exposes its drag grip");
+    harness.drag(
+        1360.0,
+        860.0,
+        grip.center(),
+        grip.center() + egui::vec2(40.0, 24.0),
+    );
+    assert!(
+        harness.app.main_toolbar_grip_drag_seen,
+        "pointer drag should be received by the floating toolbar grip at {grip:?}"
+    );
+
+    let moved = harness
+        .ctx
+        .data(|data| data.get_temp::<egui::Pos2>(position_id))
+        .expect("floating toolbar position is retained between frames");
+    assert_eq!(moved, egui::pos2(260.0, 124.0));
+}
+
+#[test]
+fn expanded_mode_reset_docks_the_main_toolbar_and_restores_its_position() {
+    let mut harness = Harness::new();
+    harness.frame(1360.0, 860.0, Vec::new());
+    let floating_id = egui::Id::unique("main_toolbar_floating");
+    let position_id = egui::Id::unique("main_toolbar_floating_pos");
+    harness.ctx.data_mut(|data| {
+        data.insert_temp(floating_id, true);
+        data.insert_temp(position_id, egui::pos2(540.0, 320.0));
+    });
+
+    harness.app.apply_workspace_preset("Expanded Mode");
+
+    assert_eq!(
+        harness.ctx.data(|data| data.get_temp::<bool>(floating_id)),
+        Some(false)
+    );
+    assert_eq!(
+        harness
+            .ctx
+            .data(|data| data.get_temp::<egui::Pos2>(position_id)),
+        Some(egui::pos2(90.0, 68.0))
+    );
+}
+
+#[test]
+fn welcome_screen_opens_the_extensions_manager() {
+    let mut harness = Harness::new();
+    harness.app.show_welcome = true;
+    harness.frame(1360.0, 860.0, Vec::new());
+
+    let marketplace = harness
+        .widget_rect_containing("Extensions & Plugins Marketplace")
+        .expect("Welcome screen exposes the extensions manager link");
+    harness.click(1360.0, 860.0, marketplace.center());
+
+    assert!(!harness.app.show_welcome);
+    assert!(harness.app.show_bottom_inspector);
+    assert!(!harness.app.bottom_collapsed);
+    assert_eq!(harness.app.bottom_tab, 2);
+}
+
 // ---- 16.4 gesture semantics on the PanelGroup model. The drag/drop
 // hit-testing is egui-frame code; the dock/float/merge/stack/snap
 // outcomes are app methods, and that is where these live.

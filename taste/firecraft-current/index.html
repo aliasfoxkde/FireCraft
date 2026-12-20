@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Taste · FireCraft current</title>
+<style>
+:root{--canvas:#d8d9dc;--canvas-ink:#54565a;--taste-ground:#1e1e20;--taste-panel:#2e2e32;--taste-raised:#36363c;--taste-well:#1b1b1e;--taste-line:#46464c;--taste-ink:#e6e6ea;--taste-muted:#9e9ea8;--taste-blue:#58b0ff;--taste-amber:#f2b705;--taste-sans:system-ui,sans-serif;--taste-ease:ease-out}
+body{margin:0;font:12px/1.45 var(--taste-sans)}
+</style>
+<script src="canvas.js"></script>
+</head>
+<body>
+<!--
+TASTE · FIRECRAFT CURRENT
+Source: FireCraft native capture from this branch; build SHA and dimensions in capture-receipt.md.
+Feels: dense graphite workspace; crisp dividers; measured blue selection against restrained amber identity.
+Rules:
+- 1. Dark surfaces #1e1e20 / #2e2e32 / #1b1b1e; light surfaces #a8a8ae / #dfdfe3 / #f6f6f9.
+- 2. Selection blue #58b0ff dark / #1d74d8 light; brand amber #f2b705 stays a separate role.
+- 3. Body 12.5px, button 12px, heading 15.5px; small type has an 11px readable floor.
+- 4. Shared style: 2px corners, 1px borders, 21px controls, 5x4px item gaps.
+- 5. Menus/panels remain compact; canvas and object geometry carry visual weight.
+Swaps: unavailable proprietary/reference font assets are not copied; use platform sans fallback.
+Avoid: dashboard cards, large radii, excessive whitespace, decorative gradients, amber selection.
+Exact values above are source measured; screenshot-area proportions and the visual composition are not.
+-->
+<template id="source" data-name="Source · current FireCraft workspace capture" data-w="640">
+<style>:host{display:block;background:#111;color:#fff;font:12px/18px var(--taste-sans);padding:12px}img{display:block;width:100%;height:auto;border:1px solid #555}p{margin:8px 0 0;color:#bbb}</style>
+<img src="source.png" alt="Current FireCraft workspace screenshot"><p>Native workspace · current branch · see capture receipt for build and platform.</p>
+</template>
+<template id="palette" data-name="Palette · dark and light semantic roles" data-w="620">
+<style>:host{display:block;background:var(--taste-ground);color:var(--taste-ink);font:12px/18px var(--taste-sans);padding:20px}.strip{display:flex;height:52px;border:1px solid var(--taste-line)}i{flex:1}.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 14px;margin-top:14px}b{display:block;font-weight:500}.muted{color:var(--taste-muted)}</style>
+<div class="strip"><i style="background:#1e1e20"></i><i style="background:#2e2e32"></i><i style="background:#1b1b1e"></i><i style="background:#e6e6ea"></i><i style="background:#58b0ff"></i><i style="background:#f2b705"></i></div><div class="keys"><div><b>#1e1e20</b><span class="muted">workspace</span></div><div><b>#2e2e32</b><span class="muted">panel</span></div><div><b>#1b1b1e</b><span class="muted">input well</span></div><div><b>#e6e6ea</b><span class="muted">primary text</span></div><div><b>#58b0ff</b><span class="muted">selection</span></div><div><b>#f2b705</b><span class="muted">brand</span></div></div>
+</template>
+<template id="fonts" data-name="Fonts · native sans and mono roles" data-w="480">
+<style>:host{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#46464c;color:#e6e6ea;font-family:var(--taste-sans)}section{background:#2e2e32;padding:20px}strong{font-size:28px;font-weight:500}p{margin:8px 0;color:#9e9ea8}code{font:11.5px/18px ui-monospace,monospace;color:#e6e6ea}</style>
+<section><strong>Aa Gg 012</strong><p>Proportional · platform sans fallback</p><span>Menus, labels, controls and dialogs</span></section><section><code>Aa Gg 012</code><p>Monospace · 11.5px</p><span>Code and technical values</span></section>
+</template>
+<template id="type" data-name="Type scale · runtime values and readable floor" data-w="560">
+<style>:host{display:grid;gap:1px;background:#46464c;color:#e6e6ea;font-family:var(--taste-sans)}div{display:flex;justify-content:space-between;align-items:baseline;background:#2e2e32;padding:8px 16px}.label{color:#9e9ea8;font:11px/15px ui-monospace,monospace}.body{font-size:12.5px}.button{font-size:12px}.small{font-size:11px}.head{font-size:15.5px}</style>
+<div><span class="head">Inspector Heading</span><span class="label">Heading 15.5px</span></div><div><span class="body">Canvas Size and appearance</span><span class="label">Body 12.5px</span></div><div><span class="button">Apply changes</span><span class="label">Button 12px</span></div><div><span class="small">Opacity · 100%</span><span class="label">Readable floor 11px</span></div>
+</template>
+<template id="signature" data-name="Signature · dense graphite editor chrome" data-w="680">
+<style>:host{display:block;background:#1e1e20;color:#e6e6ea;font:12px/1.4 var(--taste-sans);padding:16px}.menu,.tools,.tabs{display:flex;align-items:center;gap:14px;padding:7px 10px;background:#2e2e32;border:1px solid #46464c}.brand{color:#181612;background:#f2b705;padding:2px 5px;font-weight:700}.tools{margin-top:4px;gap:18px}.tabs{margin-top:4px;background:#252528}.work{height:90px;margin-top:4px;border:1px solid #46464c;background:#1b1b1e;display:grid;place-items:center}.shape{width:120px;height:55px;border:1px solid #58b0ff;position:relative}.shape:after{content:'';position:absolute;inset:-4px;border:1px solid #58b0ff}</style>
+<div class="menu"><span class="brand">Fc</span><span>File</span><span>Edit</span><span>View</span><span>Select</span><span>Modify</span><span>Text</span></div><div class="tools">▧　↖　◩　✎　✥　T　□</div><div class="tabs">Untitled.fw.png　×　 <span style="color:#58b0ff">● Original</span>　 Preview</div><div class="work"><div class="shape"></div></div>
+</template>
+<template id="menu" data-name="Menu · compact row, shortcut and submenu" data-w="360">
+<style>:host{display:block;background:#252528;color:#e6e6ea;font:12px/18px var(--taste-sans);padding:4px;border:1px solid #46464c}.row{display:grid;grid-template-columns:20px 1fr auto 14px;gap:8px;padding:3px 7px}.active{background:#2e72b4}.dim{color:#9e9ea8}</style>
+<div class="row"><span>＋</span><span>New</span><span class="dim">Ctrl+N</span><span></span></div><div class="row active"><span>▧</span><span>Open Recent</span><span></span><span>›</span></div><div class="row"><span></span><span>Save</span><span class="dim">Ctrl+S</span><span></span></div><div style="height:1px;background:#46464c;margin:3px 4px"></div><div class="row"><span></span><span>Export</span><span></span><span>›</span></div>
+</template>
+<template id="tools" data-name="Tool rail · pointer and subselection states" data-w="300">
+<style>:host{display:flex;gap:10px;background:#2e2e32;color:#e6e6ea;padding:16px;font:11px/16px var(--taste-sans)}.col{display:grid;grid-template-columns:repeat(2,34px);gap:4px}.tool{height:30px;display:grid;place-items:center;border:1px solid transparent}.sel{background:#252528;border-color:#58b0ff}.black{color:#121214}.white{color:#fff;text-shadow:-1px -1px #111,1px 1px #111}.hint{color:#9e9ea8}</style>
+<div class="col"><div class="tool sel black">↖</div><div class="tool white">➤</div><div class="tool">▧</div><div class="tool">⌗</div><div class="tool">✎</div><div class="tool">□</div></div><div><b>Pointer</b><p class="hint">Black fill · light outline<br>Object selection and transform</p><b>Subselection</b><p class="hint">Light fill · dark outline<br>Anchor selection and edit</p></div>
+</template>
+<template id="panels" data-name="Panel chrome · tab and section hierarchy" data-w="380">
+<style>:host{display:block;background:#2e2e32;color:#e6e6ea;font:12px/18px var(--taste-sans);border:1px solid #46464c}.tabs{display:flex;background:#252528;border-bottom:1px solid #46464c}.tabs span{padding:6px 10px;color:#9e9ea8}.tabs .on{color:#e6e6ea;border-bottom:2px solid #58b0ff}.section{padding:8px 12px;border-bottom:1px solid #46464c}.label{color:#9e9ea8}</style>
+<div class="tabs"><span class="on">Layers</span><span>States</span><span>Assets</span></div><div class="section">▾　<span class="label">Appearance</span></div><div class="section">◉　Background　<span class="label">Visible</span></div><div class="section">◉　Selected Shape　<span style="color:#58b0ff">Active</span></div>
+</template>
+<template id="properties" data-name="Properties · aligned compact controls" data-w="440">
+<style>:host{display:grid;grid-template-columns:70px 1fr 1fr;align-items:center;gap:7px 8px;padding:16px;background:#2e2e32;color:#e6e6ea;font:12px/18px var(--taste-sans)}label{color:#9e9ea8}.field{padding:3px 7px;background:#1b1b1e;border:1px solid #46464c;font-variant-numeric:tabular-nums}.check{color:#58b0ff}</style>
+<label>Position</label><span class="field">X　128</span><span class="field">Y　240</span><label>Size</label><span class="field">W　320</span><span class="field">H　180</span><label>Opacity</label><span class="field">100%</span><span class="check">☑ Proportional</span>
+</template>
+<template id="dialog" data-name="Dialog · title, grouped fields and actions" data-w="460">
+<style>:host{display:block;background:#2e2e32;color:#e6e6ea;border:1px solid #46464c;font:12px/18px var(--taste-sans);padding:14px}.title{font-size:15px;padding-bottom:10px;border-bottom:1px solid #46464c}.row{display:grid;grid-template-columns:90px 1fr;gap:8px;margin:10px 0;color:#9e9ea8}.field{padding:4px 7px;background:#1b1b1e;color:#e6e6ea;border:1px solid #46464c}.actions{display:flex;justify-content:flex-end;gap:6px;margin-top:16px}.btn{padding:4px 10px;border:1px solid #46464c}.primary{background:#2e72b4;border-color:#58b0ff;color:white}</style>
+<div class="title">Canvas Size</div><div class="row"><span>Width</span><span class="field">800 px</span></div><div class="row"><span>Height</span><span class="field">600 px</span></div><div class="actions"><span class="btn">Cancel</span><span class="btn primary">Apply</span></div>
+</template>
+<template id="states" data-name="Interaction · selection, focus and disabled" data-w="460">
+<style>:host{display:flex;gap:10px;padding:20px;background:#2e2e32;color:#e6e6ea;font:12px/18px var(--taste-sans)}.box{padding:7px 10px;border:1px solid #46464c;background:#36363c}.selected{outline:1px solid #58b0ff;background:#252528}.focus{outline:2px solid #58b0ff;outline-offset:2px}.disabled{opacity:.45}</style>
+<span class="box">Default</span><span class="box selected">Selected</span><span class="box focus">Focus</span><span class="box disabled">Disabled</span>
+</template>
+<template id="application" data-name="Application · opt-in extension details preview" data-w="520">
+<style>:host{display:block;background:#2e2e32;color:#e6e6ea;font:12px/18px var(--taste-sans);padding:16px;border:1px solid #46464c}.top{display:flex;justify-content:space-between;border-bottom:1px solid #46464c;padding-bottom:10px}.muted{color:#9e9ea8}.sample{height:96px;margin:12px 0;background:#1b1b1e;border:1px solid #46464c;display:grid;place-items:center;color:#58b0ff}.actions{display:flex;justify-content:flex-end;gap:8px}.btn{padding:4px 10px;border:1px solid #46464c}.on{background:#2e72b4;border-color:#58b0ff}</style>
+<div class="top"><b>Extension details</b><span class="muted">Optional · bundled</span></div><div class="sample">Screenshot preview area</div><p>Short description, compatibility, and example images belong together before enablement.</p><div class="actions"><span class="btn">Later</span><span class="btn on">Enable extension</span></div>
+</template>
+</body></html>

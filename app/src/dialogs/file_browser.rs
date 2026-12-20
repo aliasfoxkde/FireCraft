@@ -88,6 +88,10 @@ pub fn file_dialog(app: &mut FireCraft) {
     if close_now || !open {
         app.show_file_dialog = false;
         app.file_dialog_needs_position = true;
+        // The reference intent belongs to this picker request, not the next Import.
+        if app.file_mode == FileMode::Import && app.preview_reference_pending {
+            app.preview_reference_pending = false;
+        }
         // A cancelled Save As must not leave a tab close or quit waiting forever.
         app.pending_close_after_save = None;
         app.pending_close_tabs.clear();
@@ -335,28 +339,28 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                         egui::pos2(name_x, head.center().y),
                         Align2::LEFT_CENTER,
                         "Name",
-                        egui::FontId::proportional(10.5),
+                        egui::FontId::proportional(11.0),
                         p.text_dim,
                     );
                     ui.painter().text(
                         egui::pos2(head.right() - 205.0, head.center().y),
                         Align2::LEFT_CENTER,
                         "Type",
-                        egui::FontId::proportional(10.5),
+                        egui::FontId::proportional(11.0),
                         p.text_dim,
                     );
                     ui.painter().text(
                         egui::pos2(head.right() - 112.0, head.center().y),
                         Align2::RIGHT_CENTER,
                         "Size",
-                        egui::FontId::proportional(10.5),
+                        egui::FontId::proportional(11.0),
                         p.text_dim,
                     );
                     ui.painter().text(
                         egui::pos2(head.right() - 8.0, head.center().y),
                         Align2::RIGHT_CENTER,
                         "Modified",
-                        egui::FontId::proportional(10.5),
+                        egui::FontId::proportional(11.0),
                         p.text_dim,
                     );
 
@@ -438,8 +442,8 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                                     ui.painter().text(
                                         icon_rect.center(),
                                         Align2::CENTER_CENTER,
-                                        ext.chars().take(3).collect::<String>().to_uppercase(),
-                                        egui::FontId::monospace(7.5),
+                                        ext.chars().take(1).flat_map(char::to_uppercase).collect::<String>(),
+                                        egui::FontId::monospace(11.0),
                                         p.text_dim,
                                     );
                                 }
@@ -469,21 +473,21 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                                     egui::pos2(rect.right() - 205.0, rect.center().y),
                                     Align2::LEFT_CENTER,
                                     type_label,
-                                    egui::FontId::proportional(10.5),
+                                    egui::FontId::proportional(11.0),
                                     p.text_dim,
                                 );
                                 ui.painter().text(
                                     egui::pos2(rect.right() - 112.0, rect.center().y),
                                     Align2::RIGHT_CENTER,
                                     size_label,
-                                    egui::FontId::proportional(10.5),
+                                    egui::FontId::proportional(11.0),
                                     p.text_dim,
                                 );
                                 ui.painter().text(
                                     egui::pos2(rect.right() - 8.0, rect.center().y),
                                     Align2::RIGHT_CENTER,
                                     date_label,
-                                    egui::FontId::proportional(10.5),
+                                    egui::FontId::proportional(11.0),
                                     p.text_dim,
                                 );
                             }

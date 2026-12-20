@@ -6,7 +6,6 @@ rust-version = "1.95"
 license = "Apache-2.0"
 authors = ["FireCraft contributors"]
 repository = "https://github.com/aliasfoxkde/FireCraft"
-homepage = "https://github.com/aliasfoxkde/FireCraft"
 description = "Headless FireCraft command line: document info, canonical convert, journal replay. Clean-room implementation."
 
 [[bin]]
@@ -25,18 +24,18 @@ scripting = ["dep:scripting"]
 lossy-webp = ["io/lossy-webp"]
 
 [dependencies]
-doc = { path = "../doc", features = ["serde"] }
-geom = { path = "../geom" }
-raster = { path = "../raster" }
-engine = { path = "../engine" }
-compose = { path = "../compose" }
-webexport = { path = "../webexport" }
-fwpng = { path = "../fwpng" }
-io = { path = "../io" }
+doc = { version = "0.4.5", path = "../doc", features = ["serde"] }
+geom = { version = "0.4.5", path = "../geom" }
+raster = { version = "0.4.5", path = "../raster" }
+engine = { version = "0.4.5", path = "../engine" }
+compose = { version = "0.4.5", path = "../compose" }
+webexport = { version = "0.4.5", path = "../webexport" }
+fwpng = { version = "0.4.5", path = "../fwpng" }
+io = { version = "0.4.5", path = "../io" }
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 gif = "0.14.2"
 serde_json = { version = "1", features = ["float_roundtrip"] }
-scripting = { path = "../scripting", optional = true }
+scripting = { version = "0.4.5", path = "../scripting", optional = true }
 
 [lints]
 workspace = true

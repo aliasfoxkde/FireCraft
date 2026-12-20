@@ -226,6 +226,66 @@ fn main() -> ExitCode {
 /// One gate: a name plus the check it runs.
 type Gate = (&'static str, fn() -> Result<(), String>);
 
+/// The verdict of one `cargo-audit` report: how many vulnerabilities it
+/// found, their advisory IDs, and how many informational advisory groups
+/// it carried.
+#[derive(Debug)]
+struct AuditVerdict {
+    count: u64,
+    ids: Vec<String>,
+    warnings: usize,
+}
+
+/// Parses a `cargo-audit` JSON report (the tool may prefix it with
+/// non-JSON banner lines, so the object is located by its braces) into an
+/// [`AuditVerdict`]. Pure: no subprocess, no I/O, fully unit-testable.
+fn parse_audit_report(out: &str) -> Result<AuditVerdict, String> {
+    let start = out
+        .find('{')
+        .ok_or("cargo audit: no JSON report on stdout")?;
+    let end = out.rfind('}').ok_or("cargo audit: truncated JSON report")?;
+    let report: serde_json::Value = serde_json::from_str(&out[start..=end])
+        .map_err(|error| format!("cargo audit: unreadable report: {error}"))?;
+    let count = report["vulnerabilities"]["count"].as_u64().unwrap_or(0);
+    let ids = report["vulnerabilities"]["list"]
+        .as_array()
+        .map(|list| {
+            list.iter()
+                .filter_map(|v| v["advisory"]["id"].as_str())
+                .map(str::to_owned)
+                .collect()
+        })
+        .unwrap_or_default();
+    let warnings = report["warnings"].as_object().map_or(0, |w| w.len());
+    Ok(AuditVerdict {
+        count,
+        ids,
+        warnings,
+    })
+}
+
+/// Runs `cargo-audit` against one dependency graph and fails on any
+/// vulnerability. Informational advisories (unmaintained, unsound-but-
+/// not-a-vuln) are reported so they do not rot unseen.
+fn audit_graph(label: &str, args: &[&str]) -> Result<(), String> {
+    let out = util::run_and_capture("cargo-audit", args)?;
+    let verdict = parse_audit_report(&out)?;
+    if verdict.count > 0 {
+        return Err(format!(
+            "cargo audit ({label}): {} vulnerability(ies): {}",
+            verdict.count,
+            verdict.ids.join(", ")
+        ));
+    }
+    if verdict.warnings > 0 {
+        eprintln!(
+            "[xtask] audit ({label}): {} informational advisory group(s); no vulnerabilities",
+            verdict.warnings
+        );
+    }
+    Ok(())
+}
+
 fn run_ci(full: Option<&str>, skip_fmt: bool) -> ExitCode {
     // Build the step list. fmt is conditionally included so that `ci-no-fmt`
     // (used by the CI fmt-gate job) stays independent from the gate job.
@@ -316,35 +376,12 @@ fn run_ci(full: Option<&str>, skip_fmt: bool) -> ExitCode {
                         .to_owned(),
                 );
             }
-            let out = util::run_and_capture("cargo-audit", &["audit", "--json"])?;
-            let start = out
-                .find('{')
-                .ok_or("cargo audit: no JSON report on stdout")?;
-            let end = out.rfind('}').ok_or("cargo audit: truncated JSON report")?;
-            let report: serde_json::Value = serde_json::from_str(&out[start..=end])
-                .map_err(|error| format!("cargo audit: unreadable report: {error}"))?;
-            let count = report["vulnerabilities"]["count"].as_u64().unwrap_or(0);
-            if count > 0 {
-                let ids: Vec<&str> = report["vulnerabilities"]["list"]
-                    .as_array()
-                    .map(|list| {
-                        list.iter()
-                            .filter_map(|v| v["advisory"]["id"].as_str())
-                            .collect()
-                    })
-                    .unwrap_or_default();
-                return Err(format!(
-                    "cargo audit: {count} vulnerability(ies): {}",
-                    ids.join(", ")
-                ));
-            }
-            // Warnings are informational here (unmaintained, unsound-but-
-            // not-a-vuln); they are reported so they do not rot unseen.
-            let warnings = report["warnings"].as_object().map_or(0, |w| w.len());
-            if warnings > 0 {
-                eprintln!(
-                    "[xtask] audit: {warnings} informational advisory group(s); no vulnerabilities"
-                );
+            // Both shipped graphs are audited: the root workspace and the
+            // standalone `app/` tree. `app/` is workspace-excluded, so a
+            // root `cargo audit` never sees its lockfile (CT-44).
+            audit_graph("workspace", &["audit", "--json"])?;
+            if util::workspace_root().join("app/Cargo.lock").is_file() {
+                audit_graph("app", &["audit", "--json", "--file", "app/Cargo.lock"])?;
             }
             Ok(())
         }),
@@ -390,5 +427,48 @@ fn finish(name: &str, result: Result<(), String>) -> ExitCode {
             eprintln!("{err}");
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+    use super::parse_audit_report;
+
+    #[test]
+    fn audit_report_with_no_vulnerabilities_is_clean() {
+        let out = r#"{"database":{"archived":0},"vulnerabilities":{"count":0,"list":[]},"warnings":{"unsound":true}}"#;
+        let verdict = parse_audit_report(out).expect("clean report parses");
+        assert_eq!(verdict.count, 0);
+        assert!(verdict.ids.is_empty());
+        assert_eq!(verdict.warnings, 1);
+    }
+
+    #[test]
+    fn audit_report_lists_vulnerability_ids() {
+        let out = r#"{"vulnerabilities":{"count":2,"list":[{"advisory":{"id":"RUSTSEC-2024-0001"}},{"advisory":{"id":"RUSTSEC-2021-0193"}}]}}"#;
+        let verdict = parse_audit_report(out).expect("vuln report parses");
+        assert_eq!(verdict.count, 2);
+        assert_eq!(verdict.ids, vec!["RUSTSEC-2024-0001", "RUSTSEC-2021-0193"]);
+        assert_eq!(verdict.warnings, 0);
+    }
+
+    #[test]
+    fn audit_report_tolerates_banner_lines_before_json() {
+        let out = "warning: fetching advisory database\n{\"vulnerabilities\":{\"count\":0,\"list\":[]}}\n";
+        let verdict = parse_audit_report(out).expect("banner-prefixed report parses");
+        assert_eq!(verdict.count, 0);
+    }
+
+    #[test]
+    fn audit_report_without_json_is_rejected() {
+        let err = parse_audit_report("cargo-audit: command not found").expect_err("no JSON");
+        assert!(err.contains("no JSON report"), "unexpected error: {err}");
+    }
+
+    #[test]
+    fn audit_report_with_malformed_json_is_rejected() {
+        let err = parse_audit_report("{not json}").expect_err("malformed JSON");
+        assert!(err.contains("unreadable report"), "unexpected error: {err}");
     }
 }

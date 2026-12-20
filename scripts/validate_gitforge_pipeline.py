@@ -82,6 +82,26 @@ def validate(path: Path) -> list[str]:
         if timeout is not None and not TIMEOUT_RE.match(str(timeout)):
             errors.append(f"job {name}: timeout {timeout!r} must match <int><s|m|h>")
 
+        # GitForge's `skip_if` is a pure-Rust expression language
+        # (crates/gitforge-ci/src/engine.rs::eval_skip_if) that rejects
+        # shell syntax. The previous `[[ "$CI_CHANGE_INCLUDE_CODE" == "1" ]]`
+        # lines were rejected by the parser AND inverted; this check keeps
+        # that bug class from recurring. Allowed: `files_changed()`,
+        # `path_changed("path")`, comparisons, `&&`/`||`/`!`, parentheses.
+        skip_if = job.get("skip_if")
+        if skip_if is not None:
+            if not isinstance(skip_if, str):
+                errors.append(f"job {name}: skip_if must be a string")
+            else:
+                bad = [c for c in skip_if if c in ";`$\\'[]"]
+                if bad:
+                    errors.append(
+                        f"job {name}: skip_if contains shell syntax {bad!r}; "
+                        "GitForge's evaluator rejects $, ', [, ], ;, backtick, "
+                        "backslash — use files_changed()/path_changed(\"path\") "
+                        "expressions only"
+                    )
+
         cache = job.get("cache")
         if cache is not None and not isinstance(cache, dict):
             errors.append(f"job {name}: cache must be a mapping")

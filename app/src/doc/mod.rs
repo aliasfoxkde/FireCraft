@@ -43,6 +43,63 @@ impl PathHandles {
     }
 }
 
+fn cubic_extrema_parameters(
+    p0: Vec2,
+    p1: Vec2,
+    p2: Vec2,
+    p3: Vec2,
+    axis: usize,
+) -> [Option<f32>; 2] {
+    let component = |point: Vec2| if axis == 0 { point.x } else { point.y };
+    let (p0, p1, p2, p3) = (component(p0), component(p1), component(p2), component(p3));
+    // Solve in f64 to avoid overflowing intermediate f32 products, then
+    // use the stable q-form to avoid cancellation for a small root when
+    // |b| is much larger than sqrt(discriminant).
+    let (p0, p1, p2, p3) = (p0 as f64, p1 as f64, p2 as f64, p3 as f64);
+    let a = -p0 + 3.0 * p1 - 3.0 * p2 + p3;
+    let b = 2.0 * (p0 - 2.0 * p1 + p2);
+    let c = p1 - p0;
+    let epsilon = f32::EPSILON as f64;
+    if a.abs() <= epsilon {
+        return if b.abs() <= epsilon {
+            [None, None]
+        } else {
+            let root = (-c / b) as f32;
+            root.is_finite()
+                .then_some(root)
+                .map_or([None, None], |t| [Some(t), None])
+        };
+    }
+
+    let discriminant = b.mul_add(b, -4.0 * a * c);
+    if !discriminant.is_finite() || discriminant < 0.0 {
+        return [None, None];
+    }
+    let sqrt = discriminant.sqrt();
+    let q = -0.5 * (b + sqrt.copysign(b));
+    if q.abs() <= f64::EPSILON {
+        let root = (-b / (2.0 * a)) as f32;
+        return root
+            .is_finite()
+            .then_some(root)
+            .map_or([None, None], |t| [Some(t), None]);
+    }
+
+    let roots = [q / a, c / q];
+    roots.map(|root| {
+        let t = root as f32;
+        t.is_finite().then_some(t)
+    })
+}
+
+fn cubic_point(p0: Vec2, p1: Vec2, p2: Vec2, p3: Vec2, t: f32) -> Vec2 {
+    let one_minus_t = 1.0 - t;
+    p0 * one_minus_t.powi(3)
+        + p1 * (3.0 * one_minus_t.powi(2) * t)
+        + p2 * (3.0 * one_minus_t * t.powi(2))
+        + p3 * t.powi(3)
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
 pub enum FillEdge {
     Hard,
@@ -397,20 +454,48 @@ impl Obj {
                 Some((lo, hi))
             }
             Shape::Path {
-                points, handles, ..
+                points,
+                closed,
+                handles,
             } => {
                 if points.is_empty() {
                     return None;
                 }
                 let mut lo = points[0];
                 let mut hi = points[0];
-                for (index, p) in points.iter().enumerate() {
-                    lo = lo.min(*p);
-                    hi = hi.max(*p);
-                    if let Some(handle) = handles.get(index) {
-                        for control in [*p + handle.incoming, *p + handle.outgoing] {
-                            lo = lo.min(control);
-                            hi = hi.max(control);
+                let segment_count = if *closed {
+                    points.len()
+                } else {
+                    points.len().saturating_sub(1)
+                };
+                for &point in points {
+                    lo = lo.min(point);
+                    hi = hi.max(point);
+                }
+                for index in 0..segment_count {
+                    let next = (index + 1) % points.len();
+                    let start = points[index];
+                    let end = points[next];
+                    let control_start = start
+                        + handles
+                            .get(index)
+                            .map(|handle| handle.outgoing)
+                            .unwrap_or(Vec2::ZERO);
+                    let control_end = end
+                        + handles
+                            .get(next)
+                            .map(|handle| handle.incoming)
+                            .unwrap_or(Vec2::ZERO);
+                    for axis in 0..2 {
+                        for t in
+                            cubic_extrema_parameters(start, control_start, control_end, end, axis)
+                                .into_iter()
+                                .flatten()
+                                .filter(|t| *t > 0.0 && *t < 1.0)
+                        {
+                            let point = cubic_point(start, control_start, control_end, end, t);
+                            lo = lo.min(point);
+                            hi = hi.max(point);
                         }
                     }
                 }
@@ -514,7 +599,10 @@ impl Obj {
     pub fn set_bounds(&mut self, new_lo: Vec2, new_hi: Vec2) {
         let lo = new_lo.min(new_hi);
         let hi = new_lo.max(new_hi);
-        let new_size = (hi - lo).max(Vec2::splat(1.0));
+        // Preserve deliberate sub-pixel sizes. A one-unit floor makes an
+        // aggregate resize expand small objects independently, so they no
+        // longer scale with the rest of the selection.
+        let new_size = (hi - lo).max(Vec2::splat(f32::EPSILON));
         let prev_bounds = self.bounds();
         match &mut self.kind {
             Shape::Rect { min, max, .. }
@@ -543,7 +631,7 @@ impl Obj {
                 points, handles, ..
             } => {
                 if let Some((old_lo, old_hi)) = prev_bounds {
-                    let old_size = (old_hi - old_lo).max(Vec2::splat(1.0));
+                    let old_size = (old_hi - old_lo).max(Vec2::splat(f32::EPSILON));
                     let scale = new_size / old_size;
                     for p in points.iter_mut() {
                         let norm = (*p - old_lo) / old_size;

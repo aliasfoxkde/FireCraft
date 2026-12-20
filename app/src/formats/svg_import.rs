@@ -65,7 +65,13 @@ pub(super) fn open_raster_bytes(path: &Path, bytes: &[u8]) -> Result<Document, S
             }
         }
         fw_adapter::DetectedFormat::NativeFireworksPng => {
-            return fw_adapter::open_fireworks_bytes(path, bytes);
+            // A decode failure falls back to the flattened raster (the PNG
+            // IDAT is still a valid composite image); a hard error would
+            // leave the user unable to open the file at all. This mirrors
+            // the documented behaviour of the FireCraft JSON path above.
+            if let Ok(doc) = fw_adapter::open_fireworks_bytes(path, bytes) {
+                return Ok(doc);
+            }
         }
         fw_adapter::DetectedFormat::Svg => {
             let text = std::str::from_utf8(bytes)

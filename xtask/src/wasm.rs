@@ -35,6 +35,20 @@ pub fn run() -> Result<(), String> {
         cargo(&["check", "--target", "wasm32-unknown-unknown", "-p", name])
             .map_err(|e| format!("wasm gate failed for `{name}`:\n{e}"))?;
     }
+    // The standalone `app/` tree is the primary browser release (GitHub
+    // Pages and Cloudflare Pages deploy its wasm bundle), but it is
+    // workspace-excluded with its own lockfile, so the crate loop above
+    // never sees it. Check it explicitly: a change that breaks the app's
+    // wasm build would otherwise pass every gate and only fail at deploy
+    // time (CT-44).
+    cargo(&[
+        "check",
+        "--manifest-path",
+        "app/Cargo.toml",
+        "--target",
+        "wasm32-unknown-unknown",
+    ])
+    .map_err(|e| format!("wasm gate failed for the standalone `app/` tree:\n{e}"))?;
     if runner_on_path().is_some() {
         cargo(&[
             "test",

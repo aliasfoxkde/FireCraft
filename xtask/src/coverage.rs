@@ -15,6 +15,13 @@
 //! `--branch`, which causes test failures under deny-listed lints.
 //! Branch metrics are still visible in lcov.info for manual inspection.
 //!
+//! Both shipped graphs are measured: the root workspace and the
+//! standalone `app/` tree (workspace-excluded, own lockfile). The app
+//! graph is the canonical user-facing GUI and the primary browser
+//! release, so its coverage is gated too (CT-44). The app graph has no
+//! committed floor yet — its measurement is reported and the impossible
+//! export check applies — until a floor is measured and committed.
+//!
 //! The gate prints its own inputs beside its verdict: the compiler that
 //! measured, the profile files the export merged, and, per file, the
 //! export's counters next to the file's `DA` record count and its
@@ -47,6 +54,16 @@ const LINE_THRESHOLD: f64 = 80.2;
 /// Minimum function coverage (percentage).  Measured baseline 78.8%
 /// (2026-10-30, unchanged from 2026-10-26).
 const FUNCTION_THRESHOLD: f64 = 76.7;
+
+/// Minimum line coverage for the standalone `app/` graph (percentage).
+///
+/// No committed floor yet: the app graph's coverage is measured and
+/// reported, and the impossible-export check applies, but the floor is
+/// not enforced until a baseline is measured and committed (CT-44).
+const APP_LINE_THRESHOLD: f64 = 0.0;
+
+/// Minimum function coverage for the standalone `app/` graph (percentage).
+const APP_FUNCTION_THRESHOLD: f64 = 0.0;
 
 /// The rustc the floors were measured with.
 ///
@@ -305,21 +322,12 @@ fn impossible(files: &[FileMetrics]) -> Vec<&FileMetrics> {
 }
 
 /// Run the coverage gate.  Exits 0 if all thresholds are met or exceeded.
+///
+/// Both shipped graphs are measured: the root workspace and the
+/// standalone `app/` tree. The app graph is the canonical user-facing
+/// GUI and the primary browser release, so its coverage is gated too
+/// (CT-44).
 pub fn run() -> Result<(), String> {
-    let output = Command::new("cargo")
-        .args(["llvm-cov", "--all", "--lcov", "--output-path", "lcov.info"])
-        .current_dir(workspace_root())
-        .output()
-        .map_err(|e| format!("failed to run cargo-llvm-cov: {e}"))?;
-
-    if !output.status.success() {
-        return Err(failure_context(&output));
-    }
-
-    let measurement = parse_lcov(&workspace_root().join("lcov.info"))?;
-    let lines = measurement.lines_pct;
-    let funcs = measurement.funcs_pct;
-
     report_measuring_toolchain();
 
     // The floors are claims about the pinned compiler's instrumentation
@@ -328,14 +336,16 @@ pub fn run() -> Result<(), String> {
     // enforces it.
     let floor_applies = measuring_rustc().as_deref() == Some(MEASURED_WITH);
 
-    let pass_lines = !floor_applies || lines >= LINE_THRESHOLD;
-    let pass_funcs = !floor_applies || funcs >= FUNCTION_THRESHOLD;
+    // Root workspace graph.
+    let workspace_measurement = measure_graph(&workspace_root(), "lcov.info")?;
+    let ws_lines = workspace_measurement.lines_pct;
+    let ws_funcs = workspace_measurement.funcs_pct;
 
     eprintln!(
-        "[coverage] lines {:.1}% (threshold {:.0}%) {}",
-        lines,
+        "[coverage] workspace lines {:.1}% (threshold {:.0}%) {}",
+        ws_lines,
         LINE_THRESHOLD,
-        if pass_lines {
+        if ws_lines >= LINE_THRESHOLD {
             if floor_applies {
                 "✓"
             } else {
@@ -346,10 +356,10 @@ pub fn run() -> Result<(), String> {
         }
     );
     eprintln!(
-        "[coverage] functions {:.1}% (threshold {:.0}%) {}",
-        funcs,
+        "[coverage] workspace functions {:.1}% (threshold {:.0}%) {}",
+        ws_funcs,
         FUNCTION_THRESHOLD,
-        if pass_funcs {
+        if ws_funcs >= FUNCTION_THRESHOLD {
             if floor_applies {
                 "✓"
             } else {
@@ -360,14 +370,14 @@ pub fn run() -> Result<(), String> {
         }
     );
     eprintln!(
-        "[coverage] regions {:.1}% (not gated)",
-        measurement.regions_pct
+        "[coverage] workspace regions {:.1}% (not gated)",
+        workspace_measurement.regions_pct
     );
 
-    report_inventory(&measurement);
-    report_breakdown(&measurement);
+    report_inventory(&workspace_measurement);
+    report_breakdown(&workspace_measurement);
 
-    if floor_applies && let Some(file) = impossible(&measurement.files).first() {
+    if floor_applies && let Some(file) = impossible(&workspace_measurement.files).first() {
         return Err(format!(
             "the coverage export claims {} line(s) found and {} instrumented line(s) for {}, which has {} line(s) on disk",
             file.lines_found,
@@ -377,18 +387,93 @@ pub fn run() -> Result<(), String> {
         ));
     }
 
-    if pass_lines && pass_funcs {
+    // Standalone app graph.
+    let app_measurement = measure_graph(&workspace_root().join("app"), "lcov-app.info")?;
+    let app_lines = app_measurement.lines_pct;
+    let app_funcs = app_measurement.funcs_pct;
+
+    eprintln!(
+        "[coverage] app lines {:.1}% (threshold {:.0}%) {}",
+        app_lines,
+        APP_LINE_THRESHOLD,
+        if app_lines >= APP_LINE_THRESHOLD {
+            if floor_applies {
+                "✓"
+            } else {
+                "skipped (not the pinned compiler)"
+            }
+        } else {
+            "FAIL"
+        }
+    );
+    eprintln!(
+        "[coverage] app functions {:.1}% (threshold {:.0}%) {}",
+        app_funcs,
+        APP_FUNCTION_THRESHOLD,
+        if app_funcs >= APP_FUNCTION_THRESHOLD {
+            if floor_applies {
+                "✓"
+            } else {
+                "skipped (not the pinned compiler)"
+            }
+        } else {
+            "FAIL"
+        }
+    );
+    eprintln!(
+        "[coverage] app regions {:.1}% (not gated)",
+        app_measurement.regions_pct
+    );
+
+    report_inventory(&app_measurement);
+    report_breakdown(&app_measurement);
+
+    if floor_applies && let Some(file) = impossible(&app_measurement.files).first() {
+        return Err(format!(
+            "the app coverage export claims {} line(s) found and {} instrumented line(s) for {}, which has {} line(s) on disk",
+            file.lines_found,
+            file.da_records,
+            file.name,
+            file.on_disk.unwrap_or(0),
+        ));
+    }
+
+    let ws_pass = ws_lines >= LINE_THRESHOLD && ws_funcs >= FUNCTION_THRESHOLD;
+    let app_pass = app_lines >= APP_LINE_THRESHOLD && app_funcs >= APP_FUNCTION_THRESHOLD;
+
+    if ws_pass && app_pass {
         Ok(())
     } else {
         Err(format!(
-            "coverage below threshold: lines={:.1}%/{:.0}%, funcs={:.1}%/{:.0}%{}",
-            lines,
+            "coverage below threshold: workspace lines={:.1}%/{:.0}%, funcs={:.1}%/{:.0}%{}; app lines={:.1}%/{:.0}%, funcs={:.1}%/{:.0}%{}",
+            ws_lines,
             LINE_THRESHOLD,
-            funcs,
+            ws_funcs,
             FUNCTION_THRESHOLD,
-            counted_twice_reason(&measurement.files),
+            counted_twice_reason(&workspace_measurement.files),
+            app_lines,
+            APP_LINE_THRESHOLD,
+            app_funcs,
+            APP_FUNCTION_THRESHOLD,
+            counted_twice_reason(&app_measurement.files),
         ))
     }
+}
+
+/// Measure one graph: run `cargo llvm-cov` in `dir`, parse the lcov
+/// export it writes.
+fn measure_graph(dir: &std::path::Path, lcov_name: &str) -> Result<Measurement, String> {
+    let output = Command::new("cargo")
+        .args(["llvm-cov", "--all", "--lcov", "--output-path", lcov_name])
+        .current_dir(dir)
+        .output()
+        .map_err(|e| format!("failed to run cargo-llvm-cov: {e}"))?;
+
+    if !output.status.success() {
+        return Err(failure_context(&output));
+    }
+
+    parse_lcov(&dir.join(lcov_name))
 }
 
 /// Name the files whose measurement counts them more than once.

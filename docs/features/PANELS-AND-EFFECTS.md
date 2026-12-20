@@ -53,4 +53,4 @@ Supported per-object compositing modes rendered via offscreen RGBA blending on t
 | **Optimize** | Export format (`PNG32`, `PNG24`, `PNG8`, `JPEG`, `GIF`, `WebP`), quality, scale (`25%–400%`), and live file-size estimate. |
 | **Find & Replace** | Centered modal (`Ctrl+F`) with Text, Name, Font, Color, and Selection Color Extraction swatches (`Fill`, `Stroke`, `Gradient Start/End`, `Live Effects`) + `Swap ⇅`. |
 | **CSS Properties** | Generates live CSS3 rules (`background`, `linear-gradient`, `border`, `border-radius`, `opacity`, `box-shadow`) with one-click copy. |
-| **Intelligence** | 4-tab hub: **Chat & Keys**, **Memory & RAG**, **MCP & API** (opt-in local HTTP API + `/docs` webhook tester), and **SDK Docs**. |
+| **Intelligence** | 4-tab hub: **Chat & Keys**, **Memory & RAG**, **MCP & API** (opt-in local HTTP API + `/docs` explorer), and **SDK Docs**. |

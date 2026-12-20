@@ -1,6 +1,6 @@
 # FireCraft Desktop + CLI — native Linux build
 # Multi-stage: build the Rust binaries, copy into a minimal runtime.
-FROM --platform=linux/amd64 rust:1.100.0-bookworm@sha256:30a9c647e188457aac6e0bd3f9d73ae725dc3f36e57a2808ba3dde653c7c6db8 AS builder
+FROM rust:1.100.0-bookworm@sha256:30a9c647e188457aac6e0bd3f9d73ae725dc3f36e57a2808ba3dde653c7c6db8 AS builder
 
 RUN apt-get update -qq \
     && apt-get install -y --no-install-recommends \
@@ -15,7 +15,9 @@ RUN apt-get update -qq \
 
 WORKDIR /build
 COPY app/ app/
+COPY web/ web/
 COPY crates/ crates/
+COPY assets/ assets/
 COPY Cargo.toml Cargo.lock ./
 COPY xtask/ xtask/
 
