@@ -2,6 +2,10 @@
 name = "firecraft"
 version = "0.4.5"
 edition = "2024"
+# MSRV floor matches the root workspace (`[workspace.package] rust-version`) and every GUI
+# dependency (egui/eframe 0.36-0.38 all declare 1.95). The repo pins toolchain 1.99.1 via
+# rust-toolchain.toml, which rustup also applies to this excluded tree.
+rust-version = "1.95"
 license = "Apache-2.0"
 description = "FireCraft - Open Source Raster and Vector Graphics Editor"
 default-run = "firecraft"
