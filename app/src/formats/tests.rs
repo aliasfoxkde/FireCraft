@@ -866,6 +866,61 @@ fn hostile_input_bounds_and_malformed_fireworks_streams_are_rejected_cleanly() {
 }
 
 #[test]
+fn native_fw_png_decode_failure_falls_back_to_flat_raster() {
+    // Issue #289: a .fw.png whose mkTS node tree cannot be decoded should
+    // still open as a flattened raster bitmap (the PNG IDAT is a valid
+    // composite) instead of hard-failing.
+    use image::ImageEncoder as _;
+    let mut png_bytes = Vec::new();
+    image::codecs::png::PngEncoder::new(&mut png_bytes)
+        .write_image(
+            &[255u8; 10 * 10 * 4],
+            10,
+            10,
+            image::ExtendedColorType::Rgba8,
+        )
+        .expect("encode base png");
+
+    // Insert a corrupt mkTS chunk before IEND so the file is detected as
+    // native Fireworks but the node tree cannot be decoded.
+    let mut off = 8usize;
+    let mut iend_offset = None;
+    while off + 12 <= png_bytes.len() {
+        let len = u32::from_be_bytes([
+            png_bytes[off],
+            png_bytes[off + 1],
+            png_bytes[off + 2],
+            png_bytes[off + 3],
+        ]) as usize;
+        if &png_bytes[off + 4..off + 8] == b"IEND" {
+            iend_offset = Some(off);
+            break;
+        }
+        off += 12 + len;
+    }
+    let insert_at = iend_offset.expect("IEND found");
+    let mut corrupt = Vec::with_capacity(png_bytes.len() + 32);
+    corrupt.extend_from_slice(&png_bytes[..insert_at]);
+    ::fwpng::chunk::write_chunk(&mut corrupt, b"mkTS", b"not-valid-zlib-stream");
+    corrupt.extend_from_slice(&png_bytes[insert_at..]);
+
+    assert!(
+        super::fw_adapter::is_fireworks_bytes(&corrupt),
+        "corrupt mkTS must still be detected as Fireworks"
+    );
+
+    let doc = open_bytes(Path::new("fallback.fw.png"), &corrupt)
+        .expect("decode failure should fall back to flat raster, not error");
+    assert_eq!(doc.pages.len(), 1);
+    // Page::new creates Layer 1 + a web layer; the bitmap lands in Layer 1.
+    assert_eq!(doc.pages[0].layers[0].objects.len(), 1);
+    assert!(matches!(
+        doc.pages[0].layers[0].objects[0].kind,
+        Shape::Bitmap { .. }
+    ));
+}
+
+#[test]
 fn corpus_fw_png_edit_save_reopen_fidelity() {
     let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
     let fixtures_dir = manifest_dir.join("../corpus/fixtures");
