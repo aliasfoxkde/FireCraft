@@ -1,4 +1,4 @@
-# Browser Automation Stack Audit — 2026-12-17
+# Browser Automation Stack Audit — 2026-12-20
 
 ## Decision
 
@@ -14,13 +14,19 @@ Playwright 1.65.2 with Firefox 159 captured the same local FireCraft page at 128
 
 Lightpanda 1.0.9 fetched the page HTML and Markdown promptly. Through agent-browser's Lightpanda engine it also returned the FireCraft accessible tree and links. Its layout PNG rendered unstyled text and did not preserve the page's visual appearance. Its 75 MiB Linux x86_64 binary is small enough for server-side semantic work, but not a replacement for a visual browser. Firefox's expanded Playwright install occupied about 322 MiB on disk; a live capture used several hundred MiB of RSS. This is a visual-capture worker, not a low-memory scraping engine, so keep its concurrency bounded and launch it only for visual jobs.
 
+### Latest Lightpanda recheck (1.0.10)
+
+The upstream 1.0.10 release is dated 2026-12-18 and its release notes include the 1.0.6 layout-engine screenshot implementation. I downloaded the official Linux x86_64 asset and verified SHA-256 `72b2d02b9deddbd168e9aef5ee57636fd016585413d26f6d5846d48944343e82` against the GitHub release API asset digest before executing it. `lightpanda version` reported 1.0.10. The tested `agent-browser` npm release remains v0.45.1 (released 2026-12-15).
+
+The latest Lightpanda semantic tree exposed the FireCraft landing-page structure and links. Its agent-browser screenshot was 1920×1080 but remained a text-only reader-style image. A direct `fetch --dump png --png-mode layout` capture was 1920×1880 and 300 KiB; it showed text at approximate layout positions but no site styling. The fetch report recorded two skipped stylesheets and six skipped images. The FireCraft WebGL app route returned its accessible fallback message that WebAssembly and WebGL2 are required; Lightpanda did not launch the editor canvas. Therefore the newer layout mode does not change the visual-evidence decision: Lightpanda is useful for semantic work, not design screenshots or editor visual verification. Firefox remains the tested screenshot backend on this host.
+
 The Lightpanda session also triggered agent-browser's warning that Chrome 124 was outdated, even though Lightpanda was explicitly selected and used. Treat that as a browser-version reporting mismatch until the adapter's version identification is corrected; check Lightpanda's own version rather than interpreting the warning as an installed Chrome security status.
 
 The tested Chrome failure is consistent with an upstream-reported `Page.captureScreenshot` compositor regression in Chrome for Testing 147+, for which `agent-browser` has an open proposal to prefer Chrome Headless Shell and prepare the target before capture. The same-version Headless Shell still hung in this host test, so that proposal is not treated as a verified fix here. See the [upstream report and proposed fix](https://github.com/vercel-labs/agent-browser/pull/1189).
 
 ## Reproduction
 
-Run `scripts/install-firecraft-browser.sh` once. It installs `agent-browser` 0.45.1 and Firefox through Playwright 1.65.2 in user-scoped cache/data directories, installs Lightpanda 1.0.9 after verifying the official release digest, then copies the wrapper to `~/.local/bin/firecraft-browser` (add `~/.local/bin` to `PATH` if needed). The wrapper's one-shot `capture` command launches a unique session, applies a per-command deadline, captures at the selected viewport, and closes the session:
+Run `scripts/install-firecraft-browser.sh` once. It installs `agent-browser` 0.45.1 and Firefox through Playwright 1.65.2 in user-scoped cache/data directories, installs Lightpanda 1.0.10 after verifying the official release digest, then copies the wrapper to `~/.local/bin/firecraft-browser` (add `~/.local/bin` to `PATH` if needed). The wrapper's one-shot `capture` command launches a unique session, applies a per-command deadline, captures at the selected viewport, and closes the session:
 
 ```sh
 scripts/firecraft-browser capture https://firecraft-web.pages.dev/ output/playwright/firecraft-desktop.png 1280 900
