@@ -68,12 +68,15 @@ Slice-level `EXPv` (the selective-quality table under `URLv` nodes) is
 mapped and round-tripped now; its consumer is the M11 web-export
 pipeline, which walks per-slice settings at slice export time.
 
-### 5. No Adam7: interlaced PNG refuses loudly
+### 5. Adam7: interlaced PNG is written by the current RGBA8 path
 
-`png` 0.18 has no interlaced *encoder*. `PngOptions.interlaced` set
-from `EXPv GFIb` produces `ExportError::Unsupported` naming Adam7
-rather than silently writing progressive. When the codec grows an
-interlaced encoder this flips to honored with a corpus pin.
+**Updated 2026-12-20 by [ADR-0138](0138-adam7-interlaced-png-export.md).**
+
+The previous refusal was replaced by an Adam7 writer in `fwpng` for the
+root workspace's RGBA8 PNG pipeline. `PngOptions.interlaced` set from
+`EXPv GFIb` now writes the seven filtered passes. GIF interlacing and
+indexed or RGB-specific encoder modes are not part of the current
+`io::Plane` RGBA8 contract.
 
 ### 6. Dither is a real-value feature, tested under palette pressure
 

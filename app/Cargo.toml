@@ -1,3 +1,7 @@
+[workspace]
+# The standalone tree must remain isolated when this repository is nested in a worktree.
+resolver = "3"
+
 [package]
 name = "firecraft"
 version = "0.4.5"

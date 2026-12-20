@@ -1573,6 +1573,7 @@ Current version: **0.4.5**.
 
 ### Features
 
+- **formats**: loss-aware native Fireworks interoperability (febf168a)
 - **xtask**: audit the standalone app dependency graph in CI (f6b196d5)
 - **xtask**: merge standalone app graph into the release SBOM (02186508)
 - **extensions**: add validated package metadata foundation (0b998931)
@@ -1593,6 +1594,14 @@ Current version: **0.4.5**.
 
 ### Fixes
 
+- **browser**: update verified Lightpanda release (#306) (0e659859)
+- **clipboard**: disclose external raster fallback (#304) (353271f6)
+- **formats**: harden native Fireworks round-trips (#300) (d69c0e00)
+- **coverage**: tolerate duplicate-build export records (#291) (b7dd06f7)
+- **ci**: fetch full history in docs-only-check job (a07d2278)
+- **docs**: restore reachable source_sha in TOOL-SCALE receipt (52c2054e)
+- **docs**: restore reachable source_sha in TOOL-SUBSELECT receipt (f0011d6d)
+- **docs**: restore reachable source_sha in TOOL-SELECT receipt (145eb875)
 - **api**: remove fake webhook delivery endpoint (34818650)
 - **formats**: graceful fallback to flat raster when .fw.png mkTS decode fails (92e797dc)
 - **ci**: remove inverted GitForge skip_if gates; publish CI_CHANGE_PATHS (daeb08be)
@@ -1701,6 +1710,27 @@ Current version: **0.4.5**.
 
 ### Documentation
 
+- reconcile PR 310 merge and cleanup (#311) (24587cf9)
+- reconcile PR 309 merge and cleanup (#310) (30c86f66)
+- reconcile PR 308 merge and cleanup (#309) (fe431735)
+- reconcile post-merge CI receipts (#308) (80d3f48b)
+- **audit**: reconcile browser merge state (#307) (81e039d9)
+- **research**: cluster Fireworks extension requests (#305) (edcedbae)
+- **audit**: reconcile branch cleanup and quality ledger (#303) (3d083cbe)
+- **research**: refresh Fireworks workflow evidence (#302) (a60bf953)
+- **tasks**: record 2026-12-20 cleanup receipt (#301) (a0c528b8)
+- **formats**: mark verified interop DoD items with honest status (24de0a2c)
+- complete native Fireworks interoperability handoff (aa84e652)
+- add Fireworks interoperability references (a352a114)
+- plan native Fireworks PNG interoperability (e8ff676f)
+- add native Fireworks interoperability handoff (cfc53f23)
+- **design**: refresh active status checkpoint (6bf8ac64)
+- **audit**: flag native freshness validation gap (a9ccc63d)
+- **quality**: distinguish current and historical status (3dfcf876)
+- **audit**: refresh branch and worktree inventory (761d7094)
+- **tasks**: refresh integration status after merges (7f84df47)
+- **formats**: record the native interop evidence base (823cc079)
+- **audit**: record post-#290 branch cleanup execution (e99081a9)
 - **audit**: refresh PR 290 integration checkpoint (9109a2ca)
 - **audit**: record PR/branch cleanup receipt; CT-45 cold-run status; PR-01 resolved (b4b26415)
 - **tasks**: record CT-47 verified provenance state and B-07 credential blocker (66bf72c0)
@@ -1939,6 +1969,7 @@ Current version: **0.4.5**.
 
 ### Chores
 
+- **consolidation**: integrate two-tree editor consolidation, modularization and production readiness (#290) (f9f9e624)
 - **ct-43**: reconcile package/workspace graphs and align app MSRV (cca96b23)
 - **extensions**: normalize manifest crate lock entry (672a055d)
 - **quality**: record full verification receipts (9d5b6f8a)
