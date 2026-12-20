@@ -8,6 +8,7 @@
 - [AUDIT-AND-ATOMIC-TASKS.md](AUDIT-AND-ATOMIC-TASKS.md) — Source-backed CS6 audit & atomic task specs (`AT-01`..`AT-10`).
 - [audits/REPO-STATE-AND-EXECUTION-AUDIT-2026-12-18.md](audits/REPO-STATE-AND-EXECUTION-AUDIT-2026-12-18.md) — Current release, PR/branch, evidence and execution audit.
 - [audits/CONSOLIDATION-RECHECK-2026-12-19.md](audits/CONSOLIDATION-RECHECK-2026-12-19.md) — Updated PR #290 baseline, branch ancestry/divergence, check snapshot and safe consolidation sequence.
+- [audits/BRANCH-INVENTORY-2026-12-20.md](audits/BRANCH-INVENTORY-2026-12-20.md) — Current GitHub/GitForge ref and local worktree inventory with preservation decisions.
 - [audits/GITFORGE-BRANCH-REF-CLEANUP-2026-12-18.md](audits/GITFORGE-BRANCH-REF-CLEANUP-2026-12-18.md) — Exact-commit receipts for safely removed GitForge refs and preserved unmerged work.
 - [audits/GITHUB-ACTIONS-STALE-RUN-CLEANUP-2026-12-19.md](audits/GITHUB-ACTIONS-STALE-RUN-CLEANUP-2026-12-19.md) — Exact run IDs for superseded Actions runs canceled while retaining current-head and latest-source validation.
 - [audits/E2E-WASM-2026-12-19.md](audits/E2E-WASM-2026-12-19.md) — Current-source Firefox/Playwright WASM test receipt and explicit remaining editor E2E gaps.
