@@ -121,3 +121,13 @@ Post-cleanup snapshot (2026-12-20): GitHub has 6 heads (main at `fe431735` plus 
 PR #310 merged as squash commit `30c86f66469c6254ab04e195e252f77b96673eaf`; its exact head `a0142f6447237c637510307c90e5f1548caf18b5` passed 8 checks with 0 failures and 4 skipped/cancelled jobs. The annotated tag `archive/pr-310-a0142f6` exists on GitForge and GitHub and peels to the exact head. After verifying the tag, the merged branch was removed from both remotes, its local docs worktree and branch were removed, and local `main` was fast-forwarded to the merge commit.
 
 Post-cleanup snapshot (2026-12-20): GitHub has 6 heads (main at `30c86f66` plus five release/review refs), GitForge has one head (`main` at `dd8d5ca3`), and the FireCraft repository has one local worktree (`main`). The default branches are 63 GitForge-only and 92 GitHub-only commits apart. On merge SHA `30c86f66`, coverage, backup CI, CodeQL and Docker are running, and cross-platform CI is queued at capture. All five post-merge workflows on PR #309 merge SHA `fe431735` have passed. No force-push was attempted.
+
+## Addendum — PR #310 post-merge CI and PR #311 reconciliation
+
+The five post-merge workflows on PR #310 merge SHA `30c86f66469c6254ab04e195e252f77b96673eaf` have now all passed: cross-platform CI, CodeQL, coverage, Docker and backup CI.
+
+PR #311 merged as squash commit `24587cf9299f2d524e6245387cf0e070ddb62b76`. Its exact head `ed3b6ee5fc3b7a6f1b5ec72de09802f5480c2d8f` passed 9 checks with no failures; three jobs were skipped by the docs-only workflow classification. CodeRabbit completed successfully. The annotated tag `archive/pr-311-ed3b6ee` was pushed to GitForge and GitHub and verified to peel to the exact PR head before cleanup. The redundant GitForge branch and local worktree were then removed, and local `main` fast-forwarded to `24587cf9`.
+
+At this capture, GitHub has six heads (main at `24587cf9` plus five protected release/review refs), GitForge has one head (`main` at `dd8d5ca3`), and the default branches differ by 63 GitForge-only and 93 GitHub-only commits. PR #311's five post-merge workflows were still active or queued; recheck their exact SHA before updating this receipt again. No force-push was attempted.
+
+The new documentation reconciliation worktree is `/nas/Temp/worktrees/firecraft-pr311-postmerge-ci` on `docs/reconcile-pr311-ci-2026-12-20`, created from the merged GitHub `main`. It is an active docs-only task worktree and must be removed only after its own PR is merged and its exact head archived.
