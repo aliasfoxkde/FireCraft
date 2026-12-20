@@ -200,6 +200,8 @@ jobs:
         run: cargo fmt --manifest-path web/Cargo.toml -- --check
       - name: Check app formatting
         run: cargo fmt --manifest-path app/Cargo.toml -- --check
+      - name: Check all Cargo lockfiles are current
+        run: bash scripts/check-lockfiles.sh
 
       # The GitForge pipeline definition is parsed server-side by
       # `PipelineDefinition::parse`, which has no dry-run endpoint: a

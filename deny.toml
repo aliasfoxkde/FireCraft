@@ -26,6 +26,9 @@ allow = [
 confidence-threshold = 0.93
 
 [[licenses.exceptions]]
+# Scoped compatibility exception: jpeg-encoder's bundled notice is IJG.
+# Review owner: dependency maintainers (Cargo policy/code reviewers).
+# Review by 2027-03-31; remove if the dependency or its licensing changes.
 name = "jpeg-encoder"
 version = "=0.6.1"
 allow = ["IJG"]

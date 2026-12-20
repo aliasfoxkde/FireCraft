@@ -121,6 +121,10 @@ Audit workspace and app manifests for consistent `unsafe_code = "forbid"`, panic
 
 **Exit:** all configured security/dependency/lint checks pass; exceptions are minimal, owned and expiring; no unresolved critical/high finding or unsupported security claim.
 
+### Dependency update and lockfile policy
+
+The root, standalone `app/`, and `fuzz/` Cargo trees are independent dependency graphs and each must retain its committed `Cargo.lock`. CI runs `scripts/check-lockfiles.sh`, which asks Cargo to resolve each manifest with `--locked`; dependency changes that require an unreviewed lockfile edit fail. Dependency updates should be proposed together with their lockfile changes, upstream maintenance/license/advisory review, duplicate-version and WASM-feature impact, and applicable test results. Review routine updates at least quarterly and security advisories as they are triaged; use narrow updates when they reduce churn and do not prevent a required compatible security fix. Every accepted `deny.toml` exception must name the exact crate/version/scope, state the reason, identify the reviewing role, and carry a review-by date. At that date, remove or revalidate it based on current evidence; do not extend dates automatically.
+
 ### Phase 6 — Web accessibility, responsive UI and visual system
 
 Complete the design plan's missing baseline and before/after evidence. Audit every shared chrome, tool, menu, dock, inspector, form, dialog, popup, selection and focus state in light/dark/system/custom themes and desktop/mobile widths. Use semantic AccessKit labels and keyboard behavior; measure text/non-text contrast and focus visibility; manually check screen-reader flow, zoom/reflow, pointer target sizing, color-only meaning and reduced motion. Use browser automation for WASM and compare screenshots at identical dimensions. Keep the Fireworks editor density and do not broaden this phase into product redesign.
