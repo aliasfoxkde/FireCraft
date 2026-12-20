@@ -61,3 +61,31 @@ fn catalog_keeps_the_unsaved_changes_quit_dialog_available() {
         "catalog mode must keep the Save/Discard/Cancel quit dialog available"
     );
 }
+
+#[test]
+fn sample_tool_buttons_do_not_change_the_editor_tool() {
+    let mut harness = Harness::new();
+    harness.app.show_welcome = false;
+    harness.app.component_catalog_mode = true;
+    harness.frame(W, H, Vec::new());
+
+    let pen = harness
+        .widget_rect("Sample Pencil tool")
+        .unwrap_or_else(|| {
+            panic!(
+                "the sample Pencil button should be accessible; got {:?}",
+                harness.widget_labels()
+            )
+        });
+    harness.click(W, H, pen.center());
+    harness.frame(W, H, Vec::new());
+
+    assert_eq!(harness.app.tool, crate::app::Tool::Select);
+    assert!(
+        harness
+            .widget_labels()
+            .iter()
+            .any(|label| label.contains("Selected sample tool: Pencil")),
+        "the catalog should update its local selection without editing the document tool"
+    );
+}

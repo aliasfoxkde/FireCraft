@@ -138,6 +138,38 @@ pub(crate) fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             });
 
             ui.add_space(12.0);
+            group(ui, palette, "Tool button variants", |ui| {
+                let selected_id = ui.make_persistent_id("catalog_sample_tool");
+                let mut selected = ui
+                    .ctx()
+                    .data(|data| data.get_temp::<usize>(selected_id).unwrap_or(0));
+                let tools = [
+                    (crate::icons::Icon::Select, "Select"),
+                    (crate::icons::Icon::Subselect, "Subselect"),
+                    (crate::icons::Icon::Rectangle, "Rectangle"),
+                    (crate::icons::Icon::Pencil, "Pencil"),
+                ];
+                selected = selected.min(tools.len() - 1);
+                ui.horizontal(|ui| {
+                    for (index, (icon, label)) in tools.iter().enumerate() {
+                        if crate::canvas::tool_button(
+                            ui,
+                            *icon,
+                            selected == index,
+                            &format!("Sample {label} tool"),
+                        )
+                        .clicked()
+                        {
+                            selected = index;
+                        }
+                    }
+                    ui.label(format!("Selected sample tool: {}", tools[selected].1));
+                });
+                ui.ctx()
+                    .data_mut(|data| data.insert_temp(selected_id, selected.min(tools.len() - 1)));
+            });
+
+            ui.add_space(12.0);
             group(ui, palette, "Panel header and tab variants", |ui| {
                 let collapsed_id = ui.make_persistent_id("catalog_panel_collapsed");
                 let tab_id = ui.make_persistent_id("catalog_panel_tab");
@@ -179,7 +211,7 @@ pub(crate) fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
 
             ui.add_space(12.0);
             ui.label(
-                RichText::new("Current scope: shared dialog header, primary button, dialog action bar, and panel chrome. Tool rail states, menu rows, property fields, and full dialog layouts are outside this first catalog slice.")
+                RichText::new("Current scope: shared dialog header, primary button, dialog action bar, tool buttons, basic control variants, and panel chrome. Full tool rail states, menu rows, property fields, and complete dialog layouts remain to be added.")
                     .small()
                     .color(palette.text_dim),
             );
@@ -307,7 +339,16 @@ mod tests {
                 shapes > 45,
                 "{mode:?} catalog should paint the shared component examples"
             );
-            for expected in ["Show sample", "Blend mode", "Opacity", "Disabled action"] {
+            for expected in [
+                "Show sample",
+                "Blend mode",
+                "Opacity",
+                "Disabled action",
+                "Sample Select tool",
+                "Sample Subselect tool",
+                "Sample Rectangle tool",
+                "Sample Pencil tool",
+            ] {
                 assert!(
                     labels.iter().any(|label| label.contains(expected)),
                     "{mode:?} catalog should expose accessible label {expected:?}; labels={labels:?}"
