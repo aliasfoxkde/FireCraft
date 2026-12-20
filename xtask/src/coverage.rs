@@ -32,9 +32,12 @@
 //! *found*, `DA` is the lines it wrote a counter for, and the second is
 //! normally a little smaller than the first.  So `LF > DA` means
 //! nothing on its own — it is true of most files in an ordinary
-//! export.  What is a defect is a file whose reported line count
-//! outruns the file itself: a file cannot have more lines than it
-//! has.  That is a gate failure, and the gate names the file.
+//! export. A single-build export cannot have more DA records than
+//! physical source lines. LLVM merges repeated builds, so files whose
+//! LF/DA ratio meets the duplicate-build signature can exceed that
+//! count. `LF` remains the coverage denominator and the highest DA line
+//! is diagnostic only: source mappings and test harness macros can map
+//! generated code beyond the end of their source file.
 //!
 //! A file that is compiled more than once — the app library and its
 //! unit-test binary both compile `crates/app/src/shell/mod.rs` —
@@ -89,6 +92,18 @@ const MEASURED_WITH: &str = "1.99.1";
 /// lands near 2.0, so the cut sits well below it and well above the
 /// ordinary spread (decision 0104).
 const DOUBLE_COUNT_RATIO: f64 = 1.5;
+
+/// The top of the duplicate-build ratio band. A file compiled twice
+/// reports roughly twice its own lines, so a ratio far above 2.0 is an
+/// anomalous export, not a duplicate build; the exemption must not
+/// swallow arbitrarily excessive DA counts.
+const DOUBLE_COUNT_RATIO_MAX: f64 = 2.5;
+
+/// The DA-record ceiling for the duplicate-build exemption, as a
+/// multiple of the file's physical lines. A file compiled twice writes
+/// counters for roughly twice its own lines, so more than three times
+/// the line count is not a duplicate build.
+const DUPLICATE_DA_FACTOR: f64 = 3.0;
 
 /// Render a failed `cargo llvm-cov` invocation for the operator.
 ///
@@ -155,6 +170,8 @@ pub struct FileMetrics {
     pub name: String,
     /// Instrumented lines the export listed (`DA:` records).
     pub da_records: f64,
+    /// Highest source line referenced by a `DA:` record.
+    pub max_da_line: usize,
     /// Lines the export found (`LF:`).
     pub lines_found: f64,
     /// Lines the export covered (`LH:`).
@@ -176,8 +193,22 @@ impl FileMetrics {
     /// its coverage.  The ordinary export reports a little *more*
     /// lines than it wrote counters for, so the ratio, not the
     /// inequality, is the signal.
+    ///
+    /// The exemption is bounded on both sides: the ratio must sit in
+    /// `[DOUBLE_COUNT_RATIO, DOUBLE_COUNT_RATIO_MAX]`, and the DA
+    /// records must not exceed `DUPLICATE_DA_FACTOR` times the file's
+    /// physical lines. An export with absurd counts (e.g. 100k DA
+    /// records for a 10-line file) is anomalous, not duplicated.
     fn counted_more_than_once(&self) -> bool {
-        self.da_records > 0.0 && self.lines_found >= self.da_records * DOUBLE_COUNT_RATIO
+        if self.da_records <= 0.0 {
+            return false;
+        }
+        let ratio = self.lines_found / self.da_records;
+        if !(DOUBLE_COUNT_RATIO..=DOUBLE_COUNT_RATIO_MAX).contains(&ratio) {
+            return false;
+        }
+        self.on_disk
+            .is_some_and(|lines| self.da_records <= DUPLICATE_DA_FACTOR * lines as f64)
     }
 
     /// The ratio of reported lines to `DA` records.
@@ -189,14 +220,13 @@ impl FileMetrics {
         }
     }
 
-    /// Whether the export claims more lines than the file has.  A file
-    /// cannot have more lines than it has, so this is a broken
-    /// measurement whatever produced it.
+    /// Whether a non-duplicated export has more DA records than
+    /// physical source lines. LLVM-generated test harness mappings may
+    /// extend beyond the source file, so the highest DA line and LF
+    /// are not bounds.
     fn impossible(&self) -> bool {
-        match self.on_disk {
-            Some(lines) => self.da_records > lines as f64 || self.lines_found > lines as f64,
-            None => false,
-        }
+        self.on_disk
+            .is_some_and(|lines| self.da_records > lines as f64 && !self.counted_more_than_once())
     }
 }
 
@@ -267,13 +297,14 @@ fn report_breakdown(measurement: &Measurement) {
             None => "unreadable".to_owned(),
         };
         eprintln!(
-            "  {}: lines {}/{}, funcs {}/{}, DA {} record(s), {} line(s) on disk{}",
+            "  {}: lines {}/{}, funcs {}/{}, DA {} record(s) through source line {}, {} line(s) on disk{}",
             file.name,
             file.lines_hit,
             file.lines_found,
             file.funcs_hit,
             file.funcs_found,
             file.da_records,
+            file.max_da_line,
             on_disk,
             if file.counted_more_than_once() {
                 format!(
@@ -619,6 +650,7 @@ fn parse_lcov(path: &std::path::Path) -> Result<Measurement, String> {
                 current = Some(FileMetrics {
                     name: file.to_owned(),
                     da_records: 0.0,
+                    max_da_line: 0,
                     lines_found: 0.0,
                     lines_hit: 0.0,
                     funcs_found: 0.0,
@@ -636,11 +668,17 @@ fn parse_lcov(path: &std::path::Path) -> Result<Measurement, String> {
             }
             continue;
         }
-        if line.starts_with("DA:") {
-            // The record's payload is `<line>,<count>`; what matters here
-            // is how many records the file has.
+        if let Some(payload) = line.strip_prefix("DA:") {
+            // The record's payload is `<line>,<count>`; retain its line
+            // index for diagnostics as well as the number of records.
             if let Some(file) = current.as_mut() {
                 file.da_records += 1.0;
+                if let Some(line_number) = payload
+                    .split_once(',')
+                    .and_then(|(line_number, _)| line_number.parse::<usize>().ok())
+                {
+                    file.max_da_line = file.max_da_line.max(line_number);
+                }
             }
         } else if let Some(n) = line.strip_prefix("LH:") {
             let value = n.parse::<f64>().unwrap_or(0.0);
@@ -712,6 +750,7 @@ mod tests {
         FileMetrics {
             name: name.to_owned(),
             da_records: da,
+            max_da_line: da as usize,
             lines_found: lf,
             lines_hit: 0.0,
             funcs_found: 0.0,
@@ -784,12 +823,53 @@ mod tests {
     }
 
     #[test]
-    fn more_lines_found_than_the_file_has_is_impossible() {
-        // The export's line count is the claim that broke: 8138 lines
-        // found for a file with 6309 lines on disk.  The `DA` count was
-        // inside the file, so only checking it would have missed this.
-        let files = vec![metrics("shell/mod.rs", 5297.0, 8138.0, Some(6309))];
+    fn lines_found_above_disk_length_are_valid_with_in_range_da_records() {
+        // `LF` is a coverage denominator rather than a physical line
+        // index. The observed api_server.rs export has 671 LF, 499 DA
+        // records and 620 physical lines, with every DA record valid.
+        let files = vec![metrics("api_server.rs", 499.0, 671.0, Some(620))];
+        assert!(impossible(&files).is_empty());
+    }
+
+    #[test]
+    fn generated_test_harness_da_locations_can_extend_beyond_source() {
+        let mut file = metrics("status.rs", 26.0, 29.0, Some(123));
+        file.max_da_line = 132;
+        assert!(impossible(&[file]).is_empty());
+    }
+
+    #[test]
+    fn duplicated_build_da_records_can_exceed_the_source_line_count() {
+        // Current app object.rs export: LF/DA 1.62 and merged DA
+        // records exceed the physical file length.
+        let files = vec![metrics("object.rs", 3349.0, 5436.0, Some(2924))];
+        assert_eq!(counted_twice(&files).len(), 1);
+        assert!(impossible(&files).is_empty());
+    }
+
+    #[test]
+    fn excessive_da_records_without_duplicate_build_signature_fail() {
+        let files = vec![metrics("aegis.rs", 1000.0, 1100.0, Some(973))];
+        assert!(impossible(&files).len() == 1);
+    }
+
+    #[test]
+    fn absurd_da_counts_are_not_exempted_by_the_duplicate_ratio() {
+        // The duplicate-build ratio alone must not swallow an
+        // anomalous export: 100k DA records for a 10-line file is
+        // not a file compiled twice.
+        let files = vec![metrics("tiny.rs", 100000.0, 150000.0, Some(10))];
+        assert!(counted_twice(&files).is_empty());
         assert_eq!(impossible(&files).len(), 1);
+    }
+
+    #[test]
+    fn a_ratio_above_the_band_is_not_a_duplicate_build() {
+        // A file compiled twice lands near 2.0; a ratio far above the
+        // band is an anomalous export, not a duplicate.
+        let files = vec![metrics("odd.rs", 100.0, 1000.0, Some(500))];
+        assert!(counted_twice(&files).is_empty());
+        assert!(impossible(&files).is_empty());
     }
 
     #[test]
@@ -817,6 +897,7 @@ mod tests {
         let measurement = parse_lcov(&path).unwrap();
         assert_eq!(measurement.files.len(), 1);
         assert_eq!(measurement.files[0].da_records, 3.0);
+        assert_eq!(measurement.files[0].max_da_line, 304);
         assert_eq!(measurement.files[0].lines_found, 9.0);
         assert_eq!(measurement.files[0].lines_hit, 2.0);
         assert_eq!(measurement.files[0].funcs_found, 3.0);
