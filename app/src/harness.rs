@@ -118,6 +118,35 @@ impl Harness {
             .unwrap_or_default()
     }
 
+    /// Whether a labelled widget exposes its current selected state.
+    pub fn widget_is_selected(&self, label: &str) -> Option<bool> {
+        let tree = self.tree.as_ref()?;
+        let (_, node) = tree
+            .nodes
+            .iter()
+            .find(|(_, node)| node.label() == Some(label))?;
+        node.toggled()
+            .map(|toggled| toggled == egui::accesskit::Toggled::True)
+    }
+
+    /// Text exposed as either a widget label or a static label value.
+    pub fn widget_texts(&self) -> Vec<String> {
+        self.tree
+            .as_ref()
+            .map(|tree| {
+                tree.nodes
+                    .iter()
+                    .flat_map(|(_, node)| {
+                        node.label()
+                            .into_iter()
+                            .chain(node.value())
+                            .map(str::to_owned)
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
     fn click(&mut self, width: f32, height: f32, pos: Pos2) {
         self.frame(width, height, vec![egui::Event::PointerMoved(pos)]);
         self.frame(

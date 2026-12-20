@@ -5708,7 +5708,7 @@ pub fn tool_button(
 ) -> egui::Response {
     let size = egui::vec2(26.0, 26.0);
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tip));
+    response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, active, tip));
     if ui.is_rect_visible(rect) {
         let painter = ui.painter();
         if active {
