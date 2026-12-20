@@ -46,3 +46,14 @@ PR #292 merged at `823cc079`; PR #295 merged at current GitHub `main` `6bf8ac644
 Three local worktrees remain, all clean at this recheck: the root checkout on `docs/native-fireworks-interop-planning` (`5283d61a`), the old coverage worktree on `main` (`b7dd06f7`, seven commits behind current origin), and the hardening worktree on `fix/native-fireworks-interop-hardening-2026-12-20` (`2c344c11`). No worktree was removed during this recheck. The two `/tmp` worktrees present in the earlier table have since disappeared; their removal is not attributed to this pass.
 
 No further branch was deleted. Historical divergent refs, release refs, and the two open PR heads remain retained. Refresh the inventory again before cleanup; per-ref source salvage and GitForge/GitHub default-branch reconciliation remain open.
+
+## Recheck after PR #296 merge and native hardening consolidation — 2026-12-20
+
+PR #296 merged at `24de0a2c`. Its merge commit's parent is `aa84e652`, before PR #295's merge commit `6bf8ac64`; current GitHub `main` therefore does not contain the #295 task/branch inventory refresh. The native hardening candidate has been rebuilt on current main as PR #299 (`95b763ce`) so it does not rely on the earlier base. PRs #297 and #298 were closed as superseded, and their branches remain available pending the existing content-salvage review.
+
+| Remote | Heads | Current state |
+|---|---:|---|
+| GitHub `origin` | 10 | `main` at `24de0a2c9adcebacf5347ae07733176ed2c97a9c`; PR #299 is open. Five release/review refs remain under `Safeguards`. |
+| GitForge `gitforge` | 41 | `main` remains divergent. No branch tip is an ancestor of GitHub `main`; `git rev-list --left-right --count origin/main...gitforge/main` reports 81 GitHub-only and 63 GitForge-only commits. |
+
+Two clean worktrees remain: `/nas/Temp/repos/FireCraft` on `main` and this native interop worktree on `fix/native-fireworks-complete-interop-2026-12-20`. No additional branch refs were deleted. Restore of the #295 ledger state is included in the current PR change set; default-branch reconciliation and per-ref salvage remain open.
