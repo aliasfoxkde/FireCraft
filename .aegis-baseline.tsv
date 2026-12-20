@@ -79,7 +79,6 @@ bearer-token-url	./docs/archive/legacy-plans/NEXT.md	e2c69d19c5b81831c31fa61fe8f
 bearer-token-url	./docs/audits/hill-climb-2026-12-12/00-CONSOLIDATED-AUDIT.md	eeff72104c0172f8834927867afa4f2cf0ce615f85c53cbc5e9001c2593cfeb8	1
 bearer-token-url	./docs/audits/hill-climb-2026-12-12/04-files-formats-mcp-api.md	0063f0d1147604f6ef4939d76884d546fb4d0d94c48f9e92f6b2b38296f1432c	2
 bearer-token-url	./docs/audits/hill-climb-2026-12-12/04-files-formats-mcp-api.md	eeff72104c0172f8834927867afa4f2cf0ce615f85c53cbc5e9001c2593cfeb8	1
-bearer-token-url	./docs/features/API-MCP-SDK-REFERENCE.md	8de3ff358965183739e2f6f45251ccf7599bb8ffae512ef150472c8ad1d13197	1
 bearer-token-url	./docs/features/API-MCP-SDK-REFERENCE.md	95c851ecf3309911750fc10cfd949b121ec1d1b4b3694b8ecfc8cf7aa2f3afec	1
 bearer-token-url	./docs/planning/V0.4-ROADMAP-AND-AUDIT-PLAN.md	61a13d093293e1149fe52351f796af3d0512e6079c58db66014ca0c1340f5512	1
 bearer-token-url	./docs/standards/APP-INTEGRATION-SPEC-2026-12.md	4518c16b2fb06da9850cffd7293dd59a4606c6467cf9392a08bbe01cc240d8fa	1
@@ -397,7 +396,7 @@ ssrf-localhost	./Dockerfile.web	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7
 ssrf-localhost	./app/src/ai_models.rs	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	2
 ssrf-localhost	./app/src/ai_models.rs	19e36255972107d42b8cecb77ef5622e842e8a50778a6ed8dd1ce94732daca9e	2
 ssrf-localhost	./app/src/ai_models.rs	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	11
-ssrf-localhost	./app/src/api_server.rs	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	4
+ssrf-localhost	./app/src/api_server.rs	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	3
 ssrf-localhost	./app/src/dialogs/ai.rs	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	2
 ssrf-localhost	./app/src/dialogs/mcp_cli.rs	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	2
 ssrf-localhost	./app/src/dialogs/mcp_cli.rs	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	2
@@ -432,7 +431,7 @@ ssrf-localhost	./docs/audits/hill-climb-2026-12-12/14-SESSION-HANDOFF.md	12ca17b
 ssrf-localhost	./docs/audits/visual/current-wasm-2026-12-19/README.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	2
 ssrf-localhost	./docs/decisions/0074-aegis-content-keyed-baseline.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
 ssrf-localhost	./docs/decisions/0083-aegis-rebless-parity-matrix.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
-ssrf-localhost	./docs/features/API-MCP-SDK-REFERENCE.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	4
+ssrf-localhost	./docs/features/API-MCP-SDK-REFERENCE.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	3
 ssrf-localhost	./docs/planning/REMAINING-WORK-PLAN-2026-12-14.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
 ssrf-localhost	./docs/release/EXECUTION-BOARD.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	4
 ssrf-localhost	./docs/reports/devlog.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	2
@@ -508,7 +507,7 @@ xml-external-entity	./packaging/build-macos-dmg.sh	7b16906a7de9206c7488979eb86e8
 zip-code	./.agents/skills/extract-taste/canvas/canvas.js	876c9b16254e157d1eb645390dcfae6f29b9d3cd394e73a91de8ee5d0e67ee43	1
 zip-code	./.agents/skills/extract-taste/measure.mjs	876c9b16254e157d1eb645390dcfae6f29b9d3cd394e73a91de8ee5d0e67ee43	2
 zip-code	./app/src/ai_models.rs	6c370f5d4c81f6890cb7ed824f7dd2f95ba213642a532d2c080ad1fe6ba9c936	2
-zip-code	./app/src/api_server.rs	31ca35354082f3060183d0c3432a85c7cc3eea6b63d94c812676c8b15f01da27	2
+zip-code	./app/src/api_server.rs	31ca35354082f3060183d0c3432a85c7cc3eea6b63d94c812676c8b15f01da27	1
 zip-code	./app/src/app.rs	8597f1e3043654da36e26467d59c6c6bbc9c44d498cc15ab2f91fc84440bbc35	1
 zip-code	./app/src/dialogs/ai.rs	6c370f5d4c81f6890cb7ed824f7dd2f95ba213642a532d2c080ad1fe6ba9c936	1
 zip-code	./app/src/dialogs/setup.rs	39e5b4830d4d9c14db7368a95b65d5463ea3d09520373723430c03a5a453b5df	3
@@ -920,7 +919,7 @@ zip-code	./docs/decisions/0132-the-secret-scan-runs-on-documentation-changes.md	
 zip-code	./docs/decisions/0132-the-secret-scan-runs-on-documentation-changes.md	6a0d62bf9572742690225db40eb2eb3b89fd0574bcadf54e48f4f71b1b090977	1
 zip-code	./docs/decisions/0132-the-secret-scan-runs-on-documentation-changes.md	8f0287fed25004a3261c7953e4c8286dd2f639c21b55323b7c931781c6f6abcb	1
 zip-code	./docs/decisions/0132-the-secret-scan-runs-on-documentation-changes.md	b3cb7d030fce5d1824bae203e63a8455fbf0b817f8b5d9a2174c704179204471	1
-zip-code	./docs/features/API-MCP-SDK-REFERENCE.md	31ca35354082f3060183d0c3432a85c7cc3eea6b63d94c812676c8b15f01da27	3
+zip-code	./docs/features/API-MCP-SDK-REFERENCE.md	31ca35354082f3060183d0c3432a85c7cc3eea6b63d94c812676c8b15f01da27	2
 zip-code	./docs/img/app-preview-dark.svg	16b024b09ebcb9d66f6a9968858d7e01081e51a14a4922edf3c8e3c2009c0000	1
 zip-code	./docs/planning/COMMAND-REGISTRY-INVENTORY-2026-12-15.md	003093a13c569a8fe1e221840c719e86d2186011336ee30a5619dc13f0b56a64	1
 zip-code	./docs/planning/COMMAND-REGISTRY-INVENTORY-2026-12-15.md	00ce795c950c9db7382e3602a94398d7459dc68375632c32c06b694b91bfd7af	1

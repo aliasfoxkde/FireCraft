@@ -1701,6 +1701,7 @@ Current version: **0.4.5**.
 
 ### Documentation
 
+- **audit**: refresh PR 290 integration checkpoint (9109a2ca)
 - **audit**: record PR/branch cleanup receipt; CT-45 cold-run status; PR-01 resolved (b4b26415)
 - **tasks**: record CT-47 verified provenance state and B-07 credential blocker (66bf72c0)
 - add MS-01 baseline receipt with ownership map and verification results (3f31027b)
@@ -1901,6 +1902,7 @@ Current version: **0.4.5**.
 
 ### Style
 
+- **app**: format adapter characterization test (4bac0992)
 - format app sources with pinned rustfmt (ad99a9c3)
 - **paths**: normalize reordered anchor hit-test indentation (879b9f4c)
 - **canvas**: format cached-selection draw calls (476394be)
