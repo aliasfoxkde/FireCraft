@@ -1596,9 +1596,8 @@ fn gradient_fill(g: &crate::doc::GradientFill) -> doc::model::Fill {
                             && abgr_to_color32(original.color_raw) == stop.color
                     });
                     doc::model::GradientStop {
-                        position: preserved.map_or(f64::from(stop.offset), |original| {
-                            original.position
-                        }),
+                        position: preserved
+                            .map_or(f64::from(stop.offset), |original| original.position),
                         color_raw: preserved.map_or_else(
                             || color32_to_abgr(stop.color),
                             |original| original.color_raw,

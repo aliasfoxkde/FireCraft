@@ -1743,7 +1743,12 @@ fn native_gradient_import_keeps_full_rgb_alpha_vertices_and_handles() {
                 vertices: (0..15)
                     .map(|index| ::doc::model::GradientStop {
                         position: f64::from(index) / 17.0 + f64::EPSILON * f64::from(index + 1),
-                        color_raw: abgr(index, index + 1, index + 2, if index == 0 { 0 } else { 255 }),
+                        color_raw: abgr(
+                            index,
+                            index + 1,
+                            index + 2,
+                            if index == 0 { 0 } else { 255 },
+                        ),
                     })
                     .collect(),
                 rgb: vec![
@@ -1830,7 +1835,12 @@ fn native_gradient_import_keeps_full_rgb_alpha_vertices_and_handles() {
         );
         assert_eq!(
             saved.color_raw as u32,
-            abgr(index as u8, index as u8 + 1, index as u8 + 2, if index == 0 { 0 } else { 255 }) as u32
+            abgr(
+                index as u8,
+                index as u8 + 1,
+                index as u8 + 2,
+                if index == 0 { 0 } else { 255 }
+            ) as u32
         );
     }
 }
