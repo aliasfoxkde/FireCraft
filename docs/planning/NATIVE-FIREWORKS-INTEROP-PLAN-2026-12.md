@@ -59,6 +59,17 @@ Exit: a new FireCraft layered file opens in Fireworks CS6 without error and supp
 
 Exit: the user's four-rectangle gradient sample opens with matching appearance and editable supported properties; unsupported fields survive no-op save.
 
+### Engineering decision — retain native `FGVv` overflow
+
+- **Failure:** the core Fireworks reader accepts the complete legacy vertex ramp, but the standalone app stores only the first 12 vertices. An edited save then rebuilds `FGVv` from that truncated app model.
+- **Owner and callers:** `app/src/doc/gradient.rs` owns the app gradient model; `app/src/formats/fw_adapter.rs` maps core `doc::model::Gradient` to and from it. No other renderer or adapter needs the overflow values.
+- **Interface/invariant:** retain the existing fixed 12-entry array for editable UI operations and add a serde-defaulted overflow vector for native legacy vertices after that prefix. The overflow stores native `f64` positions and raw ABGR integers; conversion and export concatenate the prefix and overflow in source order. Older FireCraft payloads deserialize with an empty overflow vector.
+- **Implementation hides:** allocation and serialization of values the current UI cannot edit. It does not change rendering, UI stop limits, native chunk freshness, or Fireworks semantics.
+- **Dependencies:** deterministic in-process model conversion; Fireworks file adapter is the production path. No external dependency or mock is needed.
+- **Alternatives:** raising the fixed array cap wastes memory on every gradient and still imposes another arbitrary truncation limit; retaining overflow by object index in `NativeFireworksSource` breaks when objects reorder. The per-gradient overflow field keeps the data with its owner.
+- **Verification:** open a native file with more than 12 `FGVv` vertices, mark it edited, save through the app format path, reopen through the core Fireworks reader, and compare the full ordered ramp. Removing overflow storage must make this regression fail.
+- **Migration/rollback:** additive JSON field with a default; rollback removes the field and mapping but restores the known data-loss regression. No file schema bump is required for older readers because unknown fields are preserved.
+
 ### Gate 3 — Round-trip preservation and representation authority
 
 1. Retain original chunk stream and UnknownBag for imported native documents; define stable identity/ownership rules when replacing nodes and tiles.

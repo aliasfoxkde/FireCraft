@@ -18,7 +18,7 @@ fn style_gradient_applies_to_every_selected_object() {
     let objects = &app.doc().page().layers[0].objects;
     assert_eq!(objects.len(), 2);
     for obj in objects {
-        let gradient = obj.gradient.expect("gradient applied");
+        let gradient = obj.gradient.as_ref().expect("gradient applied");
         assert_eq!(gradient.end, Color32::from_rgb(0, 0, 255));
     }
 }

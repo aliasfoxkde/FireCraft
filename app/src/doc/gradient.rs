@@ -69,6 +69,13 @@ pub struct GradientStop {
     pub color: Color32,
 }
 
+/// A native legacy gradient vertex that the UI's fixed editable ramp cannot hold.
+#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
+pub struct PreservedGradientVertex {
+    pub position: f64,
+    pub color_raw: i64,
+}
+
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
 pub struct OpacityStop {
     pub offset: f32,
@@ -132,7 +139,7 @@ where
 /// Per-object gradient fill with 14 Fireworks-compatible types, multi-stop color ramp
 /// (up to 12 stops), independent opacity ramp (up to 8 stops), and normalized axis.
 /// `fill` in `Obj` remains the representative/fallback color used by thumbnails and CSS export.
-#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct GradientFill {
     pub start: Color32,
     pub end: Color32,
@@ -161,6 +168,10 @@ pub struct GradientFill {
     pub vertices: [GradientStop; MAX_GRADIENT_STOPS],
     #[serde(default)]
     pub vertex_count: u8,
+    /// Legacy native `FGVv` vertices beyond the editable UI ramp capacity.
+    /// These remain attached to the fill so edited saves do not truncate data.
+    #[serde(default)]
+    pub preserved_extra_vertices: Vec<PreservedGradientVertex>,
     /// Third native fill handle (elliptical squash), normalized to object
     /// bounds. `None` when the file carried no third point.
     #[serde(default)]
@@ -198,6 +209,7 @@ impl GradientFill {
             opacity_stop_count: 2,
             vertices: default_stops(),
             vertex_count: 0,
+            preserved_extra_vertices: Vec::new(),
             third_pos: None,
         }
     }
@@ -232,7 +244,7 @@ impl GradientFill {
         self
     }
 
-    pub fn active_stop_count(self) -> usize {
+    pub fn active_stop_count(&self) -> usize {
         if self.stop_count >= 2 {
             (self.stop_count as usize).min(MAX_GRADIENT_STOPS)
         } else {
@@ -240,11 +252,11 @@ impl GradientFill {
         }
     }
 
-    pub fn active_vertex_count(self) -> usize {
+    pub fn active_vertex_count(&self) -> usize {
         (self.vertex_count as usize).min(MAX_GRADIENT_STOPS)
     }
 
-    pub fn active_opacity_stop_count(self) -> usize {
+    pub fn active_opacity_stop_count(&self) -> usize {
         if self.opacity_stop_count >= 2 {
             (self.opacity_stop_count as usize).min(MAX_OPACITY_STOPS)
         } else {
@@ -252,7 +264,7 @@ impl GradientFill {
         }
     }
 
-    pub fn has_opacity_variation(self) -> bool {
+    pub fn has_opacity_variation(&self) -> bool {
         if self.opacity_stop_count < 2 {
             return false;
         }
@@ -423,7 +435,7 @@ impl GradientFill {
         }
     }
 
-    pub fn angle_deg(self) -> f32 {
+    pub fn angle_deg(&self) -> f32 {
         let d = self.end_pos - self.start_pos;
         if d.length_sq() <= 1e-8 {
             90.0
@@ -558,7 +570,7 @@ impl GradientFill {
 
     /// Return the clamped interpolation parameter for a normalized point inside the object's
     /// bounds according to `self.kind`.
-    pub fn t_at(self, normalized_pos: Vec2) -> f32 {
+    pub fn t_at(&self, normalized_pos: Vec2) -> f32 {
         let axis = self.end_pos - self.start_pos;
         let length_sq = axis.length_sq();
         if !length_sq.is_finite() || length_sq <= 1.0e-12 {
@@ -647,12 +659,12 @@ impl GradientFill {
     }
 
     /// Sample the gradient color at normalized coordinates `normalized_pos` across all stops.
-    pub fn sample(self, normalized_pos: Vec2) -> Color32 {
+    pub fn sample(&self, normalized_pos: Vec2) -> Color32 {
         self.sample_t(self.t_at(normalized_pos))
     }
 
     /// Sample the color stops (before multiplying by independent opacity stops) at `t` in `0.0..=1.0`.
-    pub fn sample_color_t(self, t: f32) -> Color32 {
+    pub fn sample_color_t(&self, t: f32) -> Color32 {
         let t = t.clamp(0.0, 1.0);
         if self.stop_count < 2 {
             return self.start.lerp_to_gamma(self.end, t);
@@ -675,7 +687,7 @@ impl GradientFill {
     }
 
     /// Sample the opacity stop ramp at `t` in `0.0..=1.0`.
-    pub fn sample_opacity_t(self, t: f32) -> f32 {
+    pub fn sample_opacity_t(&self, t: f32) -> f32 {
         if self.opacity_stop_count < 2 {
             return 1.0;
         }
@@ -698,7 +710,7 @@ impl GradientFill {
     }
 
     /// Sample the final RGBA gradient color (combining color stops and opacity stops) at `t`.
-    pub fn sample_t(self, t: f32) -> Color32 {
+    pub fn sample_t(&self, t: f32) -> Color32 {
         let c = self.sample_color_t(t);
         if !self.has_opacity_variation() {
             return c;

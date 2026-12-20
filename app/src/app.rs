@@ -2831,8 +2831,8 @@ impl FireCraft {
     pub fn set_selected_gradient(&mut self, gradient: Option<GradientFill>) {
         self.push_undo("Edit Gradient");
         self.with_selection_mut(|obj| {
-            obj.gradient = gradient;
-            if let Some(g) = gradient {
+            obj.gradient = gradient.clone();
+            if let Some(g) = &gradient {
                 obj.fill = Some(g.start);
             }
         });
@@ -9626,7 +9626,7 @@ impl FireCraft {
                     }
                 }
             }
-            if let Some(g) = obj.gradient
+            if let Some(g) = obj.gradient.as_ref()
                 && let Some((lo, hi)) = obj.bounds()
             {
                 let span = (hi - lo).max(Vec2::splat(1.0));

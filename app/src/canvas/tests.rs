@@ -848,7 +848,7 @@ fn canvas_paint_primitives_cover_grid_guides_rulers_and_gradient_edges() {
         paint_gradient(
             &painter,
             Rect::from_min_max(pos2(100.0, 20.0), pos2(150.0, 80.0)),
-            gradient,
+            &gradient,
             0.8,
             |p, color| {
                 p.rect_filled(
@@ -862,7 +862,7 @@ fn canvas_paint_primitives_cover_grid_guides_rulers_and_gradient_edges() {
         paint_gradient(
             &painter,
             Rect::from_min_max(pos2(160.0, 20.0), pos2(180.0, 20.2)),
-            gradient,
+            &gradient,
             1.0,
             |p, color| {
                 p.rect_filled(

@@ -656,7 +656,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 && obj.fill_texture != crate::doc::FillTexture::None;
                             let is_solid = !is_none && !is_grad && !is_tex;
 
-                            if let Some(g) = obj.gradient {
+                            if let Some(g) = obj.gradient.as_ref() {
                                 // Fireworks CS6 gradient swatch button — opens the floating Gradient Editor
                                 let (sw_rect, sw_resp) = ui.allocate_exact_size(
                                     Vec2::new(26.0, 18.0),
@@ -932,7 +932,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         });
 
                         // Row 4: Compact Gradient summary bar + Floating Fireworks Gradient Editor trigger
-                        if let Some(mut g) = obj.gradient {
+                        if let Some(mut g) = obj.gradient.clone() {
                             g.normalize_stops();
                             g.normalize_opacity_stops();
                             let stop_count = g.active_stop_count();

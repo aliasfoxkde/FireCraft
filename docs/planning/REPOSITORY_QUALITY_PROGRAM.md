@@ -24,9 +24,9 @@ The initial branch checkpoint is `c700293` (`feat(ui): establish FireCraft desig
 
 This is an initial evidence snapshot, not a repository-wide pass/fail score. Work items and receipts live in the [quality task ledger](../tasks/REPOSITORY-QUALITY-TASKS.md).
 
-## Current checkpoint — 2026-12-20 (GitHub `main` `b7dd06f7`)
+## Current checkpoint — 2026-12-20 (GitHub `main` `24de0a2c`)
 
-This checkpoint supersedes the earlier PR #288 snapshot below. PRs #290–#296 have merged. PRs #297 and #298 were closed as superseded by #299, based on current main. At the latest check, PR #299's classifier, formatting and focused local regressions pass; platform/coverage/CodeQL checks are running. The hardening pass fixes malformed markers, Bézier gradient bounds, single-stop alpha, translucent RGB serialization, PNG chunk ordering and repeated-save freshness; native no-op preservation claims now distinguish valid markers from legacy markerless files. Workspace restore, legacy vertex limits, tile-ID collisions and real Adobe Fireworks round-trip evidence remain open. Current remote/worktree counts and preservation decisions are in the [2026-12-20 branch inventory](../audits/BRANCH-INVENTORY-2026-12-20.md).
+This checkpoint supersedes the earlier PR #288 snapshot below. PRs #290–#296 have merged. PRs #297 and #298 were closed as superseded by #299, based on current main. PR #299 has all checks green except a queued macOS rerun. Stacked PR #300 stores overflow `FGVv` vertices with exact native positions and raw colours; the focused round-trip regression, all 672 app tests (one timing test ignored), and strict Clippy pass locally. Workspace restore, tile-ID collisions and genuine Adobe Fireworks round-trip evidence remain open. Current remote/worktree counts and preservation decisions are in the [2026-12-20 branch inventory](../audits/BRANCH-INVENTORY-2026-12-20.md).
 
 The design detector returned no findings for `site/index.html` or `site/` on this exact source checkout. The earlier pasted hook findings therefore remain a historical, unreproduced report; no ignore values were added. The current design plan still requires the complete shared-component, theme, accessibility and platform audit.
 

@@ -601,6 +601,15 @@ fn app_gradient_from_native(
         };
     }
     out.vertex_count = vertex_count as u8;
+    out.preserved_extra_vertices = gradient
+        .vertices
+        .iter()
+        .skip(vertex_count)
+        .map(|stop| crate::doc::PreservedGradientVertex {
+            position: stop.position,
+            color_raw: stop.color_raw,
+        })
+        .collect();
     out
 }
 
@@ -1566,7 +1575,7 @@ fn gradient_fill(g: &crate::doc::GradientFill) -> doc::model::Fill {
     } else {
         Vec::new()
     };
-    let vertices: Vec<doc::model::GradientStop> = {
+    let mut vertices: Vec<doc::model::GradientStop> = {
         let count = g.active_vertex_count();
         if count >= 2 {
             g.vertices[..count]
@@ -1580,6 +1589,14 @@ fn gradient_fill(g: &crate::doc::GradientFill) -> doc::model::Fill {
             Vec::new()
         }
     };
+    vertices.extend(
+        g.preserved_extra_vertices
+            .iter()
+            .map(|stop| doc::model::GradientStop {
+                position: stop.position,
+                color_raw: stop.color_raw,
+            }),
+    );
     doc::model::Fill {
         shape: fill_shape_from_gradient_kind(g.kind),
         shape_extended: true,

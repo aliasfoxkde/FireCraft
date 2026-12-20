@@ -1259,6 +1259,7 @@ fn the_adapter_round_trip_keeps_a_gradient() {
     let back = fw_adapter::from_core_document(&core, Path::new("gradient.fw.png"));
     let restored = back.pages[0].layers[0].objects[0]
         .gradient
+        .as_ref()
         .expect("the gradient survives the round trip");
     assert_eq!(restored.start, Color32::from_rgb(200, 0, 0));
     assert_eq!(restored.end, Color32::from_rgb(0, 0, 200));
@@ -1739,16 +1740,12 @@ fn native_gradient_import_keeps_full_rgb_alpha_vertices_and_handles() {
             stamping: None,
             hard_edge: false,
             gradient: Some(::doc::model::Gradient {
-                vertices: vec![
-                    ::doc::model::GradientStop {
-                        position: 0.0,
-                        color_raw: abgr(1, 2, 3, 255),
-                    },
-                    ::doc::model::GradientStop {
-                        position: 1.0,
-                        color_raw: abgr(4, 5, 6, 255),
-                    },
-                ],
+                vertices: (0..15)
+                    .map(|index| ::doc::model::GradientStop {
+                        position: f64::from(index) / 17.0,
+                        color_raw: abgr(index, index + 1, index + 2, 255),
+                    })
+                    .collect(),
                 rgb: vec![
                     ::doc::model::GradientStop {
                         position: 0.0,
@@ -1783,16 +1780,54 @@ fn native_gradient_import_keeps_full_rgb_alpha_vertices_and_handles() {
     let native = ::io::fireworks::save(&core, &::doc::fwmap::UnknownBag::default(), &[])
         .expect("native file");
     let opened = open_bytes(Path::new("native.fw.png"), &native).expect("open native");
-    let gradient = app_path_object(&opened).gradient.expect("gradient");
+    let gradient = app_path_object(&opened).gradient.clone().expect("gradient");
 
     assert_eq!(gradient.kind, crate::doc::GradientKind::Linear);
     assert_eq!(gradient.stop_count, 3, "all RGB stops, not the first six");
     assert_eq!(gradient.stops[1].color, Color32::from_rgb(0, 255, 0));
     assert_eq!(gradient.opacity_stop_count, 2, "alpha is its own ramp");
     assert!((gradient.opacity_stops[1].opacity - 0.0).abs() < 1.0e-3);
-    assert_eq!(gradient.vertex_count, 2, "legacy vertices survive");
+    assert_eq!(
+        gradient.vertex_count as usize,
+        crate::doc::MAX_GRADIENT_STOPS,
+        "the editable legacy vertex ramp retains its supported prefix"
+    );
+    assert_eq!(gradient.preserved_extra_vertices.len(), 3);
     assert!((gradient.start_pos - Vec2::new(0.0, 0.0)).length() < 1.0e-3);
     assert!((gradient.end_pos - Vec2::new(1.0, 1.0)).length() < 1.0e-3);
+
+    let mut edited = opened;
+    edited.dirty = true;
+    let edited_bytes = save_bytes(&edited, Path::new("edited-native.fw.png"))
+        .expect("save edited native document");
+    let reloaded = ::io::fireworks::open(&edited_bytes)
+        .expect("read edited native document")
+        .document;
+    let object_id = reloaded.pages[0].layers.layers[0].cells[0].elements[0];
+    let ::doc::ObjectData::Path(path) = reloaded
+        .registry
+        .get(object_id)
+        .expect("native vector object")
+    else {
+        panic!("saved object remains a path")
+    };
+    let saved_vertices = &path
+        .paint
+        .as_ref()
+        .and_then(|paint| paint.fill.as_ref())
+        .and_then(|fill| fill.gradient.as_ref())
+        .expect("saved gradient")
+        .vertices;
+    assert_eq!(
+        saved_vertices.len(),
+        15,
+        "edited save keeps every FGVv vertex"
+    );
+    assert_eq!(saved_vertices[14].position, 14.0 / 17.0);
+    assert_eq!(
+        saved_vertices[14].color_raw as u32,
+        abgr(14, 15, 16, 255) as u32
+    );
 }
 
 #[test]
@@ -1843,7 +1878,10 @@ fn native_single_alpha_stop_is_imported_as_constant_opacity() {
     });
     let core = core_with_object(::doc::ObjectData::Path(path));
     let opened = super::fw_adapter::from_core_document(&core, Path::new("single-alpha.fw.png"));
-    let gradient = app_path_object(&opened).gradient.expect("gradient");
+    let gradient = app_path_object(&opened)
+        .gradient
+        .as_ref()
+        .expect("gradient");
 
     assert_eq!(gradient.opacity_stop_count, 2);
     assert_eq!(gradient.opacity_stops[0].opacity, 128.0 / 255.0);
@@ -1903,7 +1941,10 @@ fn native_gradient_handles_normalize_to_rendered_bezier_bounds() {
     });
     let core = core_with_object(::doc::ObjectData::Path(path));
     let opened = super::fw_adapter::from_core_document(&core, Path::new("curve-gradient.fw.png"));
-    let gradient = app_path_object(&opened).gradient.expect("gradient");
+    let gradient = app_path_object(&opened)
+        .gradient
+        .as_ref()
+        .expect("gradient");
 
     assert!(
         (0.99..=1.0).contains(&gradient.end_pos.x),

@@ -206,6 +206,7 @@ fn object_has_fill_color(obj: &Obj, color: Color32) -> bool {
     obj.fill.is_some_and(|c| c == color)
         || obj
             .gradient
+            .as_ref()
             .is_some_and(|g| g.start == color || g.end == color)
 }
 
@@ -237,6 +238,7 @@ fn object_has_any_color(obj: &Obj, color: Color32) -> bool {
         || obj.stroke.is_some_and(|c| c == color)
         || obj
             .gradient
+            .as_ref()
             .is_some_and(|g| g.start == color || g.end == color)
         || obj.effects.iter().any(|e| effect_has_color(e, color))
 }
