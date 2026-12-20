@@ -23,6 +23,8 @@ use std::path::PathBuf;
 mod arrange;
 mod edit;
 mod files;
+#[cfg(test)]
+pub(crate) use files::FileService;
 mod find_replace;
 mod object;
 pub use object::symbol_union_bounds;
@@ -660,6 +662,8 @@ pub struct FireCraft {
     pub selected_layer: usize,
     pub context_menu_pos: Option<egui::Pos2>,
     pub show_command_palette: bool,
+    /// Opens the isolated shared-component review surface.
+    pub component_catalog_mode: bool,
     pub palette_filter: String,
     pub show_mcp_dialog: bool,
     /// Opt-in gate for interactive MCP JSON-RPC dispatch inside the GUI console (disabled by default).
@@ -894,6 +898,8 @@ pub struct FireCraft {
     /// The quit flow is waiting for one or more Save As choices before it can close the app.
     pub pending_quit_after_save: bool,
     pub show_quit_confirm: bool,
+    /// The latest error from the Save All & Quit action, shown in its confirmation dialog.
+    pub quit_save_error: Option<String>,
     /// The user explicitly discarded unsaved work. The next OS close request must be honored
     /// instead of being cancelled by the unsaved-work interceptor.
     pub allow_close: bool,
@@ -1029,6 +1035,7 @@ impl FireCraft {
             selected_layer: 0,
             context_menu_pos: None,
             show_command_palette: false,
+            component_catalog_mode: false,
             palette_filter: String::new(),
             show_mcp_dialog: false,
             mcp_enabled: false,
@@ -1222,6 +1229,7 @@ impl FireCraft {
             pending_close_after_save: None,
             pending_quit_after_save: false,
             show_quit_confirm: false,
+            quit_save_error: None,
             allow_close: false,
             update_status: format!(
                 "Current version: v{}",
@@ -8208,10 +8216,14 @@ impl FireCraft {
             }
             if self.pending_quit_after_save {
                 self.pending_quit_after_save = false;
+                self.quit_save_error = None;
                 match self.save_all_and_quit_step() {
                     Ok(true) => {}
                     Ok(false) => self.ctx.send_viewport_cmd(egui::ViewportCommand::Close),
-                    Err(err) => self.status = err,
+                    Err(err) => {
+                        self.quit_save_error = Some(err);
+                        self.show_quit_confirm = true;
+                    }
                 }
             }
         }

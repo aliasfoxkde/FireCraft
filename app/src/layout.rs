@@ -31,6 +31,10 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         style.interaction.tooltip_delay = if app.show_tooltips { 0.5 } else { 1e9 };
     });
     app.frames = app.frames.saturating_add(1);
+    let component_catalog_mode_id = egui::Id::unique("firecraft_component_catalog_mode");
+    ctx.data_mut(|data| {
+        data.insert_temp(component_catalog_mode_id, app.component_catalog_mode);
+    });
     #[cfg(target_arch = "wasm32")]
     for payload in crate::take_browser_pastes() {
         shortcuts::paste_once(ui, app, Some(&payload));
@@ -93,15 +97,26 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         ctx.request_repaint();
     }
 
-    dialogs::startup_splash(ui, app);
-
     // Intercept the OS close button before eframe tears the window down. CancelClose is issued
     // only while there is unsaved work so a clean session still closes normally.
     if ui.ctx().input(|i| i.viewport().close_requested()) && app.should_intercept_close() {
         ui.ctx()
             .send_viewport_cmd(egui::ViewportCommand::CancelClose);
+        app.quit_save_error = None;
         app.show_quit_confirm = true;
     }
+
+    if app.component_catalog_mode {
+        cancel_catalog_close_on_escape(ui, app);
+        crate::component_catalog::show(ui, app);
+        dialogs::quit_confirm_dialog(app);
+        dialogs::unsaved_changes_dialog(app);
+        dialogs::file_dialog(app);
+        screenshot(ui, app);
+        return;
+    }
+
+    dialogs::startup_splash(ui, app);
 
     shortcuts::shortcuts(ui, app);
 
@@ -1250,6 +1265,25 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     app.handle_dropped_files(ui.ctx());
 
     screenshot(ui, app);
+}
+
+/// Escape cancels only a pending close/quit decision while the catalog is active. The editor's
+/// global Escape handler also changes tools and selections, which are outside the catalog.
+fn cancel_catalog_close_on_escape(ui: &Ui, app: &mut FireCraft) {
+    if !app.show_quit_confirm && app.pending_close_tab.is_none() {
+        return;
+    }
+    let escape = ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+    if !escape {
+        return;
+    }
+    app.show_quit_confirm = false;
+    app.pending_close_tab = None;
+    app.pending_close_tabs.clear();
+    app.pending_close_after_save = None;
+    app.pending_quit_after_save = false;
+    app.quit_save_error = None;
+    ui.ctx().request_repaint();
 }
 
 fn toolbar_sep(ui: &mut Ui, color: egui::Color32) {

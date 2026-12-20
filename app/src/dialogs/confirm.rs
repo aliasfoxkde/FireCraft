@@ -116,6 +116,7 @@ pub fn quit_confirm_dialog(app: &mut FireCraft) {
         .map(|s| s.doc.name.clone())
         .collect::<Vec<_>>();
     let dirty_count = dirty.len();
+    let save_error = app.quit_save_error.clone();
     let mut open = true;
     let mut close = false;
     egui::Window::new("Unsaved Changes")
@@ -160,6 +161,9 @@ pub fn quit_confirm_dialog(app: &mut FireCraft) {
                     .small()
                     .color(p.text_dim),
             );
+            if let Some(error) = save_error.as_deref() {
+                ui.label(format!("Save failed: {error}"));
+            }
             dialog_footer_rule(ui, p);
             match dialog_action_bar(
                 ui,
@@ -172,11 +176,17 @@ pub fn quit_confirm_dialog(app: &mut FireCraft) {
                 ],
             ) {
                 Some(0) => {
-                    app.show_quit_confirm = false;
+                    app.quit_save_error = None;
                     match app.save_all_and_quit_step() {
-                        Ok(true) => {}
-                        Ok(false) => close = true,
-                        Err(err) => app.status = err,
+                        Ok(true) => app.show_quit_confirm = false,
+                        Ok(false) => {
+                            app.show_quit_confirm = false;
+                            close = true;
+                        }
+                        Err(err) => {
+                            app.quit_save_error = Some(err);
+                            app.show_quit_confirm = true;
+                        }
                     }
                 }
                 Some(1) => {
@@ -186,6 +196,7 @@ pub fn quit_confirm_dialog(app: &mut FireCraft) {
                 Some(2) => {
                     app.show_quit_confirm = false;
                     app.pending_quit_after_save = false;
+                    app.quit_save_error = None;
                 }
                 _ => {}
             }
@@ -199,5 +210,6 @@ pub fn quit_confirm_dialog(app: &mut FireCraft) {
     if !open {
         app.show_quit_confirm = false;
         app.pending_quit_after_save = false;
+        app.quit_save_error = None;
     }
 }
