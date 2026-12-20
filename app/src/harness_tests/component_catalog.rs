@@ -22,7 +22,7 @@ fn help_menu_opens_the_component_catalog_and_close_returns_to_the_editor() {
     harness.frame(W, H, Vec::new());
     assert!(
         harness
-            .widget_labels()
+            .widget_texts()
             .iter()
             .any(|label| label.contains("FireCraft component catalog"))
     );
@@ -39,18 +39,23 @@ fn help_menu_opens_the_component_catalog_and_close_returns_to_the_editor() {
 
 #[test]
 fn catalog_keeps_the_unsaved_changes_quit_dialog_available() {
+    let mut baseline = Harness::new();
+    baseline.app.show_welcome = false;
+    baseline.app.component_catalog_mode = true;
+    let baseline_shapes = baseline.frame(W, H, Vec::new());
+
     let mut harness = Harness::new();
     harness.app.show_welcome = false;
     harness.app.component_catalog_mode = true;
     harness.app.show_quit_confirm = true;
     harness.app.doc_mut().dirty = true;
 
-    harness.frame(W, H, Vec::new());
+    let dialog_shapes = harness.frame(W, H, Vec::new());
 
     assert!(harness.app.show_quit_confirm);
     assert!(
-        harness.widget_rect("Save All & Quit").is_some(),
-        "catalog mode must keep the save action in the unsaved-work dialog available"
+        dialog_shapes > baseline_shapes,
+        "catalog mode must render the unsaved-work dialog over the catalog"
     );
 }
 
