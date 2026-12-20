@@ -46,6 +46,13 @@ fn default_bearer_token() -> Result<String, getrandom::Error> {
 }
 
 impl ApiAccessConfig {
+    pub(crate) fn uses_legacy_derived_token(&self) -> bool {
+        let Some(suffix) = self.bearer_token.strip_prefix("fc_tok_") else {
+            return false;
+        };
+        matches!(suffix.len(), 16 | 32) && suffix.bytes().all(|byte| byte.is_ascii_hexdigit())
+    }
+
     pub fn base_url(&self) -> String {
         format!("http://127.0.0.1:{}", self.port)
     }
