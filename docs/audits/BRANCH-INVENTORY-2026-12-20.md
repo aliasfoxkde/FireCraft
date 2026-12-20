@@ -136,3 +136,27 @@ The new documentation reconciliation worktree is `/nas/Temp/worktrees/firecraft-
 ## Addendum — PR #313 merge and preservation
 
 PR #313 merged on GitHub as squash commit `9334d31edf1841ff53c0e29597775733ba1a520c`. The exact branch head `a08a30418a46b964185b95cc4b98e8d760e0fb49` is preserved by the annotated tag `archive/pr-313-a08a304` on both remotes; `git rev-parse archive/pr-313-a08a304^{}` returns that exact head. GitHub's 11 applicable PR checks passed with 0 failures and one docs-only check skipped. The GitForge exact-head run `473e600b-3614-4d0f-91c3-4ee731628e8a` still reported running after merge, so the GitForge feature branch and local worktree are intentionally retained until that run reaches a terminal state. At the latest ref count, GitHub had six branch heads and GitForge had two (`main` and the active PR branch). Local `main` was fast-forwarded to `9334d31e`; no default branch was force-pushed.
+
+## Addendum — live ref and CI reconciliation (2026-12-20 21:49 UTC)
+
+The earlier snapshots above are historical. Both remotes were queried directly on 2026-12-20; exact heads and pipeline status are as follows.
+
+| Remote | Branch head count | Branches and tips |
+|---|---:|---|
+| GitHub `origin` | 8 | `main` `3c31c965`; `docs/cm-01-parity-matrix-update` `d50960a7`; `feat/component-catalog-controls-2026-12-20` `7c15384d`; `release/0.3.0` `5490319e`; `release/review-preview-brand` `4cedc8dc`; `release/v0.2.5` `01811d31`; `release/v0.3.17` `a5867a53`; `release/v0.3.18` `3329afc2` |
+| GitForge `gitforge` | 6 | `main` `dd8d5ca3`; `docs/reconcile-pr313-ledger-2026-12-20` `b2acb1fb`; `docs/resolve-primary-design-token-2026-12-20` `95530278`; `docs/wcag-criteria-matrix-2026-12-20` `c60a8e1b`; `feat/adam7-png-export-2026-12-20` `a08a3041`; `feat/component-catalog-controls-2026-12-20` `7c15384d` |
+
+Only PR #316 is open. PR #317 is merged on GitHub as `3c31c965a052ac7184465ed0a9710d2c0cc03739`. The exact GitForge run status was queried for the merged PR heads; each remains `running`:
+
+| PR | Exact head | GitForge run |
+|---:|---|---|
+| #313 | `a08a30418a46b964185b95cc4b98e8d760e0fb49` | `473e600b-3614-4d0f-91c3-4ee731628e8a` |
+| #314 | `b2ac1bfb0a36fe9706349628594f379e83dd52c9` | `0237af28-2462-4ffc-8ce6-76a1ac4e5d0f` |
+| #315 | `955302787657fa58e31770bf3d0cb18c357c2131` | `005b9017-e20c-466f-832a-95cb0482bb72` |
+| #317 | `c60a8e1b34f21a17ce984111eaa08486aaa8f3a1` | `1db9154d-d1ad-4dfe-a1d6-6f6d098df8c8` |
+
+PR #317's exact branch still exists on GitHub; it is absent from GitForge. Its exact tip is also in the local worktree at `/nas/Temp/worktrees/firecraft-wcag-matrix`. Keep that GitHub ref and worktree until its GitForge run becomes terminal and a recoverable exact-head tag is verified on both remotes. PR #313–#315 have matching `archive/pr-*` tags on both remotes, and their GitForge heads/worktrees remain available while their runs execute. Do not delete any of these active-run refs or worktrees.
+
+PR #316 head `7c15384df835db616d3d396976acda7a2b4afae7` is open on both remotes; GitForge run `cf7288ad-f88d-4f7f-96b4-a10436ce4a03` is running. At 21:49 UTC GitHub coverage, formatting, WASM, change classification, and CodeRabbit had passed. GitHub's cross-platform Windows/macOS jobs, backup root gate, and CodeQL were still running. Reconcile only after all required exact-head jobs reach terminal status.
+
+The GitHub and GitForge defaults remain at different commits (`3c31c965` and `dd8d5ca3`). This snapshot does not authorize force-pushing or changing default-branch settings. The six GitForge heads are accounted for above; `docs/cm-01-parity-matrix-update` on GitHub has no open PR and remains a separate pushed work item, so it is retained until that task is explicitly reconciled.
