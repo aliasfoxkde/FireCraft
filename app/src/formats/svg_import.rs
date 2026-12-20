@@ -38,8 +38,16 @@ pub(super) fn open_raster_bytes(path: &Path, bytes: &[u8]) -> Result<Document, S
                         super::DOCUMENT_SCHEMA_VERSION
                     ));
                 }
+                // A recorded marker is what lets a later save reuse the
+                // native tree instead of regenerating it.
+                let trusted_tree = value
+                    .get(super::fw_adapter::NATIVE_MKTS_MARKER_KEY)
+                    .is_some();
                 if let Some(object) = value.as_object_mut() {
                     object.remove(super::DOCUMENT_SCHEMA_KEY);
+                    // Freshness metadata describes the native tree beside
+                    // this payload; it is not document content.
+                    object.remove(super::fw_adapter::NATIVE_MKTS_MARKER_KEY);
                 }
                 if let Ok(mut doc) = serde_json::from_value::<Document>(value) {
                     fw_adapter::validate_document_bounds(&doc)?;
@@ -51,6 +59,7 @@ pub(super) fn open_raster_bytes(path: &Path, bytes: &[u8]) -> Result<Document, S
                         .unwrap_or(&doc.name)
                         .to_string();
                     doc.current_page = doc.current_page.min(doc.pages.len().saturating_sub(1));
+                    fw_adapter::attach_native_source(&mut doc, bytes, trusted_tree);
                     return Ok(doc);
                 }
             }
@@ -76,6 +85,13 @@ pub(super) fn open_raster_bytes(path: &Path, bytes: &[u8]) -> Result<Document, S
             return Ok(doc);
         }
         fw_adapter::DetectedFormat::PlainRaster => {}
+    }
+    // A malformed layered payload or an undecodable native tree falls back to
+    // the flattened raster, but a valid native tree is tried before that.
+    if fw_adapter::is_fireworks_bytes(bytes)
+        && let Ok(doc) = fw_adapter::open_fireworks_bytes(path, bytes)
+    {
+        return Ok(doc);
     }
     let img =
         image::load_from_memory(bytes).map_err(|e| format!("Could not read the image: {e}"))?;

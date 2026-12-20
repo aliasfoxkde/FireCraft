@@ -2,7 +2,8 @@
 //! with the `app` document model while preserving opaque `UnknownBag` and PNG chunks.
 
 use crate::doc::{
-    AnimationState, BlendMode, CowPixels, Document, Layer, Obj, Page, PathHandles, Shape, SymbolDef,
+    AnimationState, BlendMode, CowPixels, Document, Layer, NativeFireworksSource, Obj, Page,
+    PathHandles, Shape, SymbolDef,
 };
 use crate::formats::{Format, extract_firecraft_payload};
 use doc::model::{
@@ -97,12 +98,60 @@ pub fn is_fireworks_bytes(bytes: &[u8]) -> bool {
         .unwrap_or(false)
 }
 
+/// The `iTXt` key recording the `mkTS` freshness marker the payload was
+/// written with. A native tree whose marker differs was edited outside
+/// FireCraft (for example by Fireworks) and must win over stale JSON.
+pub(crate) const NATIVE_MKTS_MARKER_KEY: &str = "firecraft_native_mkts";
+
+/// A stable, dependency-free marker of a native tree: total `mkTS`
+/// payload length plus a 64-bit FNV-1a hash over its chunks in file
+/// order. This is a freshness discriminator, not a security boundary.
+pub fn mkts_marker(chunks: &[fwpng::chunk::RawChunk]) -> Option<String> {
+    let mut len = 0usize;
+    let mut hash = 0xcbf2_9ce4_8422_2325u64;
+    let mut found = false;
+    for chunk in chunks {
+        if &chunk.ctype != b"mkTS" {
+            continue;
+        }
+        found = true;
+        len = len.saturating_add(chunk.data.len());
+        for byte in &chunk.data {
+            hash ^= u64::from(*byte);
+            hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+    }
+    found.then(|| format!("len={len};fnv1a64={hash:016x}"))
+}
+
+/// [`mkts_marker`] over a file's chunk stream, if it carries a tree.
+pub fn bytes_mkts_marker(bytes: &[u8]) -> Option<String> {
+    fwpng::chunk::parse_chunks(bytes)
+        .ok()
+        .and_then(|chunks| mkts_marker(&chunks))
+}
+
 /// Inspects `name` and leading `bytes` to select the non-destructive format adapter.
+///
+/// When a file carries both representations, the layered payload wins only
+/// when it records the current `mkTS` marker. A different marker means the
+/// native tree changed after the JSON was written, so the native tree is
+/// authoritative; a missing marker is a legacy file and keeps the historic
+/// JSON precedence.
 pub fn detect_format(name: &Path, bytes: &[u8]) -> DetectedFormat {
     if Format::from_path(name) == Format::Svg {
         return DetectedFormat::Svg;
     }
-    if extract_firecraft_payload(bytes).is_some() {
+    if let Some(payload) = extract_firecraft_payload(bytes) {
+        if is_fireworks_bytes(bytes)
+            && let Ok(value) = serde_json::from_slice::<serde_json::Value>(&payload)
+            && let Some(recorded) = value
+                .get(NATIVE_MKTS_MARKER_KEY)
+                .and_then(serde_json::Value::as_str)
+            && bytes_mkts_marker(bytes).as_deref() != Some(recorded)
+        {
+            return DetectedFormat::NativeFireworksPng;
+        }
         return DetectedFormat::FireCraftJsonPng;
     }
     if is_fireworks_bytes(bytes) {
@@ -116,9 +165,34 @@ pub fn detect_format(name: &Path, bytes: &[u8]) -> DetectedFormat {
 pub fn open_fireworks_bytes(path: &Path, bytes: &[u8]) -> Result<Document, String> {
     let loaded = io::fireworks::open(bytes)
         .map_err(|e| format!("Could not decode Fireworks document: {e}"))?;
-    let doc = from_core_document(&loaded.document, path);
+    let mut doc = from_core_document(&loaded.document, path);
     validate_document_bounds(&doc)?;
+    doc.native_source = Some(NativeFireworksSource {
+        mkts_marker: mkts_marker(&loaded.chunks),
+        chunks: loaded.chunks,
+        unknown: loaded.unknown,
+    });
     Ok(doc)
+}
+
+/// Attaches the native chunk stream and unknown-node bag from `bytes` to a
+/// document opened through the layered JSON path, so a later save keeps
+/// opaque Fireworks data even when the JSON representation was authoritative.
+/// A native decode failure is not fatal here: the JSON document still opens.
+pub fn attach_native_source(doc: &mut Document, bytes: &[u8], trusted_tree: bool) {
+    if doc.native_source.is_some() || !is_fireworks_bytes(bytes) {
+        return;
+    }
+    if let Ok(loaded) = io::fireworks::open(bytes) {
+        doc.native_source = Some(NativeFireworksSource {
+            // A legacy payload with no recorded marker cannot prove the
+            // native tree is in sync; leave the marker unset so a save
+            // regenerates the tree from the JSON it chose to trust.
+            mkts_marker: trusted_tree.then(|| mkts_marker(&loaded.chunks)).flatten(),
+            chunks: loaded.chunks,
+            unknown: loaded.unknown,
+        });
+    }
 }
 
 /// Parses a native Fireworks `.fw.png` with `io::fireworks::open` and re-emits it
@@ -327,6 +401,13 @@ fn convert_path(p: &PathObject) -> Obj {
         ),
         None => (Some(Color32::from_rgb(120, 120, 140)), None),
     };
+    let (lo, hi) = match &p.primitive {
+        Some(prim) => (
+            Vec2::new(prim.rect.x0 as f32, prim.rect.y0 as f32),
+            Vec2::new(prim.rect.x1 as f32, prim.rect.y1 as f32),
+        ),
+        None => bounds_of_points(&points),
+    };
     let shape = match &p.primitive {
         Some(prim) => Shape::Rect {
             min: Vec2::new(prim.rect.x0 as f32, prim.rect.y0 as f32),
@@ -341,36 +422,38 @@ fn convert_path(p: &PathObject) -> Obj {
         },
     };
     let mut obj = Obj::new(shape, fill, stroke);
-    if let Some(gradient) = p
-        .paint
-        .as_ref()
-        .and_then(|paint| paint.fill.as_ref())
-        .and_then(|fill_def| fill_def.gradient.as_ref())
-        && let (Some(first), Some(last)) = (gradient.rgb.first(), gradient.rgb.last())
+    if let Some(fill_def) = p.paint.as_ref().and_then(|paint| paint.fill.as_ref())
+        && let Some(gradient) = fill_def.gradient.as_ref()
     {
-        let mut restored = crate::doc::GradientFill::new(
-            abgr_to_color32(first.color_raw),
-            abgr_to_color32(last.color_raw),
-        );
-        restored.kind = match p
-            .paint
-            .as_ref()
-            .and_then(|paint| paint.fill.as_ref())
-            .map(|fill_def| fill_def.shape)
-        {
-            Some(doc::model::FillShape::Radial) => crate::doc::GradientKind::Radial,
-            _ => crate::doc::GradientKind::Linear,
-        };
-        let count = gradient.rgb.len().min(6);
-        for (slot, stop) in restored.stops.iter_mut().zip(&gradient.rgb) {
-            *slot = crate::doc::GradientStop {
-                offset: stop.position as f32,
-                color: abgr_to_color32(stop.color_raw),
-            };
+        let mut restored = app_gradient_from_native(gradient, fill_def.shape);
+        let size = hi - lo;
+        if size.x.abs() > 1.0e-4 && size.y.abs() > 1.0e-4 {
+            if let Some(start) = p.fill_start {
+                restored.start_pos = Vec2::new(
+                    (start.x as f32 - lo.x) / size.x,
+                    (start.y as f32 - lo.y) / size.y,
+                );
+            }
+            if let Some(end) = p.fill_end {
+                restored.end_pos = Vec2::new(
+                    (end.x as f32 - lo.x) / size.x,
+                    (end.y as f32 - lo.y) / size.y,
+                );
+            }
+            if let Some(third) = p.fill_third {
+                restored.third_pos = Some(Vec2::new(
+                    (third.x as f32 - lo.x) / size.x,
+                    (third.y as f32 - lo.y) / size.y,
+                ));
+            }
+        } else if let (Some(start), Some(end)) = (p.fill_start, p.fill_end) {
+            // Degenerate bounds: the axis direction is still meaningful.
+            restored.start_pos = Vec2::new(start.x as f32, start.y as f32);
+            restored.end_pos = Vec2::new(end.x as f32, end.y as f32);
         }
-        restored.stop_count = count as u8;
         obj.gradient = Some(restored);
     }
+    obj.native_effects = p.effects.clone();
     apply_common_meta(
         &mut obj,
         p.name.as_deref(),
@@ -380,6 +463,136 @@ fn convert_path(p: &PathObject) -> Obj {
         p.blend,
     );
     obj
+}
+
+/// Bounds of a point list, falling back to a unit box for empty input.
+fn bounds_of_points(points: &[Vec2]) -> (Vec2, Vec2) {
+    let Some(first) = points.first() else {
+        return (Vec2::ZERO, Vec2::splat(1.0));
+    };
+    let mut lo = *first;
+    let mut hi = *first;
+    for point in &points[1..] {
+        lo = lo.min(*point);
+        hi = hi.max(*point);
+    }
+    (lo, hi)
+}
+
+/// The app's gradient kind for one native fill shape. Shapes the app has no
+/// distinct counterpart for keep their nearest base so the ramp still renders;
+/// the native identity is not recoverable from the app model.
+fn gradient_kind_from_shape(shape: doc::model::FillShape) -> crate::doc::GradientKind {
+    use crate::doc::GradientKind as K;
+    use doc::model::FillShape as S;
+    match shape {
+        S::Linear => K::Linear,
+        S::Radial => K::Radial,
+        S::Conical => K::Cone,
+        S::Satin => K::Satin,
+        // "pinched radial" has no app counterpart.
+        S::Pinch => K::Radial,
+        S::Folds => K::Folds,
+        S::Elliptical => K::Ellipse,
+        S::Rectangular => K::Rectangle,
+        S::Bars => K::Bars,
+        S::Ripple => K::Ripples,
+        S::Waves => K::Waves,
+        S::Contour => K::Contour,
+        // Solid/pattern/web-dither fills carry no app gradient.
+        S::Solid | S::Pattern | S::WebDither => K::Linear,
+    }
+}
+
+/// The native fill shape written for one app gradient kind. Kinds without an
+/// exact native counterpart degrade to the closest base shape.
+fn fill_shape_from_gradient_kind(kind: crate::doc::GradientKind) -> doc::model::FillShape {
+    use crate::doc::GradientKind as K;
+    use doc::model::FillShape as S;
+    match kind {
+        K::Linear => S::Linear,
+        K::Radial => S::Radial,
+        K::Rectangle => S::Rectangular,
+        K::Cone => S::Conical,
+        K::Contour => S::Contour,
+        K::Satin => S::Satin,
+        K::Folds => S::Folds,
+        K::Ellipse => S::Elliptical,
+        K::Bars => S::Bars,
+        K::Ripples => S::Ripple,
+        K::Waves => S::Waves,
+        // No native diamond/reflected/starburst shape: keep the ramp on the
+        // nearest base rather than inventing a node.
+        K::Diamond => S::Radial,
+        K::Reflected => S::Linear,
+        K::Starburst => S::Radial,
+    }
+}
+
+/// The alpha byte of an `FGCi` value is coverage on an alpha ramp.
+fn alpha_of_raw(raw: i64) -> u8 {
+    ((raw as u32) >> 24) as u8
+}
+
+/// Converts a native `FGLv` gradient into the app model without dropping the
+/// RGB ramp, the independent alpha ramp, or the legacy vertex ramp.
+fn app_gradient_from_native(
+    gradient: &doc::model::Gradient,
+    shape: doc::model::FillShape,
+) -> crate::doc::GradientFill {
+    let rgb = if gradient.rgb.is_empty() {
+        &gradient.vertices
+    } else {
+        &gradient.rgb
+    };
+    let first = rgb
+        .first()
+        .map_or(Color32::BLACK, |s| abgr_to_color32(s.color_raw));
+    let last = rgb
+        .last()
+        .map_or(Color32::WHITE, |s| abgr_to_color32(s.color_raw));
+    let mut out = crate::doc::GradientFill::new(first, last);
+    out.kind = gradient_kind_from_shape(shape);
+
+    let count = rgb.len().min(crate::doc::MAX_GRADIENT_STOPS);
+    for (slot, stop) in out.stops.iter_mut().zip(rgb.iter().take(count)) {
+        *slot = crate::doc::GradientStop {
+            offset: (stop.position as f32).clamp(0.0, 1.0),
+            color: abgr_to_color32(stop.color_raw),
+        };
+    }
+    if count >= 2 {
+        out.stop_count = count as u8;
+    }
+
+    let alpha_count = gradient.alpha.len().min(crate::doc::MAX_OPACITY_STOPS);
+    for (slot, stop) in out
+        .opacity_stops
+        .iter_mut()
+        .zip(gradient.alpha.iter().take(alpha_count))
+    {
+        *slot = crate::doc::OpacityStop {
+            offset: (stop.position as f32).clamp(0.0, 1.0),
+            opacity: f32::from(alpha_of_raw(stop.color_raw)) / 255.0,
+        };
+    }
+    if alpha_count >= 2 {
+        out.opacity_stop_count = alpha_count as u8;
+    }
+
+    let vertex_count = gradient.vertices.len().min(crate::doc::MAX_GRADIENT_STOPS);
+    for (slot, stop) in out
+        .vertices
+        .iter_mut()
+        .zip(gradient.vertices.iter().take(vertex_count))
+    {
+        *slot = crate::doc::GradientStop {
+            offset: (stop.position as f32).clamp(0.0, 1.0),
+            color: abgr_to_color32(stop.color_raw),
+        };
+    }
+    out.vertex_count = vertex_count as u8;
+    out
 }
 
 fn convert_text(t: &TextObject) -> Obj {
@@ -423,6 +636,7 @@ fn convert_text(t: &TextObject) -> Obj {
         fill,
         None,
     );
+    obj.native_effects = t.effects.clone();
     apply_common_meta(
         &mut obj,
         t.name.as_deref(),
@@ -441,6 +655,7 @@ fn convert_group(core: &doc::Document, g: &GroupObject, depth: usize) -> Obj {
         .filter_map(|&cid| convert_object_by_id(core, cid, depth))
         .collect();
     let mut obj = Obj::new(Shape::Group { children }, None, None);
+    obj.native_effects = g.effects.clone();
     apply_common_meta(
         &mut obj,
         g.name.as_deref(),
@@ -525,6 +740,7 @@ fn convert_image(core: &doc::Document, img: &ImageObject) -> Obj {
         None,
         None,
     );
+    obj.native_effects = img.effects.clone();
     apply_common_meta(
         &mut obj,
         img.name.as_deref(),
@@ -848,7 +1064,7 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
         BlendMode::Color => 28,
         BlendMode::Luminosity => 29,
     };
-    let data = match &obj.kind {
+    let mut data = match &obj.kind {
         Shape::Text {
             at,
             text,
@@ -886,6 +1102,7 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
                 text: text.clone(),
                 changes: style,
             }];
+            t.effects = obj.native_effects.clone();
             t.name = Some(obj.name.clone());
             t.visible = obj.visible;
             t.locked = obj.locked;
@@ -909,7 +1126,7 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
                 mask_hidden: false,
                 mask_linked: None,
                 stack_mode: None,
-                effects: Vec::new(),
+                effects: obj.native_effects.clone(),
             })
         }
         Shape::Slice {
@@ -1195,7 +1412,7 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
                 blend,
                 visible: obj.visible,
                 locked: obj.locked,
-                effects: Vec::new(),
+                effects: obj.native_effects.clone(),
             };
             doc::ObjectData::Image(image)
         }
@@ -1253,76 +1470,181 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
             doc::ObjectData::Path(p)
         }
     };
+    // Fill handles are carried on every path-like object, not one shape
+    // branch: derive them from the geometry the branch just wrote.
+    if let doc::ObjectData::Path(path) = &mut data {
+        let (lo, hi) = path_bounds(path);
+        write_fill_handles(path, obj.gradient.as_ref(), lo, hi);
+        path.effects = obj.native_effects.clone();
+    }
     Some(core.registry.insert(data))
 }
 
-/// The crate fill for the app's two-stop gradient.
-///
-/// The app models a gradient as a start and an end colour plus an axis;
-/// the crate carries rgb and alpha ramps. The stops are written at 0 and
-/// 1, so the ramp keeps the colours even though intermediate stops (the
-/// app has none) could not be expressed.
-fn gradient_fill(g: &crate::doc::GradientFill) -> doc::model::Fill {
-    let ramp: Vec<(f32, Color32)> = if g.stop_count == 0 {
-        vec![(0.0, g.start), (1.0, g.end)]
+/// Bounds of a native path's anchors.
+fn path_bounds(path: &doc::model::PathObject) -> (Vec2, Vec2) {
+    let mut lo = Vec2::splat(f32::INFINITY);
+    let mut hi = Vec2::splat(f32::NEG_INFINITY);
+    for contour in &path.contours {
+        for point in &contour.points {
+            let anchor = Vec2::new(point.anchor.x as f32, point.anchor.y as f32);
+            lo = lo.min(anchor);
+            hi = hi.max(anchor);
+        }
+    }
+    if lo.x > hi.x || lo.y > hi.y {
+        (Vec2::ZERO, Vec2::splat(1.0))
     } else {
-        let count = usize::from(g.stop_count.clamp(2, 6));
+        (lo, hi)
+    }
+}
+
+/// Writes the app gradient's axis as native fill handles in the object's
+/// coordinate space, so Fireworks shows the same axis FireCraft renders.
+fn write_fill_handles(
+    path: &mut doc::model::PathObject,
+    gradient: Option<&crate::doc::GradientFill>,
+    lo: Vec2,
+    hi: Vec2,
+) {
+    let Some(gradient) = gradient else {
+        return;
+    };
+    let size = hi - lo;
+    if size.x.abs() <= 1.0e-4 || size.y.abs() <= 1.0e-4 {
+        return;
+    }
+    let map = |pos: Vec2| {
+        geom::Point::new(
+            f64::from(lo.x + size.x * pos.x),
+            f64::from(lo.y + size.y * pos.y),
+        )
+    };
+    path.fill_start = Some(map(gradient.start_pos));
+    path.fill_end = Some(map(gradient.end_pos));
+    path.fill_third = gradient.third_pos.map(map);
+}
+
+/// The native fill for an app gradient: the full RGB ramp, the independent
+/// alpha ramp, the legacy vertex ramp and the closest native shape.
+fn gradient_fill(g: &crate::doc::GradientFill) -> doc::model::Fill {
+    let rgb: Vec<doc::model::GradientStop> = if g.stop_count >= 2 {
+        let count = g.active_stop_count();
         g.stops[..count]
             .iter()
-            .map(|stop| (stop.offset, stop.color))
+            .map(|stop| doc::model::GradientStop {
+                position: f64::from(stop.offset),
+                color_raw: color32_to_abgr(stop.color),
+            })
+            .collect()
+    } else {
+        [(0.0, g.start), (1.0, g.end)]
+            .into_iter()
+            .map(|(position, color)| doc::model::GradientStop {
+                position,
+                color_raw: color32_to_abgr(color),
+            })
             .collect()
     };
-    let stops: Vec<doc::model::GradientStop> = ramp
-        .into_iter()
-        .map(|(position, color)| doc::model::GradientStop {
-            position: f64::from(position),
-            color_raw: color32_to_abgr(color),
-        })
-        .collect();
-    let shape = match g.kind {
-        crate::doc::GradientKind::Radial | crate::doc::GradientKind::Diamond => {
-            doc::model::FillShape::Radial
+    // `FGCi`'s alpha byte is coverage on the alpha ramp; the RGB bytes there
+    // are not a colour ramp.
+    let alpha: Vec<doc::model::GradientStop> = if g.opacity_stop_count >= 2 {
+        let count = g.active_opacity_stop_count();
+        g.opacity_stops[..count]
+            .iter()
+            .map(|stop| doc::model::GradientStop {
+                position: f64::from(stop.offset),
+                color_raw: (i64::from((stop.opacity.clamp(0.0, 1.0) * 255.0).round() as u8)) << 24,
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let vertices: Vec<doc::model::GradientStop> = {
+        let count = g.active_vertex_count();
+        if count >= 2 {
+            g.vertices[..count]
+                .iter()
+                .map(|stop| doc::model::GradientStop {
+                    position: f64::from(stop.offset),
+                    color_raw: color32_to_abgr(stop.color),
+                })
+                .collect()
+        } else {
+            Vec::new()
         }
-        // Every other app gradient kind (cone, contour, bars, ...) has no
-        // exact crate counterpart; it keeps its stop ramp as a linear fill.
-        _ => doc::model::FillShape::Linear,
     };
     doc::model::Fill {
-        shape,
+        shape: fill_shape_from_gradient_kind(g.kind),
         shape_extended: true,
         texture_blend: 0,
         feather: 0,
         stamping: None,
         hard_edge: false,
         gradient: Some(doc::model::Gradient {
-            vertices: Vec::new(),
-            rgb: stops.clone(),
-            alpha: stops,
+            vertices,
+            rgb,
+            alpha,
         }),
         dither: None,
         pattern: None,
     }
 }
 
-/// Splices Adobe Fireworks CS6 `mkTS`/`mkBT` chunks generated from `doc` right before
-/// `IEND` in an already-encoded PNG byte stream, making `.fw.png` files natively editable
-/// in Adobe Fireworks CS6 while keeping `IDAT` and FireCraft `iTXt` intact.
-pub fn embed_fireworks_chunks(png_bytes: &[u8], doc: &Document) -> Result<Vec<u8>, String> {
+/// Whether a chunk from an opened file is opaque content that a save must
+/// carry: everything except the PNG structure the fresh raster supplies
+/// (`IHDR`/`IDAT`/`IEND`/`PLTE`) and FireCraft's own `iTXt` payload.
+fn is_opaque_chunk(chunk: &fwpng::chunk::RawChunk) -> bool {
+    match &chunk.ctype {
+        b"IHDR" | b"IDAT" | b"IEND" | b"PLTE" => false,
+        b"iTXt" => !chunk.data.starts_with(b"FireCraft\0"),
+        _ => true,
+    }
+}
+
+/// The opaque chunks to write for `doc`.
+///
+/// An unedited document reuses its original chunks verbatim, so a no-op
+/// open/save keeps the Adobe-written tree, tiles and ancillary chunks
+/// byte-exact. An edited document regenerates `mkTS` from the app model while
+/// splicing the original unknown nodes and keeping every other original chunk.
+pub fn native_chunks_for_save(doc: &Document) -> Result<Vec<fwpng::chunk::RawChunk>, String> {
+    if let Some(source) = &doc.native_source
+        && !doc.dirty
+        && source.mkts_marker.is_some()
+    {
+        return Ok(source
+            .chunks
+            .iter()
+            .filter(|chunk| is_opaque_chunk(chunk))
+            .cloned()
+            .collect());
+    }
+    let empty = doc::fwmap::UnknownBag::default();
+    let (unknown, original) = match &doc.native_source {
+        Some(source) => (&source.unknown, source.chunks.as_slice()),
+        None => (&empty, &[][..]),
+    };
     let core = to_core_document(doc);
-    let fw_png = io::fireworks::save(&core, &doc::fwmap::UnknownBag::default(), &[])
+    let fw_png = io::fireworks::save(&core, unknown, original)
         .map_err(|e| format!("Could not encode Fireworks mkTS chunks: {e}"))?;
-    let fw_chunks = fwpng::chunk::parse_chunks(&fw_png)
+    let chunks = fwpng::chunk::parse_chunks(&fw_png)
         .map_err(|e| format!("Could not parse generated Fireworks chunks: {e}"))?;
+    Ok(chunks.into_iter().filter(is_opaque_chunk).collect())
+}
+
+/// Splices `native` opaque chunks right before `IEND`, keeping `IDAT` and
+/// the FireCraft `iTXt` payload intact.
+pub fn splice_native_chunks(
+    png_bytes: &[u8],
+    native: &[fwpng::chunk::RawChunk],
+) -> Result<Vec<u8>, String> {
     let dst_chunks = fwpng::chunk::parse_chunks(png_bytes)
         .map_err(|e| format!("Could not parse output PNG chunks: {e}"))?;
-
     let mut out = Vec::from(fwpng::chunk::PNG_SIGNATURE);
     for chunk in &dst_chunks {
         if &chunk.ctype == b"IEND" {
-            for fw_chunk in &fw_chunks {
-                if fwpng::chunk::is_fireworks_type(&fw_chunk.ctype) {
-                    fwpng::chunk::write_chunk(&mut out, &fw_chunk.ctype, &fw_chunk.data);
-                }
+            for native_chunk in native {
+                fwpng::chunk::write_chunk(&mut out, &native_chunk.ctype, &native_chunk.data);
             }
         }
         fwpng::chunk::write_chunk(&mut out, &chunk.ctype, &chunk.data);

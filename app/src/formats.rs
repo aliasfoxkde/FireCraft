@@ -1769,6 +1769,10 @@ pub fn save_bytes_with_scale(
                 .and_then(|n| n.to_str())
                 .is_some_and(|n| n.to_ascii_lowercase().ends_with(".fw.png"));
             if is_layered_png && format == Format::Png {
+                // Build the native chunks first: their tree's freshness
+                // marker rides in the JSON so a later open can tell a
+                // Fireworks edit from a FireCraft save.
+                let native = fw_adapter::native_chunks_for_save(doc)?;
                 // The schema version rides inside the document JSON as an
                 // extra key: older readers keep it in their unknown fields,
                 // and this build can refuse a file it cannot fully read.
@@ -1779,11 +1783,17 @@ pub fn save_bytes_with_scale(
                         DOCUMENT_SCHEMA_KEY.to_string(),
                         serde_json::Value::from(DOCUMENT_SCHEMA_VERSION),
                     );
+                    if let Some(marker) = fw_adapter::mkts_marker(&native) {
+                        object.insert(
+                            fw_adapter::NATIVE_MKTS_MARKER_KEY.to_string(),
+                            serde_json::Value::from(marker),
+                        );
+                    }
                 }
                 let json = serde_json::to_vec(&value)
                     .map_err(|e| format!("Could not encode layered project: {e}"))?;
                 bytes = embed_firecraft_payload_bytes(&bytes, &json)?;
-                bytes = fw_adapter::embed_fireworks_chunks(&bytes, doc)?;
+                bytes = fw_adapter::splice_native_chunks(&bytes, &native)?;
             }
             Ok(bytes)
         }

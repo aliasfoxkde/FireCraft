@@ -155,6 +155,16 @@ pub struct GradientFill {
     pub opacity_stops: [OpacityStop; MAX_OPACITY_STOPS],
     #[serde(default)]
     pub opacity_stop_count: u8,
+    /// Legacy native `FGVv` vertex ramp, preserved verbatim for re-export.
+    /// The app does not edit these; `vertex_count` is the active length.
+    #[serde(default = "default_stops", deserialize_with = "deserialize_stops")]
+    pub vertices: [GradientStop; MAX_GRADIENT_STOPS],
+    #[serde(default)]
+    pub vertex_count: u8,
+    /// Third native fill handle (elliptical squash), normalized to object
+    /// bounds. `None` when the file carried no third point.
+    #[serde(default)]
+    pub third_pos: Option<Vec2>,
 }
 
 fn default_gradient_start_pos() -> Vec2 {
@@ -186,6 +196,9 @@ impl GradientFill {
             stop_count: 2,
             opacity_stops: default_opacity_stops(),
             opacity_stop_count: 2,
+            vertices: default_stops(),
+            vertex_count: 0,
+            third_pos: None,
         }
     }
 
@@ -225,6 +238,10 @@ impl GradientFill {
         } else {
             2
         }
+    }
+
+    pub fn active_vertex_count(self) -> usize {
+        (self.vertex_count as usize).min(MAX_GRADIENT_STOPS)
     }
 
     pub fn active_opacity_stop_count(self) -> usize {
