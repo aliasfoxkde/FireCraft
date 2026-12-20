@@ -1,0 +1,35 @@
+# Branch and worktree inventory — 2026-12-20
+
+This inventory was captured from the FireCraft repository after PRs #291, #293 and #294 merged and PR #295 was opened. It is a preservation decision record, not permission to delete a ref whose contents have not been salvaged.
+
+## Remote state
+
+| Remote | Heads | Default branch | Assessment |
+|---|---:|---|---|
+| GitHub `origin` | 9 | `main` at `b7dd06f75f76631d92cfda2563d96f49ce8fc769` | PR #292 and #295 are open. Eight other heads include the active native interop branch, the concurrent native interop working branch, `main`, and five release/review refs. |
+| GitForge `gitforge` | 38 | `main` at `dd8d5ca3d88fa1469f9d1fa341fcb58abd851645` | The default branch is divergent from GitHub `main`; all 37 non-main tips fail the `git merge-base --is-ancestor <tip> origin/main` test. This test alone cannot classify branches as stale because GitHub squash merges and the GitForge default-branch divergence break ancestry. |
+
+The prior cleanup receipt already identifies 35 GitForge refs whose unique file deltas need salvage review. The current inventory adds this quality branch and the recently merged coverage branch, bringing the live total to 38. No GitForge ref is deleted in this pass: there is no safe ancestry basis against GitForge `main`, and no completed per-ref content/salvage review for the remaining refs. Old release refs are retained pending tag, release artifact and protection checks; age is not evidence of redundancy.
+
+## Local worktrees
+
+| Path | Branch / HEAD | State | Disposition |
+|---|---|---|---|
+| `/nas/Temp/repos/FireCraft` | `fix/native-fireworks-interop`, `1948f7bb23e1db0c62344b966e3dfb3e51f5d62c` | Modified `app/src/harness_tests/at10.rs`, `docs/planning/NATIVE-FIREWORKS-INTEROP-PLAN-2026-12.md`; untracked `coverage.json` | Preserve; this is active work outside this branch. |
+| `/nas/Temp/worktrees/firecraft-coverage-export-integrity` | `main`, `b7dd06f75f76631d92cfda2563d96f49ce8fc769` | Clean | Retain until its owner confirms it is disposable. |
+| `/nas/Temp/worktrees/firecraft-quality-next-2026-12-20` | `audit/firecraft-quality-next-2026-12-20`, `839158ecdb1e6668b0e2041b9f2b79ef5a34fab0` | Clean after commit | Active quality task. |
+| `/tmp/fc-base` | detached, `a6ad4a58c217453d4b8316c178c11aa4194f20d0` | Clean | Retain; ownership and purpose are not established by this inventory. |
+| `/tmp/fc-ci` | detached, `1948f7bb23e1db0c62344b966e3dfb3e51f5d62c` | Modified `.aegis-baseline.tsv` | Preserve; dirty state and owner must be reconciled before removal. |
+
+No worktree is removed. The two dirty worktrees contain changes that must not be overwritten, and the clean/temporary worktrees have no proven owner disposition.
+
+## Next actions
+
+1. Refresh the per-ref salvage table from the 2026-12-19 cleanup receipt. For each GitForge ref, record the owner/PR, exact tip, tree delta, matching GitHub PR or tag, retained copy, and delete/retain decision.
+2. Check the five GitHub release/review refs against tags, release artifacts and branch protections. Delete only a redundant ref whose content is retained elsewhere and whose purpose is closed.
+3. Reconcile GitForge `main` and GitHub `main` through a reviewed migration; do not force either default branch to match as a shortcut.
+4. Ask each worktree owner to close or retain the two clean auxiliary worktrees and preserve both dirty worktrees until their current changes are committed or intentionally discarded.
+
+## Reproduction
+
+Commands used: `git worktree list --porcelain`, `git ls-remote --heads origin`, `git ls-remote --heads gitforge`, `git fetch gitforge '+refs/heads/*:refs/remotes/gitforge/*' --prune`, `git merge-base --is-ancestor <tip> origin/main`, `gh api repos/aliasfoxkde/FireCraft/branches --paginate`, and `git -C <worktree> status --short --branch` for each listed worktree. Inventory values above are observations from this date; rerun before any deletion.
