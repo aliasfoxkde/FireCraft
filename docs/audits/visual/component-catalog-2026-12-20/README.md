@@ -1,7 +1,7 @@
 # Shared component catalog — 2026-12-20
 
 This Linux native capture uses the standalone app built from source commit
-`7c15384df835db616d3d396976acda7a2b4afae7` with Rust 1.99.1. It was rendered
+`7431a9da25c7317aed851d19e1b6fc52fd523bdf` with Rust 1.99.1. It was rendered
 at 1280×800 with software GL under Xvfb.
 
 | Capture | Visible evidence |
@@ -22,4 +22,7 @@ FIRECRAFT_BIN="$PWD/app/target/debug/firecraft" \
 This is a native Linux rendering check. It does not establish Windows/macOS or
 WASM parity, full theme coverage, pointer hover rendering, or WCAG conformance.
 The catalog remains a partial control inventory; property, dialog, and broader
-interaction variants remain open in QP-6.5.
+interaction variants remain open in QP-6.5. At this source revision, all 684
+app library tests passed (one isolated timing benchmark ignored), along with
+12 CLI, 5 hygiene, and 10 MCP tests; strict all-target Clippy passed with
+warnings denied. The component catalog suite covers 10 focused cases.
