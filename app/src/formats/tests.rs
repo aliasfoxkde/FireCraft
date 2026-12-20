@@ -1525,7 +1525,13 @@ fn adapter_round_trip_group_family() {
         Some(Color32::from_rgb(100, 100, 100)),
         None,
     );
-    let mut group = Obj::new(Shape::Group { children: vec![child] }, None, None);
+    let mut group = Obj::new(
+        Shape::Group {
+            children: vec![child],
+        },
+        None,
+        None,
+    );
     group.name = "MyGroup".to_string();
     doc.page_mut().layers[0].objects.push(group);
     let core = fw_adapter::to_core_document(&doc);
