@@ -89,3 +89,9 @@ Native Fireworks acceptance remains open because no authentic CS6 round-trip fix
 ## Reproduction
 
 Captured with `git ls-remote --heads origin`, `git ls-remote --heads gitforge`, `git ls-remote --tags` for each remote, `git worktree list --porcelain`, `git rev-list --left-right --count gitforge/main...origin/main`, `gh pr list`, `gh run list`, and an HTTP request to the deployed GitHub Pages app on 2026-12-20. Remote state is time-sensitive; rerun before further ref operations.
+
+## Addendum — PR #306 browser update
+
+Rechecked after PR #306 merged on 2026-12-20. GitHub `main` is now `0e659859281e75501991197819f66c2961fd918e`; the PR head was `a9f7dd4f87bf1f3b8839fa8a646010408f1f86a4`. Six GitHub branch heads remain (main plus five release/review refs), and GitForge still has only `main` at `dd8d5ca3d88fa1469f9d1fa341fcb58abd851645`. The current divergence is 63 GitForge-only and 88 GitHub-only commits. No default-branch rewrite was attempted.
+
+The annotated tag `archive/pr-306-a9f7dd4` was pushed to both remotes and verified to peel to the exact PR head. After preservation, the redundant GitForge branch `research/browser-engine-recheck-2026-12-20` and its clean local worktree/branch were removed. GitHub had already removed the merged PR branch. PR #306's exact-head checks completed with 16 passed, 0 failed, and 7 skipped/cancelled; post-merge CI, CodeQL, coverage, Docker and backup workflows were still running at this capture. The docs reconciliation worktree is separate and remains active until this addendum is committed and integrated.
