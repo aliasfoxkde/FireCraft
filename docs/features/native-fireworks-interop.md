@@ -70,6 +70,14 @@ native chunks verbatim.
 - Unknown nodes are spliced by container path and child index. A structural
   edit that renumbers objects can move a bagged node to a different object.
 
+## Evidence record
+
+- Base commit: `a6ad4a58c217453d4b8316c178c11aa4194f20d0`
+  (`fix/native-fireworks-interop`).
+- Environment: Linux x86_64, Wine 10.0, 32-bit Wine prefix, Xvfb.
+- Genuine CS6 reference files: none available. `assets/library/*.fw.png`
+  are FireCraft-generated, not Adobe output.
+
 ## External verification
 
 Not performed. No genuine Fireworks CS6 reference file exists in the
