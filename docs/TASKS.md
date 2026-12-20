@@ -64,3 +64,23 @@ The repository-state audit's `gh issue list --state open` check returned no open
 - [ ] **Design language and shared UI consistency** — the earlier `work/ui-craft-consistency` work is integrated; continue from the remaining audit in the [design refactor plan](planning/DESIGN_REFACTOR_PLAN.md), with the build-matched screenshots, theme/accessibility coverage and all-feature evidence still open.
 - Additional editor interaction and optional extension requests are tracked in [DESIGN-REFACTOR-FOLLOWUPS.md](tasks/DESIGN-REFACTOR-FOLLOWUPS.md). Historical Fireworks extension patterns and request signals are summarized in [FIREWORKS-EXTENSION-OPPORTUNITIES.md](research/FIREWORKS-EXTENSION-OPPORTUNITIES.md).
 - [ ] **Repository quality program** — work through the phased [quality plan](planning/REPOSITORY_QUALITY_PROGRAM.md) and its [atomic task ledger](tasks/REPOSITORY-QUALITY-TASKS.md). Keep AT-10 and the two-tree/app modularization ledgers as the source of record for their scopes.
+
+## Cleanup Receipt — 2026-12-20T10:35Z
+
+**Branches deleted (local + remote):**
+- `fix/native-fireworks-interop` (superseded by PR #300)
+- `fix/native-fireworks-freshness-followup-2026-12-20` (content merged into PR #300)
+- `fix/native-fireworks-interop-hardening-2026-12-20` (superseded)
+- `fix/native-fireworks-complete-interop-2026-12-20` (superseded by PR #300)
+- `pr292-complete` (stale)
+- `safety/pr284-rebased-20261219` (stale)
+
+**Worktrees removed:**
+- `/nas/Temp/worktrees/firecraft-native-interop-hardening-2026-12-20` (pruned)
+- `/nas/Temp/worktrees/firecraft-native-gradient-overflow` (retained for PR #300)
+
+**PR #300 status:** OPEN, MERGEABLE, CI pending (gate, Analyze Rust, Rust coverage, Windows, macOS). Local tests: 672 passed, 0 failed, 1 ignored. Fmt fix pushed (`abcc8e2a`).
+
+**Issue #289:** OPEN. Awaiting CS6 verification from reporter. No action possible without genuine CS6 reference files.
+
+**Next:** Wait for PR #300 CI to complete, then merge. Continue with CT-31/32 modularization work.
