@@ -33,3 +33,16 @@ No worktree is removed. The two dirty worktrees contain changes that must not be
 ## Reproduction
 
 Commands used: `git worktree list --porcelain`, `git ls-remote --heads origin`, `git ls-remote --heads gitforge`, `git fetch gitforge '+refs/heads/*:refs/remotes/gitforge/*' --prune`, `git merge-base --is-ancestor <tip> origin/main`, `gh api repos/aliasfoxkde/FireCraft/branches --paginate`, and `git -C <worktree> status --short --branch` for each listed worktree. Inventory values above are observations from this date; rerun before any deletion.
+
+## Recheck after PR #292 and #295 merged — 2026-12-20 09:05 UTC
+
+PR #292 merged at `823cc079`; PR #295 merged at current GitHub `main` `6bf8ac644c4ac7a191f66aee82176381da52eead`. PR #296 (native interop planning docs) and PR #297 (native-file hardening) are now open. The old `feat/native-fireworks-interop-2026-12-19` ref was recreated briefly during the merge-state race, then deleted on both remotes after the fix moved to PR #297; its useful patch is preserved by PR #297's rebased head `2c344c11`.
+
+| Remote | Heads | Current state |
+|---|---:|---|
+| GitHub `origin` | 9 | `main` at `6bf8ac644c4ac7a191f66aee82176381da52eead`; open PR heads #296 and #297. Five release/review refs remain under the existing `Safeguards` ruleset. |
+| GitForge `gitforge` | 39 | `main` remains divergent. All 39 branch tips, including `main`, fail the test that the tip is an ancestor of GitHub `main`; no ref was eligible for deletion under that rule. `git rev-list --left-right --count origin/main...gitforge/main` reports 76 GitHub-only and 63 GitForge-only commits. |
+
+Three local worktrees remain, all clean at this recheck: the root checkout on `docs/native-fireworks-interop-planning` (`5283d61a`), the old coverage worktree on `main` (`b7dd06f7`, seven commits behind current origin), and the hardening worktree on `fix/native-fireworks-interop-hardening-2026-12-20` (`2c344c11`). No worktree was removed during this recheck. The two `/tmp` worktrees present in the earlier table have since disappeared; their removal is not attributed to this pass.
+
+No further branch was deleted. Historical divergent refs, release refs, and the two open PR heads remain retained. Refresh the inventory again before cleanup; per-ref source salvage and GitForge/GitHub default-branch reconciliation remain open.
