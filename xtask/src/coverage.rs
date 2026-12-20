@@ -93,6 +93,18 @@ const MEASURED_WITH: &str = "1.99.1";
 /// ordinary spread (decision 0104).
 const DOUBLE_COUNT_RATIO: f64 = 1.5;
 
+/// The top of the duplicate-build ratio band. A file compiled twice
+/// reports roughly twice its own lines, so a ratio far above 2.0 is an
+/// anomalous export, not a duplicate build; the exemption must not
+/// swallow arbitrarily excessive DA counts.
+const DOUBLE_COUNT_RATIO_MAX: f64 = 2.5;
+
+/// The DA-record ceiling for the duplicate-build exemption, as a
+/// multiple of the file's physical lines. A file compiled twice writes
+/// counters for roughly twice its own lines, so more than three times
+/// the line count is not a duplicate build.
+const DUPLICATE_DA_FACTOR: f64 = 3.0;
+
 /// Render a failed `cargo llvm-cov` invocation for the operator.
 ///
 /// cargo writes the per-test report — the panic message, the `left`
@@ -181,8 +193,22 @@ impl FileMetrics {
     /// its coverage.  The ordinary export reports a little *more*
     /// lines than it wrote counters for, so the ratio, not the
     /// inequality, is the signal.
+    ///
+    /// The exemption is bounded on both sides: the ratio must sit in
+    /// `[DOUBLE_COUNT_RATIO, DOUBLE_COUNT_RATIO_MAX]`, and the DA
+    /// records must not exceed `DUPLICATE_DA_FACTOR` times the file's
+    /// physical lines. An export with absurd counts (e.g. 100k DA
+    /// records for a 10-line file) is anomalous, not duplicated.
     fn counted_more_than_once(&self) -> bool {
-        self.da_records > 0.0 && self.lines_found >= self.da_records * DOUBLE_COUNT_RATIO
+        if self.da_records <= 0.0 {
+            return false;
+        }
+        let ratio = self.lines_found / self.da_records;
+        if !(DOUBLE_COUNT_RATIO..=DOUBLE_COUNT_RATIO_MAX).contains(&ratio) {
+            return false;
+        }
+        self.on_disk
+            .is_some_and(|lines| self.da_records <= DUPLICATE_DA_FACTOR * lines as f64)
     }
 
     /// The ratio of reported lines to `DA` records.
@@ -825,6 +851,25 @@ mod tests {
     fn excessive_da_records_without_duplicate_build_signature_fail() {
         let files = vec![metrics("aegis.rs", 1000.0, 1100.0, Some(973))];
         assert!(impossible(&files).len() == 1);
+    }
+
+    #[test]
+    fn absurd_da_counts_are_not_exempted_by_the_duplicate_ratio() {
+        // The duplicate-build ratio alone must not swallow an
+        // anomalous export: 100k DA records for a 10-line file is
+        // not a file compiled twice.
+        let files = vec![metrics("tiny.rs", 100000.0, 150000.0, Some(10))];
+        assert!(counted_twice(&files).is_empty());
+        assert_eq!(impossible(&files).len(), 1);
+    }
+
+    #[test]
+    fn a_ratio_above_the_band_is_not_a_duplicate_build() {
+        // A file compiled twice lands near 2.0; a ratio far above the
+        // band is an anomalous export, not a duplicate.
+        let files = vec![metrics("odd.rs", 100.0, 1000.0, Some(500))];
+        assert!(counted_twice(&files).is_empty());
+        assert!(impossible(&files).is_empty());
     }
 
     #[test]
