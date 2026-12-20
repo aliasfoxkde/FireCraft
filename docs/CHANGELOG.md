@@ -1590,6 +1590,7 @@ Current version: **0.4.5**.
 
 ### Fixes
 
+- **ci**: remove simulated browser capture fixture (95386e2e)
 - **browser**: verify wasm readiness and capture states (c485bc80)
 - **build**: synchronize workspace lockfile with manifests (be91d284)
 - **ci**: register extensions and isolate test launchers (8ed7f57d)
@@ -1690,6 +1691,8 @@ Current version: **0.4.5**.
 
 ### Documentation
 
+- **audit**: refresh design and branch status (91f63972)
+- **changelog**: record recent verification history (481b5d20)
 - **ui**: capture current native selection states (5a2dc6b8)
 - **quality**: refresh exact verification checkpoint (f810d6f1)
 - **audit**: refresh inventory and CI receipts (591439a7)

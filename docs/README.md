@@ -4,6 +4,7 @@
 - [AGENTS.md](../AGENTS.md) — Operating manual, two-tree layout, commands, clean-room & lint rules.
 - [TASKS.md](TASKS.md) — Primary product and feature task ledger (atomic waves & open GitHub issues).
 - [Repository Quality task ledger](tasks/REPOSITORY-QUALITY-TASKS.md) — Cross-cutting quality, documentation, CI, accessibility, architecture, and release receipts.
+- [Coverage baseline receipt — 2026-12-20](audits/COVERAGE-BASELINE-2026-12-20.md) — Separate standalone-app stable/nightly line and branch denominators, high-risk module gaps and follow-up.
 - [Two-tree consolidation task ledger](tasks/TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md) — Atomic canonical-model and integration tasks.
 - [Documentation inventory](audits/DOCUMENTATION-INVENTORY.md) and [generated register](inventory/DOCUMENT-REGISTER.csv) — tracked-document roles, source history, inbound links, and recorded gaps in ownership/review metadata.
 - [AUDIT-AND-ATOMIC-TASKS.md](AUDIT-AND-ATOMIC-TASKS.md) — Source-backed CS6 audit & atomic task specs (`AT-01`..`AT-10`).
