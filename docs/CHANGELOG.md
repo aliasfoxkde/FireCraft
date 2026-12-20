@@ -1590,6 +1590,7 @@ Current version: **0.4.5**.
 
 ### Fixes
 
+- **browser**: verify wasm readiness and capture states (c485bc80)
 - **build**: synchronize workspace lockfile with manifests (be91d284)
 - **ci**: register extensions and isolate test launchers (8ed7f57d)
 - **ci**: stabilize headless validation and corpus reports (2d7b5259)
@@ -1689,6 +1690,8 @@ Current version: **0.4.5**.
 
 ### Documentation
 
+- **ui**: capture current native selection states (5a2dc6b8)
+- **quality**: refresh exact verification checkpoint (f810d6f1)
 - **audit**: refresh inventory and CI receipts (591439a7)
 - **audit**: inventory documentation authority gaps (c5cc6d7a)
 - **ci**: record exact-head verification results (9c64065b)
@@ -1888,6 +1891,7 @@ Current version: **0.4.5**.
 
 ### Chores
 
+- **quality**: record full verification receipts (9d5b6f8a)
 - **lint**: add YAML lint policy (602b038e)
 - **taste**: ignore all untracked source references (d263621d)
 - **taste**: sync reference canvas runtime with agent tooling (a31531de)
