@@ -560,35 +560,42 @@ impl FireCraft {
         self.clipboard_set = copied;
         self.clipboard_image_hash = None;
 
-        let mut external_bitmap_published = false;
-        if let Some((w, h, rgba)) =
+        let external_bitmap_published = if let Some((w, h, rgba)) =
             Self::copied_objects_to_rgba(&self.clipboard_set, &self.doc().symbols)
         {
             self.clipboard_image_hash = Some((w, h, Self::fnv1a_rgba_hash(w, h, &rgba)));
             // Tests and headless CI must not open an OS clipboard connection (X11 clipboard
             // ownership can block indefinitely without a display server).
             #[cfg(all(not(target_arch = "wasm32"), not(test)))]
-            if let Ok(mut cb) = arboard::Clipboard::new() {
-                external_bitmap_published = cb
-                    .set_image(arboard::ImageData {
-                        width: w as usize,
-                        height: h as usize,
-                        bytes: std::borrow::Cow::Owned(rgba),
-                    })
-                    .is_ok();
-            }
+            let external_bitmap_published = if let Ok(mut cb) = arboard::Clipboard::new() {
+                cb.set_image(arboard::ImageData {
+                    width: w as usize,
+                    height: h as usize,
+                    bytes: std::borrow::Cow::Owned(rgba),
+                })
+                .is_ok()
+            } else {
+                false
+            };
             #[cfg(target_arch = "wasm32")]
-            {
+            let external_bitmap_published = {
                 use image::ImageEncoder as _;
                 let mut png_bytes = Vec::new();
                 if image::codecs::png::PngEncoder::new(&mut png_bytes)
                     .write_image(&rgba, w, h, image::ExtendedColorType::Rgba8)
                     .is_ok()
                 {
-                    external_bitmap_published = crate::copy_browser_png(&png_bytes);
+                    crate::copy_browser_png(&png_bytes)
+                } else {
+                    false
                 }
-            }
-        }
+            };
+            #[cfg(all(not(target_arch = "wasm32"), test))]
+            let external_bitmap_published = false;
+            external_bitmap_published
+        } else {
+            false
+        };
         self.status =
             Self::clipboard_copy_status(self.clipboard_set.len(), external_bitmap_published);
         external_bitmap_published
