@@ -29,6 +29,7 @@ web/dist/
 # wrangler local state
 /.wrangler/
 lcov.info
+lcov-app.info
 
 # Session scratch: CS6 reference screenshots + session notes (Adobe-derived, never commit)
 /temp/
