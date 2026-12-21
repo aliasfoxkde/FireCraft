@@ -137,6 +137,17 @@ Never mark complete from code presence alone. Update the proof column with commi
 | UIX-011 | [ ] | UIX-005–UIX-010 | Add build-matched screenshots and UI harness/E2E regressions for every changed workflow. Verify before/after captures use recorded environment metadata and the exact tested SHA. |
 | UIX-012 | [ ] | UIX-001–UIX-011 | Close the UI survey: every finding is fixed, explicitly deferred with rationale, or tracked with an owner/severity; no P0/P1 visual or interaction issue remains. |
 
+| UIX-013 | [ ] | UIX-001, UIX-002 | Preserve the user's all-panels-visible review state. Inventory every docked/floating group and record window/header/tab/content rectangles; do not reduce panel count or treat density alone as a defect. |
+| UIX-014 | [ ] | UIX-013 | Audit default, dual-column and all-floating workspace seed geometry in `app/src/app.rs`. Verify hard-coded starting positions/sizes against actual viewport dimensions; define responsive placement that keeps every intended window present and reachable. |
+| UIX-015 | [ ] | UIX-013 | Audit panel-group/window chrome: title/header alignment, title text, action buttons, tabs, selected state, overflow, grip, drag and collapse affordances. Standardize shared geometry/states without removing useful controls. |
+| UIX-016 | [ ] | UIX-013, UIX-015 | Audit panel surface layout: borders, padding, section spacing, row heights, label/control alignment, nested scrolling, clipping, empty/error/disabled states and content balance. Apply shared `docs/DESIGN.md` rules. |
+| UIX-017 | [ ] | UIX-014, UIX-015 | Verify floating/docked parity and window geometry: move, resize, snap, stack, tab regroup, dock/undock, close/reopen and workspace persistence. Align rendered bounds, hit targets, drag ghosts and snap/drop rectangles. |
+| UIX-018 | [ ] | UIX-013 | Audit Properties inspector in docked/floating modes, including tabs, field alignment, horizontal allocation, minimum size, scroll and restore behavior. Improve layout without removing or hiding its functions. |
+| UIX-019 | [ ] | UIX-013, UIX-015 | Audit utility panel family (Info, URL, Behaviors, Auto Shape Properties, CSS, libraries and related windows) for title/content hierarchy, aligned controls, legibility, useful dimensions and consistent shared chrome. |
+| UIX-020 | [ ] | UIX-013 | Audit Find and Replace plus every dialog/modal for proportions, label/input alignment, header/body/footer, form grouping, results/errors, button hierarchy, viewport fit, keyboard/focus/cancel and reachable actions. Do not assume all dialogs need identical fixed widths. |
+| UIX-021 | [ ] | UIX-014–UIX-020 | Capture build-matched screenshots and measured rectangles for all-panels-visible, single-dock, dual-column, floating and compact presets at 1280×720, 1440×900 and 1920×1080. Include exact platform/theme/scale/zoom. |
+| UIX-022 | [ ] | UIX-017, UIX-020, UIX-021 | Independently review the complete window/panel/dialog composition and interaction flows. Confirm the open-window state is preserved, and all remaining spacing/placement defects are fixed or explicitly tracked. |
+
 ## Wave 8 — Complete audit, evidence and technical validation
 
 | ID | Status | Depends on | Atomic deliverable and acceptance |
