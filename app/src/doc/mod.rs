@@ -428,6 +428,72 @@ impl Obj {
         pts
     }
 
+    pub(crate) fn rounded_rect_path_with_handles(
+        min: Vec2,
+        max: Vec2,
+        corner_radius: f32,
+    ) -> (Vec<Vec2>, Vec<PathHandles>) {
+        let lo = min.min(max);
+        let hi = min.max(max);
+        let radius = corner_radius
+            .max(0.0)
+            .min((hi.x - lo.x) * 0.5)
+            .min((hi.y - lo.y) * 0.5);
+        if radius <= 0.5 {
+            return (
+                vec![lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)],
+                vec![PathHandles::default(); 4],
+            );
+        }
+        let k = 0.552_284_8 * radius;
+        (
+            vec![
+                Vec2::new(lo.x + radius, lo.y),
+                Vec2::new(hi.x - radius, lo.y),
+                Vec2::new(hi.x, lo.y + radius),
+                Vec2::new(hi.x, hi.y - radius),
+                Vec2::new(hi.x - radius, hi.y),
+                Vec2::new(lo.x + radius, hi.y),
+                Vec2::new(lo.x, hi.y - radius),
+                Vec2::new(lo.x, lo.y + radius),
+            ],
+            vec![
+                PathHandles {
+                    incoming: Vec2::new(-k, 0.0),
+                    outgoing: Vec2::ZERO,
+                },
+                PathHandles {
+                    incoming: Vec2::ZERO,
+                    outgoing: Vec2::new(k, 0.0),
+                },
+                PathHandles {
+                    incoming: Vec2::new(0.0, -k),
+                    outgoing: Vec2::ZERO,
+                },
+                PathHandles {
+                    incoming: Vec2::ZERO,
+                    outgoing: Vec2::new(0.0, k),
+                },
+                PathHandles {
+                    incoming: Vec2::new(k, 0.0),
+                    outgoing: Vec2::ZERO,
+                },
+                PathHandles {
+                    incoming: Vec2::ZERO,
+                    outgoing: Vec2::new(-k, 0.0),
+                },
+                PathHandles {
+                    incoming: Vec2::new(0.0, k),
+                    outgoing: Vec2::ZERO,
+                },
+                PathHandles {
+                    incoming: Vec2::ZERO,
+                    outgoing: Vec2::new(0.0, -k),
+                },
+            ],
+        )
+    }
+
     /// The axis-aligned bounding box, always normalised so `lo <= hi` on both axes.
     pub fn bounds(&self) -> Option<(Vec2, Vec2)> {
         match &self.kind {
@@ -604,10 +670,61 @@ impl Obj {
         // longer scale with the rest of the selection.
         let new_size = (hi - lo).max(Vec2::splat(f32::EPSILON));
         let prev_bounds = self.bounds();
+        if let (Shape::Rect { corner_radius, .. }, Some((old_lo, old_hi))) =
+            (&self.kind, prev_bounds)
+            && *corner_radius > 0.5
+        {
+            let old_size = (old_hi - old_lo).max(Vec2::splat(f32::EPSILON));
+            let scale = new_size / old_size;
+            let tolerance = scale.x.max(scale.y).max(1.0) * 1.0e-5;
+            if (scale.x - scale.y).abs() > tolerance {
+                let Shape::Rect {
+                    min,
+                    max,
+                    corner_radius,
+                    ..
+                } = &self.kind
+                else {
+                    return;
+                };
+                let (mut points, mut handles) =
+                    Self::rounded_rect_path_with_handles(*min, *max, *corner_radius);
+                for point in &mut points {
+                    *point = lo + ((*point - old_lo) / old_size) * new_size;
+                }
+                for handle in &mut handles {
+                    handle.incoming =
+                        Vec2::new(handle.incoming.x * scale.x, handle.incoming.y * scale.y);
+                    handle.outgoing =
+                        Vec2::new(handle.outgoing.x * scale.x, handle.outgoing.y * scale.y);
+                }
+                self.kind = Shape::Path {
+                    points,
+                    closed: true,
+                    handles,
+                };
+                self.smart_shape = None;
+                self.path_triangulation_cache = crate::geometry::PathTriangulationCache::default();
+                return;
+            }
+        }
         match &mut self.kind {
-            Shape::Rect { min, max, .. }
-            | Shape::Gradient { min, max, .. }
-            | Shape::Slice { min, max, .. } => {
+            Shape::Rect {
+                min,
+                max,
+                corner_radius,
+                ..
+            } => {
+                if let Some((old_lo, old_hi)) = prev_bounds {
+                    let old_size = (old_hi - old_lo).max(Vec2::splat(f32::EPSILON));
+                    let scale = new_size / old_size;
+                    *corner_radius =
+                        ((*corner_radius).max(0.0) * scale.x).min(new_size.x.min(new_size.y) * 0.5);
+                }
+                *min = lo;
+                *max = lo + new_size;
+            }
+            Shape::Gradient { min, max, .. } | Shape::Slice { min, max, .. } => {
                 *min = lo;
                 *max = lo + new_size;
             }

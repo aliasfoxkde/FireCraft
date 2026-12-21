@@ -241,6 +241,21 @@ pub fn run_native() {
                     // contour selection, bounds handles, and the rotation handle.
                     fc.select_single(Some(2));
                 }
+                Some("group-transform") => {
+                    fc.show_welcome = false;
+                    if !load_demo {
+                        fc.load_demo_showcase();
+                    }
+                    fc.set_tool(crate::app::Tool::Select);
+                    // Group the demo's hero card and title, then scale them as one
+                    // selection so the screenshot exercises the real transform path.
+                    fc.select_single(Some(1));
+                    fc.toggle_select(5);
+                    fc.group_selected();
+                    if let Some((lo, hi)) = fc.selected_bounds() {
+                        fc.set_selected_bounds(lo, lo + (hi - lo) * 1.15);
+                    }
+                }
                 Some("subselect") => {
                     fc.show_welcome = false;
                     if !load_demo {
@@ -298,7 +313,7 @@ pub fn run_native() {
                 other => {
                     if let Some(s) = other {
                         fc.status = format!(
-                            "Unknown --state '{s}' (menu|flyout|find-replace|component-catalog|tools-floating|transform|filters|light|custom|file-dialog|canvas-size)"
+                            "Unknown --state '{s}' (menu|flyout|find-replace|component-catalog|tools-floating|transform|group-transform|filters|light|custom|file-dialog|canvas-size)"
                         );
                     }
                 }
