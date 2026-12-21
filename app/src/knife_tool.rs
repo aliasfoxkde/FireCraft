@@ -37,7 +37,11 @@ impl FireCraft {
             }) {
                 return false;
             }
-            let pts = Self::obj_to_polygon_points(o);
+            let pts = if let Some((c_pts, c_hdls)) = shape_to_closed_cubic_path(&o.kind) {
+                crate::geometry::flatten_path(&c_pts, &c_hdls, true, 1.0)
+            } else {
+                Self::obj_to_polygon_points(o)
+            };
             if pts.len() < 2 {
                 return false;
             }

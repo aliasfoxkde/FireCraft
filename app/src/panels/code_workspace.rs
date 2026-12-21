@@ -112,6 +112,7 @@ pub struct ExtensionEntry {
     pub description: String,
     pub enabled: bool,
     pub run_count: usize,
+    pub manifest_only: bool,
 }
 
 /// All state for Notebook, Markdown Editor, Terminal, and Extensions.
@@ -203,6 +204,7 @@ impl Default for CodeWorkspaceState {
                     description: "Arranges all objects on the active layer into a clean, evenly spaced responsive grid.".to_string(),
                     enabled: false,
                     run_count: 0,
+                    manifest_only: false,
                 },
                 ExtensionEntry {
                     id: "core.palette-extractor".to_string(),
@@ -213,6 +215,7 @@ impl Default for CodeWorkspaceState {
                     description: "Scans visible objects and adds a labeled color swatch strip along the bottom edge.".to_string(),
                     enabled: false,
                     run_count: 0,
+                    manifest_only: false,
                 },
                 ExtensionEntry {
                     id: "core.css-tokens".to_string(),
@@ -223,6 +226,7 @@ impl Default for CodeWorkspaceState {
                     description: "Generates CSS custom properties (--fc-color-*, --fc-canvas-w/h) and copies them to clipboard.".to_string(),
                     enabled: false,
                     run_count: 0,
+                    manifest_only: false,
                 },
                 ExtensionEntry {
                     id: "core.artboard-pack".to_string(),
@@ -233,6 +237,7 @@ impl Default for CodeWorkspaceState {
                     description: "Creates Mobile (390×844), Tablet (768×1024), and Desktop (1440×900) pages in one click.".to_string(),
                     enabled: false,
                     run_count: 0,
+                    manifest_only: false,
                 },
                 ExtensionEntry {
                     id: "core.vector-cleanup".to_string(),
@@ -243,6 +248,7 @@ impl Default for CodeWorkspaceState {
                     description: "Snaps all vector object coordinates to crisp whole pixels and simplifies selected paths.".to_string(),
                     enabled: false,
                     run_count: 0,
+                    manifest_only: false,
                 },
                 ExtensionEntry {
                     id: "core.lorem-filler".to_string(),
@@ -253,6 +259,7 @@ impl Default for CodeWorkspaceState {
                     description: "Inserts clean placeholder headline & body copy onto the active layer for UI mockups.".to_string(),
                     enabled: false,
                     run_count: 0,
+                    manifest_only: false,
                 },
                 ExtensionEntry {
                     id: "core.intelligence".to_string(),
@@ -263,6 +270,7 @@ impl Default for CodeWorkspaceState {
                     description: "Opt-in AI assistant, TraceDraw SVG generation, bitmap vectorization, memory, and model settings tab.".to_string(),
                     enabled: false,
                     run_count: 0,
+                    manifest_only: false,
                 },
                 ExtensionEntry {
                     id: "core.notebook".to_string(),
@@ -273,6 +281,7 @@ impl Default for CodeWorkspaceState {
                     description: "Opt-in interactive canvas scripting notebook (.fcnb) dock tab.".to_string(),
                     enabled: false,
                     run_count: 0,
+                    manifest_only: false,
                 },
                 ExtensionEntry {
                     id: "core.terminal".to_string(),
@@ -283,6 +292,7 @@ impl Default for CodeWorkspaceState {
                     description: "Opt-in FireCraft command-line terminal dock tab.".to_string(),
                     enabled: false,
                     run_count: 0,
+                    manifest_only: false,
                 },
                 ExtensionEntry {
                     id: "core.debug".to_string(),
@@ -293,6 +303,7 @@ impl Default for CodeWorkspaceState {
                     description: "Opt-in diagnostics, state inspector, and document validator dock tab.".to_string(),
                     enabled: false,
                     run_count: 0,
+                    manifest_only: false,
                 },
             ],
             ext_filter: ExtensionCategory::All,
@@ -350,6 +361,7 @@ impl CodeWorkspaceState {
             description: manifest.description,
             enabled: false,
             run_count: 0,
+            manifest_only: true,
         });
         Ok(format!(
             "Installed `{name}` (disabled by default — check the box to enable)"
@@ -1217,6 +1229,13 @@ pub fn run_extension(app: &mut FireCraft, ext_idx: usize) {
             app.status = "Opened Debug extension tab".to_string();
         }
         _ => {
+            if ext.manifest_only {
+                app.status = format!(
+                    "Extension '{}' is manifest-only and has no execution handler yet",
+                    ext.name
+                );
+                return;
+            }
             app.status = format!("Ran extension '{}'", ext.name);
         }
     }
@@ -2235,13 +2254,15 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
-                                    if ui
-                                        .add_enabled(
-                                            ext.enabled,
-                                            egui::Button::new("▶ Run").small(),
-                                        )
-                                        .clicked()
-                                    {
+                                    let run_resp = ui.add_enabled(
+                                        ext.enabled && !ext.manifest_only,
+                                        egui::Button::new("▶ Run").small(),
+                                    );
+                                    if ext.manifest_only {
+                                        run_resp.on_disabled_hover_text(
+                                            "Manifest-only community extension (no execution handler yet)",
+                                        );
+                                    } else if run_resp.clicked() {
                                         run_idx = Some(idx);
                                     }
                                     if ext.run_count > 0 {

@@ -49,6 +49,15 @@ fn default_ai_system_prompt() -> String {
     "You are FireCraft's design assistant. Answer concisely and use the supplied editor context. Never claim to have changed the document.".to_string()
 }
 
+#[derive(Serialize, Deserialize, Clone)]
+struct PersistedCommunityExtension {
+    id: String,
+    name: String,
+    version: String,
+    author: String,
+    description: String,
+}
+
 #[derive(Serialize, Deserialize)]
 struct WorkspaceSnapshot {
     version: u32,
@@ -93,6 +102,8 @@ struct WorkspaceSnapshot {
     mcp_third_party_servers: Vec<(String, String, bool)>,
     #[serde(default)]
     enabled_extensions: Vec<String>,
+    #[serde(default)]
+    installed_community_extensions: Vec<PersistedCommunityExtension>,
     documents: Vec<Document>,
     active_doc: usize,
 }
@@ -191,6 +202,23 @@ fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
         app.api_config = restored;
     }
     app.mcp_third_party_servers = snap.mcp_third_party_servers.clone();
+    for ce in &snap.installed_community_extensions {
+        if !app.code_workspace.extensions.iter().any(|e| e.id == ce.id) {
+            app.code_workspace
+                .extensions
+                .push(crate::panels::code_workspace::ExtensionEntry {
+                    id: ce.id.clone(),
+                    name: ce.name.clone(),
+                    version: ce.version.clone(),
+                    author: ce.author.clone(),
+                    category: crate::panels::code_workspace::ExtensionCategory::Automation,
+                    description: ce.description.clone(),
+                    enabled: false,
+                    run_count: 0,
+                    manifest_only: true,
+                });
+        }
+    }
     for ext in &mut app.code_workspace.extensions {
         if snap.enabled_extensions.contains(&ext.id) {
             ext.enabled = true;
@@ -264,6 +292,19 @@ fn build_workspace_snapshot(
             .iter()
             .filter(|e| e.enabled)
             .map(|e| e.id.clone())
+            .collect(),
+        installed_community_extensions: app
+            .code_workspace
+            .extensions
+            .iter()
+            .filter(|e| e.manifest_only)
+            .map(|e| PersistedCommunityExtension {
+                id: e.id.clone(),
+                name: e.name.clone(),
+                version: e.version.clone(),
+                author: e.author.clone(),
+                description: e.description.clone(),
+            })
             .collect(),
         documents,
         active_doc,

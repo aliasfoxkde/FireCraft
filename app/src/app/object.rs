@@ -2723,15 +2723,38 @@ impl FireCraft {
             return;
         }
         locations.sort_unstable();
-        let layer = self.selected_layer;
+        let mut layer = self.selected_layer;
+        let has_non_slice;
         let objs: Vec<Obj> = {
             let page = self.doc().page();
-            locations
+            if page.layers.get(layer).is_some_and(|l| l.is_web_layer) {
+                if let Some(&(non_web_li, _)) = locations
+                    .iter()
+                    .find(|&&(li, _)| page.layers.get(li).is_some_and(|l| !l.is_web_layer))
+                {
+                    layer = non_web_li;
+                } else if let Some(first_non_web) = page.layers.iter().position(|l| !l.is_web_layer)
+                {
+                    layer = first_non_web;
+                }
+            }
+            let collected: Vec<Obj> = locations
                 .iter()
                 .filter_map(|&(li, oi)| {
-                    page.layers.get(li).and_then(|l| l.objects.get(oi)).cloned()
+                    let l = page.layers.get(li)?;
+                    let mut o = l.objects.get(oi)?.clone();
+                    o.opacity = (o.opacity * l.opacity).clamp(0.0, 1.0);
+                    Some(o)
                 })
-                .collect()
+                .collect();
+            has_non_slice = collected
+                .iter()
+                .any(|o| !matches!(o.kind, Shape::Slice { .. }));
+            if has_non_slice && page.layers.get(layer).is_some_and(|l| l.is_web_layer) {
+                self.status = "Cannot flatten mixed artwork onto the Web Layer".to_string();
+                return;
+            }
+            collected
         };
         if objs.is_empty() {
             return;
