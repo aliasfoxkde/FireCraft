@@ -135,7 +135,19 @@ pub fn decode_base64_bytes(input: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// Installs the URL-hash importer and the `window.opener` `postMessage` handoff listener.
+/// Installs the URL-hash importer (initial load + `hashchange`) and the
+/// `window.opener` `postMessage` handoff listener.
+#[cfg(target_arch = "wasm32")]
+fn import_from_window_hash(window: &web_sys::Window) {
+    if let Ok(hash) = window.location().hash()
+        && let Some((name, bytes)) = parse_external_import_hash(&hash)
+    {
+        crate::queue_browser_file(crate::app::FileMode::Open, name, bytes);
+        // Clear the hash fragment so refreshing the page does not duplicate the imported tab.
+        let _ = window.location().set_hash("");
+    }
+}
+
 #[cfg(target_arch = "wasm32")]
 pub fn install() {
     use wasm_bindgen::{JsCast as _, closure::Closure};
@@ -144,13 +156,18 @@ pub fn install() {
         return;
     };
 
-    // 1. Check URL hash fragment (#import-svg=... or #import-svg-b64=...).
-    if let Ok(hash) = window.location().hash()
-        && let Some((name, bytes)) = parse_external_import_hash(&hash)
+    // 1. Check URL hash fragment on boot (#import-svg=... or #import-svg-b64=...)
+    //    and whenever the user pastes a new import link into an already-open tab.
+    import_from_window_hash(&window);
+    let win_for_hash = window.clone();
+    let on_hashchange = Closure::<dyn FnMut(web_sys::Event)>::new(move |_event: web_sys::Event| {
+        import_from_window_hash(&win_for_hash);
+    });
+    if window
+        .add_event_listener_with_callback("hashchange", on_hashchange.as_ref().unchecked_ref())
+        .is_ok()
     {
-        crate::queue_browser_file(crate::app::FileMode::Open, name, bytes);
-        // Clear the hash fragment so refreshing the page does not duplicate the imported tab.
-        let _ = window.location().set_hash("");
+        on_hashchange.forget();
     }
 
     // 2. If opened by another app (e.g. img2svg), listen for `firecraft:import`.
@@ -170,7 +187,9 @@ pub fn install() {
             let Some(source) = event.source() else {
                 return;
             };
-            if source != opener_for_listener.clone().into() {
+            let source_val: wasm_bindgen::JsValue = source.into();
+            let opener_val: wasm_bindgen::JsValue = opener_for_listener.clone().into();
+            if source_val != opener_val && !js_sys::Object::is(&source_val, &opener_val) {
                 return;
             }
             let Ok(obj) = event.data().dyn_into::<js_sys::Object>() else {
