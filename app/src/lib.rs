@@ -13,6 +13,8 @@ mod cursor;
 mod demo;
 mod dialogs;
 mod doc;
+#[cfg(any(target_arch = "wasm32", test))]
+mod external_import;
 mod fonts;
 mod formats;
 mod geometry;
@@ -936,6 +938,7 @@ pub fn run_wasm() {
                     install_browser_image_paste(cc.egui_ctx.clone());
                     install_beforeunload_guard();
                     install_host_listener();
+                    external_import::install();
                     // The documented startup notification: the host hears
                     // `ready` without having to ping first (issue #248).
                     queue_host_notification(host_client::HostNotification::ready());
