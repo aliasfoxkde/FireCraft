@@ -2102,6 +2102,39 @@ fn legacy_paint_style_deserializes_with_defaults() {
 }
 
 #[test]
+fn current_paint_style_round_trips_all_fields() {
+    let style = ::doc::model::PaintStyle {
+        stroke_raw: 0xFF11_2233,
+        fill_raw: 0xFF44_5566,
+        fill: None,
+        fill_edge: ::doc::model::FillEdge::Feather,
+        fill_feather: 0.42,
+        fill_texture: ::doc::model::FillTexture::Grain,
+        fill_texture_amount: 0.65,
+        fill_texture_transparent: true,
+        stroke_position: ::doc::model::StrokePosition::Outside,
+        stroke_style: ::doc::model::StrokeStyle::Dashed,
+        stroke_edge: 0.25,
+    };
+    let json = serde_json::to_string(&style).expect("serialize PaintStyle");
+    let decoded: ::doc::model::PaintStyle =
+        serde_json::from_str(&json).expect("deserialize PaintStyle");
+    assert_eq!(decoded, style);
+}
+
+#[test]
+fn malformed_or_unknown_paint_style_fields_behave_safely() {
+    let with_unknown = r#"{"stroke_raw":1,"fill_raw":2,"fill":null,"future_field":"ignored"}"#;
+    let parsed: ::doc::model::PaintStyle =
+        serde_json::from_str(with_unknown).expect("unknown field ignored");
+    assert_eq!(parsed.stroke_raw, 1);
+    let bad_enum = r#"{"stroke_raw":1,"fill_raw":2,"fill":null,"fill_edge":"not_an_edge"}"#;
+    assert!(serde_json::from_str::<::doc::model::PaintStyle>(bad_enum).is_err());
+    let wrong_type = r#"{"stroke_raw":"oops","fill_raw":2,"fill":null}"#;
+    assert!(serde_json::from_str::<::doc::model::PaintStyle>(wrong_type).is_err());
+}
+
+#[test]
 fn native_mkts_edit_wins_over_stale_layered_payload() {
     use super::fw_adapter::{DetectedFormat, detect_format};
 
@@ -2321,4 +2354,91 @@ fn svg_import_resolves_defs_linear_gradients_and_mask() {
     assert_eq!(g1.start, Color32::from_rgb(0x00, 0xff, 0x99));
     assert_eq!(g1.end, Color32::from_rgb(0xff, 0xf7, 0x00));
     assert!(objs[1].opacity < 1.0 && objs[1].opacity > 0.0);
+}
+
+#[test]
+fn svg_import_percentages_inheritance_forward_refs_masks_and_compound_paths() {
+    let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="200" height="100" viewBox="0 0 200 100">
+        <!-- Forward reference to gradient defined later -->
+        <rect x="0" y="0" width="100" height="100" fill="url(#derived)"/>
+        <!-- Inherited gradient from parent group, overridden by child solid/none -->
+        <g fill="url(#base)">
+            <rect x="10" y="10" width="20" height="20"/>
+            <rect x="30" y="10" width="20" height="20" fill="#123456"/>
+            <rect x="50" y="10" width="20" height="20" fill="none"/>
+        </g>
+        <!-- Solid fill with decoupled alpha mask -->
+        <rect x="80" y="0" width="20" height="20" fill="#ff0000" mask="url(#zero-mask)"/>
+        <!-- Translated userSpaceOnUse gradient -->
+        <g transform="translate(50, 0)">
+            <rect x="0" y="0" width="100" height="50" fill="url(#usg)"/>
+        </g>
+        <!-- Compound path with shared gradient -->
+        <path d="M 0 0 L 20 0 L 20 20 L 0 20 Z M 80 0 L 100 0 L 100 20 L 80 20 Z" fill="url(#base)"/>
+        <!-- Cyclic and missing gradient refs must not panic -->
+        <rect x="0" y="0" width="10" height="10" fill="url(#cycA)"/>
+        <rect x="0" y="0" width="10" height="10" fill="url(#missing)"/>
+        <defs>
+            <linearGradient id="base" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#0000ff" stop-opacity="50%"/>
+                <stop offset="100%" stop-color="#00ff00" stop-opacity="1"/>
+            </linearGradient>
+            <linearGradient id="derived" xlink:href="#base" x2="100%" y2="0%"/>
+            <linearGradient id="usg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="0">
+                <stop offset="0" stop-color="#ff0000"/>
+                <stop offset="1" stop-color="#0000ff"/>
+            </linearGradient>
+            <linearGradient id="cycA" href="#cycB"/>
+            <linearGradient id="cycB" href="#cycA"/>
+            <linearGradient id="zero-grad">
+                <stop offset="0" stop-color="#ffffff" stop-opacity="0"/>
+                <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+            </linearGradient>
+            <mask id="zero-mask"><rect width="200" height="100" fill="url(#zero-grad)"/></mask>
+        </defs>
+    </svg>"##;
+    let doc = parse_svg_str(svg);
+    let objs = &doc.page().layers[0].objects;
+    assert_eq!(objs.len(), 9);
+
+    // 0: forward ref to derived (inherits stops from base, overrides x2/y2)
+    let g0 = objs[0]
+        .gradient
+        .as_ref()
+        .expect("forward ref derived gradient");
+    assert_eq!(g0.start_pos, Vec2::new(0.0, 0.0));
+    assert_eq!(g0.end_pos, Vec2::new(1.0, 0.0));
+    assert!((g0.start.a() as f32 - 128.0).abs() <= 1.0);
+    assert_eq!(g0.end, Color32::from_rgb(0x00, 0xff, 0x00));
+
+    // 1: child inherits group gradient
+    let g1 = objs[1].gradient.as_ref().expect("inherited group gradient");
+    assert_eq!(g1.end_pos, Vec2::new(0.0, 1.0));
+    // 2: child overrides with solid fill
+    assert!(objs[2].gradient.is_none());
+    assert_eq!(objs[2].fill, Some(Color32::from_rgb(0x12, 0x34, 0x56)));
+    // 3: child overrides with fill="none"
+    assert!(objs[3].gradient.is_none());
+    assert_eq!(objs[3].fill, None);
+
+    // 4: solid fill with decoupled zero-alpha mask
+    assert!(objs[4].gradient.is_none());
+    assert_eq!(objs[4].opacity, 0.0);
+
+    // 5: translated userSpaceOnUse gradient normalized against transformed bounds [50..150]
+    let g5 = objs[5].gradient.as_ref().expect("userSpaceOnUse gradient");
+    assert!((g5.start_pos.x - 0.0).abs() < 1e-3);
+    assert!((g5.end_pos.x - 1.0).abs() < 1e-3);
+
+    // 6: compound path propagates gradient to child subpaths
+    let Shape::Group { children } = &objs[6].kind else {
+        panic!("expected compound path group");
+    };
+    assert_eq!(children.len(), 2);
+    assert!(children[0].gradient.is_some());
+    assert!(children[1].gradient.is_some());
+    assert_eq!(
+        children[0].gradient.as_ref().map(|g| g.end_pos),
+        children[1].gradient.as_ref().map(|g| g.end_pos)
+    );
 }

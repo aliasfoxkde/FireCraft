@@ -286,6 +286,104 @@ fn convert_to_path_converts_shapes_and_preserves_unsupported_text() {
 }
 
 #[test]
+fn nested_group_subselection_edits_target_and_clears_on_ungroup() {
+    let mut app = FireCraft::new(None);
+    let target_path = Obj::new(
+        Shape::Path {
+            points: vec![
+                Vec2::new(0.0, 0.0),
+                Vec2::new(50.0, 0.0),
+                Vec2::new(50.0, 50.0),
+                Vec2::new(0.0, 50.0),
+            ],
+            closed: true,
+            handles: vec![],
+        },
+        Some(Color32::RED),
+        None,
+    );
+    let sibling_path = Obj::new(
+        Shape::Path {
+            points: vec![
+                Vec2::new(100.0, 0.0),
+                Vec2::new(150.0, 0.0),
+                Vec2::new(150.0, 50.0),
+            ],
+            closed: true,
+            handles: vec![],
+        },
+        Some(Color32::BLUE),
+        None,
+    );
+    let inner_group = Obj::new(
+        Shape::Group {
+            children: vec![target_path, sibling_path],
+        },
+        None,
+        None,
+    );
+    let outer_group = Obj::new(
+        Shape::Group {
+            children: vec![inner_group],
+        },
+        None,
+        None,
+    );
+    let top_idx = app.push_object(outer_group);
+    app.select_single(Some(top_idx));
+    app.selected_group_path = vec![0, 0];
+    app.selected_path_nodes = vec![1];
+
+    let nested = app
+        .selected_subselect_object()
+        .expect("2-level nested target should resolve");
+    assert_eq!(nested.fill, Some(Color32::RED));
+
+    app.delete_point_from_selected_path();
+    let after_del = app.selected_subselect_object().unwrap();
+    let Shape::Path { points, .. } = &after_del.kind else {
+        panic!("expected nested path");
+    };
+    assert_eq!(points.len(), 3, "target path should lose 1 anchor");
+
+    // Sibling remains untouched (3 points).
+    let sibling = &app.doc().page().layers[0].objects[top_idx].kind;
+    if let Shape::Group { children } = sibling
+        && let Shape::Group {
+            children: inner_children,
+        } = &children[0].kind
+        && let Shape::Path {
+            points: sib_pts, ..
+        } = &inner_children[1].kind
+    {
+        assert_eq!(sib_pts.len(), 3);
+    } else {
+        panic!("expected 2-level nested group structure");
+    }
+
+    // Undo restores the 4-point target path.
+    app.undo_action();
+    let undone = &app.doc().page().layers[0].objects[top_idx].kind;
+    if let Shape::Group { children } = undone
+        && let Shape::Group {
+            children: inner_children,
+        } = &children[0].kind
+        && let Shape::Path { points, .. } = &inner_children[0].kind
+    {
+        assert_eq!(points.len(), 4);
+    } else {
+        panic!("expected restored 4-point target path");
+    }
+
+    // Ungroup clears stale nested selection state atomically.
+    app.selected_group_path = vec![0, 0];
+    app.selected_path_nodes = vec![0];
+    app.ungroup_selected();
+    assert!(app.selected_group_path.is_empty());
+    assert!(app.selected_path_nodes.is_empty());
+}
+
+#[test]
 fn knife_cut_rejects_bitmap_and_slice() {
     let mut app = FireCraft::new(None);
     let idx = app.push_object(Obj::new(

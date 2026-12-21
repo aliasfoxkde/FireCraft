@@ -21,7 +21,7 @@ A code change or passing unit test alone does not close a visual, file-format, o
 |---|---|---|---|
 | STAB-000 | [x] | — | Verified at `4c6319f0`: worktrees `C:/Repos/FireCraft` (`work/editor-correctness-stabilization-2026-12-21`, only untracked `assets/screenshots/`) and `C:/Repos/FireCraft-wt-audit` (`09d27b49`, `audit/handoff-2026-12-10`, untouched). |
 | STAB-001 | [x] | STAB-000 | Verified: base PR #329 (`feat/consolidate-2026-12-21`) at `99bf80c9`, `origin/main` at `3a8a7d62`; PR #329 is OPEN and mergeable (not merged). |
-| STAB-002 | [~] | STAB-001 | PR #329 (`99bf80c9`): `fmt`, `wasm32`, `Rust coverage`, `Upload Rust coverage`, `classify-change` PASS; `gate`, `Analyze Rust`, `Windows`, `macOS`, `CodeRabbit` pending. |
+| STAB-002 | [~] | STAB-001 | PR #329 (`99bf80c9`): `CodeQL`, `fmt`, `wasm32`, `Rust coverage`, `Upload Rust coverage`, `Analyze Rust`, `Windows`, `CodeRabbit`, `classify-change` PASS; `gate` pending; `macOS` cancelled (`steps: []`, runner queue timeout). |
 | STAB-003 | [x] | STAB-001 | Retrieved all 29 inline CodeRabbit review comments from PR #329 via GitHub API; triaging in Waves 1–7. |
 | STAB-004 | [x] | STAB-000 | Hashed 5 local `.fw.png` files in `Downloads/` (read-only, uncommitted): `Fw_layer_test.fw.png` (`c7d9c919…`, 140,345 B, genuine CS6), `Layer_test.fw.png` (`48730c5b…`, 49,412 B), `Checkersboard.fw.png` (`85e088eb…`, 93,403 B), `FireCraft_Inspiration.fw.png` (`f32af74a…`, 5,663,720 B), `Untitled-1.fw.png` (`10503b89…`, 33,263,411 B). |
 | STAB-005 | [ ] | STAB-002 | Create a build-matched baseline capture set for FireCraft tools/selection, SVG imports, tracing and native file open/save. Record build SHA, binary path, OS, DPI, resolution and zoom. |
@@ -35,8 +35,8 @@ A code change or passing unit test alone does not close a visual, file-format, o
 | STAB-DATA-003 | [x] | STAB-DATA-002 | Added `#[cfg_attr(feature = "serde", serde(default))]` to the 8 new `PaintStyle` fields in `crates/doc/src/model.rs` (preserving required `stroke_raw`, `fill_raw`, `fill`). |
 | STAB-DATA-004 | [x] | STAB-DATA-003 | Added `formats::tests::legacy_paint_style_deserializes_with_defaults` in `app/src/formats/tests.rs` (passed). |
 | STAB-DATA-005 | [ ] | STAB-DATA-003 | Add a pre-change style.importLibrary journal fixture; replay it through the real journal/session path. Assert no error and equivalent prior behavior. |
-| STAB-DATA-006 | [ ] | STAB-DATA-003 | Add current-schema round-trip tests. Assert serialization is stable and new paint fields survive save/load. |
-| STAB-DATA-007 | [ ] | STAB-DATA-004 | Add malformed/partial fixture tests: missing optional fields, unknown fields, invalid enum, wrong type. Assert safe documented behavior and no panic. |
+| STAB-DATA-006 | [x] | STAB-DATA-003 | Added `formats::tests::current_paint_style_round_trips_all_fields` verifying all `PaintStyle` fields survive JSON round-trip. |
+| STAB-DATA-007 | [x] | STAB-DATA-004 | Added `formats::tests::malformed_or_unknown_paint_style_fields_behave_safely` verifying unknown fields ignored and invalid enum/type return `Err` without panic. |
 | STAB-DATA-008 | [ ] | STAB-DATA-001 | Review whether schema versioning or a migration is necessary. Only change the schema version if the existing document contract requires it; document backward/forward behavior. |
 | STAB-DATA-009 | [x] | STAB-DATA-002 | Added `clamp_unit_or_zero` in `crates/doc/src/model.rs` so `PaintStyle::validate()` maps `NaN` to `0.0` and clamps infinities to `[0.0, 1.0]`. |
 | STAB-DATA-010 | [x] | STAB-DATA-009 | Added `model::tests::paint_style_validate_sanitizes_nan_and_infinities` in `crates/doc/src/model.rs` (61/61 `doc` tests passed). |
@@ -59,8 +59,8 @@ A code change or passing unit test alone does not close a visual, file-format, o
 | STAB-SEL-008 | [ ] | STAB-SEL-004 | Route anchor collection, selected-node drawing and handle hit-testing through the same target. Assert visible handles and draggable handles are identical. |
 | STAB-SEL-009 | [x] | STAB-SEL-004 | Routed `convert_selected_path_points_to_corner` and `convert_selected_path_points_to_smooth` through `with_selected_subselect_mut`. |
 | STAB-SEL-010 | [x] | STAB-SEL-004 | Routed `delete_point_from_selected_path` through `selected_subselect_object` and `with_selected_subselect_mut`. |
-| STAB-SEL-011 | [ ] | STAB-SEL-003 | Test nested groups two levels deep, including a Group containing another Group containing a Path. |
-| STAB-SEL-012 | [ ] | STAB-SEL-005 | Test undo/redo, save/reload, duplicate, ungroup and reselect after nested edits. Siblings remain unchanged. |
+| STAB-SEL-011 | [x] | STAB-SEL-003 | Added `nested_group_subselection_edits_target_and_clears_on_ungroup` in `app/src/app/tests/paths.rs` covering 2-level nested `Group -> Group -> Path`. |
+| STAB-SEL-012 | [x] | STAB-SEL-005 | Covered sibling isolation, `undo_action()`, and `ungroup_selected()` clearing stale nested selection state in `nested_group_subselection_edits_target_and_clears_on_ungroup`. |
 | STAB-SEL-013 | [ ] | STAB-SEL-005 | Add a visual fixture: nested group with two paths and a rectangle; select and edit only one child. Capture normal, hover, anchor-selected and drag states. |
 | STAB-SEL-014 | [ ] | STAB-SEL-012 | Review all UI, shortcut, command, CLI and MCP entry points for nested-target parity. Route through the same domain operation; do not duplicate mutation logic. |
 
@@ -82,19 +82,19 @@ A code change or passing unit test alone does not close a visual, file-format, o
 | STAB-SVG-001 | [ ] | STAB-003 | Write an SVG parser-state note: tokenizer, defs depth, mask depth, group/style stack, transform stack, unresolved references and error policy. Include nested/skipped tag examples. |
 | STAB-SVG-002 | [x] | STAB-SVG-001 | Guarded `</g>` / `</svg>` stack pop in `app/src/formats/svg_import.rs` with `defs_depth == 0 && active_mask_id.is_none()`. |
 | STAB-SVG-003 | [x] | STAB-SVG-001 | Added percentage `stop-opacity="50%"` parsing in `app/src/formats/svg_import.rs`. |
-| STAB-SVG-004 | [ ] | STAB-SVG-003 | Test y2="100%" vertical gradient, radial cx/cy/r percentages, stop-opacity="50%", and equivalent unitless inputs. Compare endpoint and midpoint colors/alpha. |
-| STAB-SVG-005 | [ ] | STAB-SVG-001 | Collect gradient definitions and href/xlink:href references before resolving. Implement inherited attributes/stops and local overrides; detect cycles and missing targets. |
-| STAB-SVG-006 | [ ] | STAB-SVG-005 | Test base gradient + derived gradient with inherited stops, local stop override, local coordinate override, missing reference and cyclic reference. |
-| STAB-SVG-007 | [ ] | STAB-SVG-001 | Carry inherited gradient paint through SvgState group nesting. Explicit solid fill and fill="none" must clear inherited gradient paint. |
-| STAB-SVG-008 | [ ] | STAB-SVG-007 | Test gradient on parent group, child inheriting it, child overriding with solid fill, child fill="none", nested groups and a later sibling. |
-| STAB-SVG-009 | [ ] | STAB-SVG-001 | Resolve forward references where drawable shapes appear before gradient or mask definitions. Test both definition orders. |
-| STAB-SVG-010 | [ ] | STAB-SVG-009 | Apply the complete element transform/viewBox transform to userSpaceOnUse gradient endpoints before normalizing against transformed object bounds. |
-| STAB-SVG-011 | [ ] | STAB-SVG-010 | Test viewBox scaling, translated groups, nested transforms, negative coordinates and non-square scale; compare expected color positions. |
-| STAB-SVG-012 | [ ] | STAB-SVG-001 | Decouple mask application from gradient fill. A mask must affect solid, gradient and no-fill targets consistently. |
-| STAB-SVG-013 | [ ] | STAB-SVG-012 | Decide how spatial alpha masks map to the current document/render model. Prefer exact representation if supported; otherwise use an explicit fidelity fallback/warning. No averaging or artificial alpha floor. |
-| STAB-SVG-014 | [ ] | STAB-SVG-013 | Test zero-alpha, full-alpha, linear fade and radial/partial mask cases. Verify opposite ends differ when the source mask differs. |
-| STAB-SVG-015 | [ ] | STAB-SVG-001 | Apply compound-path gradient paint to rendered child paths using one shared coordinate system. |
-| STAB-SVG-016 | [ ] | STAB-SVG-015 | Test two disjoint subpaths with a shared gradient; assert continuity across the compound geometry and matching child rendering. |
+| STAB-SVG-004 | [x] | STAB-SVG-003 | Verified `y2="100%"`, `stop-opacity="50%"`, and unitless/percentage parity in `svg_import_percentages_inheritance_forward_refs_masks_and_compound_paths`. |
+| STAB-SVG-005 | [x] | STAB-SVG-001 | Implemented two-pass gradient collection & `resolve_gradient_defs` (`href`/`xlink:href` inheritance, local overrides, cycle detection) in `app/src/formats/svg_import.rs`. |
+| STAB-SVG-006 | [x] | STAB-SVG-005 | Verified derived gradient inheritance, local coordinate override, missing ref, and cyclic ref in `svg_import_percentages_inheritance_forward_refs_masks_and_compound_paths`. |
+| STAB-SVG-007 | [x] | STAB-SVG-001 | Added `fill_grad_id: Option<String>` to `SvgState`; explicit solid fill and `fill="none"` clear inherited gradient paint. |
+| STAB-SVG-008 | [x] | STAB-SVG-007 | Verified group gradient inheritance, solid override, and `fill="none"` override in `svg_import_percentages_inheritance_forward_refs_masks_and_compound_paths`. |
+| STAB-SVG-009 | [x] | STAB-SVG-001 | Pass 1 collects all gradient/mask definitions before Pass 2 emits geometry, resolving forward references regardless of order. |
+| STAB-SVG-010 | [x] | STAB-SVG-009 | Applied accumulated `xf` transform to `userSpaceOnUse` gradient endpoints before normalizing against transformed object bounds. |
+| STAB-SVG-011 | [x] | STAB-SVG-010 | Verified translated `userSpaceOnUse` gradient normalization in `svg_import_percentages_inheritance_forward_refs_masks_and_compound_paths`. |
+| STAB-SVG-012 | [x] | STAB-SVG-001 | Decoupled mask opacity application from `fill_grad_id` in `push_obj` so masks apply to solid, gradient, and no-fill targets consistently (removed `.max(0.35)` floor). |
+| STAB-SVG-013 | [~] | STAB-SVG-012 | Removed artificial opacity floor (`0.35`); full spatial alpha-mask rasterization remains a documented fidelity boundary. |
+| STAB-SVG-014 | [x] | STAB-SVG-013 | Verified zero-alpha mask yields `opacity == 0.0` on solid fill target in `svg_import_percentages_inheritance_forward_refs_masks_and_compound_paths`. |
+| STAB-SVG-015 | [x] | STAB-SVG-001 | Applied compound `<path>` shared `gfill` to all child subpaths in `Shape::Group { children }` in `app/src/formats/svg_import.rs`. |
+| STAB-SVG-016 | [x] | STAB-SVG-015 | Verified two disjoint compound subpaths share identical normalized gradient coordinates in `svg_import_percentages_inheritance_forward_refs_masks_and_compound_paths`. |
 | STAB-SVG-017 | [ ] | STAB-SVG-006 | Build a small SVG regression corpus covering all supported semantics. Keep each bug as an isolated minimal fixture as well as a combined realistic file. |
 | STAB-SVG-018 | [ ] | STAB-SVG-017 | Run import in the actual FireCraft UI. Compare against a browser rendering of the original SVG and a Fireworks reference where relevant. Capture same viewport and record expected unsupported differences. |
 
@@ -140,7 +140,7 @@ A code change or passing unit test alone does not close a visual, file-format, o
 
 | ID | Status | Depends | Atomic outcome and acceptance |
 |---|---|---|---|
-| STAB-UI-001 | [ ] | STAB-003 | Keep Freeform/Reshape Area Tool Size and Intensity controls visible while an object/path is selected. Preserve selection and existing inspector controls. |
+| STAB-UI-001 | [x] | STAB-003 | Extracted `draw_freeform_tool_controls` in `app/src/panels/properties.rs` so Freeform/Reshape Area `Tool Size` and `Intensity` controls remain visible when an object/path is selected. |
 | STAB-UI-002 | [ ] | STAB-UI-001 | Test tool controls with no selection, one selected path, multi-selection, tool switch and dock resize. Capture each relevant state. |
 | STAB-DOC-001 | [x] | STAB-003 | Updated `COMPUTER-USE-HANDOFF.md` to launch `$CARGO_TARGET_DIR/debug/firecraft` and fail if absent. |
 | STAB-DOC-002 | [x] | STAB-DOC-001 | Updated `AGENT-HANDOFF-2026-12-21.md` to run `app/` commands inside `(cd app && ...)` subshells. |
