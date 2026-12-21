@@ -137,6 +137,28 @@ prove every native numeric code or rendered blend result. Keep semantic
 round-trip tests and visual comparisons in CM-01/CM-03; do not use the numeric
 mapping alone as fidelity evidence.
 
+### CM-01 type verification addendum (2026-12-20, `b76a73fc`)
+
+Direct source comparison of the app model's egui-coupled types against their
+canonical counterparts, recorded to close the CM-01 verification requirement
+for the enum/geometry/color/vector families.
+
+| Family | App type (source) | Canonical counterpart | Verified difference | Scoped follow-up |
+|---|---|---|---|---|
+| Blend modes | `BlendMode` — `app/src/doc/behavior.rs` (30 variants) | `crates/color::BlendMode` (27 variants) | App-only: `Average`, `FuzzyLight`, `InverseColorBurn`, `InverseColorDodge`, `Negation`, `SoftBurn`, `SoftDodge`. Canonical-only: `DarkerColor`, `Divide`, `LighterColor`, `Subtract`. The adapter maps the app's 30 values to native codes 0–29 in both directions; the canonical enum is the compositor's rendering set, not the UI's full mode list. | CM-03: preserve unsupported raw codes or return explicit unsupported. |
+| Gradient/fill kinds | `GradientKind` — `app/src/doc/gradient.rs` (14 variants: Linear, Radial, Rectangle, Cone, Contour, Satin, Starburst, Folds, Ellipse, Bars, Ripples, Waves, Reflected, Diamond) | `crates/doc::FillShape` (15 variants: Solid, Linear, Radial, Conical, Satin, Pinch, Folds, Elliptical, Rectangular, Bars, Ripple, Waves, Pattern, WebDither, Contour) | Different taxonomies: the app enum is gradient render styles; the canonical enum is fill shapes including non-gradient kinds (`Solid`, `Pattern`, `WebDither`). Name correspondences: Rectangle↔Rectangular, Cone↔Conical, Ellipse↔Elliptical, Ripples↔Ripple. App-only: Starburst, Reflected, Diamond. Canonical-only: Solid, Pinch, Pattern, WebDither. The adapter maps radial/diamond→core radial, other kinds→linear. | CM-02/03: preserve family semantics for non-linear/radial/diamond kinds. |
+| Color | `egui::Color32` (RGBA u8) used throughout `app/src/doc/` | Model stores raw `i64` ABGR (`color_raw`); `crates/color::Rgba8` is the neutral pixel type | The adapter converts at the boundary via `abgr_to_color32`/`color32_to_abgr` (`fw_adapter.rs:886-908`). The canonical model is format-faithful (raw ABGR scalars); the app projection converts at the edge. | CM-02: neutral color type in the shared model; app projection converts at the boundary. |
+| Geometry vectors | `egui::Vec2` (f32) used throughout `app/src/doc/` | Model uses f64 scalars (`x: f64, y: f64`); `crates/geom` re-exports `kurbo::Vec2` (f64) | The adapter casts f32↔f64 at the boundary (e.g., anchor/handle conversions). Precision loss is one-directional (f64→f32 on app projection). | CM-02: neutral geometry; canonical model already uses f64 scalars. |
+| egui dependency surface | 5 files in `app/src/doc/` import egui types: `effects.rs`, `gradient.rs`, `mod.rs`, `shapes.rs` (Color32+Vec2), `styles.rs` (Color32) | — | These are the complete set of app doc files coupled to the UI framework. Replacement is bounded and enumerable. | CM-02/05: replace with neutral types; remove egui imports. |
+
+**CM-01 verification status:** the enum/geometry/color/vector families are now
+source-verified with scoped follow-up IDs. The remaining open CM-01 rows
+(document/page/layer metadata, polygon/star geometry, text runs, bitmap display
+bounds, slice target/format/behaviors, symbol frames/options, ellipse/line
+semantics, path holes) retain their existing CM-02/03/04 scoped IDs. CM-01 is
+complete for the purpose of authorizing CM-02 neutral-model work; production
+ownership switch still requires CM-03/04/05 exit criteria.
+
 ## App-model type inventory
 
 The current app model's directly declared fields are enumerated here so the
