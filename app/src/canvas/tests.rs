@@ -1234,3 +1234,46 @@ fn hit_test_rotate_handle_includes_outer_corner_zones_without_stealing_resize_or
     // Inside the selection near a corner must NOT activate rotation (move wins).
     assert!(!hit_test_rotate_handle(&app, Vec2::new(112.0, 112.0)));
 }
+
+#[test]
+fn flatten_path_high_zoom_keeps_screen_deviation_subpixel() {
+    let p0 = Vec2::new(0.0, 0.0);
+    let p1 = Vec2::new(20.0, 0.0);
+    let h0 = Vec2::new(0.0, 12.0);
+    let h1 = Vec2::new(0.0, 12.0);
+    let handles = vec![
+        crate::doc::PathHandles {
+            incoming: Vec2::ZERO,
+            outgoing: h0,
+        },
+        crate::doc::PathHandles {
+            incoming: h1,
+            outgoing: Vec2::ZERO,
+        },
+    ];
+    let points = vec![p0, p1];
+    // Evaluate exact cubic midpoint B(0.5) = 0.125*p0 + 0.375*(p0+h0) + 0.375*(p1+h1) + 0.125*p1.
+    let mid = p0 * 0.125 + (p0 + h0) * 0.375 + (p1 + h1) * 0.375 + p1 * 0.125;
+
+    for zoom in [4.0f32, 8.0, 16.0] {
+        let tol = (0.5 / zoom.max(0.1)).clamp(0.05, 3.0);
+        let flat = crate::geometry::flatten_path(&points, &handles, false, tol);
+        let mut min_dist = f32::INFINITY;
+        for w in flat.windows(2) {
+            let ab = w[1] - w[0];
+            let len_sq = ab.length_sq();
+            let t = if len_sq > 1e-8 {
+                ((mid - w[0]).dot(ab) / len_sq).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            let proj = w[0] + ab * t;
+            min_dist = min_dist.min((mid - proj).length());
+        }
+        assert!(
+            min_dist * zoom <= 1.0,
+            "at zoom {zoom}x screen-space deviation {} px exceeds 1 px",
+            min_dist * zoom
+        );
+    }
+}

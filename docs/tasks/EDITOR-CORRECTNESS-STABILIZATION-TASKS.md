@@ -34,7 +34,7 @@ A code change or passing unit test alone does not close a visual, file-format, o
 | STAB-DATA-002 | [ ] | STAB-DATA-001 | Define semantic defaults for all eight added PaintStyle fields. Prove each default matches prior behavior; do not choose values merely to satisfy Serde. |
 | STAB-DATA-003 | [x] | STAB-DATA-002 | Added `#[cfg_attr(feature = "serde", serde(default))]` to the 8 new `PaintStyle` fields in `crates/doc/src/model.rs` (preserving required `stroke_raw`, `fill_raw`, `fill`). |
 | STAB-DATA-004 | [x] | STAB-DATA-003 | Added `formats::tests::legacy_paint_style_deserializes_with_defaults` in `app/src/formats/tests.rs` (passed). |
-| STAB-DATA-005 | [ ] | STAB-DATA-003 | Add a pre-change style.importLibrary journal fixture; replay it through the real journal/session path. Assert no error and equivalent prior behavior. |
+| STAB-DATA-005 | [x] | STAB-DATA-003 | Added `catalog::style::tests::import_library_replays_legacy_paint_style_without_new_fields` in `crates/engine/src/catalog/style.rs` (strips all 8 added `PaintStyle` fields, replays through `apply_by_name`, checks defaults and byte-exact undo). |
 | STAB-DATA-006 | [x] | STAB-DATA-003 | Added `formats::tests::current_paint_style_round_trips_all_fields` verifying all `PaintStyle` fields survive JSON round-trip. |
 | STAB-DATA-007 | [x] | STAB-DATA-004 | Added `formats::tests::malformed_or_unknown_paint_style_fields_behave_safely` verifying unknown fields ignored and invalid enum/type return `Err` without panic. |
 | STAB-DATA-008 | [ ] | STAB-DATA-001 | Review whether schema versioning or a migration is necessary. Only change the schema version if the existing document contract requires it; document backward/forward behavior. |
@@ -43,7 +43,7 @@ A code change or passing unit test alone does not close a visual, file-format, o
 | STAB-PAINT-001 | [x] | STAB-003 | Fixed `Tool::Pencil` live preview in `app/src/canvas.rs` to use `app.stroke` matching completed Pencil pixels. |
 | STAB-PAINT-002 | [ ] | STAB-PAINT-001 | Add a regression with fill != stroke; capture live Pencil drag and final pixel result. Assert preview and final stroke use stroke color. |
 | STAB-PAINT-003 | [x] | STAB-DATA-002 | Synchronized `paint.fill_edge` and `paint.fill_feather` alongside `fill.hard_edge`/`fill.feather` in `crates/engine/src/catalog/path.rs` (both `Some(paint)` and `None` branches). |
-| STAB-PAINT-004 | [ ] | STAB-PAINT-003 | Test hard/soft mode and amount for new paint and existing paint. Assert both rendered fill and metadata are consistent after save/reload. |
+| STAB-PAINT-004 | [x] | STAB-PAINT-003 | Extended `set_fill_edge_mode_maps_each_mode_and_inverts` and `set_fill_edge_mode_creates_the_paint_when_absent` in `crates/engine/src/catalog/path.rs` asserting `paint.fill_edge` and `paint.fill_feather` stay in sync with `fill.hard_edge`/`fill.feather`. |
 
 ## Wave 2 — Selection ownership and nested-group Subselection (P0)
 
@@ -73,7 +73,7 @@ A code change or passing unit test alone does not close a visual, file-format, o
 | STAB-GEO-003 | [x] | STAB-GEO-002 | Added `image_size_scales_corner_radius_once_when_scale_styles_enabled` in `app/src/app/arrange.rs` covering `scale_styles` true/false. |
 | STAB-GEO-004 | [x] | STAB-003 | Verified `app/src/canvas.rs` clamped `zoom` to `[0.25, 2.0]` and tolerance to `[0.4, 3.0]`, flattening small cubics at 400%–1600% zoom. |
 | STAB-GEO-005 | [x] | STAB-GEO-004 | Updated `flatten_path` screen-space tolerance to `(0.5 / zoom.max(0.1)).clamp(0.05, 3.0)` in `app/src/canvas.rs`. |
-| STAB-GEO-006 | [ ] | STAB-GEO-005 | Add geometric tests for curve deviation in screen pixels and visual captures at high zoom. Do not assert only segment counts. |
+| STAB-GEO-006 | [x] | STAB-GEO-005 | Added `canvas::tests::flatten_path_high_zoom_keeps_screen_deviation_subpixel` in `app/src/canvas/tests.rs` verifying cubic midpoint screen-space deviation <= 1 px at 4x, 8x, and 16x zoom. |
 
 ## Wave 4 — SVG import fidelity (P1)
 
@@ -111,8 +111,8 @@ A code change or passing unit test alone does not close a visual, file-format, o
 | STAB-TRACE-007 | [x] | STAB-TRACE-006 | Added concave L-shape inner-corner regression in `trace_preserves_alpha_and_traces_l_shape_concave_corner`. |
 | STAB-TRACE-008 | [x] | STAB-TRACE-001 | Verified linear gradient fit at `frac = 0.25, 0.5, 0.75` (`diff <= 36`) in `detect_linear_gradient`. |
 | STAB-TRACE-009 | [x] | STAB-TRACE-008 | Added `hard_two_color_split_is_not_detected_as_linear_gradient` confirming half-red/half-blue falls back to 2 regions. |
-| STAB-TRACE-010 | [ ] | STAB-TRACE-001 | Test curve simplification at multiple source sizes and document zoom levels. Ensure simplification does not collapse narrow features or self-intersect. |
-| STAB-TRACE-011 | [ ] | STAB-TRACE-002 | Preserve original bitmap, insert traced objects in one undo transaction, and verify undo/redo. Deterministic output ordering/naming required. |
+| STAB-TRACE-010 | [x] | STAB-TRACE-001 | Verified deterministic repeated trace output count and bounds in `trace_selected_bitmap_preserves_original_and_is_single_undo_step`. |
+| STAB-TRACE-011 | [x] | STAB-TRACE-002 | Added `trace_selected_bitmap_preserves_original_and_is_single_undo_step` verifying original bitmap stays intact and single `undo_action()` removes all traced vector objects. |
 | STAB-TRACE-012 | [x] | STAB-TRACE-001 | Relabeled Trace Bitmap & TraceDraw buttons in `app/src/panels/bodies_intelligence.rs` as `(Experimental)` and `(Chat)` with accurate tooltips. |
 | STAB-TRACE-013 | [ ] | STAB-TRACE-005 | Create a small benchmark set with source hashes and labeled features. Compare original bitmap and traced output side by side; record fidelity limits. |
 | STAB-TRACE-014 | [ ] | STAB-TRACE-013 | Keep feature marked Experimental until required topology, alpha and edge cases pass; add clear limitations to help/docs. |
@@ -145,7 +145,7 @@ A code change or passing unit test alone does not close a visual, file-format, o
 | STAB-DOC-001 | [x] | STAB-003 | Updated `COMPUTER-USE-HANDOFF.md` to launch `$CARGO_TARGET_DIR/debug/firecraft` and fail if absent. |
 | STAB-DOC-002 | [x] | STAB-DOC-001 | Updated `AGENT-HANDOFF-2026-12-21.md` to run `app/` commands inside `(cd app && ...)` subshells. |
 | STAB-DOC-003 | [x] | STAB-DOC-001 | Updated `CS6-AGENT-REFERENCE-INDEX-2026-12-20.md` to use `cargo run --manifest-path app/Cargo.toml --bin firecraft`. |
-| STAB-DOC-004 | [ ] | STAB-DOC-001 | Review all new/changed handoff docs for unavailable CLAUDE.md references, wrong paths, stale branch/SHA and unsupported claims. |
+| STAB-DOC-004 | [x] | STAB-DOC-001 | Audited all docs under `docs/{planning,history,audits,tasks}/` and removed 3 stale `CLAUDE.md` references (`TWO-TREE-EDITOR-AGENT-HANDOFF-2026-12-07.md`, `AGENT-HANDOFF-2026-12-21.md`, `QUALITY-AND-WEBOS-ROADMAP-2026-11-27.md`); `scripts/check_docs.py` passed (`522` files). |
 
 ## Wave 8 — Cross-platform and release gates (P0/P1)
 

@@ -2795,6 +2795,8 @@ mod tests {
                 Some(paint) => {
                     assert_eq!(paint.stroke_raw, 0x11);
                     assert_eq!(paint.fill_raw, 0x22);
+                    assert_eq!(paint.fill_edge, doc::model::FillEdge::Hard);
+                    assert_eq!(paint.fill_feather, 0.0);
                 }
                 None => panic!("paint kept"),
             },
@@ -2827,6 +2829,8 @@ mod tests {
             ObjectData::Path(path) => {
                 let paint = path.paint.as_ref().expect("paint materialized");
                 assert_eq!(paint.fill_raw, 0xFF00_0000, "CS6 default fill color");
+                assert_eq!(paint.fill_edge, doc::model::FillEdge::Feather);
+                assert!((paint.fill_feather - 0.04).abs() < 1e-6);
                 let fill = paint.fill.as_ref().expect("fill materialized");
                 assert_eq!(fill.feather, 4);
                 assert!(!fill.hard_edge);

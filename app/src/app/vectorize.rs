@@ -746,4 +746,61 @@ mod tests {
             "donut/ring trace must preserve its transparent interior hole in path_holes"
         );
     }
+
+    #[test]
+    fn trace_selected_bitmap_preserves_original_and_is_single_undo_step() {
+        let mut px = vec![0u8; 16 * 16 * 4];
+        for y in 2..14 {
+            for x in 2..14 {
+                let off = (y * 16 + x) * 4;
+                px[off..off + 4].copy_from_slice(&[30, 140, 220, 255]);
+            }
+        }
+        // Determinism: tracing identical pixels twice yields identical object count and bounds.
+        let run1 = vectorize_rgba_to_objects(
+            &px,
+            16,
+            16,
+            Vec2::ZERO,
+            Vec2::new(64.0, 64.0),
+            TraceOptions::default(),
+        );
+        let run2 = vectorize_rgba_to_objects(
+            &px,
+            16,
+            16,
+            Vec2::ZERO,
+            Vec2::new(64.0, 64.0),
+            TraceOptions::default(),
+        );
+        assert_eq!(run1.len(), run2.len());
+        assert_eq!(run1[0].bounds(), run2[0].bounds());
+
+        let mut app = FireCraft::new(None);
+        let bm = Obj::new(
+            Shape::Bitmap {
+                at: Vec2::ZERO,
+                pixels: px.into(),
+                size: Vec2::new(64.0, 64.0),
+                pixel_size: Vec2::new(16.0, 16.0),
+            },
+            None,
+            None,
+        );
+        let idx = app.push_object(bm);
+        app.select_single(Some(idx));
+        let added = app.trace_selected_bitmap_to_vector(TraceOptions::default());
+        assert!(added >= 1);
+        assert_eq!(app.doc().page().layers[0].objects.len(), 1 + added);
+        assert!(matches!(
+            app.doc().page().layers[0].objects[0].kind,
+            Shape::Bitmap { .. }
+        ));
+        app.undo_action();
+        assert_eq!(
+            app.doc().page().layers[0].objects.len(),
+            1,
+            "single undo must remove all traced vector objects and keep the original bitmap"
+        );
+    }
 }

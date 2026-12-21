@@ -1025,6 +1025,38 @@ mod tests {
     }
 
     #[test]
+    fn import_library_replays_legacy_paint_style_without_new_fields() {
+        let (mut document, _ids) = document_with(&[]);
+        let before = document_bytes(&document);
+        let mut entry = serde_json::to_value(&library()[0]).expect("serialize base StyleEntry");
+        let paint_obj = entry
+            .get_mut("paint")
+            .and_then(serde_json::Value::as_object_mut)
+            .expect("entry paint object");
+        for added_field in [
+            "fill_edge",
+            "fill_feather",
+            "fill_texture",
+            "fill_texture_amount",
+            "fill_texture_transparent",
+            "stroke_position",
+            "stroke_style",
+            "stroke_edge",
+        ] {
+            paint_obj.remove(added_field);
+        }
+        let legacy_payload = json!({ "entries": [entry] });
+        let delta = apply_by_name(&mut document, "style.importLibrary", legacy_payload)
+            .expect("legacy style.importLibrary payload must replay");
+        assert_eq!(document.styles.len(), 1);
+        let paint = &document.styles[0].paint;
+        assert_eq!(paint.fill_edge, doc::model::FillEdge::default());
+        assert_eq!(paint.fill_feather, 0.0);
+        delta.apply_inverse(&mut document).unwrap();
+        assert_eq!(document_bytes(&document), before);
+    }
+
+    #[test]
     fn payloads_refuse_unknown_or_missing_fields() {
         let (mut document, _ids) = document_with(&[]);
         document.styles = library();

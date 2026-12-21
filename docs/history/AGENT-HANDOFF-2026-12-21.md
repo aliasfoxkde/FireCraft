@@ -10,7 +10,7 @@
 
 ## Copy/paste execution instructions
 
-You are working in aliasfoxkde/FireCraft. Read `AGENTS.md`, `CLAUDE.md`, `docs/TASKS.md`, `docs/architecture.md`, and the full task ledger `docs/tasks/REPOSITORY-QUALITY-TASKS.md` before editing. Treat the ledger as the current source of truth: `[x]` done, `[~]` in progress with a recorded receipt, `[ ]` open, `[!]` blocked on an external decision. Verify receipts against the actual checkout; do not repeat completed work unless the source changed.
+You are working in aliasfoxkde/FireCraft. Read `AGENTS.md`, `docs/TASKS.md`, `docs/architecture.md`, and the full task ledger `docs/tasks/REPOSITORY-QUALITY-TASKS.md` before editing. Treat the ledger as the current source of truth: `[x]` done, `[~]` in progress with a recorded receipt, `[ ]` open, `[!]` blocked on an external decision. Verify receipts against the actual checkout; do not repeat completed work unless the source changed.
 
 ### Hard constraints
 

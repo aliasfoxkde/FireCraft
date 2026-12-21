@@ -13,7 +13,7 @@
 
 You are working in aliasfoxkde/FireCraft, not FireCraft-CraftAnything-Experiment.
 
-Read AGENTS.md, CLAUDE.md, docs/TASKS.md, docs/architecture.md, the linked architecture/quality audits, the existing November 26 primary-repository decision, the two-tree audit, the reference audit, docs/standards/APP-INTEGRATION-CONTRACT.md and the full consolidation plan. Confirm the branch and base SHA before editing. Preserve unrelated user changes and active worktrees.
+Read AGENTS.md, docs/TASKS.md, docs/architecture.md, the linked architecture/quality audits, the existing November 26 primary-repository decision, the two-tree audit, the reference audit, docs/standards/APP-INTEGRATION-CONTRACT.md and the full consolidation plan. Confirm the branch and base SHA before editing. Preserve unrelated user changes and active worktrees.
 
 Treat the task ledger as the current source of truth. On the audited branch head `8b2987f8400becb2de9b76b86d142516920ba994`, CT-01 through CT-30 and INT-01 through INT-10 are marked complete; verify those receipts against the actual checkout and do not repeat completed work unless the source has changed. The next integration task is CT-31. Use the dedicated `app/src` modularization plan for the source-module work and keep each change focused, with its own evidence and exit condition.
 
