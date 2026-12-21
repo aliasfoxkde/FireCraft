@@ -50,5 +50,6 @@
 - [research/two-tree-reference-project-audit-2026-12-07.md](research/two-tree-reference-project-audit-2026-12-07.md) — VectorCraft, PhotoCraft, OxyBrush and engineering skill audit.
 - [standards/APP-INTEGRATION-CONTRACT.md](standards/APP-INTEGRATION-CONTRACT.md) — reusable API/backend, SDK, CLI, MCP, auth and security contract for current and future apps.
 - [history/TWO-TREE-EDITOR-AGENT-HANDOFF-2026-12-07.md](history/TWO-TREE-EDITOR-AGENT-HANDOFF-2026-12-07.md) — copy/paste execution contract for the assigned agent.
+- [history/AGENT-HANDOFF-2026-12-21.md](history/AGENT-HANDOFF-2026-12-21.md) — current-state handoff for the repository quality program (ledger, PRs, worktrees, constraints, verification commands).
 - [.agents/skills/README.md](../.agents/skills/README.md) — available architecture, design, review and app-integration skills.
 - [standards/THIRD-PARTY-ENGINEERING-SKILL-NOTICE.md](standards/THIRD-PARTY-ENGINEERING-SKILL-NOTICE.md) — attribution and license notice for the adapted engineering skill material.
