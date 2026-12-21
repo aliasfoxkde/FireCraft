@@ -4234,7 +4234,7 @@ impl FireCraft {
                     }
                 }
                 if self.tool == Tool::Subselect
-                    && let Some(obj) = self.selected_object()
+                    && let Some(obj) = self.selected_subselect_object()
                     && matches!(
                         &obj.kind,
                         Shape::Rect { .. } | Shape::Ellipse { .. } | Shape::Polygon { .. }

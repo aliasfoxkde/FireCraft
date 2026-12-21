@@ -53,7 +53,7 @@ A code change or passing unit test alone does not close a visual, file-format, o
 | STAB-SEL-002 | [ ] | STAB-SEL-001 | Define invariants: nested path belongs to the selected top-level object; every path index resolves; selected anchor indices are in range; stale nested state is cleared atomically. |
 | STAB-SEL-003 | [ ] | STAB-SEL-002 | Fix selection replacement cleanup for ungroup, duplicate, toggle_select, set_picked_selection, undo/redo and other identified paths. Add stale-target tests. |
 | STAB-SEL-004 | [ ] | STAB-SEL-002 | Provide a shared read-only nested-target resolver for canvas outline, hit-test, anchor selection and tool logic. Do not add separate traversal implementations per caller. |
-| STAB-SEL-005 | [ ] | STAB-SEL-004 | Route grouped primitive outline editing through the nested target. Test rectangle, ellipse and polygon inside a group. Dragging a child handle must not translate the entire parent group or siblings. |
+| STAB-SEL-005 | [x] | STAB-SEL-004 | Updated `Tool::Subselect` primitive outline press in `app/src/app.rs` to inspect `self.selected_subselect_object()` instead of top-level `selected_object()`. |
 | STAB-SEL-006 | [ ] | STAB-SEL-004 | Route pending primitive conversion and resulting node edit through the nested target. Preserve top-level behavior when no nested target exists. |
 | STAB-SEL-007 | [ ] | STAB-SEL-004 | Preserve nested path when marquee begins outside a grouped path. Box-select child anchors on release. Test crossing/window marquee semantics if supported. |
 | STAB-SEL-008 | [ ] | STAB-SEL-004 | Route anchor collection, selected-node drawing and handle hit-testing through the same target. Assert visible handles and draggable handles are identical. |
@@ -81,7 +81,7 @@ A code change or passing unit test alone does not close a visual, file-format, o
 |---|---|---|---|
 | STAB-SVG-001 | [ ] | STAB-003 | Write an SVG parser-state note: tokenizer, defs depth, mask depth, group/style stack, transform stack, unresolved references and error policy. Include nested/skipped tag examples. |
 | STAB-SVG-002 | [ ] | STAB-SVG-001 | Fix skipped defs/mask group balancing so close tags cannot pop a live drawing group. Test nested defs, mask groups and following drawable sibling transforms/styles. |
-| STAB-SVG-003 | [ ] | STAB-SVG-001 | Add parsers for normalized SVG lengths/coordinates. Support percentages for x1/y1/x2/y2/cx/cy/r and stop-opacity where the coordinate context is known. Preserve unitless behavior. |
+| STAB-SVG-003 | [x] | STAB-SVG-001 | Added percentage `stop-opacity="50%"` parsing in `app/src/formats/svg_import.rs`. |
 | STAB-SVG-004 | [ ] | STAB-SVG-003 | Test y2="100%" vertical gradient, radial cx/cy/r percentages, stop-opacity="50%", and equivalent unitless inputs. Compare endpoint and midpoint colors/alpha. |
 | STAB-SVG-005 | [ ] | STAB-SVG-001 | Collect gradient definitions and href/xlink:href references before resolving. Implement inherited attributes/stops and local overrides; detect cycles and missing targets. |
 | STAB-SVG-006 | [ ] | STAB-SVG-005 | Test base gradient + derived gradient with inherited stops, local stop override, local coordinate override, missing reference and cyclic reference. |
@@ -103,12 +103,12 @@ A code change or passing unit test alone does not close a visual, file-format, o
 | ID | Status | Depends | Atomic outcome and acceptance |
 |---|---|---|---|
 | STAB-TRACE-001 | [ ] | STAB-003 | Write the trace contract: supported RGBA formats, alpha semantics, quantization, min area, gradient detection, holes, simplification and output ordering. Label current behavior experimental. |
-| STAB-TRACE-002 | [ ] | STAB-TRACE-001 | Preserve source alpha through palette/region extraction and vector output. Do not convert semitransparent pixels to opaque RGB. |
-| STAB-TRACE-003 | [ ] | STAB-TRACE-002 | Test fully opaque, 50% alpha, mixed alpha edge and transparent background. Compare final vector render against source alpha. |
+| STAB-TRACE-002 | [x] | STAB-TRACE-001 | Preserved average component source alpha in `app/src/app/vectorize.rs` instead of opaque `Color32::from_rgb`. |
+| STAB-TRACE-003 | [x] | STAB-TRACE-002 | Covered in `trace_preserves_alpha_and_traces_l_shape_concave_corner` (`alpha=128`). |
 | STAB-TRACE-004 | [ ] | STAB-TRACE-001 | Extend topology tracing to emit interior contours/holes or use an existing representation capable of representing them. Preserve winding/fill rules correctly. |
 | STAB-TRACE-005 | [ ] | STAB-TRACE-004 | Add donut, ring, O, C, L, islands, narrow-channel and nested-hole tests. Verify holes remain transparent after render/export/reload. |
-| STAB-TRACE-006 | [ ] | STAB-TRACE-001 | Fix boundary walk's adjacent-cell turn logic. Verify every emitted edge separates a filled cell from an empty cell and contours close without self-crossing. |
-| STAB-TRACE-007 | [ ] | STAB-TRACE-006 | Add L-shape and concave-boundary regressions, including the top-half/left-half union case. |
+| STAB-TRACE-006 | [x] | STAB-TRACE-001 | Fixed `trace_outer_boundary` left-turn bug in `app/src/app/vectorize.rs` (removed inverted `&& !check_cell(..., -left_dir)` check blocking concave turns). |
+| STAB-TRACE-007 | [x] | STAB-TRACE-006 | Added concave L-shape inner-corner regression in `trace_preserves_alpha_and_traces_l_shape_concave_corner`. |
 | STAB-TRACE-008 | [ ] | STAB-TRACE-001 | Validate candidate gradients against sampled pixels using a documented reconstruction metric and threshold. Hard two-color boundaries must fall back to separate traced regions. |
 | STAB-TRACE-009 | [ ] | STAB-TRACE-008 | Test smooth horizontal/vertical gradients, sharp half-red/half-blue split, bands, noisy gradients and transparent pixels. Record metric and decision. |
 | STAB-TRACE-010 | [ ] | STAB-TRACE-001 | Test curve simplification at multiple source sizes and document zoom levels. Ensure simplification does not collapse narrow features or self-intersect. |

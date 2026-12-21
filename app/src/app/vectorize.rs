@@ -227,13 +227,20 @@ pub fn vectorize_rgba_to_objects(
                 vec![PathHandles::default(); simplified.len()]
             };
             let rgb = palette[color_idx];
+            let avg_alpha = (component
+                .iter()
+                .map(|&(cx, cy)| u64::from(grid[cy * gw + cx][3]))
+                .sum::<u64>()
+                / component.len() as u64) as u8;
             let mut obj = Obj::new(
                 Shape::Path {
                     points: simplified,
                     closed: true,
                     handles,
                 },
-                Some(Color32::from_rgb(rgb[0], rgb[1], rgb[2])),
+                Some(Color32::from_rgba_unmultiplied(
+                    rgb[0], rgb[1], rgb[2], avg_alpha,
+                )),
                 None,
             );
             obj.name = format!("Traced #{}", objects.len() + 1);
@@ -412,7 +419,7 @@ fn trace_outer_boundary(mask: &[bool], w: usize, h: usize) -> Vec<(f32, f32)> {
                 _ => false,
             }
         };
-        if check_cell(x, y, left_dir) && !check_cell(x, y, (-left_dir.0, -left_dir.1)) {
+        if check_cell(x, y, left_dir) {
             dx = left_dir.0;
             dy = left_dir.1;
         } else if check_cell(x, y, (dx, dy)) {
@@ -545,5 +552,44 @@ mod tests {
             path_objs[0].kind,
             Shape::Path { closed: true, .. }
         ));
+    }
+
+    #[test]
+    fn trace_preserves_alpha_and_traces_l_shape_concave_corner() {
+        // Semitransparent 8x8 block (alpha=128) must retain alpha ~128 instead of becoming opaque.
+        let mut alpha_px = vec![0u8; 16 * 16 * 4];
+        for y in 4..12 {
+            for x in 4..12 {
+                let off = (y * 16 + x) * 4;
+                alpha_px[off..off + 4].copy_from_slice(&[20, 120, 220, 128]);
+            }
+        }
+        let traced = vectorize_rgba_to_objects(
+            &alpha_px,
+            16,
+            16,
+            Vec2::ZERO,
+            Vec2::new(160.0, 160.0),
+            TraceOptions::default(),
+        );
+        assert_eq!(traced.len(), 1);
+        let fill_a = traced[0].fill.expect("fill").a();
+        assert!(
+            (fill_a as i16 - 128).abs() <= 2,
+            "expected alpha near 128, got {fill_a}"
+        );
+
+        // Concave L-shape boundary must include the inner corner (2, 2).
+        let mask = [
+            true, true, false, false, true, true, false, false, true, true, true, true, true, true,
+            true, true,
+        ];
+        let loop_pts = trace_outer_boundary(&mask, 4, 4);
+        assert!(
+            loop_pts
+                .iter()
+                .any(|&(x, y)| (x - 2.0).abs() < 0.01 && (y - 2.0).abs() < 0.01),
+            "concave L-shape contour must visit inner corner (2, 2), got {loop_pts:?}"
+        );
     }
 }

@@ -373,7 +373,14 @@ pub fn parse_svg_str(text: &str) -> Document {
                             .unwrap_or(Color32::BLACK);
                         let stop_a = attrs
                             .get("stop-opacity")
-                            .and_then(|s| s.trim().parse::<f32>().ok())
+                            .and_then(|s| {
+                                let t = s.trim();
+                                if let Some(pct) = t.strip_suffix('%') {
+                                    pct.trim().parse::<f32>().ok().map(|v| v / 100.0)
+                                } else {
+                                    t.parse::<f32>().ok()
+                                }
+                            })
                             .unwrap_or(1.0)
                             .clamp(0.0, 1.0);
                         let a = ((base_col.a() as f32 / 255.0) * stop_a * 255.0)
