@@ -147,7 +147,7 @@ Never mark complete from code presence alone. Update the proof column with commi
 | QA-004 | [ ] | QA-001–QA-003 | Audit duplication, redundant data paths, dead code, stale comments/docs, oversized source modules, dependencies and API ownership. Refactor only with tests. |
 | QA-005 | [ ] | QA-001–QA-004 | Test large documents, large bitmaps, deep groups, many filters/stops, long undo stacks, browser responsiveness and memory limits. |
 | QA-006 | [ ] | QA-001–QA-004 | Run accessibility checks for keyboard/focus, accessible names, target size, contrast, zoom and screen reader behavior. |
-| QA-007 | [ ] | QA-001–QA-006 | Complete source-backed 99-feature matrix with functional and visual receipts; no unsupported row may be marked PASS. |
+| QA-007 | [ ] | QA-001–QA-006, UIX-001–UIX-012 | Complete source-backed 99-feature matrix with functional and visual receipts; no unsupported row may be marked PASS. |
 | QA-008 | [ ] | all P0/P1 | Run Linux/Windows native checks, wasm32 release build and browser E2E; verify supported platform/zoom/DPI combinations. |
 | QA-009 | [ ] | all implementation tasks | Run app tests, root xtask CI, strict Clippy, format, docs link checks, security/dependency and artifact checks at one immutable SHA. |
 | QA-010 | [ ] | QA-007–QA-009 | Update CS6 parity, feature guides, docs index, roadmap, changelog, known limitations and release notes to match evidence. |
