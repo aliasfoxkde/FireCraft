@@ -315,13 +315,32 @@ fn detect_linear_gradient(grid: &[[u8; 4]], gw: usize, gh: usize) -> Option<Grad
     if max_err > 28 {
         return None;
     }
+    let c0 = if horizontal { left } else { top };
+    let c2 = if horizontal { right } else { bottom };
+    // Verify the candidate linear gradient actually fits sampled interior slices
+    // (rejects hard two-color splits such as half-red / half-blue).
+    for frac in [0.25_f32, 0.5_f32, 0.75_f32] {
+        let sampled = if horizontal {
+            let x = ((gw - 1) as f32 * frac).round() as usize;
+            avg_col(&[x], &all_y)?
+        } else {
+            let y = ((gh - 1) as f32 * frac).round() as usize;
+            avg_col(&all_x, &[y])?
+        };
+        let expected = [
+            (c0[0] as f32 + (c2[0] as f32 - c0[0] as f32) * frac).round() as u8,
+            (c0[1] as f32 + (c2[1] as f32 - c0[1] as f32) * frac).round() as u8,
+            (c0[2] as f32 + (c2[2] as f32 - c0[2] as f32) * frac).round() as u8,
+        ];
+        if diff(sampled, expected) > 36 {
+            return None;
+        }
+    }
     let mid = if horizontal {
         avg_col(&[gw / 2], &all_y)?
     } else {
         avg_col(&all_x, &[gh / 2])?
     };
-    let c0 = if horizontal { left } else { top };
-    let c2 = if horizontal { right } else { bottom };
     let mut g = GradientFill::with_stops(
         GradientKind::Linear,
         &[
@@ -591,5 +610,34 @@ mod tests {
                 .any(|&(x, y)| (x - 2.0).abs() < 0.01 && (y - 2.0).abs() < 0.01),
             "concave L-shape contour must visit inner corner (2, 2), got {loop_pts:?}"
         );
+    }
+
+    #[test]
+    fn hard_two_color_split_is_not_detected_as_linear_gradient() {
+        let mut split_px = vec![0u8; 16 * 16 * 4];
+        for y in 0..16 {
+            for x in 0..16 {
+                let off = (y * 16 + x) * 4;
+                let col = if x < 8 {
+                    [255, 0, 0, 255]
+                } else {
+                    [0, 0, 255, 255]
+                };
+                split_px[off..off + 4].copy_from_slice(&col);
+            }
+        }
+        let objs = vectorize_rgba_to_objects(
+            &split_px,
+            16,
+            16,
+            Vec2::ZERO,
+            Vec2::new(160.0, 160.0),
+            TraceOptions::default(),
+        );
+        assert!(
+            objs.iter().all(|o| o.gradient.is_none()),
+            "hard two-color split must fall back to separate vector regions, not a gradient"
+        );
+        assert_eq!(objs.len(), 2);
     }
 }

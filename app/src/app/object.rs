@@ -1701,7 +1701,7 @@ impl FireCraft {
     }
 
     pub fn delete_point_from_selected_path(&mut self) {
-        let Some(obj) = self.selected_object() else {
+        let Some(obj) = self.selected_subselect_object() else {
             self.status = "Select a path and anchor point first".to_string();
             return;
         };
@@ -1728,7 +1728,7 @@ impl FireCraft {
             return;
         }
         self.push_undo("Delete Path Point");
-        self.with_selected_mut(|obj| {
+        self.with_selected_subselect_mut(|obj| {
             if let Shape::Path {
                 points, handles, ..
             } = &mut obj.kind
@@ -1833,7 +1833,7 @@ impl FireCraft {
             return;
         }
         self.push_undo("Convert to Corner Point");
-        self.with_selected_mut(|obj| {
+        self.with_selected_subselect_mut(|obj| {
             if let Shape::Path { handles, .. } = &mut obj.kind {
                 for &index in &selected {
                     if let Some(handle) = handles.get_mut(index) {
@@ -1855,7 +1855,7 @@ impl FireCraft {
             return;
         }
         self.push_undo("Convert to Smooth Point");
-        self.with_selected_mut(|obj| {
+        self.with_selected_subselect_mut(|obj| {
             if let Shape::Path {
                 points,
                 handles,

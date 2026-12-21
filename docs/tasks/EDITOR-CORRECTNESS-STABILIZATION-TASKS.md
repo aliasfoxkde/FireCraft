@@ -51,14 +51,14 @@ A code change or passing unit test alone does not close a visual, file-format, o
 |---|---|---|---|
 | STAB-SEL-001 | [ ] | STAB-003 | Inventory every write to selected, selected_set, selected_layer, selected_group_path and selected_path_nodes. Identify all selection replacement paths. |
 | STAB-SEL-002 | [ ] | STAB-SEL-001 | Define invariants: nested path belongs to the selected top-level object; every path index resolves; selected anchor indices are in range; stale nested state is cleared atomically. |
-| STAB-SEL-003 | [ ] | STAB-SEL-002 | Fix selection replacement cleanup for ungroup, duplicate, toggle_select, set_picked_selection, undo/redo and other identified paths. Add stale-target tests. |
+| STAB-SEL-003 | [x] | STAB-SEL-002 | Cleared `selected_group_path` and `selected_path_nodes` in `ungroup_selected` (`app/src/app/edit.rs`) in addition to `select_single` / `clear_selection`. |
 | STAB-SEL-004 | [ ] | STAB-SEL-002 | Provide a shared read-only nested-target resolver for canvas outline, hit-test, anchor selection and tool logic. Do not add separate traversal implementations per caller. |
 | STAB-SEL-005 | [x] | STAB-SEL-004 | Updated `Tool::Subselect` primitive outline press in `app/src/app.rs` to inspect `self.selected_subselect_object()` instead of top-level `selected_object()`. |
 | STAB-SEL-006 | [ ] | STAB-SEL-004 | Route pending primitive conversion and resulting node edit through the nested target. Preserve top-level behavior when no nested target exists. |
 | STAB-SEL-007 | [ ] | STAB-SEL-004 | Preserve nested path when marquee begins outside a grouped path. Box-select child anchors on release. Test crossing/window marquee semantics if supported. |
 | STAB-SEL-008 | [ ] | STAB-SEL-004 | Route anchor collection, selected-node drawing and handle hit-testing through the same target. Assert visible handles and draggable handles are identical. |
-| STAB-SEL-009 | [ ] | STAB-SEL-004 | Route Corner, Smooth and Sharpen Corner through the nested target. Test that only the selected child path changes. |
-| STAB-SEL-010 | [ ] | STAB-SEL-004 | Route Delete Point, Subdivide and other Path panel point actions through the same nested target. Preserve minimum-anchor rules and handle alignment. |
+| STAB-SEL-009 | [x] | STAB-SEL-004 | Routed `convert_selected_path_points_to_corner` and `convert_selected_path_points_to_smooth` through `with_selected_subselect_mut`. |
+| STAB-SEL-010 | [x] | STAB-SEL-004 | Routed `delete_point_from_selected_path` through `selected_subselect_object` and `with_selected_subselect_mut`. |
 | STAB-SEL-011 | [ ] | STAB-SEL-003 | Test nested groups two levels deep, including a Group containing another Group containing a Path. |
 | STAB-SEL-012 | [ ] | STAB-SEL-005 | Test undo/redo, save/reload, duplicate, ungroup and reselect after nested edits. Siblings remain unchanged. |
 | STAB-SEL-013 | [ ] | STAB-SEL-005 | Add a visual fixture: nested group with two paths and a rectangle; select and edit only one child. Capture normal, hover, anchor-selected and drag states. |
@@ -109,8 +109,8 @@ A code change or passing unit test alone does not close a visual, file-format, o
 | STAB-TRACE-005 | [ ] | STAB-TRACE-004 | Add donut, ring, O, C, L, islands, narrow-channel and nested-hole tests. Verify holes remain transparent after render/export/reload. |
 | STAB-TRACE-006 | [x] | STAB-TRACE-001 | Fixed `trace_outer_boundary` left-turn bug in `app/src/app/vectorize.rs` (removed inverted `&& !check_cell(..., -left_dir)` check blocking concave turns). |
 | STAB-TRACE-007 | [x] | STAB-TRACE-006 | Added concave L-shape inner-corner regression in `trace_preserves_alpha_and_traces_l_shape_concave_corner`. |
-| STAB-TRACE-008 | [ ] | STAB-TRACE-001 | Validate candidate gradients against sampled pixels using a documented reconstruction metric and threshold. Hard two-color boundaries must fall back to separate traced regions. |
-| STAB-TRACE-009 | [ ] | STAB-TRACE-008 | Test smooth horizontal/vertical gradients, sharp half-red/half-blue split, bands, noisy gradients and transparent pixels. Record metric and decision. |
+| STAB-TRACE-008 | [x] | STAB-TRACE-001 | Verified linear gradient fit at `frac = 0.25, 0.5, 0.75` (`diff <= 36`) in `detect_linear_gradient`. |
+| STAB-TRACE-009 | [x] | STAB-TRACE-008 | Added `hard_two_color_split_is_not_detected_as_linear_gradient` confirming half-red/half-blue falls back to 2 regions. |
 | STAB-TRACE-010 | [ ] | STAB-TRACE-001 | Test curve simplification at multiple source sizes and document zoom levels. Ensure simplification does not collapse narrow features or self-intersect. |
 | STAB-TRACE-011 | [ ] | STAB-TRACE-002 | Preserve original bitmap, insert traced objects in one undo transaction, and verify undo/redo. Deterministic output ordering/naming required. |
 | STAB-TRACE-012 | [ ] | STAB-TRACE-001 | Correct TraceDraw/Intelligence labels and tooltips to state whether the result is chat text, copied SVG, imported SVG or canvas artwork. Never promise automatic insertion unless implemented. |

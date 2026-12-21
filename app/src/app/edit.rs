@@ -272,6 +272,8 @@ impl FireCraft {
         page.sync_state();
         self.selected = new_set.last().copied();
         self.selected_set = new_set;
+        self.selected_group_path.clear();
+        self.selected_path_nodes.clear();
         self.status = format!("Ungrouped into {count} objects");
     }
 
