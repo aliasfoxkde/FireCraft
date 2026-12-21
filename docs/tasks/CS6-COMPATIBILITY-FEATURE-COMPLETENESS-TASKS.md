@@ -120,7 +120,24 @@ Never mark complete from code presence alone. Update the proof column with commi
 | EXT-006 | [ ] | EXT-003 | Gate keyboard shortcuts, context menus, menus, command palette and MCP/scripting actions with the same provider authority. |
 | EXT-007 | [ ] | EXT-003 | Test fresh defaults (no extension buttons visible), explicit enable (buttons appear), disable (buttons disappear), restart/persistence, stale actions and unsupported platforms. |
 
-## Wave 7 — Complete audit, evidence and release
+## Wave 7 — GUI/UX, visual consistency and interaction polish
+
+| ID | Status | Depends on | Atomic deliverable and acceptance |
+|---|---|---|---|
+| UIX-001 | [ ] | CFC-001 | Inventory every shipped `app/` UI surface and map its source owner, reusable component, model/command target, current tests and evidence. Do not use `crates/app` as the released GUI source of truth. |
+| UIX-002 | [ ] | UIX-001 | Capture a fresh visual baseline for chrome, tools, docks, panels, Properties, menus, dialogs, context menus, popovers and status/error states. Record exact SHA, build, platform, viewport, scale and theme. |
+| UIX-003 | [ ] | UIX-001 | Audit the visible-control contract for each surface: label/icon/tooltip/shortcut, actual action, enablement, model target, status/error, undo/dirty-state, persistence, focus and accessibility. Turn each mismatch into an atomic task. |
+| UIX-004 | [ ] | UIX-002 | Audit popovers, menus, tooltips, dropdowns and floating windows for actual geometry, anchor, viewport clamp, z-order, scroll, Escape/outside-click, focus return, resize and dock movement. Add reusable geometry/interaction regressions. |
+| UIX-005 | [ ] | UIX-004 | Reproduce and fix CFC-COLOR in `cs6_color_button`: size from measured or explicitly constrained content; keep compact/expanded states anchored and inside the viewport; add a bounded scroll/compact fallback; test all call sites and four viewport edges. |
+| UIX-006 | [ ] | UIX-005 | Add a contextual Pick from Canvas action to supported color wells using the existing `Tool::Picker` sampling path. Preserve the exact target field, previous tool/focus and Escape/cancel behavior; do not create a second eyedropper implementation. |
+| UIX-007 | [ ] | UIX-006 | Verify global eyedropper visibility/discoverability, I shortcut, Shift-to-Stroke, sampled preview, bitmap/vector/composited samples, alpha policy, native/WASM and rail compact/scroll states. Preserve existing tests and semantics. |
+| UIX-008 | [ ] | UIX-003 | Audit every reusable color control and its workflow: palette, HEX, RGB, HSV/RGBA, alpha, transparency, copy, gradients/stops, filter colors, matte and any additional color wells. Verify bound target, dirty/history and persistence. |
+| UIX-009 | [ ] | UIX-003 | Compare typography, spacing, density, alignment, icons, borders, radii and all interactive states with `docs/DESIGN.md`. Fix inconsistency without creating a competing design system or broad aesthetic rewrite. |
+| UIX-010 | [ ] | UIX-002, UIX-004, UIX-009 | Run representative pairwise viewport/theme/scale/platform/input checks. Include small/common/large viewport, compact/default docks, dark/light/system/custom themes, native/WASM, elevated DPI/browser zoom and keyboard-only workflows. |
+| UIX-011 | [ ] | UIX-005–UIX-010 | Add build-matched screenshots and UI harness/E2E regressions for every changed workflow. Verify before/after captures use recorded environment metadata and the exact tested SHA. |
+| UIX-012 | [ ] | UIX-001–UIX-011 | Close the UI survey: every finding is fixed, explicitly deferred with rationale, or tracked with an owner/severity; no P0/P1 visual or interaction issue remains. |
+
+## Wave 8 — Complete audit, evidence and technical validation
 
 | ID | Status | Depends on | Atomic deliverable and acceptance |
 |---|---|---|---|
@@ -134,7 +151,19 @@ Never mark complete from code presence alone. Update the proof column with commi
 | QA-008 | [ ] | all P0/P1 | Run Linux/Windows native checks, wasm32 release build and browser E2E; verify supported platform/zoom/DPI combinations. |
 | QA-009 | [ ] | all implementation tasks | Run app tests, root xtask CI, strict Clippy, format, docs link checks, security/dependency and artifact checks at one immutable SHA. |
 | QA-010 | [ ] | QA-007–QA-009 | Update CS6 parity, feature guides, docs index, roadmap, changelog, known limitations and release notes to match evidence. |
-| QA-011 | [ ] | QA-010 | Independent review the diff and evidence, open the PR, resolve review/CI findings, and merge only after required gates pass. |
+| QA-011 | [ ] | QA-010, VLD-007 | Only after independent validation, review the final diff/evidence, open the PR, resolve review/CI findings, and merge only after all required gates pass. |
+
+## Wave 9 — Independent validation and defect sweep
+
+| ID | Status | Depends on | Atomic deliverable and acceptance |
+|---|---|---|---|
+| VLD-001 | [ ] | Wave 8 implementation/QA tasks | Freeze one candidate SHA and build matching native/WASM artifacts. Record exact commands, environment and source provenance. |
+| VLD-002 | [ ] | VLD-001 | Assign a fresh reviewer/session that did not implement the fixes. Execute every P0 workflow from the visible UI without accepting source-only claims as proof. |
+| VLD-003 | [ ] | VLD-002 | Independently run all reported workflows: anchor deletion, path-node snapping, cursor, HTML/CSS copy, extension state, gradients, color-picker geometry and contextual/global eyedropper. |
+| VLD-004 | [ ] | VLD-002 | Independently inspect the tool rail, docks, Properties, menus, popovers, dialogs and status/error states across the documented viewport/theme/scale matrix. |
+| VLD-005 | [ ] | VLD-003, VLD-004 | Review all 99 feature receipts and the CS6 parity matrix. Reject PASS claims without current source, functional proof and required visual/native evidence. |
+| VLD-006 | [ ] | VLD-003–VLD-005 | Convert all newly found issues into tasks; resolve all P0/P1 findings and rerun affected flows. Any source change invalidates affected evidence and requires a rerun. |
+| VLD-007 | [ ] | VLD-006 | Publish a final independent validation receipt: exact SHA, builds, platforms, commands, workflows, screenshot paths, pass/fail/blockers and known limitations. No P0/P1 issue may remain open. |
 
 ## Current initial defect state
 
@@ -146,7 +175,7 @@ Never mark complete from code presence alone. Update the proof column with commi
 | Copy HTML action copies CSS | CONFIRMED | menu action calls copy_selected_css |
 | Extension rail buttons ignore enabled state | CONFIRMED | Notebook/Markdown/AI rows render unconditionally; handlers auto-enable selected IDs |
 | Gradient guide stale | CONFIRMED | source has kinds/multi-stops; guide describes old two-stop limitation |
-| Adobe CS6 two-way compatibility | NOT ASSESSED / EXTERNAL GATE OPEN | issue #289 remains open; current docs explicitly say external verification pending |
+| Adobe CS6 two-way compatibility | NOT ASSESSED / EXTERNAL GATE OPEN | issue #289 remains open; current docs explicitly say external verification pending |\n| Expanded color picker geometry | VISUAL-OBSERVED / BUILD ID UNKNOWN | supplied compact/expanded screenshots plus hard-coded 274/430px placement estimate in app/src/panels/mod.rs |\n| Contextual eyedropper | SOURCE-CONFIRMED discoverability gap | global Tool::Picker exists and is tested; color popover has no direct Pick from Canvas action |
 
 ## Proof log
 
@@ -155,7 +184,7 @@ Append one line per completed task with:
 - Commit SHA.
 - Focused regression test names.
 - Full gate command/result.
-- UI screenshot/evidence paths and build SHA.
+- UI screenshot/evidence paths and build SHA. For visual work include viewport, theme, DPI/browser zoom and interaction state.
 - External Fireworks version and sample manifest when applicable.
 - Remaining limitation and owner.
 
