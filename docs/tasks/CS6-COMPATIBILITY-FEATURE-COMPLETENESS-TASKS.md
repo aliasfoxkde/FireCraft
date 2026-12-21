@@ -1,0 +1,161 @@
+# CS6 Compatibility and Feature Completeness — Atomic Task Ledger
+
+**Branch:** work/cs6-compatibility-completeness-2026-12-21  
+**Baseline:** da53f8bdd55369df5aa0d36f6ea8ac87e203c8ba  
+**Audit:** ../audits/CS6-COMPATIBILITY-FEATURE-COMPLETENESS-AUDIT-2026-12-21.md  
+**Plan:** ../planning/CS6-COMPATIBILITY-FEATURE-COMPLETENESS-PLAN-2026-12-21.md
+
+## Status policy
+
+- [ ] NOT STARTED
+- [~] IN PROGRESS
+- [x] VERIFIED COMPLETE — code, tests and required evidence exist at the recorded SHA
+- [!] BLOCKED — name the external prerequisite and evidence needed
+
+Never mark complete from code presence alone. Update the proof column with commit SHA, commands, test names and evidence locations.
+
+## Wave 0 — Baseline and ownership
+
+| ID | Status | Depends on | Atomic deliverable and acceptance |
+|---|---|---|---|
+| CFC-000 | [ ] | — | Verify exact branch/base SHA, remotes, open PRs/issues, worktrees, existing branch work and clean-room constraints. Record immutable baseline and preserve all active work. |
+| CFC-001 | [ ] | CFC-000 | Build source ownership map for app/, crates/, formats, document adapters, renderers, exporters, panels, commands, extension state and tests. Mark released GUI source of truth. |
+| CFC-002 | [ ] | CFC-000 | Reconcile current audit/plan/status docs with docs/CS6-PARITY.md, docs/TASKS.md, docs/features/native-fireworks-interop.md, existing quality ledger and canonical-model migration plan. Mark stale statements, do not blindly merge duplicated tasks. |
+| CFC-003 | [ ] | CFC-000 | Establish baseline app tests, root CI, clippy, formatting, docs links, WASM build and browser smoke result. Record exact commands and failures without fixing unrelated issues in this task. |
+| CFC-004 | [ ] | CFC-001 | Inventory the existing 99-feature receipt matrix and map every feature to current source, tests, UI entry point, known limitation and required proof. |
+
+## Wave 1 — P0 geometry, snapping and cursor
+
+| ID | Status | Depends on | Atomic deliverable and acceptance |
+|---|---|---|---|
+| GEO-001 | [ ] | CFC-003 | Reproduce the supplied Delete Point failure on exact release build. Capture tool state, anchor selection, object geometry before/after, key event and undo state. |
+| GEO-002 | [ ] | GEO-001 | Route Delete/Backspace under Subselection with valid selected_path_nodes to delete_point_from_selected_path. Do not fall through to object deletion when Subselection has no selected anchors. Preserve Pointer whole-object delete. |
+| GEO-003 | [ ] | GEO-002 | Add key-dispatch tests for Delete and Backspace under Pointer, Subselection with one/multiple anchors, Subselection without selected anchors, text editing focus and modal focus. |
+| GEO-004 | [ ] | GEO-002 | Test deletion of first/middle/last/multiple nodes, open/closed min counts, handles, nested groups, stale/out-of-range indices, undo/redo and save/reopen. Verify one undo record per operation. |
+| GEO-005 | [ ] | GEO-002 | Route Path panel and canvas context menu delete-point actions through the same command and status/error semantics. |
+| SNAP-001 | [ ] | CFC-001 | Inventory and specify candidate sources, toggle semantics, tolerance, priority, tie-breaking and Smart Guide visuals for every geometry gesture. |
+| SNAP-002 | [ ] | SNAP-001 | Extract/reuse one deterministic document-space snap candidate/resolution path for object and path-node movement. Avoid two subtly different snap implementations. |
+| SNAP-003 | [ ] | SNAP-002 | Add candidates for guides, grid, page edges/center, visible other-object bounds/centers, vertices, anchors and edge midpoints. Exclude moved selections and self-node. |
+| SNAP-004 | [ ] | SNAP-003 | Add self-snap candidate for active path/object geometric center and supported non-active anchors. Prove a square corner can snap to its own center to create the screenshot's triangle. |
+| SNAP-005 | [ ] | SNAP-003 | Fix independent snap toggles; center snap must work with guide snapping disabled, and object snap must work during node movement. |
+| SNAP-006 | [ ] | SNAP-002 | Render Smart Guide indicators from the selected snap result; prove guide position and snapped coordinates agree. Test tie/no-target and snap release behavior. |
+| SNAP-007 | [ ] | SNAP-004 | Add deterministic tests for zoom 0.25–8x, tolerance edges, grid, guide, center, object, self-anchor, transformed path, nested group and multi-node drags. |
+| CUR-001 | [ ] | CFC-003 | Reproduce supplied cursor icon issue on current native and WASM builds; inventory actual hover/drag cursor state and expected state. |
+| CUR-002 | [ ] | CUR-001 | Connect Select to the custom Pointer cursor on native and WASM; reconcile image and overlay routing with a single cursor-state decision. |
+| CUR-003 | [ ] | CUR-002 | Verify hotspot, DPI/browser zoom, canvas offset, rulers, 2-Up/4-Up, pointer exit, focus loss, modal, tool switch and drag-release cleanup. Capture build-matched cursor screenshots. |
+
+## Wave 2 — Native Fireworks PNG format
+
+| ID | Status | Depends on | Atomic deliverable and acceptance |
+|---|---|---|---|
+| FW-001 | [ ] | CFC-001 | Read every current native format design/source doc and map actual parser/writer/adapters and canonical document types. List conflicting or stale sources of truth. |
+| FW-002 | [ ] | FW-001 | Establish approved genuine CS6 sample inventory and fixture manifest: provenance, SHA-256, feature coverage, open/save direction and storage location. Coordinate missing samples through issue #289. |
+| FW-003 | [ ] | FW-001 | Audit PNG/Fireworks chunk reader: bounds, length, ordering, CRC, unknown chunks, IDAT relationship, malformed/truncated/compressed payload handling and allocation limits. |
+| FW-004 | [ ] | FW-003 | Audit Fireworks header/version fields and mkBF, mkTS, mkBS, mkBT, iTXt/FireCraft metadata and save ordering against genuine sample bytes and official PNG rules. |
+| FW-005 | [ ] | FW-001 | Build a node dictionary with native tag, payload schema, source model field, parser, writer, unknown preservation, defaults and evidence. Include every known node, not just implemented nodes. |
+| FW-006 | [ ] | FW-005 | Map pages, states, layers, object identity/order/visibility/locking, dimensions, background, metadata and unknown nodes in both directions. Add fixtures/tests. |
+| FW-007 | [ ] | FW-005 | Map rect/ellipse/polygon/line/path geometry, multiple contours, holes, Bezier handles and transforms in both directions. Add geometry and native-byte tests. |
+| FW-008 | [ ] | FW-005 | Map fills, strokes, textures/patterns, all gradient families, stops, alpha, interpolation and geometry. Preserve unsupported values without silent coercion. |
+| FW-009 | [ ] | FW-005 | Map Live Filters including native type IDs, parameter payloads, stack order and enabled state. Preserve unsupported raw EFLv data. |
+| FW-010 | [ ] | FW-005 | Map text runs, character styles, paragraph styles, font fallback, text-on-path and text geometry. Detect/record flattening rather than silently claiming lossless roundtrip. |
+| FW-011 | [ ] | FW-005 | Map bitmap dimensions, pixel-size/display-size distinction, alpha, masks, color profile, symbols/instances, groups, slices, hotspots, behaviors and linked assets. |
+| FW-012 | [ ] | FW-006 | Add independent golden fixture tests for no-op read/write, FireCraft edits, metadata freshness, unknown-node retention and deterministic repeated saves. |
+| FW-013 | [ ] | FW-003 | Add malformed-input, fuzz/property and resource-limit tests for lengths, nesting, duplicate nodes, CRC, compression, numeric values and unsupported chunks. |
+| FW-014 | [ ] | FW-002, FW-007, FW-008, FW-009, FW-010, FW-011 | Run genuine CS6 → FireCraft → CS6 roundtrip with screenshots, exact app SHA, fixture hashes, native tree diff and editability checks. |
+| FW-015 | [ ] | FW-014 | Run FireCraft-created/edited → Fireworks CS6 open/edit/save → FireCraft reopen. Close or update issue #289 only from this evidence. |
+
+## Wave 3 — Fireworks Live Filters
+
+| ID | Status | Depends on | Atomic deliverable and acceptance |
+|---|---|---|---|
+| FIL-001 | [ ] | FW-005 | Build a verified CS6 Live Filter inventory from official manual, reference captures, native node dictionary and actual CS6 behavior. |
+| FIL-002 | [ ] | FIL-001 | Crosswalk each CS6 filter to LiveEffect, native ID, UI menu, parameters, supported object types, renderer and exporter. Mark missing/partial/unsupported. |
+| FIL-003 | [ ] | FIL-002 | Fix filter menu labels and action handlers so every enabled row produces the named effect or is explicitly disabled with reason. |
+| FIL-004 | [ ] | FIL-002 | Standardize compact filter rows: toggle, name, summary, parameter disclosure, color well, reorder and remove. |
+| FIL-005 | [ ] | FIL-004 | Route parameter/toggle/reorder/remove through one undoable command seam; prevent redundant undo snapshots and dirty-state changes for no-op values. |
+| FIL-006 | [ ] | FIL-002 | Implement missing native filter decoding/encoding or preserve unknown payloads explicitly. Do not discard unknown parameter data. |
+| FIL-007 | [ ] | FIL-002 | Implement missing vector, bitmap and text renderer paths one filter at a time with deterministic output tests. |
+| FIL-008 | [ ] | FIL-007 | Verify effect order, zoom, clipping, alpha, blend, transforms, nested groups, undo/redo and cancellation. |
+| FIL-009 | [ ] | FIL-007 | Verify canvas/SVG/HTML/PNG export parity and define explicit unsupported exporter fallbacks. |
+| FIL-010 | [ ] | FIL-001–FIL-009 | Produce filter support matrix with functional and visual receipts for every CS6 catalog entry and every FireCraft extra. |
+
+## Wave 4 — Gradients and ColorZilla-inspired workflow
+
+| ID | Status | Depends on | Atomic deliverable and acceptance |
+|---|---|---|---|
+| GRA-001 | [ ] | CFC-001 | Correct docs/features/gradients.md to match current source; identify every kind as verified, approximate, partial or unsupported. |
+| GRA-002 | [ ] | GRA-001, FW-008 | Test all 14 current GradientKind samplers, invalid/degenerate axes, stop ordering, color/opacity independence, alpha interpolation, reverse and bounds/transforms. |
+| GRA-003 | [ ] | GRA-002 | Verify the same gradient sampler/model feeds editor render, PNG export, SVG/CSS export and native serialization where supported. |
+| GRA-004 | [ ] | GRA-001 | Design a searchable, categorized, compact preset browser with visual swatches, hover preview, favorites/recent and clear group labels. |
+| GRA-005 | [ ] | GRA-004 | Add original, FireCraft-authored preset groups (basics, UI, metals, nature, effects, transparency and legacy web). Record data provenance and license. |
+| GRA-006 | [ ] | GRA-005 | Add save/rename/duplicate/delete/restore-default user presets with versioned persistence and corruption-safe migration. |
+| GRA-007 | [ ] | GRA-002 | Add CSS linear/radial gradient import for multi-stop color/alpha syntax, robust parsing and clear unsupported-syntax diagnostics. |
+| GRA-008 | [ ] | GRA-003 | Add CSS gradient export with direction/position, alpha, configurable color formats and explicit fallbacks for non-CSS Fireworks gradient families. |
+| GRA-009 | [ ] | GRA-002 | Add HSL adjustment, reverse, orientation/direction controls and single undoable transformations. |
+| GRA-010 | [ ] | GRA-002 | Add optional image-gradient sampling with local file only, bounded dimensions, transparency preservation, preview and user confirmation. |
+| GRA-011 | [ ] | GRA-006 | Add preset and import/export tests, screenshots, keyboard/focus and high-DPI checks; update guide and release notes. |
+
+## Wave 5 — Element HTML/CSS extraction
+
+| ID | Status | Depends on | Atomic deliverable and acceptance |
+|---|---|---|---|
+| WEB-001 | [ ] | CFC-001 | Trace Copy HTML Code through menu, shortcut, context menu and command registry. Correct the existing CSS-only dispatch mismatch. |
+| WEB-002 | [ ] | WEB-001 | Define selected-element serialization contract for one object, multi-selection, groups and nested groups. |
+| WEB-003 | [ ] | WEB-002 | Implement valid HTML markup with proper escaping, deterministic unique names and stable wrapper structure. |
+| WEB-004 | [ ] | WEB-002 | Expand CSS generation for geometry, solid/gradient fills, strokes, typography, opacity, supported effects and asset references. |
+| WEB-005 | [ ] | WEB-003, WEB-004 | Add separate Copy HTML and Copy CSS menu/context actions and consistent shortcuts/command names. |
+| WEB-006 | [ ] | WEB-003, WEB-004 | Add unsupported-feature warnings/fallback manifest; never silently omit unsupported visual semantics. |
+| WEB-007 | [ ] | WEB-005 | Add tests for Unicode, escaping, hostile names, duplicate names, groups, multi-selection, empty selection, clipboard errors and parse validity. |
+| WEB-008 | [ ] | WEB-007 | Run browser visual comparison of copied snippets against source canvas for supported object types and effects. |
+
+## Wave 6 — Extension-aware Tools widget
+
+| ID | Status | Depends on | Atomic deliverable and acceptance |
+|---|---|---|---|
+| EXT-001 | [ ] | CFC-001 | Inventory each control in the Tools widget's Code and AI sections and map it to an extension provider or classify it as core UI. |
+| EXT-002 | [ ] | EXT-001 | Add explicit provider mapping for Notebook, Markdown Editor, AI Chat, Memory, AI Image Tools and Terminal. Register a disabled-by-default core.markdown entry if Markdown remains a bundled extension. |
+| EXT-003 | [ ] | EXT-002 | Render provider-backed buttons only when provider is installed, enabled and available. Disabled controls must be absent, not greyed out. |
+| EXT-004 | [ ] | EXT-003 | Remove automatic set_extension_enabled(true) behavior from button clicks. Explicit enablement remains in Extensions Manager or install workflow. |
+| EXT-005 | [ ] | EXT-003 | On disable/uninstall, close dependent split/dock panels and flyouts, clear stale active controls and restore a valid core tool/focus state. |
+| EXT-006 | [ ] | EXT-003 | Gate keyboard shortcuts, context menus, menus, command palette and MCP/scripting actions with the same provider authority. |
+| EXT-007 | [ ] | EXT-003 | Test fresh defaults (no extension buttons visible), explicit enable (buttons appear), disable (buttons disappear), restart/persistence, stale actions and unsupported platforms. |
+
+## Wave 7 — Complete audit, evidence and release
+
+| ID | Status | Depends on | Atomic deliverable and acceptance |
+|---|---|---|---|
+| QA-001 | [ ] | CFC-004 | Audit every menu, submenu, context menu, shortcut and command for label/action/enablement/status/undo agreement. |
+| QA-002 | [ ] | CFC-004 | Audit every tool, flyout, property and panel for live model effects, keyboard accessibility, disabled states and undo/persistence. |
+| QA-003 | [ ] | CFC-004 | Audit every importer/exporter for supported features, roundtrip fidelity, visual parity and honest failure messages. |
+| QA-004 | [ ] | QA-001–QA-003 | Audit duplication, redundant data paths, dead code, stale comments/docs, oversized source modules, dependencies and API ownership. Refactor only with tests. |
+| QA-005 | [ ] | QA-001–QA-004 | Test large documents, large bitmaps, deep groups, many filters/stops, long undo stacks, browser responsiveness and memory limits. |
+| QA-006 | [ ] | QA-001–QA-004 | Run accessibility checks for keyboard/focus, accessible names, target size, contrast, zoom and screen reader behavior. |
+| QA-007 | [ ] | QA-001–QA-006 | Complete source-backed 99-feature matrix with functional and visual receipts; no unsupported row may be marked PASS. |
+| QA-008 | [ ] | all P0/P1 | Run Linux/Windows native checks, wasm32 release build and browser E2E; verify supported platform/zoom/DPI combinations. |
+| QA-009 | [ ] | all implementation tasks | Run app tests, root xtask CI, strict Clippy, format, docs link checks, security/dependency and artifact checks at one immutable SHA. |
+| QA-010 | [ ] | QA-007–QA-009 | Update CS6 parity, feature guides, docs index, roadmap, changelog, known limitations and release notes to match evidence. |
+| QA-011 | [ ] | QA-010 | Independent review the diff and evidence, open the PR, resolve review/CI findings, and merge only after required gates pass. |
+
+## Current initial defect state
+
+| Finding | Initial status | Source basis |
+|---|---|---|
+| Delete key removes object in Subselection | CONFIRMED | shortcuts dispatch Shortcut::Delete to edit.delete; anchor method exists separately |
+| Path-node object/center snap missing | CONFIRMED | MoveNode uses snap_pos; snap_pos lacks object candidates and nests canvas center under guides |
+| Select custom Pointer absent from active route | CONFIRMED | cursor overlay implements Pointer; Select branch sets Default |
+| Copy HTML action copies CSS | CONFIRMED | menu action calls copy_selected_css |
+| Extension rail buttons ignore enabled state | CONFIRMED | Notebook/Markdown/AI rows render unconditionally; handlers auto-enable selected IDs |
+| Gradient guide stale | CONFIRMED | source has kinds/multi-stops; guide describes old two-stop limitation |
+| Adobe CS6 two-way compatibility | NOT ASSESSED / EXTERNAL GATE OPEN | issue #289 remains open; current docs explicitly say external verification pending |
+
+## Proof log
+
+Append one line per completed task with:
+- Task ID and status.
+- Commit SHA.
+- Focused regression test names.
+- Full gate command/result.
+- UI screenshot/evidence paths and build SHA.
+- External Fireworks version and sample manifest when applicable.
+- Remaining limitation and owner.
+
