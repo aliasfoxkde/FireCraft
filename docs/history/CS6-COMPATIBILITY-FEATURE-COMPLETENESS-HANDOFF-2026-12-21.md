@@ -8,7 +8,8 @@ Read these in order:
 3. docs/planning/CS6-COMPATIBILITY-FEATURE-COMPLETENESS-PLAN-2026-12-21.md.
 4. docs/tasks/CS6-COMPATIBILITY-FEATURE-COMPLETENESS-TASKS.md.
 5. docs/research/COLORZILLA-GRADIENT-EDITOR-REFERENCE-2026-12-21.md.
-6. [UI interaction and visual quality audit](../audits/UI-INTERACTION-AND-VISUAL-QUALITY-AUDIT-2026-12-21.md).\n7. Existing native interoperability, CS6 parity, quality and canonical-model migration references linked from those files.
+6. [UI interaction and visual quality audit](../audits/UI-INTERACTION-AND-VISUAL-QUALITY-AUDIT-2026-12-21.md).
+7. Existing native interoperability, CS6 parity, quality and canonical-model migration references linked from those files.
 
 Execute the atomic ledger in dependency order. Start with Wave 0 baseline, then P0 geometry/snap/cursor and extension visibility. Run the mandatory GUI/UX phase: audit every visible surface, fix popup geometry, integrate contextual eyedropper access and capture build-matched screenshots. Then continue through native Fireworks PNG interoperability, filter parity, gradients, HTML/CSS extraction and the full product audit. Do not skip tasks because a similar implementation or unit test already exists; verify the actual user workflow and exact source SHA.
 
@@ -18,7 +19,10 @@ Priority defects to reproduce and fix:
 - Select must display the intended custom Pointer cursor on native and WASM.
 - Edit → Copy HTML Code must copy HTML; add a distinct Copy CSS action.
 - Extension-backed Tools widget buttons must be hidden while their provider extension is disabled. Never auto-enable an extension when its button is clicked.
-- Bring gradient documentation in line with the actual model and finish renderer/native/export verification.\n- Fix the expanded color popover's oversized/incorrectly placed geometry.\n- Add contextual Pick from Canvas access while preserving the existing global eyedropper and its I/Shift behavior.\n- Audit the whole GUI visually and behaviorally; do not wait for the user to find omissions.
+- Bring gradient documentation in line with the actual model and finish renderer/native/export verification.
+- Fix the expanded color popover's oversized/incorrectly placed geometry.
+- Add contextual Pick from Canvas access while preserving the existing global eyedropper and its I/Shift behavior.
+- Audit the whole GUI visually and behaviorally; do not wait for the user to find omissions.
 
 Use actual CS6 files for compatibility tests. Coordinate through issue #289 if sample documents are needed. Never label FireCraft-generated fixtures as Adobe CS6 evidence. Preserve unknown native chunks/nodes and document every unsupported field. Do not check proprietary CS6 documents into the public repository.
 
