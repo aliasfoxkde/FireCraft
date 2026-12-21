@@ -9,15 +9,15 @@ repository.workspace = true
 description = "FireCraft import/export codecs: raster formats, PSD, SVG."
 
 [dependencies]
-doc = { version = "0.4.6", path = "../doc" }
-fwpng = { version = "0.4.6", path = "../fwpng" }
+doc = { version = "0.4.7", path = "../doc" }
+fwpng = { version = "0.4.7", path = "../fwpng" }
 gif = "0.14.2"
 color_quant = "1.1.0"
-raster = { version = "0.4.6", path = "../raster" }
-geom = { version = "0.4.6", path = "../geom" }
-compose = { version = "0.4.6", path = "../compose" }
-filters = { version = "0.4.6", path = "../filters" }
-text = { version = "0.4.6", path = "../text" }
+raster = { version = "0.4.7", path = "../raster" }
+geom = { version = "0.4.7", path = "../geom" }
+compose = { version = "0.4.7", path = "../compose" }
+filters = { version = "0.4.7", path = "../filters" }
+text = { version = "0.4.7", path = "../text" }
 image = { version = "0.25.9", default-features = false, features = ["png", "jpeg", "bmp", "tiff", "gif", "webp"] }
 usvg = "0.45.1"
 jpeg-encoder = "0.6.1"

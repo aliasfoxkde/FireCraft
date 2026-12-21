@@ -6,7 +6,7 @@ git log order (newest first). The generation is additive: the
 entries already in this file are kept, because a squash merge
 leaves a branch's own commits unreachable from the log.
 
-Current version: **0.4.6**.
+Current version: **0.4.7**.
 
 ## 0.3.0
 
@@ -2044,5 +2044,19 @@ Current version: **0.4.6**.
 ### Other
 
 - Integrate hill-climb branch: non-destructive bitmap filters, inline terminal, popup fixes (#265) (7aba1c9c)
+## 0.4.7
+
+### Features
+
+- **app**: consolidate PRs #324-#328, tool fixes, SVG gradients, and img2svg/TraceDraw (#329) (47367922)
+
+### Documentation
+
+- **readme**: modernize layout, highlights, and updated repo links (#332) (d95e0d2b)
+
+### Chores
+
+- **repo**: move Dockerfiles and DESIGN.md, fold notices into LICENSE (#331) (5380deb9)
+- **ci**: disable macOS builds due to runner queue timeouts (#330) (0163ef2d)
 
 ## Unreleased
