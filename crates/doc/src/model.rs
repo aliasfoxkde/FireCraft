@@ -693,26 +693,43 @@ pub struct PaintStyle {
     /// modeled — the whole subtree then rides the bag).
     pub fill: Option<Fill>,
     /// Fill edge rendering mode.
+    #[cfg_attr(feature = "serde", serde(default))]
     pub fill_edge: FillEdge,
     /// Fill feather amount (0.0..=1.0).
+    #[cfg_attr(feature = "serde", serde(default))]
     pub fill_feather: f64,
     /// Fill texture preset.
+    #[cfg_attr(feature = "serde", serde(default))]
     pub fill_texture: FillTexture,
     /// Fill texture amount (0.0..=1.0).
+    #[cfg_attr(feature = "serde", serde(default))]
     pub fill_texture_amount: f64,
     /// Fill texture transparent mode.
+    #[cfg_attr(feature = "serde", serde(default))]
     pub fill_texture_transparent: bool,
     /// Stroke position relative to the path.
+    #[cfg_attr(feature = "serde", serde(default))]
     pub stroke_position: StrokePosition,
     /// Stroke rendering style.
+    #[cfg_attr(feature = "serde", serde(default))]
     pub stroke_style: StrokeStyle,
     /// Stroke edge softness (0.0..=1.0).
+    #[cfg_attr(feature = "serde", serde(default))]
     pub stroke_edge: f64,
+}
+
+fn clamp_unit_or_zero(value: f64) -> f64 {
+    if value.is_nan() {
+        0.0
+    } else {
+        value.clamp(0.0, 1.0)
+    }
 }
 
 impl PaintStyle {
     /// Validate paint values, clamping hostile or malformed persisted data.
     /// Returns a new `PaintStyle` with all values within safe bounds.
+    /// Non-finite `NaN` values map to `0.0`; infinities clamp to `[0.0, 1.0]`.
     #[must_use]
     pub fn validate(&self) -> Self {
         Self {
@@ -720,13 +737,13 @@ impl PaintStyle {
             fill_raw: self.fill_raw,
             fill: self.fill.as_ref().map(|f| f.validate()),
             fill_edge: self.fill_edge,
-            fill_feather: self.fill_feather.clamp(0.0, 1.0),
+            fill_feather: clamp_unit_or_zero(self.fill_feather),
             fill_texture: self.fill_texture,
-            fill_texture_amount: self.fill_texture_amount.clamp(0.0, 1.0),
+            fill_texture_amount: clamp_unit_or_zero(self.fill_texture_amount),
             fill_texture_transparent: self.fill_texture_transparent,
             stroke_position: self.stroke_position,
             stroke_style: self.stroke_style,
-            stroke_edge: self.stroke_edge.clamp(0.0, 1.0),
+            stroke_edge: clamp_unit_or_zero(self.stroke_edge),
         }
     }
 }
@@ -1725,5 +1742,30 @@ pub(crate) mod tests {
         assert_eq!(info.canvas.resolution, 72.0);
         let grid = Grid::default();
         assert_eq!(grid.size, Point::new(24.0, 24.0));
+    }
+
+    #[test]
+    fn paint_style_validate_sanitizes_nan_and_infinities() {
+        let hostile = PaintStyle {
+            fill_feather: f64::NAN,
+            fill_texture_amount: f64::INFINITY,
+            stroke_edge: f64::NEG_INFINITY,
+            ..Default::default()
+        };
+        let clean = hostile.validate();
+        assert_eq!(clean.fill_feather, 0.0);
+        assert_eq!(clean.fill_texture_amount, 1.0);
+        assert_eq!(clean.stroke_edge, 0.0);
+
+        let finite = PaintStyle {
+            fill_feather: 0.5,
+            fill_texture_amount: 1.0,
+            stroke_edge: 0.25,
+            ..Default::default()
+        };
+        let checked = finite.validate();
+        assert_eq!(checked.fill_feather, 0.5);
+        assert_eq!(checked.fill_texture_amount, 1.0);
+        assert_eq!(checked.stroke_edge, 0.25);
     }
 }

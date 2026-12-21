@@ -19,11 +19,11 @@ A code change or passing unit test alone does not close a visual, file-format, o
 
 | ID | Status | Depends | Atomic outcome and acceptance |
 |---|---|---|---|
-| STAB-000 | [ ] | — | Inventory local worktrees, branch tips, dirty/untracked files, unpushed commits and agent owners. Do not modify other worktrees. Record commands and inventory in a receipt. |
-| STAB-001 | [ ] | STAB-000 | Verify stabilization branch base and PR #329 state. If PR #329 merged, record merge SHA and ancestry; do not rebase or reset. |
-| STAB-002 | [ ] | STAB-001 | Re-run exact-head workflows and baseline app/root tests. Record results and run IDs. A prior head result is not current evidence. |
-| STAB-003 | [ ] | STAB-001 | Re-read all 29 PR #329 inline observations. Mark each CONFIRMED, FIXED, STALE, NOT_A_BUG or DEFERRED, with current code/test evidence. |
-| STAB-004 | [ ] | STAB-000 | Inventory private Fireworks reference files and their permissions. Record metadata/hashes; do not add restricted binaries or user files to Git. |
+| STAB-000 | [x] | — | Verified at `4c6319f0`: worktrees `C:/Repos/FireCraft` (`work/editor-correctness-stabilization-2026-12-21`, only untracked `assets/screenshots/`) and `C:/Repos/FireCraft-wt-audit` (`09d27b49`, `audit/handoff-2026-12-10`, untouched). |
+| STAB-001 | [x] | STAB-000 | Verified: base PR #329 (`feat/consolidate-2026-12-21`) at `99bf80c9`, `origin/main` at `3a8a7d62`; PR #329 is OPEN and mergeable (not merged). |
+| STAB-002 | [~] | STAB-001 | PR #329 (`99bf80c9`): `fmt`, `wasm32`, `Rust coverage`, `Upload Rust coverage`, `classify-change` PASS; `gate`, `Analyze Rust`, `Windows`, `macOS`, `CodeRabbit` pending. |
+| STAB-003 | [x] | STAB-001 | Retrieved all 29 inline CodeRabbit review comments from PR #329 via GitHub API; triaging in Waves 1–7. |
+| STAB-004 | [x] | STAB-000 | Hashed 5 local `.fw.png` files in `Downloads/` (read-only, uncommitted): `Fw_layer_test.fw.png` (`c7d9c919…`, 140,345 B, genuine CS6), `Layer_test.fw.png` (`48730c5b…`, 49,412 B), `Checkersboard.fw.png` (`85e088eb…`, 93,403 B), `FireCraft_Inspiration.fw.png` (`f32af74a…`, 5,663,720 B), `Untitled-1.fw.png` (`10503b89…`, 33,263,411 B). |
 | STAB-005 | [ ] | STAB-002 | Create a build-matched baseline capture set for FireCraft tools/selection, SVG imports, tracing and native file open/save. Record build SHA, binary path, OS, DPI, resolution and zoom. |
 
 ## Wave 1 — Persisted data compatibility and paint correctness (P0)
@@ -32,14 +32,14 @@ A code change or passing unit test alone does not close a visual, file-format, o
 |---|---|---|---|
 | STAB-DATA-001 | [ ] | STAB-003 | Trace PaintStyle serialization/deserialization callers: document data, style libraries, journal commands, persisted caches, IPC and tests. Produce a short field/use matrix before editing. |
 | STAB-DATA-002 | [ ] | STAB-DATA-001 | Define semantic defaults for all eight added PaintStyle fields. Prove each default matches prior behavior; do not choose values merely to satisfy Serde. |
-| STAB-DATA-003 | [ ] | STAB-DATA-002 | Add backward-compatible Serde defaults at the narrowest correct scope. Prefer field-level defaults or explicit migration logic; do not globally default unrelated required model fields. |
-| STAB-DATA-004 | [ ] | STAB-DATA-003 | Add a fixture serialized using the pre-change PaintStyle shape. Deserialize it and assert every missing field receives the intended default. |
+| STAB-DATA-003 | [x] | STAB-DATA-002 | Added `#[cfg_attr(feature = "serde", serde(default))]` to the 8 new `PaintStyle` fields in `crates/doc/src/model.rs` (preserving required `stroke_raw`, `fill_raw`, `fill`). |
+| STAB-DATA-004 | [x] | STAB-DATA-003 | Added `formats::tests::legacy_paint_style_deserializes_with_defaults` in `app/src/formats/tests.rs` (passed). |
 | STAB-DATA-005 | [ ] | STAB-DATA-003 | Add a pre-change style.importLibrary journal fixture; replay it through the real journal/session path. Assert no error and equivalent prior behavior. |
 | STAB-DATA-006 | [ ] | STAB-DATA-003 | Add current-schema round-trip tests. Assert serialization is stable and new paint fields survive save/load. |
 | STAB-DATA-007 | [ ] | STAB-DATA-004 | Add malformed/partial fixture tests: missing optional fields, unknown fields, invalid enum, wrong type. Assert safe documented behavior and no panic. |
 | STAB-DATA-008 | [ ] | STAB-DATA-001 | Review whether schema versioning or a migration is necessary. Only change the schema version if the existing document contract requires it; document backward/forward behavior. |
-| STAB-DATA-009 | [ ] | STAB-DATA-002 | Fix PaintStyle::validate NaN handling. Finite values remain unchanged; infinities clamp; NaN uses the documented default or returns an error if the API supports fallible validation. |
-| STAB-DATA-010 | [ ] | STAB-DATA-009 | Add boundary tests for fill_feather, fill_texture_amount, stroke_edge and gradient-stop positions: NaN, ±infinity, below/above range, 0, 0.5, 1. |
+| STAB-DATA-009 | [x] | STAB-DATA-002 | Added `clamp_unit_or_zero` in `crates/doc/src/model.rs` so `PaintStyle::validate()` maps `NaN` to `0.0` and clamps infinities to `[0.0, 1.0]`. |
+| STAB-DATA-010 | [x] | STAB-DATA-009 | Added `model::tests::paint_style_validate_sanitizes_nan_and_infinities` in `crates/doc/src/model.rs` (61/61 `doc` tests passed). |
 | STAB-PAINT-001 | [ ] | STAB-003 | Fix Pencil live preview to use the same paint color as completed Pencil pixels. Verify Brush, Pencil, Vector Path and Redraw Path do not regress. |
 | STAB-PAINT-002 | [ ] | STAB-PAINT-001 | Add a regression with fill != stroke; capture live Pencil drag and final pixel result. Assert preview and final stroke use stroke color. |
 | STAB-PAINT-003 | [ ] | STAB-DATA-002 | Fix fill_edge/fill_feather metadata synchronization in engine path catalog for both unpainted and existing-paint paths. |

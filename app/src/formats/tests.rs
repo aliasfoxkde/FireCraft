@@ -2081,6 +2081,27 @@ fn native_gradient_export_preserves_unmultiplied_translucent_rgb_channels() {
 }
 
 #[test]
+fn legacy_paint_style_deserializes_with_defaults() {
+    let legacy = r#"{"stroke_raw":255,"fill_raw":65535,"fill":null}"#;
+    let parsed: ::doc::model::PaintStyle =
+        serde_json::from_str(legacy).expect("legacy PaintStyle must deserialize");
+    assert_eq!(parsed.stroke_raw, 255);
+    assert_eq!(parsed.fill_raw, 65535);
+    assert_eq!(parsed.fill, None);
+    assert_eq!(parsed.fill_edge, ::doc::model::FillEdge::default());
+    assert_eq!(parsed.fill_feather, 0.0);
+    assert_eq!(parsed.fill_texture, ::doc::model::FillTexture::default());
+    assert_eq!(parsed.fill_texture_amount, 0.0);
+    assert!(!parsed.fill_texture_transparent);
+    assert_eq!(
+        parsed.stroke_position,
+        ::doc::model::StrokePosition::default()
+    );
+    assert_eq!(parsed.stroke_style, ::doc::model::StrokeStyle::default());
+    assert_eq!(parsed.stroke_edge, 0.0);
+}
+
+#[test]
 fn native_mkts_edit_wins_over_stale_layered_payload() {
     use super::fw_adapter::{DetectedFormat, detect_format};
 
