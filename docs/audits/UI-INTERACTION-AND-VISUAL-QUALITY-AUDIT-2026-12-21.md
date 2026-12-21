@@ -53,6 +53,14 @@ Required result:
 - Preserve existing global Picker behavior, including Fill versus Shift-to-Stroke, sampling preview and keyboard shortcut.
 - Verify the tool is actually visible/discoverable in the rendered rail at normal and compact heights, and that its tooltip, icon, shortcut, cursor and status text agree.
 
+## Workspace/panel screenshot interpretation
+
+A later user-provided 2048 × 735 desktop capture shows the workspace with all intended windows/panels deliberately opened for review. This is intentional test setup, not evidence that panel count or information density is inherently wrong.
+
+**Do not hide panels, collapse the workspace, reduce the available controls, or force unrelated panels together to make the screenshot less dense.** The follow-up [Workspace, Panel, Floating Window and Dialog Polish Audit](WORKSPACE-PANEL-WINDOW-DIALOG-POLISH-AUDIT-2026-12-21.md) defines the correct scope: inspect window placement, size, grouping, alignment, spacing, chrome, title bars, tab affordances, content layout, dialog proportions and behavior while retaining the full panel set.
+
+The full visible workspace must remain a first-class review state. The user asked for better positioning and spacing, not fewer panels. Distinguish intentional open-window arrangements from actual overlap, clipping, misalignment or poor hierarchy.
+
 ## Required product-wide audit
 
 Inspect the live application, not only source code. The audit covers every visible and interactive surface in the shipped `app/` tree:
