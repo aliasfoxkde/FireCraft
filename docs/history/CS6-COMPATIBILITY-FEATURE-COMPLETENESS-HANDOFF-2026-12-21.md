@@ -13,6 +13,10 @@ Read these in order:
 
 Execute Waves 0–10 in dependency order: baseline; editing correctness; native format; Live Filters; gradients; HTML/CSS; extension state; GUI/UX; broad audit; independent validation; final release gates and PR. The GUI/UX wave is mandatory: inspect every visible surface, fix popup geometry, add contextual eyedropper access and capture build-matched screenshots. Do not skip tasks because similar code or unit tests exist; verify the actual user workflow and exact source SHA.
 
+Before changing panel/window layout, read [Workspace, Panel, Floating Window and Dialog Polish Audit](../audits/WORKSPACE-PANEL-WINDOW-DIALOG-POLISH-AUDIT-2026-12-21.md).
+
+Important workspace constraint: the user intentionally opened all windows/panels in the supplied review screenshot. Panel density or the number of open panels is not itself a defect. Keep the all-panels-visible state and improve positioning, spacing, alignment, grouping, proportions, title bars, tab chrome, content layout and dialog presentation. Do not hide/collapse panels, remove controls or merge unrelated panels to make the workspace look emptier. Audit actual viewport geometry and keep every intended window reachable.
+
 Priority defects to reproduce and fix:
 - Delete/Backspace under Subselection must delete selected anchor points, not the whole object.
 - Moving a path anchor must snap to object geometry and its own geometric center; use one shared snap system with visible Smart Guides.
