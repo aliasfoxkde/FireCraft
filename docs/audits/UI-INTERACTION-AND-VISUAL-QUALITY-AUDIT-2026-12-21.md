@@ -53,13 +53,11 @@ Required result:
 - Preserve existing global Picker behavior, including Fill versus Shift-to-Stroke, sampling preview and keyboard shortcut.
 - Verify the tool is actually visible/discoverable in the rendered rail at normal and compact heights, and that its tooltip, icon, shortcut, cursor and status text agree.
 
-## Workspace/panel screenshot interpretation
+## All-panels-visible review screenshot
 
-A later user-provided 2048 × 735 desktop capture shows the workspace with all intended windows/panels deliberately opened for review. This is intentional test setup, not evidence that panel count or information density is inherently wrong.
+The user clarified that the available workspace modes and overall arrangement are already working well. All panels/windows were deliberately opened to show their individual look and functionality. The full view is a component inventory, not a request to redesign workspace modes, change window positions as a group, reduce panel count, or collapse the UI.
 
-**Do not hide panels, collapse the workspace, reduce the available controls, or force unrelated panels together to make the screenshot less dense.** The follow-up [Workspace, Panel, Floating Window and Dialog Polish Audit](WORKSPACE-PANEL-WINDOW-DIALOG-POLISH-AUDIT-2026-12-21.md) defines the correct scope: inspect window placement, size, grouping, alignment, spacing, chrome, title bars, tab affordances, content layout, dialog proportions and behavior while retaining the full panel set.
-
-The full visible workspace must remain a first-class review state. The user asked for better positioning and spacing, not fewer panels. Distinguish intentional open-window arrangements from actual overlap, clipping, misalignment or poor hierarchy.
+The required scope is the visual and functional quality of each individual panel/window and dialog: header/title-bar controls, tabs, content hierarchy, spacing, alignment, control sizing, typography, states and transitions. The bottom Properties inspector must be examined across dynamic selection/tool states, not only its empty-document state. See the [Individual Panel, Window and Dialog Component Polish Audit](WORKSPACE-PANEL-WINDOW-DIALOG-POLISH-AUDIT-2026-12-21.md).
 
 ## Required product-wide audit
 
