@@ -640,7 +640,7 @@ fn pencil_tool_uses_stroke_color_when_fill_differs() {
     };
     let mut found_stroke = false;
     let mut found_fill = false;
-    for px in pixels.chunks_exact(4) {
+    for px in pixels.as_chunks::<4>().0 {
         if px[3] > 0 {
             if px[0] == 20 && px[1] == 80 && px[2] == 220 {
                 found_stroke = true;
