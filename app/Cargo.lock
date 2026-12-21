@@ -665,7 +665,7 @@ dependencies = [
 
 [[package]]
 name = "color"
-version = "0.4.6"
+version = "0.4.7"
 
 [[package]]
 name = "color_quant"
@@ -675,9 +675,9 @@ checksum = "3d7b894f5411737b7867f4827955924d7c254fc9f4d91a6aad6b097804b1018b"
 
 [[package]]
 name = "compose"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
- "color 0.4.6",
+ "color 0.4.7",
  "doc",
  "filters",
  "geom",
@@ -854,7 +854,7 @@ dependencies = [
 
 [[package]]
 name = "doc"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "fwpng",
  "geom",
@@ -1083,7 +1083,7 @@ checksum = "66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099"
 
 [[package]]
 name = "engine"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "base64 0.22.1",
  "compose",
@@ -1214,7 +1214,7 @@ dependencies = [
 
 [[package]]
 name = "extensions"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "serde",
  "serde_json",
@@ -1266,9 +1266,9 @@ dependencies = [
 
 [[package]]
 name = "filters"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
- "color 0.4.6",
+ "color 0.4.7",
 ]
 
 [[package]]
@@ -1279,7 +1279,7 @@ checksum = "4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1"
 
 [[package]]
 name = "firecraft"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "arboard",
  "base64 0.23.1",
@@ -1505,7 +1505,7 @@ dependencies = [
 
 [[package]]
 name = "fwpng"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "crc32fast",
  "flate2",
@@ -1557,7 +1557,7 @@ dependencies = [
 
 [[package]]
 name = "geom"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "kurbo 0.13.1",
 ]
@@ -2040,7 +2040,7 @@ dependencies = [
 
 [[package]]
 name = "io"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "base64 0.22.1",
  "color_quant",
@@ -3203,7 +3203,7 @@ checksum = "f2d43a8c8c74056248124068fde0df374d1ddf9039e747d190f01c36faeaab08"
 
 [[package]]
 name = "raster"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "serde",
 ]
@@ -3884,7 +3884,7 @@ dependencies = [
 
 [[package]]
 name = "text"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "cosmic-text",
  "doc",
@@ -4263,7 +4263,7 @@ dependencies = [
 
 [[package]]
 name = "vector"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "doc",
  "geom",
