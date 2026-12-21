@@ -18,7 +18,9 @@ The review identified several source-confirmed issues that match the supplied sc
 4. Edit → Copy HTML Code dispatches to the CSS-only clipboard method.
 5. The left Tools widget shows extension-backed Notebook, Markdown, AI and Terminal controls regardless of the corresponding extension's enabled state. Some click handlers automatically enable extensions, bypassing the explicit Extensions Manager state.
 6. The current gradient model/editor is more advanced than its feature guide: the guide still describes an obsolete two-endpoint model while the source contains multi-stop color and opacity tracks and multiple gradient kinds.
-7. Fireworks CS6 two-way native file interoperability remains unverified. A genuine CS6 file informed important encoding fixes, but no recorded external acceptance sequence proves Fireworks opens, edits, saves and exchanges FireCraft documents correctly.\n8. The supplied screenshots show the reusable color picker expanding to an unexpectedly large vertical footprint. The current popover positions itself using fixed nominal heights before rendering its full HSV/RGBA content; the exact screenshot build is unknown, so reproduce and record the exact build before marking it fixed.\n9. The eyedropper is implemented in the shipped app tree and has an I shortcut, but the color popover has no direct Pick from Canvas action. This is a discoverability and contextual-workflow gap, not proof that the core sampling tool is absent.
+7. Fireworks CS6 two-way native file interoperability remains unverified. A genuine CS6 file informed important encoding fixes, but no recorded external acceptance sequence proves Fireworks opens, edits, saves and exchanges FireCraft documents correctly.
+8. The supplied screenshots show the reusable color picker expanding to an unexpectedly large vertical footprint. The current popover positions itself using fixed nominal heights before rendering its full HSV/RGBA content; the exact screenshot build is unknown, so reproduce and record the exact build before marking it fixed.
+9. The eyedropper is implemented in the shipped app tree and has an I shortcut, but the color popover has no direct Pick from Canvas action. This is a discoverability and contextual-workflow gap, not proof that the core sampling tool is absent.
 
 These are the initial findings, not a declaration that all other code is sound. The rest of the task ledger is a systematic audit of every format, filter, tool, panel, command, exporter and workflow.
 
@@ -251,7 +253,9 @@ The initial plan listed broad UI concerns but did not require a complete rendere
 | Commands/menus | Label, shortcut, enablement, callback, undo and status | Dead/misleading controls |
 | Persistence | Legacy open/save, autosave, recovery, undo/redo, version changes | Data loss |
 | Maintainability | Duplicate logic, source boundaries, dead code, dependencies and oversized modules | Regression and high maintenance cost |
-| Platform support | Windows/Linux desktop, supported browsers/WASM, DPI and input modes | Platform-specific failure |\n| Color picker and eyedropper | Real popup bounds, viewport placement, all color-well contexts, sampling target and tool discoverability | Oversized/off-screen picker or wrong-target sampling |\n| UI consistency | Shared design tokens, component states, labels/actions, screenshot evidence and independent user-flow review | Visually inconsistent or misleading interface |
+| Platform support | Windows/Linux desktop, supported browsers/WASM, DPI and input modes | Platform-specific failure |
+| Color picker and eyedropper | Real popup bounds, viewport placement, all color-well contexts, sampling target and tool discoverability | Oversized/off-screen picker or wrong-target sampling |
+| UI consistency | Shared design tokens, component states, labels/actions, screenshot evidence and independent user-flow review | Visually inconsistent or misleading interface |
 
 ## Evidence status vocabulary
 
@@ -262,7 +266,8 @@ The initial plan listed broad UI concerns but did not require a complete rendere
 - CS6 VERIFIED — actual Adobe Fireworks CS6 open/edit/save/reopen evidence exists in the stated direction.
 - PARTIAL — exact supported and unsupported cases are documented.
 - NOT REPRODUCED — the recorded reproduction was attempted on the exact build and did not occur.
-- BLOCKED — a named external dependency is unavailable.\n- VISUAL-OBSERVED — present in supplied visual evidence, but exact build metadata or reproduction is not yet available.
+- BLOCKED — a named external dependency is unavailable.
+- VISUAL-OBSERVED — present in supplied visual evidence, but exact build metadata or reproduction is not yet available.
 
 Do not mark screenshots or features PASS from implementation presence alone. Do not use FireCraft-generated fixtures as genuine CS6 files. Keep proprietary Adobe samples outside the repository or in approved private storage; commit hashes, metadata, test descriptions and legally shareable evidence only.
 
@@ -274,4 +279,5 @@ Do not mark screenshots or features PASS from implementation presence alone. Do 
 - Native node dictionary: docs/research/fireworks-png-nodes.md
 - ColorZilla reference and clean-room feature mapping: docs/research/COLORZILLA-GRADIENT-EDITOR-REFERENCE-2026-12-21.md
 - Existing per-feature evidence program: docs/planning/v1-quality-program/
-- Existing repository-wide quality ledger: docs/tasks/REPOSITORY-QUALITY-TASKS.md\n- UI interaction and visual quality audit: docs/audits/UI-INTERACTION-AND-VISUAL-QUALITY-AUDIT-2026-12-21.md
+- Existing repository-wide quality ledger: docs/tasks/REPOSITORY-QUALITY-TASKS.md
+- UI interaction and visual quality audit: docs/audits/UI-INTERACTION-AND-VISUAL-QUALITY-AUDIT-2026-12-21.md
