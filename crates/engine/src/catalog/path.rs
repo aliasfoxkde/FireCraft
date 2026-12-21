@@ -1013,6 +1013,7 @@ impl TypedCommand for PathSetFill {
                             stroke_raw: 0,
                             fill_raw: first.unwrap_or(0),
                             fill: Some(fill),
+                            ..Default::default()
                         });
                     }
                 }
@@ -1081,6 +1082,7 @@ impl TypedCommand for PathSetFillColor {
                             stroke_raw: 0,
                             fill_raw: payload.color_raw,
                             fill: None,
+                            ..Default::default()
                         });
                     }
                 }
@@ -1290,6 +1292,7 @@ impl TypedCommand for PathSetFillEdgeMode {
                                 dither: None,
                                 pattern: None,
                             }),
+                            ..Default::default()
                         });
                     }
                 }
@@ -1407,6 +1410,7 @@ impl TypedCommand for PathSetPatternFill {
                             stroke_raw: 0,
                             fill_raw: 0,
                             fill: Some(fill),
+                            ..Default::default()
                         });
                     }
                 }
@@ -1902,6 +1906,7 @@ mod tests {
                 stroke_raw: 0x11,
                 fill_raw: 0x22,
                 fill: None,
+                ..Default::default()
             }),
             fill_start: None,
             fill_end: None,

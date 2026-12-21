@@ -442,6 +442,7 @@ fn css_properties_describes_geometry_fill_and_effects() {
                 stroke_raw: 0,
                 fill_raw: 0x00_00_00_FF, // ABGR: red
                 fill: None,
+                ..Default::default()
             }),
             fill_start: None,
             fill_end: None,

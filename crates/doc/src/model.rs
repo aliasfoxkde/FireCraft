@@ -681,7 +681,7 @@ pub enum StrokeStyle {
 /// stops, dither colours). `TXBv`/`TXFv`/`BPLv` and the unmodeled
 /// `FPLv` children (`FPTv` tile, seed/hard-edge flags, names) ride in
 /// the unknown bag.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct PaintStyle {
     /// `BCLi` — brush (stroke) colour, ABGR layout.

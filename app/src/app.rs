@@ -21,6 +21,7 @@ use eframe::glow;
 use std::path::PathBuf;
 
 mod arrange;
+pub mod vectorize;
 mod edit;
 mod files;
 #[cfg(test)]
@@ -658,6 +659,8 @@ pub struct FireCraft {
     pub selected_set: Vec<usize>,
     /// Anchor indices selected with the Subselection tool on the active path.
     pub selected_path_nodes: Vec<usize>,
+    /// Nested child path inside a `Shape::Group` targeted by Subselection without ungrouping.
+    pub selected_group_path: Vec<usize>,
     pub selected_extra_layers: Vec<(usize, usize)>,
     pub selected_layer: usize,
     pub context_menu_pos: Option<egui::Pos2>,
@@ -812,6 +815,7 @@ pub struct FireCraft {
     pub brush_feather: f32,
     /// Brush stroke opacity in 0.0..=1.0.
     pub brush_opacity: f32,
+    pub freeform_strength: f32,
     pub brush_shape: BrushShape,
     /// Soft edge width as a fraction of the eraser radius (0 = hard edge).
     pub eraser_feather: f32,
@@ -1031,6 +1035,7 @@ impl FireCraft {
             selected: None,
             selected_set: Vec::new(),
             selected_path_nodes: Vec::new(),
+            selected_group_path: Vec::new(),
             selected_extra_layers: Vec::new(),
             selected_layer: 0,
             context_menu_pos: None,
@@ -1156,6 +1161,7 @@ impl FireCraft {
             brush_size: constants::BRUSH_SIZE_DEFAULT,
             brush_feather: 0.25,
             brush_opacity: 1.0,
+            freeform_strength: 0.75,
             brush_shape: BrushShape::Round,
             eraser_feather: 0.2,
             eraser_magic_mode: false,
@@ -2098,6 +2104,17 @@ impl FireCraft {
             .cloned()
     }
 
+    /// Returns the object targeted by Subselection: if `selected_group_path` points into a
+    /// `Shape::Group`, returns that nested child without ungrouping; otherwise `selected_object()`.
+    pub fn selected_subselect_object(&self) -> Option<Obj> {
+        let top = self.selected_object()?;
+        if self.selected_group_path.is_empty() {
+            Some(top)
+        } else {
+            top.nested_child(&self.selected_group_path).cloned()
+        }
+    }
+
     /// Every selected object on the active layer, in selection order
     /// (the primary object when only it is selected).
     pub fn selected_objects(&self) -> Vec<Obj> {
@@ -2180,6 +2197,7 @@ impl FireCraft {
         self.selected = idx;
         self.selected_set = idx.into_iter().collect();
         self.selected_path_nodes.clear();
+        self.selected_group_path.clear();
         self.selected_extra_layers.clear();
         self.bitmap_selection = None;
     }
@@ -2230,6 +2248,7 @@ impl FireCraft {
         self.selected = None;
         self.selected_set.clear();
         self.selected_path_nodes.clear();
+        self.selected_group_path.clear();
         self.selected_extra_layers.clear();
         self.bitmap_selection = None;
     }
@@ -2762,6 +2781,17 @@ impl FireCraft {
                 self.doc_mut().dirty = true;
             }
         }
+    }
+
+    pub(crate) fn with_selected_subselect_mut(&mut self, f: impl FnOnce(&mut Obj)) {
+        let path = self.selected_group_path.clone();
+        self.with_selected_mut(|obj| {
+            if path.is_empty() {
+                f(obj);
+            } else if let Some(child) = obj.nested_child_mut(&path) {
+                f(child);
+            }
+        });
     }
 
     pub fn set_selected_name(&mut self, name: String) {
@@ -3748,7 +3778,7 @@ impl FireCraft {
     }
 
     fn selected_path_node_at(&self, pos: Vec2) -> Option<usize> {
-        let obj = self.selected_object()?;
+        let obj = self.selected_subselect_object()?;
         let points = match &obj.kind {
             Shape::Path { points, .. } => points.clone(),
             Shape::Line { a, b } => vec![*a, *b],
@@ -4177,12 +4207,20 @@ impl FireCraft {
                 }
                 if self.tool == Tool::Subselect {
                     // Keep the current path when a point or handle was hit above. Otherwise
-                    // let Subselection switch to the path under the pointer before resolving
-                    // its anchor points.
+                    // let Subselection switch to the path (or grouped child) under the pointer.
                     if let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) {
                         if layer != self.selected_layer || !self.is_selected(index) {
                             self.selected_layer = layer;
                             self.select_single(Some(index));
+                        }
+                        let zoom = self.doc().zoom.max(0.1);
+                        let group_path = self
+                            .selected_object()
+                            .map(|o| canvas::hit_test_group_child(&o, raw_doc_pos, zoom))
+                            .unwrap_or_default();
+                        if group_path != self.selected_group_path {
+                            self.selected_group_path = group_path;
+                            self.selected_path_nodes.clear();
                         }
                     } else if self.selected_object().is_none() {
                         let _ = self.ensure_selection_at(raw_doc_pos);
@@ -4563,7 +4601,11 @@ impl FireCraft {
                             .to_string();
                 } else {
                     self.push_undo("Fill Canvas Background");
-                    let fill = self.fill;
+                    let fill = if self.tool == Tool::Pencil {
+            self.stroke
+        } else {
+            self.fill
+        };
                     self.doc_mut().page_mut().bg_color = fill;
                     self.doc_mut().page_mut().sync_state();
                     self.textures.clear();
@@ -5321,7 +5363,11 @@ impl FireCraft {
             .clamp(0.0, 1.0);
         let opacity = self.brush_opacity.clamp(0.01, 1.0);
         let shape = self.brush_shape;
-        let fill = self.fill;
+        let fill = if self.tool == Tool::Pencil {
+            self.stroke
+        } else {
+            self.fill
+        };
         let layer = self.selected_layer;
         let page = self.doc_mut().page_mut();
         let Some(layer_ref) = page.layers.get_mut(layer) else {
@@ -5933,7 +5979,7 @@ impl FireCraft {
                 } else {
                     vec![node_idx]
                 };
-                self.with_selected_mut(|obj| match &mut obj.kind {
+                self.with_selected_subselect_mut(|obj| match &mut obj.kind {
                     Shape::Path { points, .. } => {
                         for &idx in &nodes {
                             if let Some(point) = points.get_mut(idx) {
@@ -5955,7 +6001,7 @@ impl FireCraft {
             }
             DragKind::MovePathHandle(node_idx, incoming) => {
                 drag.current = doc_pos;
-                self.with_selected_mut(|obj| {
+                self.with_selected_subselect_mut(|obj| {
                     if let Shape::Path {
                         points, handles, ..
                     } = &mut obj.kind
@@ -6218,10 +6264,11 @@ impl FireCraft {
                     } else if self.tool == Tool::Smudge {
                         self.smudge_segment(previous, pt);
                     } else if matches!(self.tool, Tool::Freeform | Tool::ReshapeArea) {
+                        let base_strength = self.freeform_strength.clamp(0.1, 1.0);
                         let (radius, strength) = if self.tool == Tool::Freeform {
-                            ((self.brush_size * 1.6).max(16.0), 1.0)
+                            ((self.brush_size * 1.6).max(16.0), base_strength)
                         } else {
-                            ((self.brush_size * 2.5).max(24.0), 0.85)
+                            ((self.brush_size * 2.5).max(24.0), (base_strength * 0.85).clamp(0.1, 1.0))
                         };
                         self.with_selected_mut(|obj| {
                             if let Shape::Path {

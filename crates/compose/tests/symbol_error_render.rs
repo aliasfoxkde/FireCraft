@@ -93,6 +93,7 @@ fn square(registry: &mut doc::Registry, side: f64, raw: i64) -> doc::ObjectId {
             stroke_raw: 0,
             fill_raw: raw,
             fill: None,
+            ..Default::default()
         }),
         fill_start: None,
         fill_end: None,

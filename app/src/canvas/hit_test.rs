@@ -98,7 +98,7 @@ pub fn hit_test_handle(app: &FireCraft, doc_pos: Vec2) -> Option<usize> {
 /// Return the closest editable cubic control handle on the selected path. Incoming handles are
 /// reported as `true`; outgoing handles are `false`.
 pub fn hit_test_path_control_handle(app: &FireCraft, doc_pos: Vec2) -> Option<(usize, bool)> {
-    let obj = app.selected_object()?;
+    let obj = app.selected_subselect_object()?;
     let Shape::Path {
         points, handles, ..
     } = &obj.kind
@@ -147,6 +147,26 @@ pub fn hit_test(app: &FireCraft, p: Vec2) -> Option<(usize, usize)> {
 
 pub(crate) fn hit_obj(obj: &Obj, p: Vec2) -> bool {
     hit_obj_with_zoom(obj, p, 1.0)
+}
+
+/// Recursively resolve the deepest visible, unlocked child index path inside a `Shape::Group`
+/// under `p` so Subselection can edit grouped paths/objects directly without ungrouping.
+pub fn hit_test_group_child(obj: &Obj, p: Vec2, zoom: f32) -> Vec<usize> {
+    let mut path = Vec::new();
+    let mut cur = obj;
+    while let Shape::Group { children } = &cur.kind {
+        let Some((ci, child)) = children
+            .iter()
+            .enumerate()
+            .rev()
+            .find(|(_, c)| c.visible && !c.locked && hit_obj_with_zoom(c, p, zoom))
+        else {
+            break;
+        };
+        path.push(ci);
+        cur = child;
+    }
+    path
 }
 
 fn hit_obj_with_zoom(obj: &Obj, p: Vec2, zoom: f32) -> bool {

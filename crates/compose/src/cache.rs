@@ -597,6 +597,7 @@ mod tests {
             stroke_raw: 0,
             fill_raw: 0xFF_00_00_FF,
             fill: None,
+            ..Default::default()
         });
         assert_ne!(
             hash_path(&base, canvas, &plan),
@@ -638,6 +639,7 @@ mod tests {
             stroke_raw: 0,
             fill_raw: 0xFF_18_1F_2B,
             fill: None,
+            ..Default::default()
         });
 
         let mut gradient = base.clone();

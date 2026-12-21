@@ -1821,6 +1821,15 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             });
                             app.doc_mut().dirty = true;
                         }
+                        if ui
+                            .small_button("Trace to Vector (img2svg)")
+                            .on_hover_text("Convert this raster bitmap into editable vector paths")
+                            .clicked()
+                        {
+                            app.trace_selected_bitmap_to_vector(
+                                crate::app::vectorize::TraceOptions::default(),
+                            );
+                        }
                     }
                     if app.tool == Tool::Distort {
                         ui.horizontal(|ui| {
@@ -3085,12 +3094,15 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         | Tool::Sharpen
                         | Tool::Dodge
                         | Tool::Burn
+                        | Tool::Freeform
+                        | Tool::ReshapeArea
                 ) {
                     ui.vertical(|ui| {
                         ui.horizontal(|ui| {
                             let size_label = match app.tool {
                                 Tool::Eraser => "Eraser Size:",
                                 Tool::Stamp => "Stamp Size:",
+                                Tool::Freeform | Tool::ReshapeArea => "Tool Size:",
                                 _ => "Brush Size:",
                             };
                             ui.label(RichText::new(size_label).small().color(p.text_dim));
@@ -3098,6 +3110,21 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 egui::Slider::new(&mut app.brush_size, 1.0..=64.0).suffix(" px"),
                             );
                         });
+                        if matches!(app.tool, Tool::Freeform | Tool::ReshapeArea) {
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new("Intensity:").small().color(p.text_dim));
+                                ui.add(
+                                    egui::Slider::new(&mut app.freeform_strength, 0.1..=1.0)
+                                        .custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
+                                        .custom_parser(|text| {
+                                            text.trim_end_matches('%')
+                                                .parse::<f64>()
+                                                .ok()
+                                                .map(|v| v / 100.0)
+                                        }),
+                                );
+                            });
+                        }
                         if matches!(
                             app.tool,
                             Tool::Brush | Tool::Eraser | Tool::Stamp | Tool::Smudge

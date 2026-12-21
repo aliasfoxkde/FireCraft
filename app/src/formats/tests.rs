@@ -1779,6 +1779,7 @@ fn native_gradient_import_keeps_full_rgb_alpha_vertices_and_handles() {
             dither: None,
             pattern: None,
         }),
+        ..Default::default()
     });
 
     let core = core_with_object(::doc::ObjectData::Path(path));
@@ -1893,6 +1894,7 @@ fn native_single_alpha_stop_is_imported_as_constant_opacity() {
             dither: None,
             pattern: None,
         }),
+        ..Default::default()
     });
     let core = core_with_object(::doc::ObjectData::Path(path));
     let opened = super::fw_adapter::from_core_document(&core, Path::new("single-alpha.fw.png"));
@@ -1973,6 +1975,7 @@ fn native_gradient_handles_normalize_to_rendered_bezier_bounds() {
             dither: None,
             pattern: None,
         }),
+        ..Default::default()
     });
     let core = core_with_object(::doc::ObjectData::Path(path));
     let opened = super::fw_adapter::from_core_document(&core, Path::new("curve-gradient.fw.png"));
@@ -2281,4 +2284,21 @@ fn native_live_filter_data_survives_import_and_edited_save() {
         path.effects[0].properties[1].value,
         ::doc::model::EffectValue::Text("4 4 4 60 0".to_string())
     );
+}
+
+#[test]
+fn svg_import_resolves_defs_linear_gradients_and_mask() {
+    let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360"><defs><linearGradient id="row-0" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1e00ff"/><stop offset="1" stop-color="#ff0d00"/></linearGradient><linearGradient id="row-1" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#00ff99"/><stop offset="1" stop-color="#fff700"/></linearGradient><linearGradient id="fade-1" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="360"><stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset="1" stop-color="#ffffff" stop-opacity="1"/></linearGradient><mask id="mask-1"><rect width="640" height="360" fill="url(#fade-1)"/></mask></defs><rect width="640" height="360" fill="url(#row-0)"/><rect y="0" width="640" height="360" fill="url(#row-1)" mask="url(#mask-1)"/></svg>"##;
+    let doc = parse_svg_str(svg);
+    assert_eq!(doc.width, 640.0);
+    assert_eq!(doc.height, 360.0);
+    let objs = &doc.page().layers[0].objects;
+    assert_eq!(objs.len(), 2);
+    let g0 = objs[0].gradient.as_ref().expect("first rect gradient");
+    assert_eq!(g0.start, Color32::from_rgb(0x1e, 0x00, 0xff));
+    assert_eq!(g0.end, Color32::from_rgb(0xff, 0x0d, 0x00));
+    let g1 = objs[1].gradient.as_ref().expect("second rect gradient");
+    assert_eq!(g1.start, Color32::from_rgb(0x00, 0xff, 0x99));
+    assert_eq!(g1.end, Color32::from_rgb(0xff, 0xf7, 0x00));
+    assert!(objs[1].opacity < 1.0 && objs[1].opacity > 0.0);
 }

@@ -194,6 +194,7 @@ mod tests {
                     stroke_raw: 0,
                     fill_raw: abgr(colour, colour, colour),
                     fill: None,
+                    ..Default::default()
                 }),
                 fill_start: None,
                 fill_end: None,

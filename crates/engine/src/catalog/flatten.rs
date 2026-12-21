@@ -528,6 +528,7 @@ mod tests {
                 stroke_raw: 0,
                 fill_raw,
                 fill: None,
+                ..Default::default()
             }),
             fill_start: None,
             fill_end: None,

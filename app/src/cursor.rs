@@ -27,6 +27,7 @@ const INNER: [(f32, f32); 7] = [
 ];
 const ROTATE_ARROW: [(f32, f32); 3] = [(17.5, 2.5), (12.5, 4.0), (16.5, 8.0)];
 
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CursorOverlay {
     Pointer,

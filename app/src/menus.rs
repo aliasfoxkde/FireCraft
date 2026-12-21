@@ -2734,6 +2734,9 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, has_sel, "Convert to Path", "Ctrl+Shift+P") {
         crate::commands::CommandRegistry::run(app, "object.convertToPath");
     }
+    if nav.row(ui, p, has_sel, "Trace Bitmap to Vector (img2svg)", "") {
+        app.trace_selected_bitmap_to_vector(crate::app::vectorize::TraceOptions::default());
+    }
     nav.submenu(ui, p, app.frames as u64, "Alter Path", |ui, nav| {
         if nav.row(ui, p, has_sel, "Simplify Path", "") {
             app.simplify_selected_path();

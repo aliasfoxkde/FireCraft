@@ -45,6 +45,7 @@ fn square() -> PathObject {
             stroke_raw: 0,
             fill_raw: 0xFF_00_00_FF,
             fill: None,
+            ..Default::default()
         }),
         fill_start: None,
         fill_end: None,
@@ -204,6 +205,7 @@ fn gradient_path(shape: FillShape, start: (f64, f64), end: (f64, f64)) -> PathOb
                 dither: None,
                 pattern: None,
             }),
+            ..Default::default()
         }),
         fill_start: Some(Point::new(start.0, start.1)),
         fill_end: Some(Point::new(end.0, end.1)),
@@ -507,6 +509,7 @@ fn even_odd_and_fill_on_top_round_trip() {
         stroke_raw: 0xFF_00_00_FF,
         fill_raw: 0xFF_00_00_FF,
         fill: None,
+        ..Default::default()
     });
     stroked.fill_on_top = Some(true);
 
@@ -971,6 +974,7 @@ fn pattern_square() -> PathObject {
                     tiles: vec![doc::TileRef::Tile(0)],
                 }),
             }),
+            ..Default::default()
         }),
         fill_start: None,
         fill_end: None,

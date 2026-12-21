@@ -278,6 +278,28 @@ pub struct Obj {
 }
 
 impl Obj {
+    pub fn nested_child(&self, path: &[usize]) -> Option<&Obj> {
+        let mut cur = self;
+        for &idx in path {
+            match &cur.kind {
+                Shape::Group { children } => cur = children.get(idx)?,
+                _ => return None,
+            }
+        }
+        Some(cur)
+    }
+
+    pub fn nested_child_mut(&mut self, path: &[usize]) -> Option<&mut Obj> {
+        let mut cur = self;
+        for &idx in path {
+            match &mut cur.kind {
+                Shape::Group { children } => cur = children.get_mut(idx)?,
+                _ => return None,
+            }
+        }
+        Some(cur)
+    }
+
     pub fn new(kind: Shape, fill: Option<Color32>, stroke: Option<Color32>) -> Self {
         let name = match &kind {
             Shape::Rect { corner_radius, .. } => {

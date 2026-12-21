@@ -410,26 +410,33 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         } else if matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
             && hit_test_rotate_handle(app, doc_pos)
         {
+            #[cfg(not(target_arch = "wasm32"))]
             ui.ctx()
                 .set_cursor_image(Some(crate::cursor::rotation_image()));
-            cursor_overlay = Some(crate::cursor::CursorOverlay::Rotate);
+            #[cfg(target_arch = "wasm32")]
+            {
+                ui.ctx().set_cursor_image(None);
+                cursor_overlay = Some(crate::cursor::CursorOverlay::Rotate);
+            }
         } else if matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
             && let Some(h) = hit_test_handle(app, doc_pos)
         {
             ui.ctx().set_cursor_icon(resize_handle_cursor(h));
-            cursor_overlay = Some(crate::cursor::CursorOverlay::Resize(h));
         } else if (matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
             && hit_test_auto_handle(app, doc_pos).is_some())
             || hit_test_slice_behavior_handle(app, doc_pos)
         {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-        } else if matches!(app.tool, Tool::Select | Tool::Subselect) {
+        } else if app.tool == Tool::Select {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Default);
+        } else if app.tool == Tool::Subselect {
+            #[cfg(not(target_arch = "wasm32"))]
             ui.ctx().set_cursor_image(crate::cursor::image(app.tool));
-            cursor_overlay = Some(if app.tool == Tool::Select {
-                crate::cursor::CursorOverlay::Pointer
-            } else {
-                crate::cursor::CursorOverlay::Subselect
-            });
+            #[cfg(target_arch = "wasm32")]
+            {
+                ui.ctx().set_cursor_image(None);
+                cursor_overlay = Some(crate::cursor::CursorOverlay::Subselect);
+            }
         } else if matches!(
             app.tool,
             Tool::Path
@@ -3141,7 +3148,7 @@ fn paint_silhouette(
         } => {
             if points.len() > 1 {
                 let path_points =
-                    crate::geometry::flatten_path(points, handles, *closed, 0.5 / zoom.max(0.01));
+                    crate::geometry::flatten_path(points, handles, *closed, (0.75 / zoom.clamp(0.25, 2.0)).clamp(0.4, 3.0));
                 let bounds = obj.bounds();
                 let center = bounds.map(|(lo, hi)| (lo + hi) * 0.5).unwrap_or_default();
                 let scaled_points: Vec<Vec2> = path_points
@@ -4184,7 +4191,7 @@ fn draw_obj(
         } => {
             if points.len() > 1 {
                 let path_points =
-                    crate::geometry::flatten_path(points, handles, *closed, 0.5 / zoom.max(0.01));
+                    crate::geometry::flatten_path(points, handles, *closed, (0.75 / zoom.clamp(0.25, 2.0)).clamp(0.4, 3.0));
                 let pts: Vec<Pos2> = path_points
                     .iter()
                     .map(|p| to_screen(origin, zoom, *p))
@@ -5096,17 +5103,18 @@ fn draw_obj(
                 egui::StrokeKind::Middle,
             );
         };
-        match &obj.kind {
+        match obj.nested_child(&app.selected_group_path).unwrap_or(obj).kind {
             Shape::Path {
-                points,
+                ref points,
                 closed,
-                handles,
+                ref handles,
             } => {
-                let flat = crate::geometry::flatten_path(points, handles, *closed, 0.75);
+                let tol = (0.75 / zoom.clamp(0.25, 2.0)).clamp(0.4, 3.0);
+                let flat = crate::geometry::flatten_path(points, handles, closed, tol);
                 if flat.len() >= 2 {
                     let screen_pts: Vec<Pos2> =
                         flat.iter().map(|&p| to_screen(origin, zoom, p)).collect();
-                    if *closed {
+                    if closed {
                         painter.add(egui::Shape::closed_line(
                             screen_pts,
                             Stroke::new(1.2, app.palette.selection),
@@ -5121,7 +5129,8 @@ fn draw_obj(
                 for (node_idx, p) in points.iter().enumerate() {
                     let handle = handles.get(node_idx).copied().unwrap_or_default();
                     let sp = to_screen(origin, zoom, *p);
-                    if app.selected_path_nodes.contains(&node_idx) {
+                    let is_node_sel = app.selected_path_nodes.contains(&node_idx);
+                    if is_node_sel {
                         for offset in [handle.incoming, handle.outgoing] {
                             if offset.length_sq() <= f32::EPSILON {
                                 continue;
@@ -5141,43 +5150,70 @@ fn draw_obj(
                             );
                         }
                     }
-                    let nr = Rect::from_center_size(sp, Vec2::splat(6.0));
-                    let color = if app.selected_path_nodes.contains(&node_idx) {
-                        app.palette.selection
+                    if is_node_sel {
+                        let halo = Rect::from_center_size(sp, Vec2::splat(11.0));
+                        painter.rect_stroke(
+                            halo,
+                            2.0,
+                            Stroke::new(1.6, app.palette.accent),
+                            egui::StrokeKind::Middle,
+                        );
+                        let nr = Rect::from_center_size(sp, Vec2::splat(8.0));
+                        painter.rect_filled(nr, 1.0, app.palette.selection);
+                        painter.rect_stroke(
+                            nr,
+                            1.0,
+                            Stroke::new(1.4, Color32::WHITE),
+                            egui::StrokeKind::Middle,
+                        );
                     } else {
-                        Color32::WHITE
-                    };
-                    painter.rect_filled(nr, 1.0, color);
-                    painter.rect_stroke(
-                        nr,
-                        1.0,
-                        Stroke::new(1.2, app.palette.selection),
-                        egui::StrokeKind::Middle,
-                    );
+                        let nr = Rect::from_center_size(sp, Vec2::splat(6.0));
+                        painter.rect_filled(nr, 1.0, Color32::WHITE);
+                        painter.rect_stroke(
+                            nr,
+                            1.0,
+                            Stroke::new(1.2, app.palette.selection),
+                            egui::StrokeKind::Middle,
+                        );
+                    }
                 }
             }
             Shape::Line { a, b } => {
-                let sa = to_screen(origin, zoom, *a);
-                let sb = to_screen(origin, zoom, *b);
+                let sa = to_screen(origin, zoom, a);
+                let sb = to_screen(origin, zoom, b);
                 painter.line_segment([sa, sb], Stroke::new(1.2, app.palette.selection));
                 for (node_idx, sp) in [(0usize, sa), (1usize, sb)] {
-                    let nr = Rect::from_center_size(sp, Vec2::splat(6.0));
-                    let color = if app.selected_path_nodes.contains(&node_idx) {
-                        app.palette.selection
+                    if app.selected_path_nodes.contains(&node_idx) {
+                        let halo = Rect::from_center_size(sp, Vec2::splat(11.0));
+                        painter.rect_stroke(
+                            halo,
+                            2.0,
+                            Stroke::new(1.6, app.palette.accent),
+                            egui::StrokeKind::Middle,
+                        );
+                        let nr = Rect::from_center_size(sp, Vec2::splat(8.0));
+                        painter.rect_filled(nr, 1.0, app.palette.selection);
+                        painter.rect_stroke(
+                            nr,
+                            1.0,
+                            Stroke::new(1.4, Color32::WHITE),
+                            egui::StrokeKind::Middle,
+                        );
                     } else {
-                        Color32::WHITE
-                    };
-                    painter.rect_filled(nr, 1.0, color);
-                    painter.rect_stroke(
-                        nr,
-                        1.0,
-                        Stroke::new(1.2, app.palette.selection),
-                        egui::StrokeKind::Middle,
-                    );
+                        let nr = Rect::from_center_size(sp, Vec2::splat(6.0));
+                        painter.rect_filled(nr, 1.0, Color32::WHITE);
+                        painter.rect_stroke(
+                            nr,
+                            1.0,
+                            Stroke::new(1.2, app.palette.selection),
+                            egui::StrokeKind::Middle,
+                        );
+                    }
                 }
             }
             _ => {
-                if let Some((lo, hi)) = obj.bounds() {
+                let target_obj = obj.nested_child(&app.selected_group_path).unwrap_or(obj);
+                if let Some((lo, hi)) = target_obj.bounds() {
                     let a = to_screen(origin, zoom, lo);
                     let b = to_screen(origin, zoom, hi);
                     let sel = Rect::from_min_max(a.min(b), a.max(b));

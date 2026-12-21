@@ -91,6 +91,7 @@ fn rect_object(
             stroke_raw: 0,
             fill_raw: fill_abgr,
             fill: None,
+            ..Default::default()
         }),
         fill_start: None,
         fill_end: None,
@@ -522,6 +523,7 @@ fn stroke_paints_along_the_path() {
             stroke_raw: BLACK,
             fill_raw: 0,
             fill: None,
+            ..Default::default()
         }),
         fill_start: None,
         fill_end: None,
@@ -1507,6 +1509,7 @@ fn gradient_object(
             stroke_raw: 0,
             fill_raw: BLACK,
             fill: Some(fill),
+            ..Default::default()
         }),
         fill_start: Some(Point::new(start.0, start.1)),
         fill_end: Some(Point::new(end.0, end.1)),

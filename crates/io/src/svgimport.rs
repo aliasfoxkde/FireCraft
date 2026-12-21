@@ -405,6 +405,7 @@ impl Importer<'_> {
                 stroke_raw,
                 fill_raw,
                 fill: fill_model,
+                ..Default::default()
             }),
             fill_start: fill_handles.0,
             fill_end: fill_handles.1,
