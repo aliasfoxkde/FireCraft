@@ -201,7 +201,24 @@ Use ColorZilla as a capability and interaction reference, not as a source to cop
 
 **Exit:** all extension surfaces are derived from the same enabled/provider registry, and disabled extension features are not exposed or callable.
 
-## Phase 7 — Broader product and codebase audit
+## Phase 7 — GUI/UX, interaction and visual quality audit
+
+This phase is mandatory. The current source audit and unit suite are not sufficient to establish that the editor is visually coherent or usable. Use the standalone `app/` application and real native/WASM builds. Follow `docs/DESIGN.md` as the only design-token/component authority and extend the dedicated [UI interaction and visual quality audit](../audits/UI-INTERACTION-AND-VISUAL-QUALITY-AUDIT-2026-12-21.md).
+
+1. Inventory every user-facing surface: application chrome, menus, tool rail/flyouts, docks, panels, properties, color wells, gradients, popovers, dialogs, context menus, status areas and import/export workflows. Map each to its `app/` implementation, shared owner and tests.
+2. Review every visible control as a contract: label/icon/tooltip/shortcut, actual callback, model target, enablement/prerequisite, success/error feedback, undo/dirty-state, persistence, focus and accessibility.
+3. Capture fresh build-matched baseline screenshots for the full workspace and representative hover, focus, selected, disabled, expanded, empty and error states. Include dark/light/system/custom themes where supported, small/common/large viewports, compact/default docks and native/WASM.
+4. Audit all overlays and floating surfaces for actual rendered size, anchor, viewport clamping, above/below/left/right placement, z-order, outside click, Escape, focus return, scroll, window resize and dock resize. Any content that exceeds the available rectangle must have a deliberate bounded scroll or compact layout.
+5. Reproduce and fix CFC-COLOR in every reusable color-well context. The HSV/RGBA toggle must not create an unexpectedly tall or off-screen popup. Base placement on measured or constrained content, not an assumed fixed height.
+6. Close the CFC-EYE workflow gap. Reuse the existing `Tool::Picker`; add a direct Pick from Canvas action for supported color-well contexts, target the exact field that opened the popover, and restore the previous tool/focus on cancel or completion. Verify the existing global Picker tool and I/Shift semantics remain intact.
+7. Review every color workflow end to end: palette, HEX, RGB, HSV/RGBA, alpha, transparency, clipboard, hover preview, eyedropper, gradient stops, effect colors and all other color fields. Verify model updates, history, dirty state and save/reopen.
+8. Compare actual spacing, density, alignment, type hierarchy, iconography, borders, state colors and component sizes with `docs/DESIGN.md`. Correct inconsistent or low-quality controls without introducing a new design system or a broad redesign.
+9. Run representative pairwise platform/viewport/theme/input checks. Include popup triggers near every viewport edge, OS DPI, browser zoom, dock resizing, keyboard-only navigation and focus loss. Record any unavailable platform as a named blocker.
+10. Turn every finding into an atomic task, regression test and screenshot receipt. Fix P0/P1 findings before proceeding; record P2/P3 findings as fixed, justified deferrals or linked issues.
+
+**Exit:** every visible surface has been inspected; all high-severity issues are fixed or explicitly blocked; popovers and tool discoverability pass the acceptance matrix; color workflows are verified end to end; all screenshots carry the exact build/environment metadata. No obvious UI issue is deferred for the user to discover.
+
+## Phase 8 — Broader product and codebase audit
 
 Audit all 99 current feature inventory entries, plus every menu, command, tool, property, panel, dialog, exporter and format:
 - Visible control label versus actual callback/result.
@@ -217,7 +234,21 @@ Audit all 99 current feature inventory entries, plus every menu, command, tool, 
 
 Prefer the existing document/session/command model and the modularization program. Refactor only when it reduces real duplication or clarifies ownership; do not rewrite large files for aesthetics.
 
-## Phase 8 — Release validation
+## Phase 9 — Independent validation and defect sweep
+
+This is a separate acceptance phase, not a repeat of the implementer's unit tests. Use a fresh reviewer session or an agent that did not implement the fixes. Give it the task ledger, expected behaviors and candidate build, but require it to exercise the visible product instead of accepting source-level explanations.
+
+1. Freeze and record one candidate source SHA. Build the exact standalone native and WASM artifacts from it. Do not mix screenshots or logs from other SHAs.
+2. Have the independent reviewer execute the reported workflows from the UI: Subselection Delete/Backspace; path-node self/object snapping; Select cursor; Copy HTML versus Copy CSS; extension enable/disable; gradient editing; color popover compact/expanded; and contextual/global eyedropper.
+3. Run a fresh visual sweep of the tool rail, dock panels, Properties inspector, menus, context menus, popovers, dialogs and status/error states. Inspect actual rectangles and interactions at the documented viewport/theme/scale matrix.
+4. Verify each visible action against its label and status. Check empty, disabled, error, success, cancellation, keyboard/focus, undo/redo and persistence states. Attempt stale shortcuts/menu/command routes after a feature is disabled.
+5. Inspect all 99 feature receipts. A row with source code but no required functional/visual evidence remains unverified. Identify misleading PASS labels, stale docs, inconsistent names and undocumented limitations.
+6. Record every new issue as an atomic task with severity, exact SHA, reproduction, owner and proof. Feed findings back to the appropriate implementation phase; fix and rerun all affected workflows until the independent pass is clean.
+7. Produce a final validation report with exact source/build SHAs, platforms, commands, screenshots, test outcomes, remaining blockers and the reason each blocker cannot be removed in this branch.
+
+**Exit:** an independent reviewer passes every P0 workflow, no P0/P1 issue remains, visual evidence matches the candidate SHA, all 99 feature statuses are evidence-backed, and every remaining limitation is explicit. If the source changes after this pass, rerun the affected independent checks and final gates.
+
+## Phase 10 — Release validation
 
 Run the standalone app and root workspace gates, Windows/Linux native builds, wasm32 release build and real browser workflow. Run focused tests, complete app tests, strict Clippy, docs checks, security/dependency gates and applicable accessibility checks. Capture build-matched screenshots and test logs.
 
@@ -235,7 +266,7 @@ Do not merge or release on a red/unknown gate. Record exact SHA and mark remaini
 
 ## Definition of done
 
-- Every reported defect is reproduced or marked NOT REPRODUCED against an exact build.
+- Every reported defect is reproduced or marked NOT REPRODUCED against an exact build.\n- Every user-facing UI surface has a completed visual/interaction audit; high-severity issues are fixed and have exact-SHA evidence.\n- Expanded color picker geometry and contextual eyedropper workflows pass native and WASM end-to-end tests.\n- An independent reviewer has completed the validation phase without relying on the implementer's source-level claims.
 - P0 data-integrity and editing defects have tests and visual receipts.
 - Native file support is independently demonstrated with real CS6 files in both directions.
 - All advertised filters and gradient types have a truthful, tested support matrix.
