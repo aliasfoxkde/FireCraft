@@ -157,7 +157,7 @@ Never mark complete from code presence alone. Update the proof column with commi
 
 | ID | Status | Depends on | Atomic deliverable and acceptance |
 |---|---|---|---|
-| VLD-001 | [ ] | Wave 8 implementation/QA tasks | Freeze one candidate SHA and build matching native/WASM artifacts. Record exact commands, environment and source provenance. |
+| VLD-001 | [ ] | All implementation tasks in Waves 1–7 and QA-001–QA-010 | Freeze one candidate SHA and build matching native/WASM artifacts. Record exact commands, environment and source provenance. |
 | VLD-002 | [ ] | VLD-001 | Assign a fresh reviewer/session that did not implement the fixes. Execute every P0 workflow from the visible UI without accepting source-only claims as proof. |
 | VLD-003 | [ ] | VLD-002 | Independently run all reported workflows: anchor deletion, path-node snapping, cursor, HTML/CSS copy, extension state, gradients, color-picker geometry and contextual/global eyedropper. |
 | VLD-004 | [ ] | VLD-002 | Independently inspect the tool rail, docks, Properties, menus, popovers, dialogs and status/error states across the documented viewport/theme/scale matrix. |
