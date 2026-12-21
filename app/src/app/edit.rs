@@ -40,6 +40,7 @@ impl FireCraft {
             {
                 self.selected_set.push(s);
             }
+            self.clear_nested_selection();
             self.status = format!("Undo: {label}");
         }
     }
@@ -68,6 +69,7 @@ impl FireCraft {
             {
                 self.selected_set.push(s);
             }
+            self.clear_nested_selection();
             self.status = format!("Redo: {label}");
         }
     }
@@ -197,7 +199,7 @@ impl FireCraft {
             .into_iter()
             .filter(|(layer, _)| *layer != primary_layer)
             .collect();
-        self.selected_path_nodes.clear();
+        self.clear_nested_selection();
         self.bitmap_selection = None;
         self.status = format!("Duplicated {} object(s)", locations.len());
     }
@@ -876,6 +878,7 @@ impl FireCraft {
             selected_layer: self.selected_layer,
             selected_extra_layers: self.selected_extra_layers.clone(),
             selected_path_nodes: self.selected_path_nodes.clone(),
+            selected_group_path: self.selected_group_path.clone(),
             bitmap_selection: self.bitmap_selection.clone(),
         });
         self.status = "Selection saved".to_string();
@@ -892,6 +895,7 @@ impl FireCraft {
         self.selected_layer = saved.selected_layer;
         self.selected_extra_layers = saved.selected_extra_layers;
         self.selected_path_nodes = saved.selected_path_nodes;
+        self.selected_group_path = saved.selected_group_path;
         self.bitmap_selection = saved.bitmap_selection;
         self.status = "Selection restored".to_string();
     }

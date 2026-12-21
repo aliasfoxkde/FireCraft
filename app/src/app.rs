@@ -520,6 +520,7 @@ pub struct SavedSelection {
     pub selected_layer: usize,
     pub selected_extra_layers: Vec<(usize, usize)>,
     pub selected_path_nodes: Vec<usize>,
+    pub selected_group_path: Vec<usize>,
     pub bitmap_selection: Option<BitmapSelection>,
 }
 
@@ -2196,22 +2197,30 @@ impl FireCraft {
         self.selected_object_locations().len()
     }
 
+    pub(crate) fn clear_nested_selection(&mut self) {
+        self.selected_path_nodes.clear();
+        self.selected_group_path.clear();
+    }
+
     pub fn select_single(&mut self, idx: Option<usize>) {
         self.selected = idx;
         self.selected_set = idx.into_iter().collect();
-        self.selected_path_nodes.clear();
-        self.selected_group_path.clear();
+        self.clear_nested_selection();
         self.selected_extra_layers.clear();
         self.bitmap_selection = None;
     }
 
     pub fn toggle_select(&mut self, idx: usize) {
+        let prev = self.selected;
         if let Some(pos) = self.selected_set.iter().position(|&i| i == idx) {
             self.selected_set.remove(pos);
         } else {
             self.selected_set.push(idx);
         }
         self.selected = self.selected_set.last().copied();
+        if self.selected != prev {
+            self.clear_nested_selection();
+        }
     }
 
     /// Add or remove an object from the complete selection without changing the
@@ -2250,8 +2259,7 @@ impl FireCraft {
     pub fn clear_selection(&mut self) {
         self.selected = None;
         self.selected_set.clear();
-        self.selected_path_nodes.clear();
-        self.selected_group_path.clear();
+        self.clear_nested_selection();
         self.selected_extra_layers.clear();
         self.bitmap_selection = None;
     }
@@ -2669,6 +2677,7 @@ impl FireCraft {
         self.selected_set = primary;
         self.selected_extra_layers = extras;
         self.selected = self.selected_set.last().copied();
+        self.clear_nested_selection();
     }
 
     pub fn push_object(&mut self, obj: Obj) -> usize {

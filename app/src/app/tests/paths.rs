@@ -361,8 +361,10 @@ fn nested_group_subselection_edits_target_and_clears_on_ungroup() {
         panic!("expected 2-level nested group structure");
     }
 
-    // Undo restores the 4-point target path.
+    // Undo restores the 4-point target path and clears stale nested selection state.
     app.undo_action();
+    assert!(app.selected_group_path.is_empty());
+    assert!(app.selected_path_nodes.is_empty());
     let undone = &app.doc().page().layers[0].objects[top_idx].kind;
     if let Shape::Group { children } = undone
         && let Shape::Group {
