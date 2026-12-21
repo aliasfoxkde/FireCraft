@@ -355,6 +355,7 @@ jobs:
 
   build-macos:
     name: build macOS archive
+    if: false # disabled: runner queue timeouts
     runs-on: macos-latest
     needs: [build]
     permissions:
@@ -388,7 +389,7 @@ jobs:
   release:
     name: create draft release
     runs-on: ubuntu-24.04
-    needs: [build, build-windows, build-macos]
+    needs: [build, build-windows]
     # `gh release create` writes a release (and its assets) — the one
     # place this workflow needs more than read.
     permissions:
@@ -534,11 +535,9 @@ jobs:
           set -euo pipefail
           mkdir -p extra-artifacts
           gh run download "${{ github.run_id }}" --name release-windows --dir extra-artifacts
-          gh run download "${{ github.run_id }}" --name release-macos --dir extra-artifacts
           gh release upload "$TAG" \
             "extra-artifacts/firecraft-${VERSION}-windows-x86_64.zip" \
             "extra-artifacts/FireCraft-${VERSION}-x86_64.msi" \
-            "extra-artifacts/firecraft-${VERSION}-macos-arm64.tar.gz" \
             --clobber
 
       # Deploy the exact built web bundle to Cloudflare Pages. Production
