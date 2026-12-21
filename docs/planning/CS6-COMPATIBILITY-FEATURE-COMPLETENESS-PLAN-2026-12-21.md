@@ -218,6 +218,20 @@ This phase is mandatory. The current source audit and unit suite are not suffici
 
 **Exit:** every visible surface has been inspected; all high-severity issues are fixed or explicitly blocked; popovers and tool discoverability pass the acceptance matrix; color workflows are verified end to end; all screenshots carry the exact build/environment metadata. No obvious UI issue is deferred for the user to discover.
 
+### Workspace, panels, floating windows and dialogs (mandatory scope within Phase 7)
+
+The user opens all windows intentionally for review. Do not reduce the number of visible panels or treat density alone as a defect. Follow [Workspace, Panel, Floating Window and Dialog Polish Audit](../audits/WORKSPACE-PANEL-WINDOW-DIALOG-POLISH-AUDIT-2026-12-21.md).
+
+1. Keep the complete all-panels-visible arrangement as a required review and evidence state.
+2. Audit actual panel/window rectangles, alignment, gaps, column edges, top/bottom offsets, overlap, z-order and canvas access. Record geometry instead of relying on general impressions.
+3. Review hard-coded workspace seed positions/sizes against each actual viewport; initial placement must adapt without hiding windows.
+4. Normalize shared title-bar and panel-header geometry, action placement, tab treatment, drag affordances, focus and hover states.
+5. Compare docked and floating presentations of the same panel; content and interactions must remain consistent.
+6. Improve the Properties inspector and utility-window layouts without stripping controls or forcing unrelated panels together.
+7. Audit all dialogs (especially Find and Replace) for content-based proportions, label/input alignment, header/body/footer hierarchy, viewport fit, focus and reachable actions.
+8. Validate move/resize/snap/stack/dock/ungroup/save/restore behavior, including agreement between rendered frames, hit targets, drag ghosts and snap/drop rectangles.
+9. Capture exact-SHA visual receipts for full-panel, docked, dual-column and floating presets at compact, standard and large viewport sizes.
+
 ## Phase 8 — Broader product and codebase audit
 
 Audit all 99 current feature inventory entries, plus every menu, command, tool, property, panel, dialog, exporter and format:
