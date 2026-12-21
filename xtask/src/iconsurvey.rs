@@ -626,22 +626,6 @@ mod tests {
         assert!(feather_derived("ISC License\n").is_empty());
     }
 
-    /// The shipped licence file's Feather list is the real one: the
-    /// parser must not run past the end of the list into the MIT text.
-    ///
-    /// NOTE: Lucide license was removed when migrating to Phosphor icons.
-    /// The Lucide Feather list test is skipped.
-    #[test]
-    #[ignore]
-    fn the_shipped_licence_file_yields_only_icon_names() {
-        let root = workspace_root();
-        let license = std::fs::read_to_string(root.join(LUCIDE_LICENSE)).unwrap();
-        let names = feather_derived(&license);
-        assert!(names.len() > 50, "the Feather list is long: {names:?}");
-        assert!(names.contains(&"zoom-in".to_owned()));
-        assert!(!names.iter().any(|name| name.contains("License")));
-    }
-
     /// The survey lists every shipped icon, and the byte totals are
     /// the sum of the rows.
     #[test]
