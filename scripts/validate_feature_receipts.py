@@ -165,7 +165,7 @@ def _require_exact_fields(
         raise ReceiptError(f"{label}: {'; '.join(details)}")
 
 
-def _require_commit(root: Path, revision: str, label: str) -> None:
+def _validate_commit_id(revision: str, label: str) -> None:
     if (
         not isinstance(revision, str)
         or len(revision) != 40
@@ -174,6 +174,10 @@ def _require_commit(root: Path, revision: str, label: str) -> None:
         raise ReceiptError(
             f"{label}: expected a full lowercase 40-character Git commit"
         )
+
+
+def _require_commit(root: Path, revision: str, label: str) -> None:
+    _validate_commit_id(revision, label)
     check = _git(root, "cat-file", "-e", f"{revision}^{{commit}}")
     if check.returncode != 0:
         raise ReceiptError(f"{label}: Git commit does not exist: {revision}")
@@ -370,9 +374,18 @@ def validate(
                 raise ReceiptError(
                     f"{receipt_relative}: unsupported status {receipt['status']!r}"
                 )
-            _require_commit(
-                root, receipt["source_sha"], f"{receipt_relative}.source_sha"
-            )
+            if receipt["status"] == "PASS":
+                _require_commit(
+                    root, receipt["source_sha"], f"{receipt_relative}.source_sha"
+                )
+            else:
+                # In-progress evidence may refer to an exact historical
+                # checkout whose branch has since been removed. Keep the
+                # full SHA syntax check, but reserve repository existence
+                # and ancestry checks for evidence that claims PASS.
+                _validate_commit_id(
+                    receipt["source_sha"], f"{receipt_relative}.source_sha"
+                )
             if (
                 not isinstance(receipt["reviewer"], str)
                 or not receipt["reviewer"].strip()

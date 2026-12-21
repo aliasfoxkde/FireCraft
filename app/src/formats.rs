@@ -276,7 +276,7 @@ pub fn export_svg(doc: &Document) -> String {
 }
 
 fn object_gradient_svg(obj: &Obj, idx: usize) -> Option<(String, String)> {
-    let gradient = obj.gradient?;
+    let gradient = obj.gradient.as_ref()?;
     if !matches!(
         &obj.kind,
         Shape::Rect { .. }
@@ -1195,7 +1195,7 @@ fn draw_obj_content(
     depth: usize,
 ) {
     let to_px = |p: Vec2| -> (i32, i32) { (p.x.round() as i32, p.y.round() as i32) };
-    let gradient_color = |gradient: GradientFill, x: f32, y: f32| {
+    let gradient_color = |gradient: &GradientFill, x: f32, y: f32| {
         let normalized = obj.bounds().map_or(Vec2::splat(0.5), |(lo, hi)| {
             Vec2::new(
                 (x - lo.x) / (hi.x - lo.x).abs().max(1.0),
@@ -1216,7 +1216,7 @@ fn draw_obj_content(
             let hi_y = y0.max(y1);
             for y in lo_y.max(0)..=hi_y.min(img.height() as i32 - 1) {
                 for x in lo_x.max(0)..=hi_x.min(img.width() as i32 - 1) {
-                    let color = match obj.gradient {
+                    let color = match obj.gradient.as_ref() {
                         Some(g) => gradient_color(g, x as f32, y as f32),
                         None => obj
                             .fill
@@ -1237,7 +1237,7 @@ fn draw_obj_content(
                     let dx = (x as f32 - cx as f32) / rx;
                     let dy = (y as f32 - cy as f32) / ry;
                     if dx * dx + dy * dy <= 1.0 {
-                        let color = match obj.gradient {
+                        let color = match obj.gradient.as_ref() {
                             Some(g) => gradient_color(g, x as f32, y as f32),
                             None => obj
                                 .fill
@@ -1265,7 +1265,7 @@ fn draw_obj_content(
         } => {
             let pts = Obj::polygon_vertices(*center, *radius, *sides, *star_inner, *angle_rad);
             if obj.gradient.is_some() || obj.fill.is_some() {
-                raster_shapes::fill_simple_polygon(img, &pts, |x, y| match obj.gradient {
+                raster_shapes::fill_simple_polygon(img, &pts, |x, y| match obj.gradient.as_ref() {
                     Some(g) => gradient_color(g, x as f32, y as f32),
                     None => {
                         let c = obj.fill.expect("checked above");
@@ -1287,7 +1287,7 @@ fn draw_obj_content(
         } => {
             let path_points = crate::geometry::flatten_path(points, handles, *closed, 0.25);
             if *closed && (obj.gradient.is_some() || obj.fill.is_some()) {
-                let color_at = |x: i32, y: i32| match obj.gradient {
+                let color_at = |x: i32, y: i32| match obj.gradient.as_ref() {
                     Some(g) => gradient_color(g, x as f32, y as f32),
                     None => {
                         let c = obj.fill.expect("checked above");

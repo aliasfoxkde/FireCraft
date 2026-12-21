@@ -21,10 +21,10 @@ if [[ ! -x "$browser_bin" ]]; then
 fi
 
 curl --fail --location --retry 2 \
-  https://github.com/lightpanda-io/browser/releases/download/1.0.9/lightpanda-x86_64-linux \
+  https://github.com/lightpanda-io/browser/releases/download/1.0.10/lightpanda-x86_64-linux \
   --output "$lightpanda_download"
 printf '%s  %s\n' \
-  539417b087307056f3291b0792bfc4e50bec3cb408415b1fbc9af8ad66d58b06 \
+  72b2d02b9deddbd168e9aef5ee57636fd016585413d26f6d5846d48944343e82 \
   "$lightpanda_download" | sha256sum --check --status
 install -m 755 "$lightpanda_download" "$lightpanda_bin"
 rm -f "$lightpanda_download"

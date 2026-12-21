@@ -3251,7 +3251,7 @@ fn fill_polygon(painter: &Painter, pts: &[Pos2], star_inner: f32, center: Pos2, 
 fn paint_gradient(
     painter: &Painter,
     bounds: Rect,
-    gradient: GradientFill,
+    gradient: &GradientFill,
     alpha: f32,
     mut draw: impl FnMut(&Painter, Color32),
 ) {
@@ -3315,7 +3315,7 @@ fn paint_gradient_mesh(
     bounds: Rect,
     points: &[Pos2],
     triangles: &[[usize; 3]],
-    gradient: GradientFill,
+    gradient: &GradientFill,
     alpha: f32,
 ) {
     if points.is_empty() || triangles.is_empty() {
@@ -3411,7 +3411,7 @@ fn rounded_rect_gradient_points(rect: Rect, radius: f32) -> Vec<Pos2> {
     points
 }
 
-fn gradient_handle_points(obj: &Obj, gradient: GradientFill) -> Option<(Vec2, Vec2)> {
+fn gradient_handle_points(obj: &Obj, gradient: &GradientFill) -> Option<(Vec2, Vec2)> {
     let (lo, hi) = obj.bounds()?;
     let size = hi - lo;
     Some((
@@ -3995,7 +3995,7 @@ fn draw_obj(
                     painter.rect_filled(r.expand(feather_px * frac * 0.5), cr, fc);
                 }
             }
-            if let Some(g) = obj.gradient {
+            if let Some(g) = obj.gradient.as_ref() {
                 let points = rounded_rect_gradient_points(r, cr);
                 let triangles = gradient_fan_triangles(points.len() - 1);
                 paint_gradient_mesh(painter, r, &points, &triangles, g, alpha);
@@ -4065,7 +4065,7 @@ fn draw_obj(
                     painter.add(egui::Shape::ellipse_filled(c, rr + Vec2::splat(pad), fc));
                 }
             }
-            if let Some(g) = obj.gradient {
+            if let Some(g) = obj.gradient.as_ref() {
                 let segments = 64;
                 let mut points = Vec::with_capacity(segments + 1);
                 points.push(c);
@@ -4155,7 +4155,7 @@ fn draw_obj(
                     .collect();
             let center_screen = to_screen(origin, zoom, *center);
             let bounds = Rect::from_points(&pts);
-            if let Some(g) = obj.gradient {
+            if let Some(g) = obj.gradient.as_ref() {
                 let mut points = Vec::with_capacity(pts.len() + 1);
                 points.push(center_screen);
                 points.extend(pts.iter().copied());
@@ -4195,7 +4195,7 @@ fn draw_obj(
                         if let Some(triangles) =
                             obj.path_triangulation_cache.triangulate(&path_points)
                         {
-                            if let Some(g) = obj.gradient {
+                            if let Some(g) = obj.gradient.as_ref() {
                                 paint_gradient_mesh(painter, bounds, &pts, &triangles, g, alpha);
                             } else if let Some(f) = fill {
                                 paint_solid_mesh(painter, &pts, &triangles, f);
@@ -4209,7 +4209,7 @@ fn draw_obj(
                     {
                         let mpts: Vec<Pos2> =
                             merged.iter().map(|p| to_screen(origin, zoom, *p)).collect();
-                        if let Some(g) = obj.gradient {
+                        if let Some(g) = obj.gradient.as_ref() {
                             paint_gradient_mesh(painter, bounds, &mpts, &triangles, g, alpha);
                         } else if let Some(f) = fill {
                             paint_solid_mesh(painter, &mpts, &triangles, f);
@@ -4337,7 +4337,7 @@ fn draw_obj(
             let a = to_screen(origin, zoom, *min);
             let b = to_screen(origin, zoom, *max);
             let r = Rect::from_min_max(a.min(b), a.max(b));
-            if let Some(grad) = obj.gradient {
+            if let Some(grad) = obj.gradient.as_ref() {
                 let grid = 14usize;
                 let mut pts = Vec::with_capacity((grid + 1) * (grid + 1));
                 let mut tris = Vec::with_capacity(grid * grid * 2);
@@ -5227,10 +5227,11 @@ fn draw_obj(
         }
     }
 
-    let active_grad = obj.gradient.or_else(|| match &obj.kind {
+    let fallback_gradient = match &obj.kind {
         Shape::Gradient { from, to, .. } => Some(GradientFill::new(*from, *to)),
         _ => None,
-    });
+    };
+    let active_grad = obj.gradient.as_ref().or(fallback_gradient.as_ref());
     if !preview_mode
         && app.selected_layer == layer_index
         && app.is_selected(obj_index)
@@ -5707,7 +5708,7 @@ pub fn tool_button(
 ) -> egui::Response {
     let size = egui::vec2(26.0, 26.0);
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tip));
+    response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, active, tip));
     if ui.is_rect_visible(rect) {
         let painter = ui.painter();
         if active {

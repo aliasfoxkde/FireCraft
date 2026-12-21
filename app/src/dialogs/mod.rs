@@ -197,6 +197,27 @@ pub(crate) fn dialog_action_bar(
     id_salt: &str,
     buttons: &[DialogButtonSpec<'_>],
 ) -> Option<usize> {
+    dialog_action_bar_with_keyboard(ui, p, id_salt, buttons, true)
+}
+
+/// Renders a sample action bar without registering its modal-wide key handler.
+/// The ordinary egui buttons remain focusable and pointer-clickable.
+pub(crate) fn dialog_action_bar_sample(
+    ui: &mut egui::Ui,
+    p: crate::theme::Palette,
+    id_salt: &str,
+    buttons: &[DialogButtonSpec<'_>],
+) -> Option<usize> {
+    dialog_action_bar_with_keyboard(ui, p, id_salt, buttons, false)
+}
+
+fn dialog_action_bar_with_keyboard(
+    ui: &mut egui::Ui,
+    p: crate::theme::Palette,
+    id_salt: &str,
+    buttons: &[DialogButtonSpec<'_>],
+    keyboard_enabled: bool,
+) -> Option<usize> {
     if buttons.is_empty() {
         return None;
     }
@@ -214,36 +235,38 @@ pub(crate) fn dialog_action_bar(
     let text_focused = ui.ctx().text_edit_focused();
     let mut triggered: Option<usize> = None;
 
-    ui.input_mut(|i| {
-        for (idx, spec) in buttons.iter().enumerate() {
-            if let Some(key) = spec.hotkey {
-                let alt_hit = i.consume_key(egui::Modifiers::ALT, key);
-                let plain_hit = !text_focused && i.consume_key(egui::Modifiers::NONE, key);
-                if alt_hit || plain_hit {
-                    triggered = Some(idx);
-                    focus_idx = idx;
-                    return;
+    if keyboard_enabled {
+        ui.input_mut(|i| {
+            for (idx, spec) in buttons.iter().enumerate() {
+                if let Some(key) = spec.hotkey {
+                    let alt_hit = i.consume_key(egui::Modifiers::ALT, key);
+                    let plain_hit = !text_focused && i.consume_key(egui::Modifiers::NONE, key);
+                    if alt_hit || plain_hit {
+                        triggered = Some(idx);
+                        focus_idx = idx;
+                        return;
+                    }
                 }
             }
-        }
-        if !text_focused {
-            if i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowRight)
-                || i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowDown)
-                || i.consume_key(egui::Modifiers::NONE, egui::Key::Tab)
-            {
-                focus_idx = (focus_idx + 1) % len;
-            } else if i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowLeft)
-                || i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowUp)
-                || i.consume_key(egui::Modifiers::SHIFT, egui::Key::Tab)
-            {
-                focus_idx = (focus_idx + len - 1) % len;
-            } else if i.consume_key(egui::Modifiers::NONE, egui::Key::Enter)
-                || i.consume_key(egui::Modifiers::NONE, egui::Key::Space)
-            {
-                triggered = Some(focus_idx);
+            if !text_focused {
+                if i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowRight)
+                    || i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowDown)
+                    || i.consume_key(egui::Modifiers::NONE, egui::Key::Tab)
+                {
+                    focus_idx = (focus_idx + 1) % len;
+                } else if i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowLeft)
+                    || i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowUp)
+                    || i.consume_key(egui::Modifiers::SHIFT, egui::Key::Tab)
+                {
+                    focus_idx = (focus_idx + len - 1) % len;
+                } else if i.consume_key(egui::Modifiers::NONE, egui::Key::Enter)
+                    || i.consume_key(egui::Modifiers::NONE, egui::Key::Space)
+                {
+                    triggered = Some(focus_idx);
+                }
             }
-        }
-    });
+        });
+    }
 
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;

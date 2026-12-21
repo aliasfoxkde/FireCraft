@@ -4,6 +4,7 @@ mod at10;
 mod audit;
 mod canvas;
 mod clipboard;
+mod component_catalog;
 mod dialogs;
 mod effects;
 mod menus;

@@ -2,10 +2,7 @@
 //! `EXPv` record, with a live preview of what the settings produce.
 //!
 //! The panel offers exactly the controls the export pipeline honors
-//! (decision 0095). A setting the codecs cannot honor — PNG's Adam7
-//! interlace — is shown as recorded, disabled, and explained, with a
-//! one-click way to clear it, rather than offered as a knob that
-//! breaks the export.
+//! (decision 0095), including PNG's Adam7 interlace option.
 //!
 //! The preview encodes the *current* page through the same resolution
 //! the exporter uses (`io::expv`), so what the panel shows is what the
@@ -44,8 +41,7 @@ pub struct OptimizeSettings {
     pub anim_crop: bool,
     /// `AADb` — animated inter-frame difference.
     pub anim_diff: bool,
-    /// `GFIb` — interlaced output. Recorded, shown, and never edited:
-    /// this build has no Adam7 pass encoder (decision 0095).
+    /// `GFIb` — Adam7 interlaced PNG output.
     pub interlaced: bool,
 }
 
@@ -89,6 +85,7 @@ impl OptimizeSettings {
             "frame_loop": gif.then_some(self.frame_loop),
             "anim_crop": gif.then_some(self.anim_crop),
             "anim_diff": gif.then_some(self.anim_diff),
+            "interlaced": (self.format == 2).then_some(self.interlaced),
         })
     }
 
@@ -116,6 +113,8 @@ impl Shell {
             return;
         };
         let mut settings = OptimizeSettings::read(recorded);
+        let original_format = settings.format;
+        let original_matte = settings.matte_raw;
         let mut changed = false;
         egui::Grid::new("optimize").num_columns(2).show(ui, |ui| {
             ui.label("format");
@@ -166,30 +165,15 @@ impl Shell {
                 ui.label("frame difference");
                 changed |= ui.checkbox(&mut settings.anim_diff, "").changed();
             }
-            // The interlace row: CS6 offers it, this build cannot write
-            // it. A recorded flag blocks the PNG export, so the row
-            // says so and offers the way out.
-            ui.label("interlaced");
-            ui.add_enabled(
-                false,
-                egui::Checkbox::new(&mut settings.interlaced, "not supported"),
-            )
-            .on_hover_text(
-                "PNG and GIF interlacing need an Adam7 pass encoder, which this build does not \
-                 have. A recorded flag blocks the PNG export.",
-            );
-        });
-        if settings.interlaced {
-            ui.label("This page records interlaced output. Clear it to export a PNG.");
-            if ui.button("Clear interlaced flag").clicked()
-                && self.run_command(
-                    "page.setExport",
-                    serde_json::json!({ "page": page, "interlaced": false }),
-                )
-            {
-                self.status = "interlaced flag cleared.".to_owned();
+            if settings.format == 2 {
+                ui.label("interlaced");
+                changed |= ui
+                    .checkbox(&mut settings.interlaced, "Adam7")
+                    .on_hover_text("Write the PNG as seven Adam7 passes for progressive display.")
+                    .changed();
             }
-        }
+        });
+        changed |= settings.format != original_format || settings.matte_raw != original_matte;
         if changed {
             let payload = settings.payload(page);
             if self.run_command("page.setExport", payload) {
@@ -411,9 +395,7 @@ mod tests {
     }
 
     #[test]
-    fn the_payload_never_writes_the_interlace_flag() {
-        // The flag is cleared through its own command, never as a
-        // side effect of another edit.
+    fn the_payload_only_writes_interlace_for_png() {
         let settings = OptimizeSettings {
             format: 2,
             jpeg_quality: 90,
@@ -426,7 +408,11 @@ mod tests {
             interlaced: true,
         };
         let payload = settings.payload(0);
-        assert!(payload.get("interlaced").is_none());
+        assert_eq!(payload["interlaced"], true);
+
+        let mut jpeg = settings;
+        jpeg.format = 1;
+        assert!(jpeg.payload(0)["interlaced"].is_null());
     }
 
     #[test]

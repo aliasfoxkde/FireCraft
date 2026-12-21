@@ -13,6 +13,28 @@ fn file_intent_saves_and_clears_dirty_state() {
 }
 
 #[test]
+fn successful_save_invalidates_the_cached_native_tree_marker() {
+    let mut app = DocumentFixture::new().rect().selected().build();
+    app.doc_mut().native_source = Some(crate::doc::NativeFireworksSource {
+        chunks: Vec::new(),
+        unknown: ::doc::fwmap::UnknownBag::default(),
+        mkts_marker: Some("source-tree-marker".to_string()),
+    });
+    let path = std::env::temp_dir().join("firecraft-native-freshness-test.fw.png");
+
+    app.save_to(&path).expect("save document");
+
+    assert_eq!(
+        app.doc()
+            .native_source
+            .as_ref()
+            .and_then(|source| source.mkts_marker.as_deref()),
+        None
+    );
+    let _ = std::fs::remove_file(path);
+}
+
+#[test]
 fn file_menu_html_and_print_setup_generation() {
     let mut app = FireCraft::new(None);
     app.html_setup.style = crate::formats::HtmlStyle::CssGrid;

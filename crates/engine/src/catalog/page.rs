@@ -876,8 +876,10 @@ struct SetPageExportPayload {
     /// `FCLi` — matte color, ABGR raw.
     #[serde(default, deserialize_with = "double_option")]
     matte_raw: Option<Option<i64>>,
-    /// `GFIb` — interlaced output.
-    interlaced: Option<bool>,
+    /// `GFIb` — Adam7 interlace for PNG; absent keeps the current value,
+    /// null clears it when the selected format cannot use it.
+    #[serde(default, deserialize_with = "double_option")]
+    interlaced: Option<Option<bool>>,
     /// `PLDi` — palette dither level 0..=100.
     #[serde(default, deserialize_with = "double_option")]
     dither: Option<Option<i64>>,
@@ -968,7 +970,7 @@ impl TypedCommand for SetPageExport {
                 export.matte_raw = matte;
             }
             if let Some(interlaced) = payload.interlaced {
-                export.interlaced = Some(interlaced);
+                export.interlaced = interlaced;
             }
             if let Some(dither) = payload.dither {
                 export.dither = dither;
@@ -1547,5 +1549,48 @@ mod structure_tests {
         let export = document.pages[0].export.as_ref().expect("settings kept");
         assert_eq!(export.matte_raw, None);
         assert_eq!(export.jpeg_progressive, None);
+    }
+
+    #[test]
+    fn set_export_clears_interlace_for_formats_that_cannot_use_it() {
+        let (mut document, _) = testdoc::sample_document();
+        SetPageExport
+            .apply_json(
+                &mut document,
+                json!({ "page": 0, "format": 2, "interlaced": true }),
+            )
+            .unwrap();
+        assert_eq!(
+            document.pages[0]
+                .export
+                .as_ref()
+                .and_then(|export| export.interlaced),
+            Some(true)
+        );
+
+        // Null clears the PNG-only field. An absent key leaves it alone.
+        SetPageExport
+            .apply_json(
+                &mut document,
+                json!({ "page": 0, "format": 1, "interlaced": null }),
+            )
+            .unwrap();
+        assert_eq!(
+            document.pages[0]
+                .export
+                .as_ref()
+                .and_then(|export| export.interlaced),
+            None
+        );
+        SetPageExport
+            .apply_json(&mut document, json!({ "page": 0, "format": 2 }))
+            .unwrap();
+        assert_eq!(
+            document.pages[0]
+                .export
+                .as_ref()
+                .and_then(|export| export.interlaced),
+            None
+        );
     }
 }

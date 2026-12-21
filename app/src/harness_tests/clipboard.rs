@@ -36,6 +36,36 @@ fn ctrl_v_shortcut_pastes_internal_clipboard_objects_through_the_real_frame() {
 }
 
 #[test]
+fn copy_and_paste_preserve_objects_selected_across_layers() {
+    let mut harness = Harness::new();
+    let selected_from_primary = harness
+        .app
+        .doc()
+        .page()
+        .layers
+        .first()
+        .and_then(|layer| layer.objects.first())
+        .cloned()
+        .expect("the harness document must have a selectable object");
+    harness.app.add_layer();
+    harness.app.doc_mut().page_mut().layers[1]
+        .objects
+        .push(selected_from_primary);
+    harness.app.selected_layer = 0;
+    harness.app.selected = Some(0);
+    harness.app.selected_set = vec![0];
+    harness.app.selected_extra_layers = vec![(1, 0)];
+
+    harness.app.copy_selected();
+
+    assert_eq!(harness.app.clipboard_set.len(), 2);
+    let before = harness.app.doc().total_objects_on_page();
+    harness.app.paste_with_text(None);
+    assert_eq!(harness.app.doc().total_objects_on_page(), before + 2);
+    assert_eq!(harness.app.selected_set.len(), 2);
+}
+
+#[test]
 fn key_v_then_delayed_paste_event_pastes_once() {
     // One Ctrl+V surfaces as Key::V in one frame and Event::Paste in a later
     // frame (async browser clipboard). The late Paste event must not create

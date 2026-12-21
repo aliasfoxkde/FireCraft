@@ -131,6 +131,40 @@ class FeatureReceiptValidationTests(unittest.TestCase):
     def test_current_inventory_is_fail_closed_and_pending(self) -> None:
         self.assertEqual(validator.validate(self.root, expected_count=1), [])
 
+    def test_pending_receipt_keeps_unavailable_historical_source_sha(self) -> None:
+        receipt_path = (
+            self.root / "docs/planning/v1-quality-program/receipts/TOOL-SELECT.json"
+        )
+        receipt = json.loads(receipt_path.read_text())
+        receipt["source_sha"] = "4d05d524e6dd250fde1dba5fba6eca925e45249f"
+        receipt_path.write_text(json.dumps(receipt, indent=2) + "\n")
+        self._commit_evidence()
+        self.assertEqual(validator.validate(self.root, expected_count=1), [])
+
+    def test_pass_receipt_still_requires_an_available_source_commit(self) -> None:
+        log = b"test feature_test ... ok\n"
+        functional = self._artifact(
+            "functional", "docs/planning/v1-quality-program/evidence/test.log", log, 0
+        )
+        visual = self._artifact(
+            "visual",
+            "docs/planning/v1-quality-program/evidence/test.png",
+            png_1x1(),
+            None,
+        )
+        self._set_receipt("PASS", [functional, visual])
+        receipt_path = (
+            self.root / "docs/planning/v1-quality-program/receipts/TOOL-SELECT.json"
+        )
+        receipt = json.loads(receipt_path.read_text())
+        receipt["source_sha"] = "4d05d524e6dd250fde1dba5fba6eca925e45249f"
+        for artifact in receipt["artifacts"]:
+            artifact["source_sha"] = receipt["source_sha"]
+        receipt_path.write_text(json.dumps(receipt, indent=2) + "\n")
+        self._commit_evidence()
+        errors = validator.validate(self.root, expected_count=1)
+        self.assertTrue(any("Git commit does not exist" in error for error in errors), errors)
+
     def test_pass_without_both_evidence_kinds_is_rejected(self) -> None:
         log = b"test feature_test ... ok\n"
         functional = self._artifact(

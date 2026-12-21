@@ -19,6 +19,7 @@
 //! corpus in milestone M2 (see `docs/planning/firecraft/M2-fwpng-read.md`).
 #![deny(missing_docs)]
 
+mod adam7;
 pub mod chunk;
 pub mod document;
 pub mod error;

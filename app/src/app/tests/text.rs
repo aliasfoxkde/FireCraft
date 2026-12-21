@@ -45,7 +45,7 @@ fn find_replace_color_slots_and_live_effects() {
     let replaced = app.selected_object().unwrap();
     assert_eq!(replaced.fill, Some(to));
     assert_eq!(replaced.stroke, Some(to));
-    let gradient = replaced.gradient.unwrap();
+    let gradient = replaced.gradient.as_ref().unwrap();
     assert_eq!(gradient.start, to);
     assert_eq!(gradient.end, to);
     match &replaced.effects[0] {

@@ -74,18 +74,10 @@ fn png_decode_err(err: &png::DecodingError) -> FwPngError {
 /// preserved in the model and the export path refuses it loudly.)
 ///
 /// # Errors
-/// [`FwPngError::PngEncode`] when the `png` crate rejects the write
-/// (buffer length mismatch, stream failure).
+/// [`FwPngError::UnsupportedImage`] for invalid dimensions or buffer
+/// length, [`FwPngError::PngEncode`] when the `png` crate rejects the write.
 pub fn encode_rgba8(width: u32, height: u32, rgba8: &[u8]) -> Result<Vec<u8>, FwPngError> {
-    let expected = width as usize * height as usize * 4;
-    if rgba8.len() != expected {
-        return Err(FwPngError::UnsupportedImage {
-            layout: format!(
-                "encode: {} bytes for {width}x{height} (want {expected})",
-                rgba8.len()
-            ),
-        });
-    }
+    validate_rgba8(width, height, rgba8)?;
     let mut out = Vec::new();
     {
         let mut encoder = png::Encoder::new(&mut out, width, height);
@@ -103,6 +95,68 @@ pub fn encode_rgba8(width: u32, height: u32, rgba8: &[u8]) -> Result<Vec<u8>, Fw
             })?;
     }
     Ok(out)
+}
+
+/// Encodes straight-alpha RGBA8 pixels as an Adam7-interlaced PNG.
+///
+/// Pass scanlines stream into the zlib encoder instead of building a second
+/// full-size filtered image. Each non-empty pass starts with a fresh filter
+/// history, and the resulting IDAT is wrapped in standard PNG chunks.
+///
+/// # Errors
+/// [`FwPngError::UnsupportedImage`] when dimensions or buffer length are
+/// invalid, [`FwPngError::PngEncode`] when compression or PNG framing fails.
+pub fn encode_rgba8_interlaced(
+    width: u32,
+    height: u32,
+    rgba8: &[u8],
+) -> Result<Vec<u8>, FwPngError> {
+    validate_rgba8(width, height, rgba8)?;
+
+    let mut compressor =
+        flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+    crate::adam7::write_scanlines(width, height, rgba8, &mut compressor).map_err(|error| {
+        FwPngError::PngEncode {
+            reason: error.to_string(),
+        }
+    })?;
+    let idat = compressor.finish().map_err(|error| FwPngError::PngEncode {
+        reason: error.to_string(),
+    })?;
+    let mut output = crate::chunk::PNG_SIGNATURE.to_vec();
+    let mut ihdr = Vec::with_capacity(13);
+    ihdr.extend_from_slice(&width.to_be_bytes());
+    ihdr.extend_from_slice(&height.to_be_bytes());
+    ihdr.extend_from_slice(&[8, 6, 0, 0, 1]);
+    crate::chunk::write_chunk(&mut output, b"IHDR", &ihdr);
+    for data in idat.chunks(crate::chunk::MAX_CHUNK_LEN as usize) {
+        crate::chunk::write_chunk(&mut output, b"IDAT", data);
+    }
+    crate::chunk::write_chunk(&mut output, b"IEND", &[]);
+    Ok(output)
+}
+
+fn validate_rgba8(width: u32, height: u32, rgba8: &[u8]) -> Result<(), FwPngError> {
+    if width == 0 || height == 0 || width > i32::MAX as u32 || height > i32::MAX as u32 {
+        return Err(FwPngError::UnsupportedImage {
+            layout: format!("invalid PNG dimensions {width}x{height}"),
+        });
+    }
+    let expected = (width as usize)
+        .checked_mul(height as usize)
+        .and_then(|pixels| pixels.checked_mul(4))
+        .ok_or_else(|| FwPngError::UnsupportedImage {
+            layout: format!("RGBA8 buffer size overflows for {width}x{height}"),
+        })?;
+    if rgba8.len() != expected {
+        return Err(FwPngError::UnsupportedImage {
+            layout: format!(
+                "encode: {} bytes for {width}x{height} (want {expected})",
+                rgba8.len()
+            ),
+        });
+    }
+    Ok(())
 }
 
 /// RGB (3 bytes/px) -> RGBA (4 bytes/px) with opaque alpha.
@@ -215,5 +269,33 @@ mod tests {
     #[test]
     fn encode_rejects_a_short_buffer() {
         assert!(super::encode_rgba8(2, 1, &[1, 2, 3]).is_err());
+    }
+
+    #[test]
+    fn interlaced_rgba8_decodes_to_the_same_pixels_for_thin_and_general_images() {
+        for (width, height) in [(1, 1), (1, 9), (7, 1), (4, 4), (9, 7)] {
+            let pixels: Vec<u8> = (0..width * height * 4).map(|n| (n * 37) as u8).collect();
+            let encoded = super::encode_rgba8_interlaced(width, height, &pixels)
+                .expect("valid RGBA8 image encodes");
+            let decoded = super::decode_standard_rgba8(&encoded).expect("Adam7 image decodes");
+            assert_eq!((decoded.width, decoded.height), (width, height));
+            assert_eq!(decoded.rgba8, pixels);
+        }
+    }
+
+    #[test]
+    fn interlaced_rgba8_sets_the_ihdr_interlace_method() {
+        let encoded = super::encode_rgba8_interlaced(1, 1, &[0, 0, 0, 255]).expect("encodes");
+        let chunks = crate::chunk::parse_chunks(&encoded).expect("chunk CRCs are valid");
+        let ihdr = chunks.first().expect("IHDR is present");
+        assert_eq!(&ihdr.ctype, b"IHDR");
+        assert_eq!(ihdr.data[12], 1);
+    }
+
+    #[test]
+    fn rgba8_encoders_reject_invalid_dimensions_without_overflowing() {
+        assert!(super::encode_rgba8_interlaced(0, 1, &[]).is_err());
+        assert!(super::encode_rgba8_interlaced(2, 1, &[0, 0, 0]).is_err());
+        assert!(super::encode_rgba8_interlaced(u32::MAX, u32::MAX, &[]).is_err());
     }
 }

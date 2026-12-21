@@ -1,8 +1,8 @@
 # Fireworks CS6 native-format verification handoff
 
-**Date:** 2026-12-20
-**Base branch:** `fix/native-fireworks-interop` at `3dc196c0` (all internal CI gates green)
-**This branch:** `handoff/cs6-native-verification` (handoff document only)
+**Date:** 2026-12-21
+**Code baseline:** GitHub `main` at `6bc32ba7040c0c4e0a42ff9406bb1c09b08b821c` (native interoperability implementation and internal gates)
+**This branch:** `handoff/cs6-native-verification` (verification handoff only; implementation is already on `main`)
 **Issue:** [#289](https://github.com/aliasfoxkde/FireCraft/issues/289) (open)
 
 ## Mission

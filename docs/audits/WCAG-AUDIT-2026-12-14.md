@@ -3,6 +3,11 @@
 Date: 2026-12-14. Status: static audit only; a browser and assistive-technology
 pass is still required before claiming conformance.
 
+The follow-up criterion-level request inventory is in
+[WCAG-REQUEST-MATRIX-2026-12-20.md](WCAG-REQUEST-MATRIX-2026-12-20.md). This
+earlier static audit does not satisfy its browser, keyboard or screen-reader
+evidence gates.
+
 ## Scope
 
 - `app/index.html` (standalone wasm build)
