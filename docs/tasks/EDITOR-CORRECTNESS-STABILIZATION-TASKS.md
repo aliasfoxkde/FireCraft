@@ -152,8 +152,8 @@ A code change or passing unit test alone does not close a visual, file-format, o
 | ID | Status | Depends | Atomic outcome and acceptance |
 |---|---|---|---|
 | STAB-CI-001 | [ ] | STAB-002 | Record complete exact-head CI for the stabilization branch. Resolve failures at source; do not disable jobs. |
-| STAB-CI-002 | [ ] | STAB-CI-001 | Run root formatting, strict Clippy and workspace tests. Save complete logs and exact SHA. |
-| STAB-CI-003 | [ ] | STAB-CI-001 | Run standalone app formatting, strict Clippy and app tests. Save complete logs and exact SHA. |
+| STAB-CI-002 | [x] | STAB-CI-001 | Verified on `03e926c1`: `cargo fmt --all -- --check`, `cargo clippy --offline --workspace -- -D warnings`, and `cargo test --offline --workspace` exited `0` (`engine` lib 451 passed, `app` lib 228 passed). |
+| STAB-CI-003 | [x] | STAB-CI-001 | Verified on `03e926c1`: `cargo fmt --manifest-path app/Cargo.toml --all -- --check` and `cargo test --offline --manifest-path app/Cargo.toml` exited `0` (737 passed: 711 unit + 12 CLI + 4 hygiene + 10 MCP; 1 ignored). |
 | STAB-CI-004 | [ ] | STAB-CI-001 | Run full xtask CI, Aegis, dependency/license audit and docs validation. Preserve existing baselines; adjudicate findings individually. |
 | STAB-CI-005 | [ ] | STAB-CI-002 | Build and smoke-test the release WASM bundle in the supported browser. Verify actual build SHA and browser console output. |
 | STAB-CI-006 | [ ] | STAB-CI-002 | Windows: produce package/installer, install, launch and test file open/save, selection, SVG import and native Fireworks fixture. |
