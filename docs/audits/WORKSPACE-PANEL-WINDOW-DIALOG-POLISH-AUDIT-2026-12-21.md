@@ -1,247 +1,237 @@
-# Workspace, Panel, Floating Window and Dialog Polish Audit
+# Individual Panel, Window and Dialog Component Polish Audit
 
 **Audit date:** 2026-12-21  
-**Review evidence:** user-provided 2048 × 735 desktop capture showing FireCraft with its panel/window surfaces deliberately opened for inspection.  
-**Scope:** shipped desktop/WASM GUI in `app/`; shared code only where the same presentation contract is genuinely shared.  
-**Parent:** [UI Interaction and Visual Quality Audit](UI-INTERACTION-AND-VISUAL-QUALITY-AUDIT-2026-12-21.md)  
+**Review evidence:** user-provided 2048 × 735 desktop capture with all panel/window surfaces deliberately opened for inspection.  
+**Implementation scope:** shipped standalone GUI and WASM editor in `app/`; shared code only where presentation behavior is genuinely shared.  
+**Parent audit:** [UI Interaction and Visual Quality Audit](UI-INTERACTION-AND-VISUAL-QUALITY-AUDIT-2026-12-21.md)  
 **Design authority:** [`docs/DESIGN.md`](../DESIGN.md).
 
-## 1. Review intent and interpretation
+## 1. User intent and scope
 
-The user explicitly opened the available windows and panels to expose them for review. This is an intentional diagnostic workspace state, not a request to reduce the number of panels, hide controls, collapse the interface, or judge the application as too dense.
+The user intentionally opened all available panels and windows so their individual visual design and functionality could be reviewed together. The available workspace modes and the way panels are arranged as a whole are already working well.
 
-**Panel density is not, by itself, a defect.** FireCraft is a professional graphics editor; it must support a rich, information-dense workspace. The requested work is to improve how the visible surfaces are positioned, sized, grouped, aligned, spaced, and presented so that the full workspace looks deliberate and polished.
+**Do not redesign workspace modes or the overall panel arrangement.** Do not change panel count, hide panels, collapse sections, reflow the workspace, alter dock/float mode behavior, or reposition every window as a response to this screenshot.
 
-Do not respond to this review by:
-- Hiding panels or reducing the number of open windows to make the screenshot look emptier.
-- Replacing useful controls with oversized cards, excessive whitespace or oversized typography.
-- Removing the all-panels-visible state as a diagnostic/review configuration.
-- Merging unrelated panels merely to reduce visible window count.
-- Treating every small panel as wrong without checking the panel's purpose, content and intended use.
-- Recreating the workspace or changing architecture before identifying concrete presentation defects.
+The request is to improve the **individual panels and windows**:
+- Their header/title-bar design and controls.
+- Tab presentation and active/inactive states.
+- Internal layout, alignment, spacing and grouping.
+- Labels, input widths, value columns, buttons, iconography and typography.
+- Use of available space within each panel.
+- Selected, unselected, multi-selected, disabled, empty, error and tool-context states.
+- The bottom Properties inspector as its contents dynamically change with the current selection or active tool.
+- Standalone dialogs and transient popup windows as individual components.
 
-The full panel set is intentionally visible. Preserve that review state while improving the arrangement and each component.
+Panel density is not inherently a defect. Maintain the compact, information-rich character expected of a professional graphics editor. Improve the visual organization and usability of the information that is already there. Do not add broad empty padding or oversized dashboard-style cards.
 
 ## 2. What the screenshot establishes
 
-The capture is a 2048 × 735 desktop screenshot. The FireCraft workspace occupies the right-hand application region; the browser and other desktop content on the left are host-desktop context and must not be mistaken for FireCraft UI.
+The full application view is useful as a **component inventory and side-by-side visual comparison**. It exposes many individual surfaces in one build, including:
+- Docked panel groups and their tab strips.
+- Separate floating utility/panel windows.
+- Color Palette, Layers, Styles, Auto Shapes, Pages and History surfaces.
+- Info, URL/Behaviors and other inspector-style panels.
+- The bottom Properties inspector.
+- The Find and Replace dialog.
+- The menu and editor chrome surrounding those components.
 
-The FireCraft side exposes:
-- Main menu and toolbar.
-- Left-side tool strip and canvas.
-- Several open panel surfaces and tab groups.
-- The right-side dock, including color/swatches, layers, styles, auto-shapes and related tools.
-- Separate floating utility/panel windows, including Info, URL/behaviors and other inspector-style surfaces.
-- A bottom Properties region.
-- An open Window menu.
-- A centered Find and Replace dialog.
+The screenshot does not establish that every panel's internal controls are fully exercised. Nor is it evidence that workspace modes or window arrangement are defective. Treat it as a catalogue of components to inspect individually.
 
-The screenshot is valuable because multiple components are visible simultaneously. It allows comparison of the overall layout rhythm, window alignment, panel chrome, title bars, gaps, edge spacing, content padding, control scale, text legibility and modal placement. It is not sufficient to prove that dragging, resizing, docking, focus, keyboard navigation or other state transitions work. Those require interactive testing on a known build.
+The bottom Properties area is a particularly important review target. Its content is dynamic: no selection shows document/canvas properties; selecting different objects changes which fields and controls are shown; multi-selection has its own aggregate state; and active tools can expose tool-specific options. The reference image shows only one of those states. Capture and validate the other states deliberately.
 
-No screenshot-only concern should be labelled a confirmed functional defect without reproducing it on an identified application build.
+## 3. Source-backed implementation map
 
-## 3. Source-backed layout map
+Use these source locations as entry points. Follow the live call graph and current implementation rather than assuming these are the only files involved.
 
-The following observations are from the branch's current application source. They identify the implementation surfaces the agent must inspect; they do not pre-judge all of them as broken.
-
-| Surface | Source owner | Existing behavior to audit |
+| Component | Source owner | Review target |
 |---|---|---|
-| Main composition | `app/src/layout.rs::show` | Orders the right docks, toolbar, bottom inspector, tool rail, inner docks, floating groups, canvas and overlays. |
-| Right outer dock | `app/src/layout.rs` | Expanded width defaults to 260px, min 210px, max 540px; collapsed width depends on workspace preset. |
-| Inner dock | `app/src/layout.rs` | Defaults to 245px, min 210px, max 330px. |
-| Bottom Properties inspector | `app/src/layout.rs`, `app/src/layout/chrome.rs` | Dock height is clamped to 92–340px; floating Properties defaults to 720px wide and a bounded height. |
-| Floating panel groups | `app/src/layout.rs` | Rendered as movable egui Areas using each group's stored position and width; panel groups can be stacked, docked, split and snapped. |
-| Initial workspace arrangements | `app/src/app.rs::default_panel_groups`, `dual_column_groups`, `all_panels_floating_groups` | Several initial coordinates, widths and body heights are currently hard-coded. |
-| Panel header and body | `app/src/panels/mod.rs::panel_impl`, `panel_group_widget` and panel descriptors | Shared tab/header chrome, collapse state, active tabs, body heights, scroll regions and per-panel default heights. |
-| Floating-window placement | `app/src/app.rs::snap_floating_pos`, `app/src/panels/geometry.rs` | Floating groups snap to viewport/dock/window boundaries and can stack. |
-| Floating panel drag/drop | `app/src/layout.rs` | Uses group positions, drag ghosts, panel title rectangles, dock rectangles and drop targets. |
-| Shared modal window | `app/src/dialogs/mod.rs::modal_window` | Centered, fixed-width, non-resizable modal builder. |
-| Find and Replace | `app/src/dialogs/find_replace.rs` | Uses a 500px shared modal; includes mode selection, text/color forms, results and actions. |
-| Other dialogs and popups | `app/src/dialogs/`, `app/src/menus.rs` | Some windows use the shared modal builder; others configure egui windows independently. |
+| Shared dock-panel header/content | `app/src/panels/mod.rs::panel_impl` | Header height, tab sizing, chevron, grip, title, borders, body inset and scrolling. |
+| Panel-group window | `app/src/panels/mod.rs::panel_group_widget` | Per-window title/header controls, tab row, collapse affordance, body start, active tab, drag affordance and shared chrome. |
+| Panel registry | `app/src/panels/mod.rs::PANELS`, `PanelDescriptor` | Individual panel identities, default content heights and render functions. |
+| Individual panel bodies | `app/src/panels/bodies.rs`, `app/src/panels/properties.rs`, `app/src/panels/code_workspace.rs` and panel modules | Consistency, hierarchy, content alignment, action placement, scrolling and live behavior. |
+| Bottom Properties tabs | `app/src/layout/chrome.rs::bottom_properties_dock` | Properties, Symbol Properties, Extensions and provider-gated extension tabs; tab/header layout and resize affordance. |
+| Dynamic Properties content | `app/src/panels/properties.rs::properties_panel`, `properties_body` | No-selection/document state, tool-specific state, single-object properties, multi-selection and object-type-specific controls. |
+| Shared dialog chrome | `app/src/dialogs/mod.rs::modal_window`, `dialog_header`, `dialog_action_bar` | Title, explanation, modal frame, sizing policy, focus/navigation and footer actions. |
+| Find and Replace | `app/src/dialogs/find_replace.rs` | Form layout, field sizing, mode-dependent content, result feedback and action placement. |
+| Other dialog/window surfaces | `app/src/dialogs/`, `app/src/menus.rs` | Consistency and quality of each concrete dialog/window; do not force identical layouts where content differs. |
+| Design system | `docs/DESIGN.md`, `app/src/theme.rs` | Existing color, typography, spacing, borders, surfaces and state tokens. |
 
-Important implementation details:
-- `default_panel_groups` uses preselected group positions and widths; `dual_column_groups` has a separate set of coordinates and dimensions.
-- `all_panels_floating_groups` begins from the dual-column groups and detaches selected panels into additional floating groups.
-- Floating windows use persisted per-group `floating_pos`, `floating_width` and `body_height`; the actual layout renderer must be checked against the current viewport rather than assuming the initial coordinate set works equally well at every size.
-- Floating group geometry and some drag/drop calculations use estimated header/body heights. Verify that the drawn frame, hit-test/drop rectangle, drag ghost and magnetic snapping rectangle remain consistent.
-- Panel tab labels are measured and elided within caps. Verify that the selected tab remains identifiable and that truncation does not obscure distinctions between similarly named panels.
-- The shared modal builder fixes width and disables resizing. Verify every caller against small and large viewports; a shared builder is not proof that each dialog fits or has the right proportions.
+### Current implementation details to verify
 
-## 4. Visual direction
+- The dock panel group uses a 22px header in `panel_group_widget`; the related `panel_impl` container uses a 20px bar. Audit whether their visual roles justify the difference or whether the same header hierarchy should be shared.
+- `panel_impl` uses an outer frame, small inner margin, hand-drawn tab strip and optional bounded body scroll region. Review the actual spacing and hit areas as rendered.
+- The panel registry contains distinct renderers and default heights. Inspect every registered panel, not just the most visible ones.
+- The bottom Properties dock creates tabs for Properties, Symbol Properties and Extensions, then adds extension-owned tabs only when enabled. Inspect every state and make tab contents visually coherent.
+- `properties_panel` first handles tool-context controls and then selection/document properties. Verify that state transitions are intuitive and that switching selection/tool never leaves stale or misleading controls visible.
+- The current shared `modal_window` is centered, fixed-width and non-resizable. Review whether each caller's own content and supported viewport justify that policy; a shared helper does not imply every dialog needs the same size.
+- Find and Replace uses a 500px shared modal and contains text and color modes with different controls. Audit both modes rather than only the initially visible form.
 
-Keep the existing FireCraft/Fireworks-inspired dark-editor character. The aim is a more coherent, precise, professional editor rather than a web dashboard or a generic card-based application.
+These are source-backed review targets, not automatic defect claims. Only change implementation details after inspecting the visible component and its actual workflow.
 
-### Workspace composition
+## 4. Individual component design requirements
 
-- Maintain the user's chosen open-window state during the review. All intended panel windows remain available and visible.
-- Arrange windows with deliberate alignment: consistent column edges, baseline relationships, top offsets and gaps where surfaces belong together.
-- Avoid accidental overlaps, near-misses, arbitrary offsets, uneven window edges and ambiguous stacking order.
-- Make window grouping legible: related panel windows should appear related through placement, consistent widths, header treatment and shared tab behavior.
-- Preserve canvas access and useful working area. Do not solve collisions by silently hiding panels.
-- Make initial workspace arrangements responsive to the actual application viewport and work-area dimensions. Avoid relying on a single absolute-coordinate layout that only looks correct at one resolution.
-- Define meaningful min/max sizes for each panel group. A small Info panel and a complex Layers/Library panel do not necessarily need identical body heights, but their chrome, margins and alignment should feel related.
-- Keep intentional whitespace. Remove accidental whitespace caused by poor allocation, while retaining enough breathing room to separate unrelated surfaces.
+### Panel/window header and title bar
 
-### Panel and floating-window chrome
+Review every docked and floating panel window as its own component.
 
-Inspect all visible panel components:
-- Header/title placement and alignment.
-- Tab labels, selected-tab indicators, tab overflow and active-tab affordance.
-- Collapse/expand, float/dock, pin, close, overflow and drag affordances.
-- Drag grip size and position, hover/focus/pressed feedback, cursor behavior and tooltip wording.
-- Panel borders, background levels, separators, shadow/elevation and corner treatment.
-- Content padding, section spacing, row height, label alignment and control widths.
-- Scrollbar visibility, scroll ownership, clipped content and nested scroll areas.
-- Empty, disabled, loading, unavailable, error and populated states.
+- Give the panel a clear, consistently aligned identity.
+- Make collapse, close, pin/float/dock, overflow and drag affordances distinguishable where those actions exist.
+- Align icon centers, labels and action groups; avoid controls that drift vertically or collide with titles.
+- Maintain useful hit targets and hover/focus/pressed/disabled feedback.
+- Use a consistent hierarchy for the panel title, tabs, and content.
+- Do not use arbitrary glyphs or inconsistent icon styles where the project icon system has an appropriate icon.
+- Ensure the header does not consume more vertical space than its role requires, but do not shrink controls below usable size.
+- Do not remove functionality to simplify the header.
 
-The title bar must make the panel identity and available window actions obvious without consuming excessive space. Do not place several unrelated controls at arbitrary corners. Use a consistent layout and reserve adequate hit targets.
+### Tabs and panel content
 
-Floating and docked versions of the same panel must retain the same content hierarchy and control behavior. Their chrome may adapt to available space, but should remain recognizably the same component.
+- Make active tabs immediately identifiable without overpowering the panel.
+- Ensure long or similar tab names remain distinguishable; truncation must not make two controls ambiguous.
+- Align tab baselines, padding, selected underlines/fills, separators and overflow affordances.
+- Organize each panel's content into meaningful visual groups.
+- Align labels and controls into consistent rows/columns; numeric fields should line up.
+- Use compact spacing deliberately. Avoid both cramped control collisions and unexplained excess gaps.
+- Use section headings and separators only where they improve scanning.
+- Keep scroll ownership predictable. Avoid nested scroll areas that fight each other.
+- Do not clip fields or hide actions at the panel's normal supported size.
+- Empty, unavailable, loading, disabled and error states must explain what is happening and what the user can do next.
 
-### Properties inspector and utility windows
+### Panel-specific content
 
-The Properties inspector is a primary editing surface, not a miscellaneous drawer. Review:
-- Its relationship to the canvas and right docks.
-- Header and tab alignment.
-- Fill/stroke and color control placement.
-- Export/canvas/image/state property rows.
-- Horizontal space use, labels, field widths and alignment.
-- Docked and floating behavior, minimum size, persistence and restore behavior.
-- Whether narrow layouts produce clipped labels, compressed fields or unusable rows.
+Review each registered panel independently:
+- Optimize, History, Align, Path.
+- Pages, States, Layers, Behaviors.
+- Styles, Color Palette, Color Mixer, Swatches, Info.
+- Special Characters, Image Editing, Auto Shapes, Auto Shape Properties.
+- Document Library, Common Library, CSS Properties and URL.
+- Extension-backed panels such as Intelligence, Notebook, Terminal and Debug when enabled.
 
-Review all utility windows (Info, URL, behaviors, Auto Shape properties, CSS, libraries, etc.) as a family. Keep each panel's functionality, but normalize shared chrome and the presentation of its content.
+Do not merely standardize all panels into identical bodies. Their controls and content differ. Standardize the shared component language while respecting each panel's workflow and information hierarchy.
+
+### Bottom Properties inspector: dynamic states
+
+This is a mandatory, high-priority audit. Do not validate Properties using only the empty-document screenshot.
+
+Capture and exercise at least these states:
+
+1. **No selection:** document/canvas properties such as canvas size, background, resolution and fit actions.
+2. **Single vector selection:** position, dimensions, appearance, fill, stroke, opacity, geometry and supported shape-specific properties.
+3. **Path selection:** path/point and path-specific values, including relevant selected-node context where supported.
+4. **Text selection:** content/font/typography/layout controls and their relationship to the selected text object.
+5. **Bitmap selection:** image dimensions, pixel/channel/mask and applicable image controls.
+6. **Group or nested selection:** group-level values and clear indication of which object is being edited.
+7. **Symbol instance selection:** Symbol Properties tab and instance-specific controls.
+8. **Web object selection:** slice/hotspot/URL/behavior controls where applicable.
+9. **Multi-selection:** selected object count, common/aggregated values, mixed values and controls that can safely apply to all selected objects.
+10. **Tool-context state:** applicable options for tools that expose their own properties (for example brush/eraser/stamp/fill/picker/shape tools).
+11. **Extension tabs:** disabled extensions absent; enabled extension tabs presented with the same quality as core tabs.
+12. **Transitions:** select, deselect, change object type, enter/exit text edit, change tool, change active layer/page/state, and switch from one selection cardinality to another.
+
+For every state, verify:
+- The right controls appear and irrelevant controls disappear.
+- Labels clearly describe the active target and units.
+- Controls fit the available width and align consistently.
+- Mixed values are communicated honestly; no stale value from the previous selection is shown as though it belongs to the new selection.
+- Editing a value affects the intended object(s) and supports undo/redo and persistence.
+- Resizing the Properties panel does not clip or scramble its controls.
+- The inspector remains understandable as its content changes, without abrupt unrelated layout jumps.
+
+Where selection/tool context changes which controls are shown, build explicit harness/E2E transitions. Static screenshots alone are insufficient.
 
 ### Dialogs and transient windows
 
-Review Find and Replace and every other dialog independently:
-- Width and height relative to content and viewport.
-- Header, title, subtitle, close control and body spacing.
-- Label-to-input alignment and consistent input widths.
-- Form grouping, sections and explanatory text.
-- Result count, feedback, progress, warnings and errors.
-- Primary/secondary/destructive action placement and button hierarchy.
-- Cancel/close semantics, keyboard focus, Escape, Tab order, Enter activation and focus restoration.
-- Window center/anchor relative to the application viewport, not the host desktop or a stale position.
-- Small-window behavior: scroll content rather than clip controls; ensure footer actions remain reachable.
-- Large-window behavior: avoid a narrow, stranded form in an oversized surface.
+Review every dialog as an individual component:
+- Header/title and explanatory text.
+- Content width, form alignment and field sizing.
+- Grouping and hierarchy of options.
+- Results, validation, warnings, errors and progress.
+- Primary, secondary and destructive action hierarchy.
+- Consistent button spacing and alignment.
+- Cancel/close semantics, Escape, Enter, Tab/Shift+Tab, focus order and focus restoration.
+- Content scrolling and action reachability at supported viewport sizes.
 
-Do not assume all dialogs should have identical widths. Use consistent layout rules and choose dimensions based on content, task complexity and viewport. Prefer shared primitives where the visual and behavioral contract is genuinely the same.
+Find and Replace must be tested in both text and color modes, including no-results and populated-results states. Do not force all dialogs to identical widths or heights; choose dimensions from their content and workflow. Avoid a generic card redesign.
 
-### Typography and iconography
+### Visual system
 
-- Keep small labels legible at the supported display scale; do not rely on a full-desktop screenshot being zoomed in to decipher critical labels.
-- Use a clear hierarchy between window title, panel tab, section label, field label, value and helper/status text.
-- Use consistent icon size, stroke weight, visual center and alignment.
-- Make each icon-only control discoverable through a correct accessible name and tooltip.
-- Avoid inconsistent Unicode glyphs or icon styles in the same title bar.
-- Preserve compact controls, but do not make important hit targets too small.
+Use `docs/DESIGN.md` and the existing runtime palette as the authority:
+- Keep the FireCraft/Fireworks-inspired dark-editor visual identity.
+- Preserve compact control scale, but improve legibility and alignment.
+- Use a clear type hierarchy between title, tab, section label, field label, value and secondary help.
+- Use consistent border/surface roles, spacing, control heights and icon weight.
+- Make selected, focused, hovered, pressed, disabled, warning and error states distinct.
+- Avoid gratuitous shadows, rounded cards, excessive padding and decorative dividers.
+- Avoid hard-coded one-off colors or typography where shared design tokens already cover the role.
 
-## 5. Concrete audit scenarios
+## 5. Audit workflow
 
-### Scenario A — All panels intentionally visible
+### A. Individual panel inventory
 
-1. Apply the all-panels-visible/floating diagnostic workspace.
-2. Capture the complete application viewport without hiding or closing any panels.
-3. Record the actual rectangle for each window: x/y/width/height, title/header rectangle, tab strip and content rectangle.
-4. Check alignment, gaps, edges, grouping and overlap using those measured rectangles.
-5. Check every panel's title and controls remain visible and readable.
-6. Verify the complete set remains accessible at smaller and larger viewports.
-7. Change one panel's size/position and confirm that unrelated windows do not jump or lose their saved placement.
-8. Save/restart/restore the workspace and compare every group position, width, height, tab and collapse state.
-9. Repeat with the intended docked and dual-column arrangements as separate workspace presets.
+Create one row per concrete panel/window. Record:
+- Panel ID/title and source renderer.
+- Shared header/content primitive used.
+- Default and useful minimum size.
+- Main actions and key controls.
+- Empty, populated, disabled/error and selected states.
+- Known layout and interaction issues.
+- Regression test(s) and visual receipt(s).
+- Final disposition: FIXED, ACCEPTED, BLOCKED or tracked follow-up.
 
-Acceptance: the deliberately opened panel set remains present, fully reachable, correctly placed and visually coherent. No panel is hidden to make the layout look cleaner.
+### B. Inspect each panel individually
 
-### Scenario B — Floating window interaction
+For every component:
+1. Open the panel in its normal intended docked or floating presentation.
+2. Capture its full body and header at a readable scale.
+3. Exercise every tab, button, selector, field, menu and contextual action.
+4. Check labels, tooltips, keyboard focus, shortcuts, hit targets and cursor feedback.
+5. Resize the individual panel where the UI supports it; inspect its useful minimum/maximum content area.
+6. Check clipping, scroll behavior, value alignment, inconsistent padding and visual hierarchy.
+7. Verify disabled, empty, unavailable, loading, warning, error and populated states as applicable.
+8. Save/reopen or switch context where state persistence is part of the feature.
+9. Capture before/after images from the exact source builds when changing the component.
+10. Add concrete defects to the task ledger; do not leave obvious issues for the user to discover.
 
-1. Drag a floating panel by its intended grip/header.
-2. Resize where supported.
-3. Snap against another floating panel and against dock/canvas edges.
-4. Stack above and below another group.
-5. Move a tab between groups, tear one out, dock one back and restore the original grouping.
-6. Test selected tab changes, collapse/expand, close/focus and reopen.
-7. Verify visible frame, pointer hit targets, drop target, ghost and snap geometry agree.
-8. Repeat near all four viewport edges and after viewport resize.
+### C. Dynamic Properties validation
 
-Acceptance: no overlap or off-screen placement is introduced unexpectedly; magnetic snapping is predictable; the pointer does not activate panel content during a window drag; saved workspace state restores accurately.
+Use a real representative document with multiple object types. Drive selection and tool changes through the UI. Capture each state listed above and verify the inspector updates correctly. Include multi-selection with both common and mixed values. Record any object type or tool context for which Properties is intentionally not available.
 
-### Scenario C — Properties and utility surfaces
+### D. Dialog validation
 
-1. Inspect docked Properties at minimum, typical and maximum useful height.
-2. Float Properties and inspect sizing, title bar, move/resize, close and redock.
-3. Exercise every Properties tab and each color/gradient/field control.
-4. Open each utility panel and inspect it at default and narrow widths.
-5. Check that related utility windows have consistent chrome and aligned content without forcing identical content layouts.
+Open each dialog from all supported entry points. Exercise every mode, input and action. Record at least one baseline and one state-transition capture. Check keyboard navigation and dismissal without relying solely on the mouse.
 
-Acceptance: no clipped values, labels or buttons; content remains usable; docked and floating presentations behave consistently.
+## 6. Evidence protocol
 
-### Scenario D — Find and Replace and dialog family
+Every visual receipt must contain:
+- Finding/task ID and final status.
+- Exact source SHA and app version/build profile.
+- Runtime/platform/browser.
+- Application viewport and UI scale/OS DPI/browser zoom.
+- Theme and the individual panel/dialog being captured.
+- Panel state (tab, selected object type/count, active tool, populated/empty/error state).
+- Reproduction or interaction steps.
+- Before and after screenshot paths, where applicable.
+- Related automated regression/E2E test and its exact result.
+- Any limitations or blocked environments.
 
-1. Open Find and Replace from the menu and its shortcut/command route.
-2. Exercise text mode and color mode, including long text, empty query, match-case, selection-derived colors, results and no-results.
-3. Check both actions and Cancel/close; verify keyboard navigation and focus restoration.
-4. Repeat at the smallest supported editor viewport and standard/large desktop sizes.
-5. Inventory every other dialog and compare its frame/header/body/footer patterns.
-6. Check whether a fixed-width, non-resizable modal remains within the viewport and whether the body or footer can be clipped.
+Use individual component captures at a readable scale. A full-workspace screenshot is useful as an overview but cannot replace a close-up of a panel's controls or a dynamic Properties state. Do not claim success from a screenshot of the static/default state alone.
 
-Acceptance: correct content hierarchy, clear form alignment, stable modal placement, useful feedback and reachable actions at all supported sizes.
+## 7. Explicitly out of scope for this pass
 
-### Scenario E — Whole-window consistency review
+The following are already working well according to the user and must not be redesigned as part of this request:
+- Workspace modes/presets.
+- Overall panel arrangement and window positioning as a whole.
+- The mechanism for switching between docked, floating, dual-column or other workspace modes.
+- The fact that many panels are visible at once in the supplied screenshot.
 
-Compare the open menu, floating utility panels, docked panels, Properties, canvas overlays and dialogs in one session:
-- Do title bars, panel headers and action controls appear to belong to the same product?
-- Are margins and gaps consistent where components share the same role?
-- Are panel boundaries and floating elevations clear against the canvas?
-- Can users identify which window owns a control and which window has focus?
-- Are the active panel and selected tab apparent?
-- Do popup/dialog layers obscure only what they need to, and do they dismiss predictably?
-- Are content rows visually balanced and aligned rather than merely packed tighter?
-
-Record concrete differences with before/after captures. Avoid subjective task descriptions such as “make it prettier” without measurable acceptance.
-
-## 6. Responsive and evidence matrix
-
-At minimum, inspect these application viewport sizes (CSS/logical pixels where applicable):
-- 1280 × 720: compact desktop / reduced height.
-- 1440 × 900: common desktop.
-- 1920 × 1080: large desktop.
-- The user's supplied capture: 2048 × 735 host desktop, with the FireCraft viewport recorded separately when captured directly.
-
-Also test:
-- Native Windows and Linux; supported WASM browsers.
-- 100% scaling and at least one elevated OS display scale.
-- WASM browser zoom at 100% and one elevated zoom.
-- Dark, light, system and custom themes where supported.
-- All-panels-visible, single-dock, dual-column, floating and compact workspace presets.
-- Mouse-only, keyboard-only and mixed input; focus changes; Escape; resize; drag/drop.
-- First-run defaults and restored saved workspace state.
-
-Each screenshot receipt must state exact source SHA, app build/profile, runtime/platform/browser, application viewport, host display size, OS DPI/browser zoom, theme, workspace preset, open panel set and capture method.
-
-## 7. Finding classification
-
-Do not mark every visual difference as a bug. Use:
-- **CONFIRMED:** reproduced functional or layout failure on an identified build.
-- **VISUAL-OBSERVED:** visible in the supplied capture, but exact build metadata or reproducibility is incomplete.
-- **REVIEW REQUIRED:** a source-level implementation detail or visual choice that needs a real interaction/build check.
-- **NOT A DEFECT:** intentional state confirmed by user intent; retain it.
-- **FIXED:** regression and exact-build visual/interacting evidence pass.
-- **BLOCKED:** a named platform/device or external prerequisite is unavailable.
-
-Initial classification from this review:
-- The all-panels-visible state is **NOT A DEFECT**; the user intentionally opened all windows for review.
-- Overall panel/window placement, spacing, chrome and hierarchy are **REVIEW REQUIRED**; this screenshot is a broad visual review target, not enough to label each window as broken.
-- Hard-coded workspace seed coordinates and dimensions are **REVIEW REQUIRED** for viewport responsiveness and restored layout behavior.
-- Find and Replace layout is **REVIEW REQUIRED** at supported viewports; the screenshot does not prove clipping or interaction failure.
-- No global instruction to reduce panel density, hide panels or decrease the number of visible windows is authorized.
+Preserve existing docking, floating, grouping and workspace-mode behavior. A component change must not regress those interactions, but this audit does not request a redesign of them.
 
 ## 8. Exit criteria
 
-- All intended panel/window surfaces remain available in the review state.
-- All-panels-visible, docked and dual-column workspace states have build-matched visual receipts.
-- Floating panel positions, sizes, gaps, stacking, docking and drop geometry are internally consistent and viewport-aware.
-- Shared panel title bars, tabs, controls, typography, borders, spacing and state treatments are cohesive.
-- Properties, utility windows and dialogs have legible, well-aligned content with no clipping or unreachable actions.
-- Workspace state (positions, sizes, grouping, active tabs, collapse state) persists and restores correctly.
-- Any remaining P1/P2 findings have owners and explicit evidence-backed disposition.
-- The independent reviewer repeats all scenarios without assistance from the implementation author.
+- Every individual registered panel/window has been inspected and has an evidence-backed disposition.
+- Shared panel/window chrome is cohesive and all controls have clear placement and states.
+- Panel bodies have deliberate spacing, grouping, alignment, control sizing and scroll behavior.
+- The bottom Properties inspector has been verified across no-selection, single-object, object-type-specific, multi-selection, tool-context and extension states.
+- Dialogs have correct content hierarchy, usable proportions, legible form controls and keyboard/focus behavior.
+- No P0/P1 component-level UI defect remains open.
+- The full-panel screenshot remains a valid diagnostic state; workspace modes and overall arrangement are unchanged except for regression fixes strictly required by component changes.
+- An independent reviewer passes the same individual component workflows and dynamic Properties transitions.
