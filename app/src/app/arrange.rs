@@ -977,7 +977,11 @@ impl FireCraft {
                 }
             }
             Shape::Text { .. } | Shape::Bitmap { .. } | Shape::SymbolInstance { .. } => {
-                let delta_q = std::f32::consts::FRAC_PI_2;
+                let delta_q = if clockwise {
+                    std::f32::consts::FRAC_PI_2
+                } else {
+                    -std::f32::consts::FRAC_PI_2
+                };
                 if let Some((lo, hi)) = obj.unrotated_bounds() {
                     let old_c = (lo + hi) * 0.5;
                     let mut new_c = old_c;

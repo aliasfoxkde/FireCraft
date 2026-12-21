@@ -617,6 +617,7 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
         grip_resp.on_hover_text("Drag to resize · double-click to reset height");
     }
 
+    let tab_before_body = app.bottom_tab;
     let (toggle, collapse_rect) = panels::panel_collapsible(
         ui,
         "Properties",
@@ -677,7 +678,9 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
     if toggle {
         app.bottom_collapsed = !app.bottom_collapsed;
     }
-    app.bottom_tab = tab_ids[visible_tab.min(tab_ids.len() - 1)];
+    if app.bottom_tab == tab_before_body {
+        app.bottom_tab = tab_ids[visible_tab.min(tab_ids.len() - 1)];
+    }
 }
 
 /// Global bottom status bar rendered below Properties (at the very bottom of

@@ -86,7 +86,6 @@ impl FireCraft {
                 self.status = "Knife: drag across a vector object to cut it".to_string();
                 return;
             };
-            self.selected_layer = li;
             (li, oi)
         };
         let Some(orig) = self
@@ -150,6 +149,7 @@ impl FireCraft {
                     crate::geometry::PathTriangulationCache::default();
                 l.objects.insert(idx + 1, second);
             }
+            self.selected_layer = layer;
             self.select_single(Some(idx));
             self.doc_mut().page_mut().sync_state();
             self.textures.clear();
@@ -199,6 +199,7 @@ impl FireCraft {
                 crate::geometry::PathTriangulationCache::default();
             l.objects.insert(idx + 1, second);
         }
+        self.selected_layer = layer;
         self.select_single(Some(idx));
         self.doc_mut().page_mut().sync_state();
         self.textures.clear();

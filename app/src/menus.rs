@@ -2638,13 +2638,15 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         }
     });
     nav.submenu(ui, p, app.frames as u64, "Mask", |ui, nav| {
+        let single_sel =
+            has_sel && app.selected_set.len() == 1 && app.selected_extra_layers.is_empty();
         if nav.row(ui, p, multi_sel, "Group as Mask", "") {
             app.group_selected_as_mask();
         }
-        if nav.row(ui, p, has_sel, "Reveal All", "") {
+        if nav.row(ui, p, single_sel, "Reveal All", "") {
             app.add_mask_reveal_or_hide(true);
         }
-        if nav.row(ui, p, has_sel, "Hide All", "") {
+        if nav.row(ui, p, single_sel, "Hide All", "") {
             app.add_mask_reveal_or_hide(false);
         }
     });

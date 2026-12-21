@@ -724,8 +724,25 @@ fn mask_reveal_hide_and_selective_jpeg_mask_round_trip() {
             ..
         }
     )));
+    // Non-bitmap target must be rejected instead of saving a mismatched mask.
     app.save_selection_as_jpeg_mask();
-    assert!(app.selective_jpeg_mask.is_some());
+    assert!(app.selective_jpeg_mask.is_none());
+
+    // Scaled bitmap saves a Selective JPEG Mask sized to its pixel_size (not document size).
+    let bm = app.push_object(Obj::new(
+        Shape::Bitmap {
+            at: Vec2::new(0.0, 0.0),
+            pixels: vec![255; 10 * 10 * 4].into(),
+            size: Vec2::new(40.0, 40.0),
+            pixel_size: Vec2::new(10.0, 10.0),
+        },
+        None,
+        None,
+    ));
+    app.select_single(Some(bm));
+    app.save_selection_as_jpeg_mask();
+    let saved_mask = app.selective_jpeg_mask.as_ref().expect("bitmap jpeg mask");
+    assert_eq!((saved_mask.width, saved_mask.height), (10, 10));
     app.bitmap_selection = None;
     app.restore_jpeg_mask_as_selection();
     assert!(app.bitmap_selection.is_some());

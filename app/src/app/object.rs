@@ -963,23 +963,35 @@ impl FireCraft {
             .get_mut(layer)
             .and_then(|l| l.objects.get_mut(idx))
         {
-            if matches!(obj.kind, Shape::Group { .. })
+            if let Shape::Group { children } = &mut obj.kind
                 && obj
                     .effects
                     .iter()
                     .any(|e| matches!(e, LiveEffect::MaskGroup { .. }))
             {
+                if children.len() >= 2 {
+                    if let Some(last) = children.last_mut() {
+                        *last = mask_rect;
+                    }
+                } else {
+                    children.push(mask_rect);
+                }
                 for eff in &mut obj.effects {
                     if let LiveEffect::MaskGroup {
-                        enabled, invert, ..
+                        enabled,
+                        luminance,
+                        invert,
                     } = eff
                     {
                         *enabled = true;
+                        *luminance = false;
                         *invert = !reveal;
                     }
                 }
             } else {
-                let target = obj.clone();
+                let mut target = obj.clone();
+                let preserved_opacity = target.opacity;
+                target.opacity = 1.0;
                 let mut group = Obj::new(
                     Shape::Group {
                         children: vec![target, mask_rect],
@@ -987,6 +999,7 @@ impl FireCraft {
                     None,
                     None,
                 );
+                group.opacity = preserved_opacity;
                 group.effects.push(LiveEffect::MaskGroup {
                     enabled: true,
                     luminance: false,
@@ -1011,20 +1024,42 @@ impl FireCraft {
             self.status = "Saved active pixel selection as Selective JPEG Mask".to_string();
             return;
         }
-        if let Some((lo, hi)) = self.selected_bounds() {
-            let w = (hi.x - lo.x).round().clamp(1.0, 2000.0) as usize;
-            let h = (hi.y - lo.y).round().clamp(1.0, 2000.0) as usize;
-            let mask_len = w.saturating_mul(h).min(4_000_000);
-            self.selective_jpeg_mask = Some(crate::app::BitmapSelection {
-                layer: self.selected_layer,
-                object: self.selected.unwrap_or(0),
-                width: w,
-                height: h,
-                mask: vec![true; mask_len],
-                outline: crate::app::BitmapSelectionOutline::Rect { min: lo, max: hi },
-            });
-            self.status = "Saved selection bounds as Selective JPEG Mask".to_string();
-        }
+        let Some(target_idx) = self.selected else {
+            self.status = "Select a bitmap or pixel selection for Selective JPEG Mask".to_string();
+            return;
+        };
+        let Some((lo, hi, pixel_w, pixel_h)) = self
+            .doc()
+            .page()
+            .layers
+            .get(self.selected_layer)
+            .and_then(|l| l.objects.get(target_idx))
+            .and_then(|o| match o.kind {
+                Shape::Bitmap { pixel_size, .. } => o.bounds().map(|(lo, hi)| {
+                    (
+                        lo,
+                        hi,
+                        pixel_size.x.round().clamp(1.0, 2000.0) as usize,
+                        pixel_size.y.round().clamp(1.0, 2000.0) as usize,
+                    )
+                }),
+                _ => None,
+            })
+        else {
+            self.status =
+                "Selective JPEG Mask requires a bitmap object or pixel selection".to_string();
+            return;
+        };
+        let mask_len = pixel_w.saturating_mul(pixel_h).min(4_000_000);
+        self.selective_jpeg_mask = Some(crate::app::BitmapSelection {
+            layer: self.selected_layer,
+            object: target_idx,
+            width: pixel_w,
+            height: pixel_h,
+            mask: vec![true; mask_len],
+            outline: crate::app::BitmapSelectionOutline::Rect { min: lo, max: hi },
+        });
+        self.status = "Saved bitmap bounds as Selective JPEG Mask".to_string();
     }
 
     /// Modify > Selective JPEG > Restore JPEG Mask as Selection.
