@@ -235,6 +235,14 @@ Detailed UI inspection and acceptance matrix: [UI Interaction and Visual Quality
 
 The initial plan listed broad UI concerns but did not require a complete rendered-surface inventory, screenshot matrix, reusable popover geometry tests, control/action contract review, or a fresh independent acceptance pass. Add these as mandatory work, not optional polish. The UI review must follow `docs/DESIGN.md`, inspect the shipped `app/` tree, and produce build-matched evidence across native and WASM layouts. An independent reviewer must repeat key workflows after implementation so obvious UI defects do not depend on the user finding them.
 
+## Workspace/window polish review
+
+A user-provided 2048 × 735 desktop screenshot shows FireCraft with its panels and utility windows deliberately opened for visual review. User clarification: panel density is not inherently the problem; improve positioning, spacing, alignment, proportions and presentation while retaining the open panel set.
+
+Do not treat the all-panels-visible state as a defect or solve the review by hiding, collapsing or removing panels. Audit the workspace and panel system as a whole using [Workspace, Panel, Floating Window and Dialog Polish Audit](WORKSPACE-PANEL-WINDOW-DIALOG-POLISH-AUDIT-2026-12-21.md). Include floating group geometry, docked/floating parity, title-bar controls, tabs, panel content alignment, Properties, utility windows, modal dialog layout and workspace persistence.
+
+Source review identifies hard-coded initial coordinates/sizes in `app/src/app.rs::default_panel_groups`, `dual_column_groups` and `all_panels_floating_groups`; movable/snap rendering in `app/src/layout.rs`; and a fixed-width shared modal builder in `app/src/dialogs/mod.rs`. These are review targets for viewport behavior, not presumed defects. Confirm each concern with real builds and interactive evidence before changing it.
+
 ## Cross-feature risk register
 
 | Area | Required review | Principal risk |
