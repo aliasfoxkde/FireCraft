@@ -266,7 +266,10 @@ Do not merge or release on a red/unknown gate. Record exact SHA and mark remaini
 
 ## Definition of done
 
-- Every reported defect is reproduced or marked NOT REPRODUCED against an exact build.\n- Every user-facing UI surface has a completed visual/interaction audit; high-severity issues are fixed and have exact-SHA evidence.\n- Expanded color picker geometry and contextual eyedropper workflows pass native and WASM end-to-end tests.\n- An independent reviewer has completed the validation phase without relying on the implementer's source-level claims.
+- Every reported defect is reproduced or marked NOT REPRODUCED against an exact build.
+- Every user-facing UI surface has a completed visual/interaction audit; high-severity issues are fixed and have exact-SHA evidence.
+- Expanded color picker geometry and contextual eyedropper workflows pass native and WASM end-to-end tests.
+- An independent reviewer has completed the validation phase without relying on the implementer's source-level claims.
 - P0 data-integrity and editing defects have tests and visual receipts.
 - Native file support is independently demonstrated with real CS6 files in both directions.
 - All advertised filters and gradient types have a truthful, tested support matrix.
