@@ -4385,7 +4385,7 @@ impl FireCraft {
                     }
                     None => {
                         let keep_path_for_subselect = self.tool == Tool::Subselect
-                            && self.selected_object().is_some_and(|o| {
+                            && self.selected_subselect_object().is_some_and(|o| {
                                 matches!(o.kind, Shape::Path { .. } | Shape::Line { .. })
                             });
                         if !shift && !ctrl && !keep_path_for_subselect {
@@ -6447,7 +6447,7 @@ impl FireCraft {
                 }
                 let is_box = (hi.x - lo.x) > 4.0 || (hi.y - lo.y) > 4.0;
                 if self.tool == Tool::Subselect
-                    && let Some(obj) = self.selected_object()
+                    && let Some(obj) = self.selected_subselect_object()
                 {
                     let node_pts: Option<Vec<Vec2>> = match &obj.kind {
                         Shape::Path { points, .. } => Some(points.clone()),

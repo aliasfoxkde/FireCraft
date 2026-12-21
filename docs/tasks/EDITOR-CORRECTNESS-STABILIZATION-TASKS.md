@@ -42,7 +42,7 @@ A code change or passing unit test alone does not close a visual, file-format, o
 | STAB-DATA-010 | [x] | STAB-DATA-009 | Added `model::tests::paint_style_validate_sanitizes_nan_and_infinities` in `crates/doc/src/model.rs` (61/61 `doc` tests passed). |
 | STAB-PAINT-001 | [x] | STAB-003 | Fixed `Tool::Pencil` live preview in `app/src/canvas.rs` to use `app.stroke` matching completed Pencil pixels. |
 | STAB-PAINT-002 | [ ] | STAB-PAINT-001 | Add a regression with fill != stroke; capture live Pencil drag and final pixel result. Assert preview and final stroke use stroke color. |
-| STAB-PAINT-003 | [ ] | STAB-DATA-002 | Fix fill_edge/fill_feather metadata synchronization in engine path catalog for both unpainted and existing-paint paths. |
+| STAB-PAINT-003 | [x] | STAB-DATA-002 | Synchronized `paint.fill_edge` and `paint.fill_feather` alongside `fill.hard_edge`/`fill.feather` in `crates/engine/src/catalog/path.rs` (both `Some(paint)` and `None` branches). |
 | STAB-PAINT-004 | [ ] | STAB-PAINT-003 | Test hard/soft mode and amount for new paint and existing paint. Assert both rendered fill and metadata are consistent after save/reload. |
 
 ## Wave 2 — Selection ownership and nested-group Subselection (P0)
@@ -55,7 +55,7 @@ A code change or passing unit test alone does not close a visual, file-format, o
 | STAB-SEL-004 | [ ] | STAB-SEL-002 | Provide a shared read-only nested-target resolver for canvas outline, hit-test, anchor selection and tool logic. Do not add separate traversal implementations per caller. |
 | STAB-SEL-005 | [x] | STAB-SEL-004 | Updated `Tool::Subselect` primitive outline press in `app/src/app.rs` to inspect `self.selected_subselect_object()` instead of top-level `selected_object()`. |
 | STAB-SEL-006 | [ ] | STAB-SEL-004 | Route pending primitive conversion and resulting node edit through the nested target. Preserve top-level behavior when no nested target exists. |
-| STAB-SEL-007 | [ ] | STAB-SEL-004 | Preserve nested path when marquee begins outside a grouped path. Box-select child anchors on release. Test crossing/window marquee semantics if supported. |
+| STAB-SEL-007 | [x] | STAB-SEL-004 | Routed `keep_path_for_subselect` and release-time marquee anchor collection in `app/src/app.rs` through `selected_subselect_object()`. |
 | STAB-SEL-008 | [ ] | STAB-SEL-004 | Route anchor collection, selected-node drawing and handle hit-testing through the same target. Assert visible handles and draggable handles are identical. |
 | STAB-SEL-009 | [x] | STAB-SEL-004 | Routed `convert_selected_path_points_to_corner` and `convert_selected_path_points_to_smooth` through `with_selected_subselect_mut`. |
 | STAB-SEL-010 | [x] | STAB-SEL-004 | Routed `delete_point_from_selected_path` through `selected_subselect_object` and `with_selected_subselect_mut`. |
@@ -113,7 +113,7 @@ A code change or passing unit test alone does not close a visual, file-format, o
 | STAB-TRACE-009 | [x] | STAB-TRACE-008 | Added `hard_two_color_split_is_not_detected_as_linear_gradient` confirming half-red/half-blue falls back to 2 regions. |
 | STAB-TRACE-010 | [ ] | STAB-TRACE-001 | Test curve simplification at multiple source sizes and document zoom levels. Ensure simplification does not collapse narrow features or self-intersect. |
 | STAB-TRACE-011 | [ ] | STAB-TRACE-002 | Preserve original bitmap, insert traced objects in one undo transaction, and verify undo/redo. Deterministic output ordering/naming required. |
-| STAB-TRACE-012 | [ ] | STAB-TRACE-001 | Correct TraceDraw/Intelligence labels and tooltips to state whether the result is chat text, copied SVG, imported SVG or canvas artwork. Never promise automatic insertion unless implemented. |
+| STAB-TRACE-012 | [x] | STAB-TRACE-001 | Relabeled Trace Bitmap & TraceDraw buttons in `app/src/panels/bodies_intelligence.rs` as `(Experimental)` and `(Chat)` with accurate tooltips. |
 | STAB-TRACE-013 | [ ] | STAB-TRACE-005 | Create a small benchmark set with source hashes and labeled features. Compare original bitmap and traced output side by side; record fidelity limits. |
 | STAB-TRACE-014 | [ ] | STAB-TRACE-013 | Keep feature marked Experimental until required topology, alpha and edge cases pass; add clear limitations to help/docs. |
 

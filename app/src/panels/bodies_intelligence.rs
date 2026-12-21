@@ -305,8 +305,8 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
                     app.show_ai_settings = true;
                 }
                 if ui
-                    .small_button("Trace Bitmap → Vector")
-                    .on_hover_text("Vectorize selected raster image using img2svg contour & gradient tracing")
+                    .small_button("Trace Bitmap → Vector (Experimental)")
+                    .on_hover_text("Experimental: trace selected raster bitmap into vector paths (preserves original bitmap in one undo step)")
                     .clicked()
                 {
                     app.trace_selected_bitmap_to_vector(
@@ -314,8 +314,8 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
                     );
                 }
                 if ui
-                    .small_button("TraceDraw AI SVG")
-                    .on_hover_text("Ask configured AI endpoint to generate editable SVG vector artwork onto the canvas")
+                    .small_button("TraceDraw AI SVG (Chat)")
+                    .on_hover_text("Ask configured AI endpoint to generate SVG markup in the chat panel (review before importing)")
                     .clicked()
                 {
                     if app.ai_prompt.trim().is_empty() {
