@@ -7002,8 +7002,10 @@ impl FireCraft {
         self.doc_tab_history = vec![0];
         self.clear_selection();
         self.selected_layer = 0;
+        self.current_path = None;
         self.textures.clear();
         self.status = "Document closed".to_string();
+        let _ = crate::persistence::save(self);
     }
 
     pub fn open_canvas_size_dialog(&mut self) {
