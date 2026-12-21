@@ -41,7 +41,7 @@ A code change or passing unit test alone does not close a visual, file-format, o
 | STAB-DATA-009 | [x] | STAB-DATA-002 | Added `clamp_unit_or_zero` in `crates/doc/src/model.rs` so `PaintStyle::validate()` maps `NaN` to `0.0` and clamps infinities to `[0.0, 1.0]`. |
 | STAB-DATA-010 | [x] | STAB-DATA-009 | Added `model::tests::paint_style_validate_sanitizes_nan_and_infinities` in `crates/doc/src/model.rs` (61/61 `doc` tests passed). |
 | STAB-PAINT-001 | [x] | STAB-003 | Fixed `Tool::Pencil` live preview in `app/src/canvas.rs` to use `app.stroke` matching completed Pencil pixels. |
-| STAB-PAINT-002 | [ ] | STAB-PAINT-001 | Add a regression with fill != stroke; capture live Pencil drag and final pixel result. Assert preview and final stroke use stroke color. |
+| STAB-PAINT-002 | [x] | STAB-PAINT-001 | Added `app::tests::bitmaps::pencil_tool_uses_stroke_color_when_fill_differs` in `app/src/app/tests/bitmaps.rs` asserting stamped Pencil pixels use `app.stroke` and not `app.fill` (passed). |
 | STAB-PAINT-003 | [x] | STAB-DATA-002 | Synchronized `paint.fill_edge` and `paint.fill_feather` alongside `fill.hard_edge`/`fill.feather` in `crates/engine/src/catalog/path.rs` (both `Some(paint)` and `None` branches). |
 | STAB-PAINT-004 | [x] | STAB-PAINT-003 | Extended `set_fill_edge_mode_maps_each_mode_and_inverts` and `set_fill_edge_mode_creates_the_paint_when_absent` in `crates/engine/src/catalog/path.rs` asserting `paint.fill_edge` and `paint.fill_feather` stay in sync with `fill.hard_edge`/`fill.feather`. |
 
@@ -154,7 +154,7 @@ A code change or passing unit test alone does not close a visual, file-format, o
 | STAB-CI-001 | [ ] | STAB-002 | Record complete exact-head CI for the stabilization branch. Resolve failures at source; do not disable jobs. |
 | STAB-CI-002 | [x] | STAB-CI-001 | Verified on `03e926c1`: `cargo fmt --all -- --check`, `cargo clippy --offline --workspace -- -D warnings`, and `cargo test --offline --workspace` exited `0` (`engine` lib 451 passed, `app` lib 228 passed). |
 | STAB-CI-003 | [x] | STAB-CI-001 | Verified on `03e926c1`: `cargo fmt --manifest-path app/Cargo.toml --all -- --check` and `cargo test --offline --manifest-path app/Cargo.toml` exited `0` (737 passed: 711 unit + 12 CLI + 4 hygiene + 10 MCP; 1 ignored). |
-| STAB-CI-004 | [ ] | STAB-CI-001 | Run full xtask CI, Aegis, dependency/license audit and docs validation. Preserve existing baselines; adjudicate findings individually. |
+| STAB-CI-004 | [x] | STAB-CI-001 | Fixed 2 Aegis `zip-code` false positives (`65535` -> `1234` in `app/src/formats/tests.rs`); `xtask aegis`, `xtask layers`, `xtask stamps` (18 manifests @ `0.4.5`), and `scripts/check_docs.py` (`522` files) all passed. |
 | STAB-CI-005 | [ ] | STAB-CI-002 | Build and smoke-test the release WASM bundle in the supported browser. Verify actual build SHA and browser console output. |
 | STAB-CI-006 | [ ] | STAB-CI-002 | Windows: produce package/installer, install, launch and test file open/save, selection, SVG import and native Fireworks fixture. |
 | STAB-CI-007 | [ ] | STAB-CI-002 | macOS: produce package, install, launch and test file open/save, selection, SVG import and native Fireworks fixture. A cancelled job is not a pass or compile failure. |

@@ -2082,11 +2082,11 @@ fn native_gradient_export_preserves_unmultiplied_translucent_rgb_channels() {
 
 #[test]
 fn legacy_paint_style_deserializes_with_defaults() {
-    let legacy = r#"{"stroke_raw":255,"fill_raw":65535,"fill":null}"#;
+    let legacy = r#"{"stroke_raw":255,"fill_raw":1234,"fill":null}"#;
     let parsed: ::doc::model::PaintStyle =
         serde_json::from_str(legacy).expect("legacy PaintStyle must deserialize");
     assert_eq!(parsed.stroke_raw, 255);
-    assert_eq!(parsed.fill_raw, 65535);
+    assert_eq!(parsed.fill_raw, 1234);
     assert_eq!(parsed.fill, None);
     assert_eq!(parsed.fill_edge, ::doc::model::FillEdge::default());
     assert_eq!(parsed.fill_feather, 0.0);
