@@ -1205,3 +1205,32 @@ fn slice_center_plus_handle_hit_test_detects_center_only() {
         Vec2::new(105.0, 105.0)
     ));
 }
+
+#[test]
+fn hit_test_rotate_handle_includes_outer_corner_zones_without_stealing_resize_or_interior() {
+    let rect = Obj::new(
+        Shape::Rect {
+            min: Vec2::new(100.0, 100.0),
+            max: Vec2::new(200.0, 180.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::RED),
+        None,
+    );
+    let mut app = app_with_objects(vec![rect]);
+    app.select_single(Some(0));
+
+    // Top-center lollipop handle activates rotation.
+    assert!(hit_test_rotate_handle(&app, Vec2::new(150.0, 78.0)));
+    // Directly on the top-left corner resize handle must NOT activate rotation (resize wins).
+    assert!(!hit_test_rotate_handle(&app, Vec2::new(100.0, 100.0)));
+    assert_eq!(hit_test_handle(&app, Vec2::new(100.0, 100.0)), Some(0));
+    // Hovering just outside any of the 4 corners activates rotation.
+    assert!(hit_test_rotate_handle(&app, Vec2::new(90.0, 90.0)));
+    assert!(hit_test_rotate_handle(&app, Vec2::new(210.0, 90.0)));
+    assert!(hit_test_rotate_handle(&app, Vec2::new(210.0, 190.0)));
+    assert!(hit_test_rotate_handle(&app, Vec2::new(90.0, 190.0)));
+    // Inside the selection near a corner must NOT activate rotation (move wins).
+    assert!(!hit_test_rotate_handle(&app, Vec2::new(112.0, 112.0)));
+}

@@ -273,6 +273,11 @@ pub struct Obj {
     /// Interior cutout rings for compound `Shape::Path` objects (e.g. Punch / boolean holes).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub path_holes: Vec<Vec<Vec2>>,
+    /// Clockwise rotation angle in radians around the object's center for shapes
+    /// whose geometry is stored axis-aligned (`Bitmap`, `Text`, `SymbolInstance`,
+    /// `Gradient`, `Slice`).
+    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    pub rotation_rad: f32,
     #[serde(skip)]
     pub(crate) path_triangulation_cache: crate::geometry::PathTriangulationCache,
 }
@@ -364,6 +369,7 @@ impl Obj {
             text_style: TextStyle::default(),
             nine_slice: None,
             path_holes: Vec::new(),
+            rotation_rad: 0.0,
             path_triangulation_cache: crate::geometry::PathTriangulationCache::default(),
         }
     }
@@ -518,6 +524,30 @@ impl Obj {
 
     /// The axis-aligned bounding box, always normalised so `lo <= hi` on both axes.
     pub fn bounds(&self) -> Option<(Vec2, Vec2)> {
+        let (lo, hi) = self.unrotated_bounds()?;
+        if self.rotation_rad.abs() <= 1e-6 {
+            return Some((lo, hi));
+        }
+        let c = (lo + hi) * 0.5;
+        let (sin_a, cos_a) = self.rotation_rad.sin_cos();
+        let corners = [
+            lo,
+            Vec2::new(hi.x, lo.y),
+            hi,
+            Vec2::new(lo.x, hi.y),
+        ];
+        let mut rlo = Vec2::splat(f32::MAX);
+        let mut rhi = Vec2::splat(f32::MIN);
+        for p in corners {
+            let d = p - c;
+            let rp = c + Vec2::new(d.x * cos_a - d.y * sin_a, d.x * sin_a + d.y * cos_a);
+            rlo = rlo.min(rp);
+            rhi = rhi.max(rp);
+        }
+        Some((rlo, rhi))
+    }
+
+    pub fn unrotated_bounds(&self) -> Option<(Vec2, Vec2)> {
         match &self.kind {
             Shape::Rect { min, max, .. } => Some(((*min).min(*max), (*min).max(*max))),
             Shape::Ellipse { center, radius, .. } => {

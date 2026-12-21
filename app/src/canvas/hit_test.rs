@@ -71,7 +71,8 @@ pub fn hit_test_auto_handle(app: &FireCraft, doc_pos: Vec2) -> Option<usize> {
     }
 }
 
-/// Check if `doc_pos` hits the top-center rotation handle of the currently selected object.
+/// Check if `doc_pos` hits the top-center rotation handle or an outer corner rotation zone
+/// of the currently selected object.
 pub fn hit_test_rotate_handle(app: &FireCraft, doc_pos: Vec2) -> bool {
     let Some((lo, hi)) = app.selected_bounds() else {
         return false;
@@ -79,7 +80,19 @@ pub fn hit_test_rotate_handle(app: &FireCraft, doc_pos: Vec2) -> bool {
     let sel = Rect::from_min_max(lo.to_pos2(), hi.to_pos2());
     let zoom = app.doc().zoom.max(0.1);
     let knob = super::rotate_handle_pos(sel, zoom);
-    (knob.to_vec2() - doc_pos).length() <= 10.0 / zoom
+    if (knob.to_vec2() - doc_pos).length() <= 10.0 / zoom {
+        return true;
+    }
+    // Corner-hover rotation: hovering just outside any of the 4 selection corners
+    // (outside the resize handle square and outside the selection box) activates rotation.
+    if hit_test_handle(app, doc_pos).is_some() || sel.contains(doc_pos.to_pos2()) {
+        return false;
+    }
+    let corner_tol = 18.0 / zoom;
+    let handles = super::selection_handles(sel);
+    [handles[0], handles[2], handles[4], handles[6]]
+        .iter()
+        .any(|c| (c.to_vec2() - doc_pos).length() <= corner_tol)
 }
 
 /// Check if `doc_pos` hits one of the 8 resize handles of the currently selected object.
@@ -170,6 +183,18 @@ pub fn hit_test_group_child(obj: &Obj, p: Vec2, zoom: f32) -> Vec<usize> {
 }
 
 fn hit_obj_with_zoom(obj: &Obj, p: Vec2, zoom: f32) -> bool {
+    let p = if obj.rotation_rad.abs() > 1e-6 {
+        if let Some((lo, hi)) = obj.unrotated_bounds() {
+            let c = (lo + hi) * 0.5;
+            let d = p - c;
+            let (sin_a, cos_a) = (-obj.rotation_rad).sin_cos();
+            c + Vec2::new(d.x * cos_a - d.y * sin_a, d.x * sin_a + d.y * cos_a)
+        } else {
+            p
+        }
+    } else {
+        p
+    };
     let stroke_tol = (8.0 / zoom.max(0.1)).max(obj.width * 0.5 + 3.0);
     match &obj.kind {
         Shape::Rect { min, max, .. }

@@ -6152,30 +6152,41 @@ impl FireCraft {
             DragKind::Rotate => {
                 drag.current = raw_doc_pos;
                 let pivot = self.rotate_pivot;
-                let raw_ang = (raw_doc_pos.y - pivot.y).atan2(raw_doc_pos.x - pivot.x);
-                let mut target_ang = raw_ang;
-                if shift {
-                    let step = 15.0_f32.to_radians();
-                    let rel = raw_ang - self.rotate_start_angle;
-                    target_ang = self.rotate_start_angle + (rel / step).round() * step;
-                }
-                let delta = target_ang - self.rotate_last_angle;
-                if delta.abs() > 1e-5 {
-                    self.rotate_last_angle = target_ang;
-                    let locations = self.selected_object_locations();
-                    let page = self.doc_mut().page_mut();
-                    for (layer, idx) in locations {
-                        if let Some(obj) = page
-                            .layers
-                            .get_mut(layer)
-                            .and_then(|l| l.objects.get_mut(idx))
-                        {
-                            Self::rotate_obj_by_angle(obj, pivot, delta);
-                        }
+                if (raw_doc_pos - pivot).length_sq() > 1e-4 {
+                    let raw_ang = (raw_doc_pos.y - pivot.y).atan2(raw_doc_pos.x - pivot.x);
+                    let mut target_ang = raw_ang;
+                    if shift {
+                        let step = 15.0_f32.to_radians();
+                        let rel = (raw_ang - self.rotate_start_angle + std::f32::consts::PI)
+                            .rem_euclid(std::f32::consts::TAU)
+                            - std::f32::consts::PI;
+                        target_ang = self.rotate_start_angle + (rel / step).round() * step;
                     }
-                    page.sync_state();
-                    let total_deg = (target_ang - self.rotate_start_angle).to_degrees();
-                    self.status = format!("Rotate: {total_deg:.1}° (hold Shift for 15° snap)");
+                    let delta = (target_ang - self.rotate_last_angle + std::f32::consts::PI)
+                        .rem_euclid(std::f32::consts::TAU)
+                        - std::f32::consts::PI;
+                    if delta.abs() > 1e-5 {
+                        self.rotate_last_angle = target_ang;
+                        let locations = self.selected_object_locations();
+                        let page = self.doc_mut().page_mut();
+                        for (layer, idx) in locations {
+                            if let Some(obj) = page
+                                .layers
+                                .get_mut(layer)
+                                .and_then(|l| l.objects.get_mut(idx))
+                            {
+                                Self::rotate_obj_by_angle(obj, pivot, delta);
+                            }
+                        }
+                        page.sync_state();
+                        let total_deg = ((target_ang - self.rotate_start_angle
+                            + std::f32::consts::PI)
+                            .rem_euclid(std::f32::consts::TAU)
+                            - std::f32::consts::PI)
+                            .to_degrees();
+                        self.status =
+                            format!("Rotate: {total_deg:.1}° (hold Shift for 15° snap)");
+                    }
                 }
             }
             DragKind::Resize(handle_idx) => {

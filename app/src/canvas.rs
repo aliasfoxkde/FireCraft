@@ -3745,7 +3745,20 @@ fn draw_transform_box(
     painter.circle_stroke(rotate_knob, 5.0, Stroke::new(1.4, knob_color));
     painter.circle_filled(rotate_knob, 1.6, knob_color);
     if rotating {
-        let degrees = (app.rotate_last_angle - app.rotate_start_angle).to_degrees();
+        let c = selection.center();
+        let arm = 6.0;
+        painter.line_segment(
+            [pos2(c.x - arm, c.y), pos2(c.x + arm, c.y)],
+            Stroke::new(1.2, app.palette.accent),
+        );
+        painter.line_segment(
+            [pos2(c.x, c.y - arm), pos2(c.x, c.y + arm)],
+            Stroke::new(1.2, app.palette.accent),
+        );
+        let degrees = ((app.rotate_last_angle - app.rotate_start_angle + std::f32::consts::PI)
+            .rem_euclid(std::f32::consts::TAU)
+            - std::f32::consts::PI)
+            .to_degrees();
         let pill = Rect::from_min_size(
             pos2(rotate_knob.x + 10.0, rotate_knob.y - 9.0),
             Vec2::new(46.0, 18.0),
@@ -4322,6 +4335,37 @@ fn draw_obj(
                     offset,
                     orientation,
                 );
+            } else if obj.rotation_rad.abs() > 1e-6 {
+                let galley = painter.layout_no_wrap(text.clone(), font_id, text_col);
+                let anchor = text_align.anchor_size(p, galley.size()).min;
+                let sc = obj
+                    .unrotated_bounds()
+                    .map(|(lo, hi)| to_screen(origin, zoom, (lo + hi) * 0.5))
+                    .unwrap_or_else(|| anchor + galley.size() * 0.5);
+                let shape = egui::Shape::Text(egui::epaint::TextShape::new(
+                    anchor,
+                    galley,
+                    text_col,
+                ));
+                let clipped = vec![egui::epaint::ClippedShape {
+                    clip_rect: painter.clip_rect(),
+                    shape,
+                    transform_after_tessellation: egui::emath::TSTransform::IDENTITY,
+                }];
+                let (sin_a, cos_a) = obj.rotation_rad.sin_cos();
+                for primitive in app.ctx.tessellate(clipped, app.ctx.pixels_per_point()) {
+                    if let egui::epaint::Primitive::Mesh(mut mesh) = primitive.primitive {
+                        for vertex in &mut mesh.vertices {
+                            let d = vertex.pos - sc;
+                            vertex.pos = sc
+                                + Vec2::new(
+                                    d.x * cos_a - d.y * sin_a,
+                                    d.x * sin_a + d.y * cos_a,
+                                );
+                        }
+                        painter.add(egui::Shape::mesh(mesh));
+                    }
+                }
             } else {
                 let galley = painter.text(p, text_align, text, font_id, text_col);
                 if obj.text_style.underline && !text.is_empty() {
@@ -4466,6 +4510,29 @@ fn draw_obj(
                             painter.image(tex.id(), dst, uv, tint);
                         }
                     }
+                } else if obj.rotation_rad.abs() > 1e-6 {
+                    let c = rect.center();
+                    let (sin_a, cos_a) = obj.rotation_rad.sin_cos();
+                    let rot_corner = |pt: Pos2| {
+                        let d = pt - c;
+                        c + Vec2::new(d.x * cos_a - d.y * sin_a, d.x * sin_a + d.y * cos_a)
+                    };
+                    let mut mesh = egui::Mesh::with_texture(tex.id());
+                    let corners = [
+                        (rot_corner(rect.left_top()), pos2(0.0, 0.0)),
+                        (rot_corner(rect.right_top()), pos2(1.0, 0.0)),
+                        (rot_corner(rect.right_bottom()), pos2(1.0, 1.0)),
+                        (rot_corner(rect.left_bottom()), pos2(0.0, 1.0)),
+                    ];
+                    for (pos, uv) in corners {
+                        mesh.vertices.push(egui::epaint::Vertex {
+                            pos,
+                            uv,
+                            color: tint,
+                        });
+                    }
+                    mesh.indices.extend_from_slice(&[0, 1, 2, 0, 2, 3]);
+                    painter.add(egui::Shape::mesh(mesh));
                 } else {
                     painter.image(
                         tex.id(),
@@ -4996,7 +5063,29 @@ fn draw_obj(
                     }
                 }
                 _ => {
-                    if let Some((lo, hi)) = obj.bounds() {
+                    if obj.rotation_rad.abs() > 1e-6
+                        && let Some((lo, hi)) = obj.unrotated_bounds()
+                    {
+                        let c = (lo + hi) * 0.5;
+                        let (sin_a, cos_a) = obj.rotation_rad.sin_cos();
+                        let rot_doc = |p: Vec2| {
+                            let d = p - c;
+                            c + Vec2::new(d.x * cos_a - d.y * sin_a, d.x * sin_a + d.y * cos_a)
+                        };
+                        let corners: Vec<Pos2> = [
+                            lo,
+                            Vec2::new(hi.x, lo.y),
+                            hi,
+                            Vec2::new(lo.x, hi.y),
+                        ]
+                        .into_iter()
+                        .map(|p| to_screen(origin, zoom, rot_doc(p)))
+                        .collect();
+                        painter.add(egui::Shape::closed_line(corners.clone(), sel_stroke));
+                        for corner in corners {
+                            draw_vertex_dot(painter, corner);
+                        }
+                    } else if let Some((lo, hi)) = obj.bounds() {
                         let a = to_screen(origin, zoom, lo);
                         let b = to_screen(origin, zoom, hi);
                         let sel = Rect::from_min_max(a.min(b), a.max(b));
