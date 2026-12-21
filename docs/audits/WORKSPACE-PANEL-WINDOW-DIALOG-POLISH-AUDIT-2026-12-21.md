@@ -56,6 +56,19 @@ Use these source locations as entry points. Follow the live call graph and curre
 | Other dialog/window surfaces | `app/src/dialogs/`, `app/src/menus.rs` | Consistency and quality of each concrete dialog/window; do not force identical layouts where content differs. |
 | Design system | `docs/DESIGN.md`, `app/src/theme.rs` | Existing color, typography, spacing, borders, surfaces and state tokens. |
 
+### Dynamic Properties implementation details to verify
+
+Current source in `app/src/panels/properties.rs` establishes several concrete states:
+
+- With no selected object, the inspector shows document/canvas-level properties.
+- A single selected object gets an identity/thumbnail and geometry fields, followed by appearance and shape/object-specific sections. The supported branches include text, slices/hotspots, groups and bitmap-specific controls among other shape families.
+- When at least two objects are selected across the primary and extra-layer selection sets, the inspector switches to an aggregate block. It currently exposes Group, Duplicate, Delete, Align Selection, fill/stroke, opacity and a shadow action, then returns rather than rendering the single-object inspector.
+- The aggregate branch's activation condition includes `selected_set` and `selected_extra_layers`, while its visible “Objects Selected” label is currently derived from `selected_set.len()`. Explicitly verify the reported count when selections span layers; do not assume the label is correct from the branch condition alone.
+- Tool-specific controls can render before the multi-selection/single-selection split. Verify which active-tool options remain relevant and whether they are clearly distinguished from object properties.
+- Symbol-specific information is in the separate Symbol Properties tab. Confirm selection changes between symbol/non-symbol instances update the tab content and action availability correctly.
+
+This is a source-backed test map, not a claim that these states are currently broken. Record the exact expected controls for each state and create regressions for selection cardinality/type transitions.
+
 ### Current implementation details to verify
 
 - The dock panel group uses a 22px header in `panel_group_widget`; the related `panel_impl` container uses a 20px bar. Audit whether their visual roles justify the difference or whether the same header hierarchy should be shared.
