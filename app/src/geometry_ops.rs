@@ -212,7 +212,7 @@ pub fn clip_cubic_path_halfplane(
         for s in 1..=SAMPLES {
             let t_cur = s as f32 / SAMPLES as f32;
             let d_cur = side(eval_cubic(p0, p1, p2, p3, t_cur));
-            if (d_prev > 1e-4 && d_cur < -1e-4) || (d_prev < -1e-4 && d_cur > 1e-4) {
+            if (d_prev > 1e-6 && d_cur < -1e-6) || (d_prev < -1e-6 && d_cur > 1e-6) {
                 let mut lo = t_prev;
                 let mut hi = t_cur;
                 let mut d_lo = d_prev;

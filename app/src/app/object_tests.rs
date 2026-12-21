@@ -611,6 +611,85 @@ fn flatten_selection_preserves_drop_shadow_feather_beyond_shape_bounds() {
 }
 
 #[test]
+fn knife_tool_cuts_intersected_object_even_when_another_is_selected() {
+    let mut app = FireCraft::new(None);
+    let r1 = app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(10.0, 10.0),
+            max: Vec2::new(50.0, 50.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::RED),
+        None,
+    ));
+    let _r2 = app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(100.0, 10.0),
+            max: Vec2::new(180.0, 90.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::BLUE),
+        None,
+    ));
+    app.select_single(Some(r1));
+    app.knife_cut_along_segment(Vec2::new(140.0, 0.0), Vec2::new(140.0, 100.0));
+    assert_eq!(
+        app.doc().page().layers[app.selected_layer].objects.len(),
+        3,
+        "knife should cut the intersected rectangle even when another object was selected"
+    );
+}
+
+#[test]
+fn knife_cut_diagonal_through_corners_splits_rectangle() {
+    let mut app = FireCraft::new(None);
+    let idx = app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(20.0, 20.0),
+            max: Vec2::new(120.0, 120.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::GREEN),
+        None,
+    ));
+    app.select_single(Some(idx));
+    app.knife_cut_along_segment(Vec2::new(10.0, 10.0), Vec2::new(130.0, 130.0));
+    assert_eq!(
+        app.doc().page().layers[app.selected_layer].objects.len(),
+        2,
+        "diagonal corner-to-corner knife cut must split rectangle into 2 triangles"
+    );
+}
+
+#[test]
+fn flatten_selected_to_bitmap_preserves_rotated_bitmap_dimensions() {
+    let mut app = FireCraft::new(None);
+    let mut bmp = Obj::new(
+        Shape::Bitmap {
+            at: Vec2::new(40.0, 40.0),
+            size: Vec2::new(40.0, 20.0),
+            pixels: vec![255; 40 * 20 * 4].into(),
+            pixel_size: Vec2::new(40.0, 20.0),
+        },
+        None,
+        None,
+    );
+    bmp.rotation_rad = std::f32::consts::FRAC_PI_2;
+    let idx = app.push_object(bmp);
+    app.select_single(Some(idx));
+    app.flatten_selected_to_bitmap();
+    let flat = &app.doc().page().layers[app.selected_layer].objects[0];
+    let Shape::Bitmap { size, pixels, .. } = &flat.kind else {
+        panic!("expected flattened Bitmap");
+    };
+    assert!((size.x - 20.0).abs() <= 1.0 && (size.y - 40.0).abs() <= 1.0);
+    assert!(pixels.iter().skip(3).step_by(4).any(|&a| a > 0));
+}
+
+#[test]
 fn motion_tween_keyframes_interpolates_position_scale_and_opacity_with_easing() {
     let mut app = FireCraft::new(None);
     app.push_object(Obj::new(

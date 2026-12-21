@@ -28,10 +28,50 @@ impl FireCraft {
                     | Shape::Gradient { .. }
             )
         };
-        let (layer, idx) = if let Some(sel_idx) = self.selected {
-            (self.selected_layer, sel_idx)
+        let segment_hits_vector = |o: &Obj| -> bool {
+            if !is_vector_cuttable(o) {
+                return false;
+            }
+            if o.bounds().is_none_or(|(lo, hi)| {
+                hi.x < seg_lo.x || lo.x > seg_hi.x || hi.y < seg_lo.y || lo.y > seg_hi.y
+            }) {
+                return false;
+            }
+            let pts = Self::obj_to_polygon_points(o);
+            if pts.len() < 2 {
+                return false;
+            }
+            let is_open = matches!(
+                o.kind,
+                Shape::Path { closed: false, .. } | Shape::Line { .. }
+            );
+            let seg_count = if is_open { pts.len() - 1 } else { pts.len() };
+            let mut crossings = 0usize;
+            for i in 0..seg_count {
+                if segment_intersection(a, b, pts[i], pts[(i + 1) % pts.len()]).is_some() {
+                    crossings += 1;
+                }
+            }
+            if is_open {
+                crossings >= 1
+            } else {
+                crossings >= 2
+            }
+        };
+        let selected_target = self.selected.and_then(|sel_idx| {
+            self.doc()
+                .page()
+                .layers
+                .get(self.selected_layer)
+                .and_then(|l| l.objects.get(sel_idx))
+                .filter(|o| segment_hits_vector(o))
+                .map(|_| (self.selected_layer, sel_idx))
+        });
+        let (layer, idx) = if let Some(target) = selected_target {
+            target
         } else {
-            // Search all visible, unlocked layers top-to-bottom so Knife works on any visible vector.
+            // Search all visible, unlocked layers top-to-bottom so Knife works on any
+            // intersected vector even when an unrelated object was previously selected.
             let layers = &self.doc().page().layers;
             let found = layers.iter().enumerate().rev().find_map(|(li, l)| {
                 if !crate::doc::layer_effective_visible(layers, li) || l.locked {
@@ -39,17 +79,7 @@ impl FireCraft {
                 }
                 l.objects
                     .iter()
-                    .rposition(|o| {
-                        o.visible
-                            && !o.locked
-                            && is_vector_cuttable(o)
-                            && o.bounds().is_some_and(|(lo, hi)| {
-                                hi.x >= seg_lo.x
-                                    && lo.x <= seg_hi.x
-                                    && hi.y >= seg_lo.y
-                                    && lo.y <= seg_hi.y
-                            })
-                    })
+                    .rposition(|o| o.visible && !o.locked && segment_hits_vector(o))
                     .map(|oi| (li, oi))
             });
             let Some((li, oi)) = found else {

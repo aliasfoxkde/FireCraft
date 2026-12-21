@@ -2570,22 +2570,19 @@ impl FireCraft {
     }
 
     pub fn flatten_selected_to_bitmap(&mut self) {
-        let mut indices = if !self.selected_set.is_empty() {
-            self.selected_set.clone()
-        } else if let Some(idx) = self.selected {
-            vec![idx]
-        } else {
+        let mut locations = self.selected_object_locations();
+        if locations.is_empty() {
             return;
-        };
-        indices.sort_unstable();
+        }
+        locations.sort_unstable();
         let layer = self.selected_layer;
         let objs: Vec<Obj> = {
-            let Some(l) = self.doc().page().layers.get(layer) else {
-                return;
-            };
-            indices
+            let page = self.doc().page();
+            locations
                 .iter()
-                .filter_map(|&i| l.objects.get(i).cloned())
+                .filter_map(|&(li, oi)| {
+                    page.layers.get(li).and_then(|l| l.objects.get(oi)).cloned()
+                })
                 .collect()
         };
         if objs.is_empty() {
@@ -2645,27 +2642,37 @@ impl FireCraft {
         self.push_undo("Flatten Selection");
         let img = crate::formats::rasterize_selection(&objs, lo, hi, &self.doc().symbols);
         let (w, h) = (img.width() as f32, img.height() as f32);
-        let first_idx = indices[0];
-        if let Some(l) = self.doc_mut().page_mut().layers.get_mut(layer) {
-            for &i in indices.iter().rev() {
-                if i < l.objects.len() {
-                    l.objects.remove(i);
+        let first_idx = locations
+            .iter()
+            .filter(|&&(li, _)| li == layer)
+            .map(|&(_, oi)| oi)
+            .min()
+            .unwrap_or(0);
+        {
+            let page = self.doc_mut().page_mut();
+            for &(li, oi) in locations.iter().rev() {
+                if let Some(l) = page.layers.get_mut(li)
+                    && oi < l.objects.len()
+                {
+                    l.objects.remove(oi);
                 }
             }
-            let mut flat = Obj::new(
-                Shape::Bitmap {
-                    at: lo,
-                    pixels: img.into_raw().into(),
-                    size: Vec2::new(w, h),
-                    pixel_size: Vec2::new(w, h),
-                },
-                None,
-                None,
-            );
-            flat.name = format!("Flattened Bitmap ({:.0}×{:.0})", w, h);
-            let insert_at = first_idx.min(l.objects.len());
-            l.objects.insert(insert_at, flat);
-            self.select_single(Some(insert_at));
+            if let Some(l) = page.layers.get_mut(layer) {
+                let mut flat = Obj::new(
+                    Shape::Bitmap {
+                        at: lo,
+                        pixels: img.into_raw().into(),
+                        size: Vec2::new(w, h),
+                        pixel_size: Vec2::new(w, h),
+                    },
+                    None,
+                    None,
+                );
+                flat.name = format!("Flattened Bitmap ({:.0}×{:.0})", w, h);
+                let insert_at = first_idx.min(l.objects.len());
+                l.objects.insert(insert_at, flat);
+                self.select_single(Some(insert_at));
+            }
         }
         self.doc_mut().page_mut().sync_state();
         self.textures.clear();

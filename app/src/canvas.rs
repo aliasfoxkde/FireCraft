@@ -2243,45 +2243,22 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     app.duplicate_selected();
                     close_menu = true;
                 }
+                if ctx_menu_row(ui, p, true, "Clone", "Ctrl+Shift+D") {
+                    app.clone_selected();
+                    close_menu = true;
+                }
                 if ctx_menu_row(ui, p, true, "Delete", "Del") {
                     app.delete_selected();
                     close_menu = true;
                 }
+                if app.clipboard.is_some()
+                    && ctx_menu_row(ui, p, true, "Paste Attributes", "Ctrl+Alt+Shift+V")
+                {
+                    app.paste_attributes();
+                    close_menu = true;
+                }
                 ui.separator();
-                ui.menu_button("  Export Selection", |ui| {
-                    if ctx_submenu_row(ui, p, true, "Export as SVG (.svg)", "") {
-                        app.export_selected_as("svg");
-                        close_menu = true;
-                        ui.close();
-                    }
-                    if ctx_submenu_row(ui, p, true, "Export as PNG (.png)", "") {
-                        app.export_selected_as("png");
-                        close_menu = true;
-                        ui.close();
-                    }
-                    if ctx_submenu_row(ui, p, true, "Export as WebP (.webp)", "") {
-                        app.export_selected_as("webp");
-                        close_menu = true;
-                        ui.close();
-                    }
-                    if ctx_submenu_row(ui, p, true, "Export as JPEG (.jpg)", "") {
-                        app.export_selected_as("jpg");
-                        close_menu = true;
-                        ui.close();
-                    }
-                    ui.separator();
-                    if ctx_submenu_row(ui, p, true, "Copy Selection as SVG", "") {
-                        app.copy_selected_svg();
-                        close_menu = true;
-                        ui.close();
-                    }
-                    if ctx_submenu_row(ui, p, true, "Copy CSS Properties", "Ctrl+Shift+C") {
-                        app.copy_selected_css();
-                        close_menu = true;
-                        ui.close();
-                    }
-                });
-                if multi_sel && ctx_menu_row(ui, p, true, "Group Objects", "Ctrl+G") {
+                if multi_sel && ctx_menu_row(ui, p, true, "Group", "Ctrl+G") {
                     app.group_selected();
                     close_menu = true;
                 }
@@ -2410,31 +2387,17 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                         }
                     }
                 });
-                ui.menu_button("  More Actions", |ui| {
-                    if app.clipboard.is_some()
-                        && ctx_submenu_row(ui, p, true, "Paste Attributes", "Ctrl+Alt+Shift+V")
-                    {
-                        app.paste_attributes();
-                        close_menu = true;
-                        ui.close();
-                    }
-                    if ctx_submenu_row(ui, p, true, "Clone in Place", "Ctrl+Shift+D") {
-                        app.clone_selected();
-                        close_menu = true;
-                        ui.close();
-                    }
+                if ctx_menu_row(ui, p, true, "Flatten Selection", "Ctrl+Alt+Shift+Z") {
+                    app.flatten_selected_to_bitmap();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Convert to Symbol…", "F8") {
+                    app.convert_selection_to_symbol();
+                    close_menu = true;
+                }
+                ui.menu_button("  Symbol / Slice / Export", |ui| {
                     if ctx_submenu_row(ui, p, true, "Snap To Pixel", "") {
                         app.snap_selected_to_pixel();
-                        close_menu = true;
-                        ui.close();
-                    }
-                    if ctx_submenu_row(ui, p, true, "Flatten Selection", "Ctrl+Alt+Shift+Z") {
-                        app.flatten_selected_to_bitmap();
-                        close_menu = true;
-                        ui.close();
-                    }
-                    if ctx_submenu_row(ui, p, true, "Convert to Symbol…", "F8") {
-                        app.convert_selection_to_symbol();
                         close_menu = true;
                         ui.close();
                     }
@@ -2451,6 +2414,38 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     }
                     if ctx_submenu_row(ui, p, true, "Insert Web Slice", "") {
                         app.insert_slice(false);
+                        close_menu = true;
+                        ui.close();
+                    }
+                    ui.separator();
+                    if ctx_submenu_row(ui, p, true, "Copy Selection as SVG", "") {
+                        app.copy_selected_svg();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(ui, p, true, "Copy CSS Properties", "Ctrl+Shift+C") {
+                        app.copy_selected_css();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    ui.separator();
+                    if ctx_submenu_row(ui, p, true, "Export as SVG (.svg)", "") {
+                        app.export_selected_as("svg");
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(ui, p, true, "Export as PNG (.png)", "") {
+                        app.export_selected_as("png");
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(ui, p, true, "Export as WebP (.webp)", "") {
+                        app.export_selected_as("webp");
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(ui, p, true, "Export as JPEG (.jpg)", "") {
+                        app.export_selected_as("jpg");
                         close_menu = true;
                         ui.close();
                     }
