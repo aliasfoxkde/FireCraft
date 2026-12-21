@@ -966,7 +966,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                             app.fill.gamma_multiply(app.brush_opacity.clamp(0.05, 1.0))
                         } else if app.tool == Tool::RedrawPath {
                             app.palette.selection
-                        } else if app.tool == Tool::VectorPath {
+                        } else if matches!(app.tool, Tool::VectorPath | Tool::Pencil) {
                             app.stroke
                         } else {
                             app.fill
@@ -3146,7 +3146,7 @@ fn paint_silhouette(
                     points,
                     handles,
                     *closed,
-                    (0.75 / zoom.clamp(0.25, 2.0)).clamp(0.4, 3.0),
+                    (0.5 / zoom.max(0.1)).clamp(0.05, 3.0),
                 );
                 let bounds = obj.bounds();
                 let center = bounds.map(|(lo, hi)| (lo + hi) * 0.5).unwrap_or_default();
@@ -4206,7 +4206,7 @@ fn draw_obj(
                     points,
                     handles,
                     *closed,
-                    (0.75 / zoom.clamp(0.25, 2.0)).clamp(0.4, 3.0),
+                    (0.5 / zoom.max(0.1)).clamp(0.05, 3.0),
                 );
                 let pts: Vec<Pos2> = path_points
                     .iter()
@@ -5195,7 +5195,7 @@ fn draw_obj(
                 closed,
                 ref handles,
             } => {
-                let tol = (0.75 / zoom.clamp(0.25, 2.0)).clamp(0.4, 3.0);
+                let tol = (0.5 / zoom.max(0.1)).clamp(0.05, 3.0);
                 let flat = crate::geometry::flatten_path(points, handles, closed, tol);
                 if flat.len() >= 2 {
                     let screen_pts: Vec<Pos2> =

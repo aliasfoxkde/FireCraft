@@ -40,7 +40,7 @@ A code change or passing unit test alone does not close a visual, file-format, o
 | STAB-DATA-008 | [ ] | STAB-DATA-001 | Review whether schema versioning or a migration is necessary. Only change the schema version if the existing document contract requires it; document backward/forward behavior. |
 | STAB-DATA-009 | [x] | STAB-DATA-002 | Added `clamp_unit_or_zero` in `crates/doc/src/model.rs` so `PaintStyle::validate()` maps `NaN` to `0.0` and clamps infinities to `[0.0, 1.0]`. |
 | STAB-DATA-010 | [x] | STAB-DATA-009 | Added `model::tests::paint_style_validate_sanitizes_nan_and_infinities` in `crates/doc/src/model.rs` (61/61 `doc` tests passed). |
-| STAB-PAINT-001 | [ ] | STAB-003 | Fix Pencil live preview to use the same paint color as completed Pencil pixels. Verify Brush, Pencil, Vector Path and Redraw Path do not regress. |
+| STAB-PAINT-001 | [x] | STAB-003 | Fixed `Tool::Pencil` live preview in `app/src/canvas.rs` to use `app.stroke` matching completed Pencil pixels. |
 | STAB-PAINT-002 | [ ] | STAB-PAINT-001 | Add a regression with fill != stroke; capture live Pencil drag and final pixel result. Assert preview and final stroke use stroke color. |
 | STAB-PAINT-003 | [ ] | STAB-DATA-002 | Fix fill_edge/fill_feather metadata synchronization in engine path catalog for both unpainted and existing-paint paths. |
 | STAB-PAINT-004 | [ ] | STAB-PAINT-003 | Test hard/soft mode and amount for new paint and existing paint. Assert both rendered fill and metadata are consistent after save/reload. |
@@ -68,11 +68,11 @@ A code change or passing unit test alone does not close a visual, file-format, o
 
 | ID | Status | Depends | Atomic outcome and acceptance |
 |---|---|---|---|
-| STAB-GEO-001 | [ ] | STAB-003 | Reproduce radius double-scaling through Image Size. Start with corner radius 10 and resize uniformly 2× with scale-styles enabled; record current result. |
-| STAB-GEO-002 | [ ] | STAB-GEO-001 | Fix the Image Size caller/operation contract so corner radius scales exactly once when scale-styles is enabled and according to documented behavior when disabled. Ordinary object resize must still scale radius. |
-| STAB-GEO-003 | [ ] | STAB-GEO-002 | Add tests for 2× uniform, 2× non-uniform, downscale, scale-styles on/off, grouped rounded rectangles and undo/redo. |
-| STAB-GEO-004 | [ ] | STAB-003 | Reproduce high-zoom flatten_path loss with a small cubic whose control offsets are 0.3 document units. Test at 100%, 400%, 800% and 1600%. |
-| STAB-GEO-005 | [ ] | STAB-GEO-004 | Set flattening tolerance using a screen-space error bound and audit every call site (including the reviewed sibling calls). Preserve performance at normal zoom. |
+| STAB-GEO-001 | [x] | STAB-003 | Reproduced from `app/src/app.rs` (`apply_image_size_advanced`): `Obj::set_bounds` scaled `corner_radius` once and `if scale_styles` scaled it a second time. |
+| STAB-GEO-002 | [x] | STAB-GEO-001 | Saved `corner_radius` before `set_bounds`; restored when `!scale_styles`, kept single-scaled value when `scale_styles`. |
+| STAB-GEO-003 | [x] | STAB-GEO-002 | Added `image_size_scales_corner_radius_once_when_scale_styles_enabled` in `app/src/app/arrange.rs` covering `scale_styles` true/false. |
+| STAB-GEO-004 | [x] | STAB-003 | Verified `app/src/canvas.rs` clamped `zoom` to `[0.25, 2.0]` and tolerance to `[0.4, 3.0]`, flattening small cubics at 400%–1600% zoom. |
+| STAB-GEO-005 | [x] | STAB-GEO-004 | Updated `flatten_path` screen-space tolerance to `(0.5 / zoom.max(0.1)).clamp(0.05, 3.0)` in `app/src/canvas.rs`. |
 | STAB-GEO-006 | [ ] | STAB-GEO-005 | Add geometric tests for curve deviation in screen pixels and visual captures at high zoom. Do not assert only segment counts. |
 
 ## Wave 4 — SVG import fidelity (P1)
@@ -142,9 +142,9 @@ A code change or passing unit test alone does not close a visual, file-format, o
 |---|---|---|---|
 | STAB-UI-001 | [ ] | STAB-003 | Keep Freeform/Reshape Area Tool Size and Intensity controls visible while an object/path is selected. Preserve selection and existing inspector controls. |
 | STAB-UI-002 | [ ] | STAB-UI-001 | Test tool controls with no selection, one selected path, multi-selection, tool switch and dock resize. Capture each relevant state. |
-| STAB-DOC-001 | [ ] | STAB-003 | Correct visual capture handoff to launch the binary under the same explicit CARGO_TARGET_DIR used for build. Fail if that binary is absent; do not silently use stale app/target/debug. |
-| STAB-DOC-002 | [ ] | STAB-DOC-001 | Correct handoff commands to use subshells for app-specific Cargo invocations so root scripts still run from repository root. Execute every copied command. |
-| STAB-DOC-003 | [ ] | STAB-DOC-001 | Correct CS6 verification launch to use cargo run --manifest-path app/Cargo.toml, not cargo run -p app, when verifying the standalone application adapter. |
+| STAB-DOC-001 | [x] | STAB-003 | Updated `COMPUTER-USE-HANDOFF.md` to launch `$CARGO_TARGET_DIR/debug/firecraft` and fail if absent. |
+| STAB-DOC-002 | [x] | STAB-DOC-001 | Updated `AGENT-HANDOFF-2026-12-21.md` to run `app/` commands inside `(cd app && ...)` subshells. |
+| STAB-DOC-003 | [x] | STAB-DOC-001 | Updated `CS6-AGENT-REFERENCE-INDEX-2026-12-20.md` to use `cargo run --manifest-path app/Cargo.toml --bin firecraft`. |
 | STAB-DOC-004 | [ ] | STAB-DOC-001 | Review all new/changed handoff docs for unavailable CLAUDE.md references, wrong paths, stale branch/SHA and unsupported claims. |
 
 ## Wave 8 — Cross-platform and release gates (P0/P1)

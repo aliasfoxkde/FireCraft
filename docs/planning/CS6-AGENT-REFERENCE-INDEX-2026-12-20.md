@@ -53,7 +53,7 @@ open until both directions pass with evidence.
 ## Commands
 
 ```bash
-cargo run -p app                                # desktop GUI
+cargo run --manifest-path app/Cargo.toml --bin firecraft # standalone desktop GUI
 cargo run -p xtask -- ci                        # full CI gate
 cargo test --manifest-path app/Cargo.toml        # standalone app tests
 cargo test -p app --features native              # root app tests

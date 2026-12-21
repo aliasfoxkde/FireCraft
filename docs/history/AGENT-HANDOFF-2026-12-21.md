@@ -49,9 +49,9 @@ You are working in aliasfoxkde/FireCraft. Read `AGENTS.md`, `CLAUDE.md`, `docs/T
 ```sh
 # root workspace gate
 cargo run -p xtask -- ci            # or: ci-no-fmt for the fast path
-# app suite (from app/)
-cd app && cargo test -q
-cd app && cargo clippy --all-targets -- -D warnings && cargo fmt --all -- --check
+# app suite (subshell keeps cwd at repo root)
+(cd app && cargo test -q)
+(cd app && cargo clippy --all-targets -- -D warnings && cargo fmt --all -- --check)
 # docs
 python3 scripts/check_docs.py
 git diff --check

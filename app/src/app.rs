@@ -7074,6 +7074,10 @@ impl FireCraft {
                     Shape::Text { size, .. } => Some(*size),
                     _ => None,
                 };
+                let saved_corner_radius = match &obj.kind {
+                    Shape::Rect { corner_radius, .. } => Some(*corner_radius),
+                    _ => None,
+                };
                 if let Some((lo, hi)) = obj.bounds() {
                     obj.set_bounds(
                         Vec2::new(lo.x * sx, lo.y * sy),
@@ -7086,11 +7090,16 @@ impl FireCraft {
                 {
                     *size = orig_sz;
                 }
+                // `Obj::set_bounds` already scales `Shape::Rect::corner_radius` once.
+                // Restore it when `scale_styles` is off instead of double-scaling when on.
+                if !scale_styles
+                    && let (Some(orig_r), Shape::Rect { corner_radius, .. }) =
+                        (saved_corner_radius, &mut obj.kind)
+                {
+                    *corner_radius = orig_r;
+                }
                 if scale_styles {
                     obj.width = (obj.width * uniform_scale).clamp(0.25, 256.0);
-                    if let Shape::Rect { corner_radius, .. } = &mut obj.kind {
-                        *corner_radius = (*corner_radius * uniform_scale).max(0.0);
-                    }
                     for effect in &mut obj.effects {
                         match effect {
                             crate::doc::LiveEffect::DropShadow { distance, blur, .. }

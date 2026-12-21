@@ -38,7 +38,10 @@ and leave the source and evidence unchanged.
 3. Capture with the repository GUI helper. Run from the worktree root:
 
    ```sh
-   FIRECRAFT_BIN="$PWD/app/target/debug/firecraft" \
+   TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/app/target}"
+   FIRECRAFT_BIN="$TARGET_DIR/debug/firecraft"
+   test -x "$FIRECRAFT_BIN" || { echo "Missing built binary: $FIRECRAFT_BIN" >&2; exit 1; }
+   FIRECRAFT_BIN="$FIRECRAFT_BIN" \
      scripts/gui-shot.sh \
      docs/audits/visual/group-transform-resize-2026-12-21/group-resized.png \
      1280x800 -- --new --state group-transform

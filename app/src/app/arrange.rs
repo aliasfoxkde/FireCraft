@@ -1484,4 +1484,47 @@ mod tests {
         close(ncenter.x, center.x);
         close(ncenter.y, center.y);
     }
+
+    #[test]
+    fn image_size_scales_corner_radius_once_when_scale_styles_enabled() {
+        let mut app = FireCraft::new(None);
+        let (pw, ph) = (app.doc().page().width, app.doc().page().height);
+        let idx = app.push_object(Obj::new(
+            Shape::Rect {
+                min: Vec2::new(20.0, 20.0),
+                max: Vec2::new(120.0, 80.0),
+                corner_radius: 10.0,
+                filled: true,
+            },
+            Some(Color32::BLUE),
+            None,
+        ));
+        app.apply_image_size_advanced(pw * 2.0, ph * 2.0, 72, false, 0, true, true, 0.0);
+        let Shape::Rect { corner_radius, .. } =
+            app.doc().page().layers[app.selected_layer].objects[idx].kind
+        else {
+            panic!("expected rect");
+        };
+        close(corner_radius, 20.0);
+
+        let mut app_no_styles = FireCraft::new(None);
+        let idx2 = app_no_styles.push_object(Obj::new(
+            Shape::Rect {
+                min: Vec2::new(20.0, 20.0),
+                max: Vec2::new(120.0, 80.0),
+                corner_radius: 10.0,
+                filled: true,
+            },
+            Some(Color32::BLUE),
+            None,
+        ));
+        app_no_styles.apply_image_size_advanced(pw * 2.0, ph * 2.0, 72, false, 0, false, true, 0.0);
+        let Shape::Rect {
+            corner_radius: r2, ..
+        } = app_no_styles.doc().page().layers[app_no_styles.selected_layer].objects[idx2].kind
+        else {
+            panic!("expected rect");
+        };
+        close(r2, 10.0);
+    }
 }
