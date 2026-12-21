@@ -29,28 +29,28 @@ sha2 = "0.10"
 base64 = "0.22"
 # Scripted-shape fixture generation drives the same registry the app
 # and CLI drive (autoshape.* Ã¢â€ â€™ doc model Ã¢â€ â€™ canonical writer).
-engine = { version = "0.4.5", path = "../crates/engine" }
+engine = { version = "0.4.6", path = "../crates/engine" }
 # Script-corpus harness (`xtask scripts`, M9 task 5) runs the shipped
 # .jsf corpus headless through the scripting host; serde on doc for
 # the report's document digests.
-scripting = { version = "0.4.5", path = "../crates/scripting" }
+scripting = { version = "0.4.6", path = "../crates/scripting" }
 # The panel-snapshot gate pins the CS6 panel inventory the shell
 # draws, so it reads the inventory from the shell crate itself rather
 # than from a second copy of it.
-app = { version = "0.4.5", path = "../crates/app" }
-doc = { version = "0.4.5", path = "../crates/doc", features = ["serde"] }
-fwpng = { version = "0.4.5", path = "../crates/fwpng" }
+app = { version = "0.4.6", path = "../crates/app" }
+doc = { version = "0.4.6", path = "../crates/doc", features = ["serde"] }
+fwpng = { version = "0.4.6", path = "../crates/fwpng" }
 image-compare = "0.5.0"
 # default-features = false: `image`'s defaults enable every format codec
 # including avif Ã¢â€ â€™ ravif Ã¢â€ â€™ rav1e (the AV1 encoder), which otherwise lands
 # in every xtask (and therefore CI) build for one `image::open` of a PNG
 # sidecar. Only the golden machinery's PNG loads are needed here.
 image = { version = "0.25.9", default-features = false, features = ["png"] }
-compose = { version = "0.4.5", path = "../crates/compose" }
-io = { version = "0.4.5", path = "../crates/io" }
+compose = { version = "0.4.6", path = "../crates/compose" }
+io = { version = "0.4.6", path = "../crates/io" }
 # Web-export structural pins (M11 task 6): the gate runs the same
 # pure export functions the app and CLI share.
-webexport = { version = "0.4.5", path = "../crates/webexport" }
+webexport = { version = "0.4.6", path = "../crates/webexport" }
 # SVG golden loop: resvg is the independent renderer our serialized
 # SVG is checked against (M8 task 3 stopping condition).
 resvg = "0.45"

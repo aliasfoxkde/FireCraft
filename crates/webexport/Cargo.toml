@@ -9,13 +9,13 @@ repository.workspace = true
 description = "FireCraft web export workflows: HTML+Images, Images Only."
 
 [dependencies]
-compose = { version = "0.4.5", path = "../compose" }
-doc = { version = "0.4.5", path = "../doc" }
-geom = { version = "0.4.5", path = "../geom" }
-io = { version = "0.4.5", path = "../io" }
+compose = { version = "0.4.6", path = "../compose" }
+doc = { version = "0.4.6", path = "../doc" }
+geom = { version = "0.4.6", path = "../geom" }
+io = { version = "0.4.6", path = "../io" }
 
 [dev-dependencies]
-raster = { version = "0.4.5", path = "../raster" }
+raster = { version = "0.4.6", path = "../raster" }
 
 [lints]
 workspace = true

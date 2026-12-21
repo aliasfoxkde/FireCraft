@@ -14,15 +14,15 @@ cargo-fuzz = true
 [workspace]
 
 [dependencies]
-doc = { version = "0.4.5", path = "../crates/doc" }
-engine = { version = "0.4.5", path = "../crates/engine" }
-fwpng = { version = "0.4.5", path = "../crates/fwpng" }
-geom = { version = "0.4.5", path = "../crates/geom" }
-vector = { version = "0.4.5", path = "../crates/vector" }
-io = { version = "0.4.5", path = "../crates/io" }
-compose = { version = "0.4.5", path = "../crates/compose" }
-scripting = { version = "0.4.5", path = "../crates/scripting" }
-app-cli = { version = "0.4.5", path = "../crates/app-cli" }
+doc = { version = "0.4.6", path = "../crates/doc" }
+engine = { version = "0.4.6", path = "../crates/engine" }
+fwpng = { version = "0.4.6", path = "../crates/fwpng" }
+geom = { version = "0.4.6", path = "../crates/geom" }
+vector = { version = "0.4.6", path = "../crates/vector" }
+io = { version = "0.4.6", path = "../crates/io" }
+compose = { version = "0.4.6", path = "../crates/compose" }
+scripting = { version = "0.4.6", path = "../crates/scripting" }
+app-cli = { version = "0.4.6", path = "../crates/app-cli" }
 gif = "0.14.2"
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
