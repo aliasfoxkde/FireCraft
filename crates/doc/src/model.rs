@@ -729,7 +729,6 @@ fn clamp_unit_or_zero(value: f64) -> f64 {
 impl PaintStyle {
     /// Validate paint values, clamping hostile or malformed persisted data.
     /// Returns a new `PaintStyle` with all values within safe bounds.
-    /// Non-finite `NaN` values map to `0.0`; infinities clamp to `[0.0, 1.0]`.
     #[must_use]
     pub fn validate(&self) -> Self {
         Self {
