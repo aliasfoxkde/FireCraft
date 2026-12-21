@@ -218,19 +218,19 @@ This phase is mandatory. The current source audit and unit suite are not suffici
 
 **Exit:** every visible surface has been inspected; all high-severity issues are fixed or explicitly blocked; popovers and tool discoverability pass the acceptance matrix; color workflows are verified end to end; all screenshots carry the exact build/environment metadata. No obvious UI issue is deferred for the user to discover.
 
-### Workspace, panels, floating windows and dialogs (mandatory scope within Phase 7)
+### Individual panels, windows, Properties and dialogs (mandatory scope within Phase 7)
 
-The user opens all windows intentionally for review. Do not reduce the number of visible panels or treat density alone as a defect. Follow [Workspace, Panel, Floating Window and Dialog Polish Audit](../audits/WORKSPACE-PANEL-WINDOW-DIALOG-POLISH-AUDIT-2026-12-21.md).
+The all-panels-open screenshot is a deliberate component showcase. Workspace modes, overall panel arrangement and docking/floating mode behavior are already working well and are out of scope for redesign. Follow the [Individual Panel, Window and Dialog Component Polish Audit](../audits/WORKSPACE-PANEL-WINDOW-DIALOG-POLISH-AUDIT-2026-12-21.md).
 
-1. Keep the complete all-panels-visible arrangement as a required review and evidence state.
-2. Audit actual panel/window rectangles, alignment, gaps, column edges, top/bottom offsets, overlap, z-order and canvas access. Record geometry instead of relying on general impressions.
-3. Review hard-coded workspace seed positions/sizes against each actual viewport; initial placement must adapt without hiding windows.
-4. Normalize shared title-bar and panel-header geometry, action placement, tab treatment, drag affordances, focus and hover states.
-5. Compare docked and floating presentations of the same panel; content and interactions must remain consistent.
-6. Improve the Properties inspector and utility-window layouts without stripping controls or forcing unrelated panels together.
-7. Audit all dialogs (especially Find and Replace) for content-based proportions, label/input alignment, header/body/footer hierarchy, viewport fit, focus and reachable actions.
-8. Validate move/resize/snap/stack/dock/ungroup/save/restore behavior, including agreement between rendered frames, hit targets, drag ghosts and snap/drop rectangles.
-9. Capture exact-SHA visual receipts for full-panel, docked, dual-column and floating presets at compact, standard and large viewport sizes.
+1. Keep the existing workspace modes, window arrangement and all-panels-visible review state. Do not hide panels, reduce available controls or redesign how windows are arranged.
+2. Inspect every registered panel individually, including the actual body controls and each tab. Review title/header controls, tab labels/active state, iconography, spacing, alignment, field sizing, typography, borders and content hierarchy.
+3. Improve shared panel/window chrome only where a concrete inconsistency exists. Preserve all existing actions and their behavior.
+4. Inspect individual panel content at its useful minimum and normal size; fix clipping, awkward empty space, inconsistent row alignment, nested-scroll problems and controls that are too cramped or poorly grouped.
+5. Audit docked and floating instances as presentations of the same panel component; preserve current docking/floating mechanics and workspace modes.
+6. Audit the bottom Properties inspector through no-selection, single-object, different object-type, path, text, bitmap, group, symbol, web-object, multi-selection, mixed-value, tool-context and extension states. Verify that the right fields appear, stale values never leak across selection changes, and edits target the correct object(s).
+7. Audit Find and Replace and every other dialog individually for title/header, content hierarchy, form/input alignment, status/results, action hierarchy, focus, keyboard navigation and usable sizing. Do not force identical dimensions on dissimilar dialogs.
+8. Add focused regression and UI harness/E2E coverage for selection-driven Properties transitions and panel-specific controls. Capture close-up, build-matched screenshots at readable scale, not only a full-workspace image.
+9. Have an independent reviewer repeat the component workflows. Record every finding and resolve P0/P1 defects; explicitly track lower-priority refinements.
 
 ## Phase 8 — Broader product and codebase audit
 
