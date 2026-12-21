@@ -1,6 +1,6 @@
 # FireCraft Marketing Site Design
 
-This is the visual reference for the marketing website under `site/`. The editor's compact workspace system remains documented in the repository-root [`DESIGN.md`](../DESIGN.md); do not use its graphite panels, 2px corner radius, or 11–15px control scale as website tokens.
+This is the visual reference for the marketing website under `site/`. The editor's compact workspace system remains documented in [`docs/DESIGN.md`](../docs/DESIGN.md); do not use its graphite panels, 2px corner radius, or 11–15px control scale as website tokens.
 
 The site keeps FireCraft's dark graphite and amber identity, with an optional warm light theme. `site/styles.css` is the implementation source for these values.
 
