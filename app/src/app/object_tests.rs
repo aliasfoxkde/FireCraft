@@ -690,6 +690,50 @@ fn flatten_selected_to_bitmap_preserves_rotated_bitmap_dimensions() {
 }
 
 #[test]
+fn mask_reveal_hide_and_selective_jpeg_mask_round_trip() {
+    let mut app = FireCraft::new(None);
+    let idx = app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(10.0, 10.0),
+            max: Vec2::new(60.0, 60.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::RED),
+        None,
+    ));
+    app.select_single(Some(idx));
+    app.add_mask_reveal_or_hide(true);
+    let masked = app.selected_object().expect("masked group");
+    assert!(matches!(masked.kind, Shape::Group { .. }));
+    assert!(masked.effects.iter().any(|e| matches!(
+        e,
+        crate::doc::LiveEffect::MaskGroup {
+            enabled: true,
+            invert: false,
+            ..
+        }
+    )));
+    app.add_mask_reveal_or_hide(false);
+    let hidden = app.selected_object().expect("hidden group");
+    assert!(hidden.effects.iter().any(|e| matches!(
+        e,
+        crate::doc::LiveEffect::MaskGroup {
+            enabled: true,
+            invert: true,
+            ..
+        }
+    )));
+    app.save_selection_as_jpeg_mask();
+    assert!(app.selective_jpeg_mask.is_some());
+    app.bitmap_selection = None;
+    app.restore_jpeg_mask_as_selection();
+    assert!(app.bitmap_selection.is_some());
+    app.rotate_180();
+    assert!(app.status.contains("180"));
+}
+
+#[test]
 fn motion_tween_keyframes_interpolates_position_scale_and_opacity_with_easing() {
     let mut app = FireCraft::new(None);
     app.push_object(Obj::new(

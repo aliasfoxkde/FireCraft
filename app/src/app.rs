@@ -964,6 +964,8 @@ pub struct FireCraft {
     /// Selected stop index in the Properties inspector gradient ramp editor.
     /// Last selection saved with Select > Save Selection.
     pub saved_selection: Option<SavedSelection>,
+    /// Last bitmap selection saved via Modify > Selective JPEG > Save Selection as JPEG Mask.
+    pub selective_jpeg_mask: Option<BitmapSelection>,
     pub selected_gradient_stop: usize,
     pub last_effect: Option<LiveEffect>,
     pub ai_base_url: String,
@@ -1293,6 +1295,7 @@ impl FireCraft {
             clipboard_image_hash: None,
             bitmap_selection: None,
             saved_selection: None,
+            selective_jpeg_mask: None,
             selected_gradient_stop: 0,
             last_effect: None,
             ai_base_url: std::env::var("FIRECRAFT_AI_BASE_URL")

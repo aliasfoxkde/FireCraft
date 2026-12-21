@@ -720,6 +720,25 @@ impl FireCraft {
         };
     }
 
+    /// Rotates the current selection by 180° around its collective center in one undo step.
+    pub fn rotate_180(&mut self) {
+        let Some((lo, hi)) = self.selected_bounds() else {
+            return;
+        };
+        let centre = (lo + hi) * 0.5;
+        let locations = self.selected_object_locations();
+        self.push_undo("Rotate 180°");
+        let page = self.doc_mut().page_mut();
+        for (li, oi) in locations {
+            if let Some(obj) = page.layers.get_mut(li).and_then(|l| l.objects.get_mut(oi)) {
+                Self::rotate_obj_by_angle(obj, centre, std::f32::consts::PI);
+            }
+        }
+        page.sync_state();
+        self.textures.clear();
+        self.status = "Rotated 180°".to_string();
+    }
+
     pub fn rotate_90(&mut self) {
         let Some((lo, hi)) = self.selected_object().and_then(|o| o.bounds()) else {
             return;

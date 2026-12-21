@@ -2616,7 +2616,11 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         if nav.row(ui, p, true, "New State", "") {
             app.add_state();
         }
-        nav.row(ui, p, false, "Animation Settings…", "");
+        if nav.row(ui, p, true, "Animation Settings…", "") {
+            app.focus_or_open_panel(crate::app::PanelId::States);
+            app.status = "Animation Settings: configure frame delay & looping in States panel"
+                .to_string();
+        }
     });
     nav.submenu(ui, p, app.frames as u64, "Symbol", |ui, nav| {
         if nav.row(ui, p, has_sel, "Convert to Symbol…", "F8") {
@@ -2627,21 +2631,49 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         }
     });
     nav.submenu(ui, p, app.frames as u64, "Pop-up Menu", |ui, nav| {
-        nav.row(ui, p, false, "Edit Pop-up Menu…", "");
+        if nav.row(ui, p, true, "Edit Pop-up Menu…", "") {
+            app.focus_or_open_panel(crate::app::PanelId::Behaviors);
+            app.status =
+                "Pop-up Menu: configure slice/hotspot menu behaviors in Behaviors panel"
+                    .to_string();
+        }
     });
     nav.submenu(ui, p, app.frames as u64, "Mask", |ui, nav| {
         if nav.row(ui, p, multi_sel, "Group as Mask", "") {
             app.group_selected_as_mask();
         }
-        nav.row(ui, p, false, "Reveal All", "");
-        nav.row(ui, p, false, "Hide All", "");
+        if nav.row(ui, p, has_sel, "Reveal All", "") {
+            app.add_mask_reveal_or_hide(true);
+        }
+        if nav.row(ui, p, has_sel, "Hide All", "") {
+            app.add_mask_reveal_or_hide(false);
+        }
     });
     nav.submenu(ui, p, app.frames as u64, "Selective JPEG", |ui, nav| {
-        nav.row(ui, p, false, "Save Selection as JPEG Mask", "");
-        nav.row(ui, p, false, "Restore JPEG Mask as Selection", "");
+        if nav.row(
+            ui,
+            p,
+            app.bitmap_selection.is_some() || has_sel,
+            "Save Selection as JPEG Mask",
+            "",
+        ) {
+            app.save_selection_as_jpeg_mask();
+        }
+        if nav.row(
+            ui,
+            p,
+            app.selective_jpeg_mask.is_some(),
+            "Restore JPEG Mask as Selection",
+            "",
+        ) {
+            app.restore_jpeg_mask_as_selection();
+        }
     });
     nav.separator(ui, p);
     nav.submenu(ui, p, app.frames as u64, "Transform", |ui, nav| {
+        if nav.row(ui, p, has_sel, "Rotate 180°", "") {
+            app.rotate_180();
+        }
         if nav.row(ui, p, has_sel, "Rotate 90° CW", "Ctrl+9") {
             app.rotate_90();
         }

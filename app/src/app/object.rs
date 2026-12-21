@@ -924,6 +924,121 @@ impl FireCraft {
         }
     }
 
+    /// Modify > Mask > Reveal All / Hide All: creates or updates a vector mask on the selection.
+    pub fn add_mask_reveal_or_hide(&mut self, reveal: bool) {
+        let Some((lo, hi)) = self.selected_bounds() else {
+            return;
+        };
+        let layer = self.selected_layer;
+        let Some(idx) = self.selected else {
+            return;
+        };
+        self.push_undo(if reveal {
+            "Mask Reveal All"
+        } else {
+            "Mask Hide All"
+        });
+        let mask_color = if reveal {
+            Color32::WHITE
+        } else {
+            Color32::TRANSPARENT
+        };
+        let mut mask_rect = Obj::new(
+            Shape::Rect {
+                min: lo,
+                max: hi,
+                corner_radius: 0.0,
+                filled: true,
+            },
+            Some(mask_color),
+            None,
+        );
+        mask_rect.name = if reveal {
+            "Mask (Reveal All)".to_string()
+        } else {
+            "Mask (Hide All)".to_string()
+        };
+        if let Some(obj) = self
+            .doc_mut()
+            .page_mut()
+            .layers
+            .get_mut(layer)
+            .and_then(|l| l.objects.get_mut(idx))
+        {
+            if matches!(obj.kind, Shape::Group { .. })
+                && obj
+                    .effects
+                    .iter()
+                    .any(|e| matches!(e, LiveEffect::MaskGroup { .. }))
+            {
+                for eff in &mut obj.effects {
+                    if let LiveEffect::MaskGroup {
+                        enabled, invert, ..
+                    } = eff
+                    {
+                        *enabled = true;
+                        *invert = !reveal;
+                    }
+                }
+            } else {
+                let target = obj.clone();
+                let mut group = Obj::new(
+                    Shape::Group {
+                        children: vec![target, mask_rect],
+                    },
+                    None,
+                    None,
+                );
+                group.effects.push(LiveEffect::MaskGroup {
+                    enabled: true,
+                    luminance: false,
+                    invert: !reveal,
+                });
+                *obj = group;
+            }
+        }
+        self.doc_mut().page_mut().sync_state();
+        self.textures.clear();
+        self.status = if reveal {
+            "Mask: Reveal All applied".to_string()
+        } else {
+            "Mask: Hide All applied".to_string()
+        };
+    }
+
+    /// Modify > Selective JPEG > Save Selection as JPEG Mask.
+    pub fn save_selection_as_jpeg_mask(&mut self) {
+        if let Some(sel) = self.bitmap_selection.clone() {
+            self.selective_jpeg_mask = Some(sel);
+            self.status = "Saved active pixel selection as Selective JPEG Mask".to_string();
+            return;
+        }
+        if let Some((lo, hi)) = self.selected_bounds() {
+            let w = (hi.x - lo.x).round().clamp(1.0, 2000.0) as usize;
+            let h = (hi.y - lo.y).round().clamp(1.0, 2000.0) as usize;
+            let mask_len = w.saturating_mul(h).min(4_000_000);
+            self.selective_jpeg_mask = Some(crate::app::BitmapSelection {
+                layer: self.selected_layer,
+                object: self.selected.unwrap_or(0),
+                width: w,
+                height: h,
+                mask: vec![true; mask_len],
+                outline: crate::app::BitmapSelectionOutline::Rect { min: lo, max: hi },
+            });
+            self.status = "Saved selection bounds as Selective JPEG Mask".to_string();
+        }
+    }
+
+    /// Modify > Selective JPEG > Restore JPEG Mask as Selection.
+    pub fn restore_jpeg_mask_as_selection(&mut self) {
+        let Some(mask) = self.selective_jpeg_mask.clone() else {
+            self.status = "No Selective JPEG Mask saved".to_string();
+            return;
+        };
+        self.bitmap_selection = Some(mask);
+        self.status = "Restored Selective JPEG Mask as pixel selection".to_string();
+    }
+
     /// Attaches the selected text object to the selected path (Text > Attach to Path).
     pub fn attach_selected_text_to_path(&mut self) {
         let layer = self.selected_layer;
