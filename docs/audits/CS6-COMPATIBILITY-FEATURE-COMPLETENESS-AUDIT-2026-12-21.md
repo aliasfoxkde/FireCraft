@@ -18,7 +18,7 @@ The review identified several source-confirmed issues that match the supplied sc
 4. Edit → Copy HTML Code dispatches to the CSS-only clipboard method.
 5. The left Tools widget shows extension-backed Notebook, Markdown, AI and Terminal controls regardless of the corresponding extension's enabled state. Some click handlers automatically enable extensions, bypassing the explicit Extensions Manager state.
 6. The current gradient model/editor is more advanced than its feature guide: the guide still describes an obsolete two-endpoint model while the source contains multi-stop color and opacity tracks and multiple gradient kinds.
-7. Fireworks CS6 two-way native file interoperability remains unverified. A genuine CS6 file informed important encoding fixes, but no recorded external acceptance sequence proves Fireworks opens, edits, saves and exchanges FireCraft documents correctly.
+7. Fireworks CS6 two-way native file interoperability remains unverified. A genuine CS6 file informed important encoding fixes, but no recorded external acceptance sequence proves Fireworks opens, edits, saves and exchanges FireCraft documents correctly.\n8. The supplied screenshots show the reusable color picker expanding to an unexpectedly large vertical footprint. The current popover positions itself using fixed nominal heights before rendering its full HSV/RGBA content; the exact screenshot build is unknown, so reproduce and record the exact build before marking it fixed.\n9. The eyedropper is implemented in the shipped app tree and has an I shortcut, but the color popover has no direct Pick from Canvas action. This is a discoverability and contextual-workflow gap, not proof that the core sampling tool is absent.
 
 These are the initial findings, not a declaration that all other code is sound. The rest of the task ledger is a systematic audit of every format, filter, tool, panel, command, exporter and workflow.
 
@@ -201,6 +201,38 @@ Required external acceptance:
 6. Compare visual output and inspect native chunk/node changes.
 7. Record exact app build, fixture hash, test steps, screenshots, results and known limitations.
 
+## Screenshot-informed UI/UX findings
+
+### CFC-COLOR — Expanded color picker grows beyond its intended footprint
+
+**Status:** VISUAL-OBSERVED in the supplied screenshots; source-supported cause; exact-build reproduction pending.
+
+Relevant source: `app/src/panels/mod.rs::cs6_color_button`.
+
+The compact screenshot shows the palette, HEX/RGB and opacity controls. The expanded screenshot shows the wheel toggle adding the full HSV/RGBA selector and making the popup unexpectedly tall. The source calculates popup placement with fixed nominal heights of 274px/430px before rendering the actual contents. The expanded branch then renders egui's full color picker after the existing controls and does not provide a viewport-bounded internal scroll region. The likely geometry mismatch is source-supported; the screenshots do not identify the exact application SHA, viewport, platform or zoom.
+
+Required behavior:
+- Position using the actual or explicitly constrained rendered size, not a guessed constant.
+- Keep the popup anchored to its swatch and fully within the usable viewport.
+- If expanded content cannot fit, constrain and scroll it or use a deliberate compact/advanced layout. Do not clip fields, overlap unrelated controls, or grow off-screen.
+- Retain palette, HEX, RGB, alpha, transparency, copy and hover-preview semantics.
+- Verify all reusable color-well call sites, all four viewport edges, resize/re-dock, themes, native and WASM.
+- Add screenshot and interaction regression evidence for compact and expanded states.
+
+### CFC-EYE — Contextual eyedropper action is missing from the color popover
+
+**Status:** SOURCE-CONFIRMED discoverability gap.
+
+The shipped `app/` source already contains `Tool::Picker`, shows it in the Colors tool group as “Color Picker / Eyedropper (I)”, maps `I` to the tool, previews the sampled color on canvas, supports Shift-to-Stroke and tests bitmap sampling. Do not create a duplicate eyedropper implementation or report the core tool as absent.
+
+The screenshot's color popover has no direct Pick from Canvas control. Add a contextual action for color-well targets where it can update the exact field that opened the popover. Preserve the previous tool and target context on cancel/complete. Keep existing global Picker behavior intact. Audit actual rail visibility/discoverability at normal and compact tool-rail heights.
+
+Detailed UI inspection and acceptance matrix: [UI Interaction and Visual Quality Audit](UI-INTERACTION-AND-VISUAL-QUALITY-AUDIT-2026-12-21.md).
+
+### CFC-UI — Product-wide visual/interaction audit is a mandatory work phase
+
+The initial plan listed broad UI concerns but did not require a complete rendered-surface inventory, screenshot matrix, reusable popover geometry tests, control/action contract review, or a fresh independent acceptance pass. Add these as mandatory work, not optional polish. The UI review must follow `docs/DESIGN.md`, inspect the shipped `app/` tree, and produce build-matched evidence across native and WASM layouts. An independent reviewer must repeat key workflows after implementation so obvious UI defects do not depend on the user finding them.
+
 ## Cross-feature risk register
 
 | Area | Required review | Principal risk |
@@ -219,7 +251,7 @@ Required external acceptance:
 | Commands/menus | Label, shortcut, enablement, callback, undo and status | Dead/misleading controls |
 | Persistence | Legacy open/save, autosave, recovery, undo/redo, version changes | Data loss |
 | Maintainability | Duplicate logic, source boundaries, dead code, dependencies and oversized modules | Regression and high maintenance cost |
-| Platform support | Windows/Linux desktop, supported browsers/WASM, DPI and input modes | Platform-specific failure |
+| Platform support | Windows/Linux desktop, supported browsers/WASM, DPI and input modes | Platform-specific failure |\n| Color picker and eyedropper | Real popup bounds, viewport placement, all color-well contexts, sampling target and tool discoverability | Oversized/off-screen picker or wrong-target sampling |\n| UI consistency | Shared design tokens, component states, labels/actions, screenshot evidence and independent user-flow review | Visually inconsistent or misleading interface |
 
 ## Evidence status vocabulary
 
@@ -230,7 +262,7 @@ Required external acceptance:
 - CS6 VERIFIED — actual Adobe Fireworks CS6 open/edit/save/reopen evidence exists in the stated direction.
 - PARTIAL — exact supported and unsupported cases are documented.
 - NOT REPRODUCED — the recorded reproduction was attempted on the exact build and did not occur.
-- BLOCKED — a named external dependency is unavailable.
+- BLOCKED — a named external dependency is unavailable.\n- VISUAL-OBSERVED — present in supplied visual evidence, but exact build metadata or reproduction is not yet available.
 
 Do not mark screenshots or features PASS from implementation presence alone. Do not use FireCraft-generated fixtures as genuine CS6 files. Keep proprietary Adobe samples outside the repository or in approved private storage; commit hashes, metadata, test descriptions and legally shareable evidence only.
 
@@ -242,4 +274,4 @@ Do not mark screenshots or features PASS from implementation presence alone. Do 
 - Native node dictionary: docs/research/fireworks-png-nodes.md
 - ColorZilla reference and clean-room feature mapping: docs/research/COLORZILLA-GRADIENT-EDITOR-REFERENCE-2026-12-21.md
 - Existing per-feature evidence program: docs/planning/v1-quality-program/
-- Existing repository-wide quality ledger: docs/tasks/REPOSITORY-QUALITY-TASKS.md
+- Existing repository-wide quality ledger: docs/tasks/REPOSITORY-QUALITY-TASKS.md\n- UI interaction and visual quality audit: docs/audits/UI-INTERACTION-AND-VISUAL-QUALITY-AUDIT-2026-12-21.md
