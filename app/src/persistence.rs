@@ -91,6 +91,8 @@ struct WorkspaceSnapshot {
     api_config: Option<crate::api_server::ApiAccessConfig>,
     #[serde(default)]
     mcp_third_party_servers: Vec<(String, String, bool)>,
+    #[serde(default)]
+    enabled_extensions: Vec<String>,
     documents: Vec<Document>,
     active_doc: usize,
 }
@@ -189,6 +191,11 @@ fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
         app.api_config = restored;
     }
     app.mcp_third_party_servers = snap.mcp_third_party_servers.clone();
+    for ext in &mut app.code_workspace.extensions {
+        if snap.enabled_extensions.contains(&ext.id) {
+            ext.enabled = true;
+        }
+    }
     app.last_workspace_sig = workspace_sig(app);
 
     if snap.documents.is_empty() {
@@ -251,6 +258,13 @@ fn build_workspace_snapshot(
         recent_files: app.recent_files.clone(),
         api_config: Some(app.api_config.clone()),
         mcp_third_party_servers: app.mcp_third_party_servers.clone(),
+        enabled_extensions: app
+            .code_workspace
+            .extensions
+            .iter()
+            .filter(|e| e.enabled)
+            .map(|e| e.id.clone())
+            .collect(),
         documents,
         active_doc,
     }

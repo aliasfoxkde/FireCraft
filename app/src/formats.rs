@@ -1431,13 +1431,30 @@ fn draw_obj_content(
                                 let y1 = top_y + ((ry + 1) as f32 * px_scale).ceil() as i32;
                                 for py in y0..y1 {
                                     for px in x0..x1 {
-                                        if px >= 0
-                                            && py >= 0
-                                            && px < img.width() as i32
-                                            && py < img.height() as i32
+                                        let (dx, dy) = if obj.rotation_rad.abs() > 1e-6 {
+                                            let (cx, cy) = obj
+                                                .unrotated_bounds()
+                                                .map(|(lo, hi)| {
+                                                    ((lo.x + hi.x) * 0.5, (lo.y + hi.y) * 0.5)
+                                                })
+                                                .unwrap_or((bx as f32, by as f32));
+                                            let (sin_a, cos_a) = obj.rotation_rad.sin_cos();
+                                            let vx = px as f32 + 0.5 - cx;
+                                            let vy = py as f32 + 0.5 - cy;
+                                            (
+                                                (cx + vx * cos_a - vy * sin_a).floor() as i32,
+                                                (cy + vx * sin_a + vy * cos_a).floor() as i32,
+                                            )
+                                        } else {
+                                            (px, py)
+                                        };
+                                        if dx >= 0
+                                            && dy >= 0
+                                            && dx < img.width() as i32
+                                            && dy < img.height() as i32
                                         {
-                                            let old = img.get_pixel(px as u32, py as u32);
-                                            img.put_pixel(px as u32, py as u32, blend(*old, color));
+                                            let old = img.get_pixel(dx as u32, dy as u32);
+                                            img.put_pixel(dx as u32, dy as u32, blend(*old, color));
                                         }
                                     }
                                 }
