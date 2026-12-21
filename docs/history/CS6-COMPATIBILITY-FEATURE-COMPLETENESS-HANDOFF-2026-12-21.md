@@ -11,7 +11,7 @@ Read these in order:
 6. [UI interaction and visual quality audit](../audits/UI-INTERACTION-AND-VISUAL-QUALITY-AUDIT-2026-12-21.md).
 7. Existing native interoperability, CS6 parity, quality and canonical-model migration references linked from those files.
 
-Execute the atomic ledger in dependency order. Start with Wave 0 baseline, then P0 geometry/snap/cursor and extension visibility. Run the mandatory GUI/UX phase: audit every visible surface, fix popup geometry, integrate contextual eyedropper access and capture build-matched screenshots. Then continue through native Fireworks PNG interoperability, filter parity, gradients, HTML/CSS extraction and the full product audit. Do not skip tasks because a similar implementation or unit test already exists; verify the actual user workflow and exact source SHA.
+Execute Waves 0–10 in dependency order: baseline; editing correctness; native format; Live Filters; gradients; HTML/CSS; extension state; GUI/UX; broad audit; independent validation; final release gates and PR. The GUI/UX wave is mandatory: inspect every visible surface, fix popup geometry, add contextual eyedropper access and capture build-matched screenshots. Do not skip tasks because similar code or unit tests exist; verify the actual user workflow and exact source SHA.
 
 Priority defects to reproduce and fix:
 - Delete/Backspace under Subselection must delete selected anchor points, not the whole object.
