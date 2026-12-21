@@ -2075,10 +2075,9 @@ fn native_gradient_export_preserves_unmultiplied_translucent_rgb_channels() {
         .and_then(|paint| paint.fill.as_ref())
         .and_then(|fill| fill.gradient.as_ref())
         .expect("native gradient");
-    assert_eq!(
-        gradient.rgb[0].color_raw as u32,
-        abgr(255, 0, 0, 128) as u32
-    );
+    // Genuine Adobe Fireworks CS6 `FGCi` encodes 0xAARRGGBB (ARGB), confirmed
+    // against `Fw_layer_test.fw.png` (e.g. Red = 0xFFFF0000, gold BCLi = 0xFFDEB40D).
+    assert_eq!(gradient.rgb[0].color_raw as u32, 0x80FF_0000);
 }
 
 #[test]
