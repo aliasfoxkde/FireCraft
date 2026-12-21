@@ -801,9 +801,8 @@ impl FireCraft {
 
         // Convert axis-aligned primitives to closed paths before arbitrary-angle rotation.
         if matches!(obj.kind, Shape::Rect { .. } | Shape::Ellipse { .. }) {
-            let pts = Self::obj_to_polygon_points(obj);
+            let (pts, handles) = Self::obj_to_path_with_handles(obj);
             if pts.len() >= 3 {
-                let handles = vec![crate::doc::PathHandles::default(); pts.len()];
                 obj.kind = Shape::Path {
                     points: pts,
                     closed: true,
@@ -1212,6 +1211,42 @@ mod tests {
         assert_eq!(app.status, "Flipped horizontally");
         app.rotate_90();
         assert_eq!(app.status, "Rotated 90°");
+    }
+
+    #[test]
+    fn arbitrary_rotation_preserves_rounded_rectangle_curve_handles() {
+        let mut object = Obj::new(
+            Shape::Rect {
+                min: Vec2::new(10.0, 20.0),
+                max: Vec2::new(110.0, 70.0),
+                corner_radius: 12.0,
+                filled: true,
+            },
+            Some(Color32::WHITE),
+            None,
+        );
+
+        FireCraft::rotate_obj_by_angle(&mut object, Vec2::new(60.0, 45.0), 0.35);
+
+        let Shape::Path { handles, .. } = object.kind else {
+            panic!("rotated rounded rectangle should become an editable path");
+        };
+        assert_eq!(
+            handles.len(),
+            8,
+            "rounded rectangle should keep eight anchors"
+        );
+        let expected_control_length = 12.0 * 0.552_284_8;
+        let retained_controls = handles
+            .iter()
+            .flat_map(|handle| [handle.incoming, handle.outgoing])
+            .filter(|control| control.length_sq() > 1e-6)
+            .map(|control| control.length())
+            .collect::<Vec<_>>();
+        assert_eq!(retained_controls.len(), 8);
+        for control_length in retained_controls {
+            assert!((control_length - expected_control_length).abs() < 1e-4);
+        }
     }
 
     #[test]
