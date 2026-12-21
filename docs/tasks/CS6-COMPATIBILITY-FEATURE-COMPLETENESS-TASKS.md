@@ -151,7 +151,6 @@ Never mark complete from code presence alone. Update the proof column with commi
 | QA-008 | [ ] | all P0/P1 | Run Linux/Windows native checks, wasm32 release build and browser E2E; verify supported platform/zoom/DPI combinations. |
 | QA-009 | [ ] | all implementation tasks | Run app tests, root xtask CI, strict Clippy, format, docs link checks, security/dependency and artifact checks at one immutable SHA. |
 | QA-010 | [ ] | QA-007–QA-009 | Update CS6 parity, feature guides, docs index, roadmap, changelog, known limitations and release notes to match evidence. |
-| QA-011 | [ ] | QA-010, VLD-007 | Only after independent validation, review the final diff/evidence, open the PR, resolve review/CI findings, and merge only after all required gates pass. |
 
 ## Wave 9 — Independent validation and defect sweep
 
@@ -164,6 +163,16 @@ Never mark complete from code presence alone. Update the proof column with commi
 | VLD-005 | [ ] | VLD-003, VLD-004 | Review all 99 feature receipts and the CS6 parity matrix. Reject PASS claims without current source, functional proof and required visual/native evidence. |
 | VLD-006 | [ ] | VLD-003–VLD-005 | Convert all newly found issues into tasks; resolve all P0/P1 findings and rerun affected flows. Any source change invalidates affected evidence and requires a rerun. |
 | VLD-007 | [ ] | VLD-006 | Publish a final independent validation receipt: exact SHA, builds, platforms, commands, workflows, screenshot paths, pass/fail/blockers and known limitations. No P0/P1 issue may remain open. |
+
+## Wave 10 — Final release validation and PR
+
+| ID | Status | Depends on | Atomic deliverable and acceptance |
+|---|---|---|---|
+| REL-001 | [ ] | VLD-007 | Freeze the post-validation source SHA. Confirm the branch contains only intended work, all worktrees/branches are preserved, and the evidence manifest points to this exact SHA. |
+| REL-002 | [ ] | REL-001 | Run final standalone app tests, strict Clippy, formatting, root `xtask ci`, docs/link checks, security/dependency checks and artifact validation at the frozen SHA. |
+| REL-003 | [ ] | REL-001 | Run final Linux/Windows native builds, wasm32 release build and real-browser E2E. Record unsupported platform access as BLOCKED rather than inferred PASS. |
+| REL-004 | [ ] | REL-002, REL-003 | Reconcile the CS6 parity matrix, all 99 feature receipts, guides, roadmap, task ledger, changelog, release notes and known limitations with actual evidence. Keep genuine Fireworks CS6 validation explicitly PASS or BLOCKED under #289. |
+| REL-005 | [ ] | REL-004 | Open the PR against main only after every required gate is green or an explicitly approved external blocker is documented. Resolve review and CI findings; merge only after required checks pass. |
 
 ## Current initial defect state
 
