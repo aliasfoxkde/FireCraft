@@ -233,6 +233,24 @@ impl SvgGradientDef {
     }
 }
 
+fn grad_coord_or(
+    attrs: &HashMap<String, String>,
+    key: &str,
+    default: f32,
+    user_space: bool,
+) -> f32 {
+    let Some(raw) = attrs.get(key) else {
+        return default;
+    };
+    let t = raw.trim();
+    if let Some(pct) = t.strip_suffix('%') {
+        let v = pct.trim().parse::<f32>().unwrap_or(default * 100.0);
+        if user_space { v } else { v / 100.0 }
+    } else {
+        t.parse::<f32>().unwrap_or(default)
+    }
+}
+
 fn extract_url_id(raw: &str) -> Option<&str> {
     let s = raw.trim();
     let inner = s.strip_prefix("url(")?.strip_suffix(')')?.trim();
@@ -261,7 +279,11 @@ pub fn parse_svg_str(text: &str) -> Document {
                     active_mask_id = None;
                 } else if tag == "defs" || tag == "clippath" {
                     defs_depth = defs_depth.saturating_sub(1);
-                } else if (tag == "g" || tag == "svg") && stack.len() > 1 {
+                } else if (tag == "g" || tag == "svg")
+                    && defs_depth == 0
+                    && active_mask_id.is_none()
+                    && stack.len() > 1
+                {
                     stack.pop();
                 }
             }
@@ -321,16 +343,16 @@ pub fn parse_svg_str(text: &str) -> Document {
                             .get("gradientunits")
                             .is_some_and(|u| u.eq_ignore_ascii_case("userSpaceOnUse"));
                         let (x1, y1, x2, y2) = if is_radial {
-                            let cx = num_or(&attrs, "cx", 0.5);
-                            let cy = num_or(&attrs, "cy", 0.5);
-                            let r = num_or(&attrs, "r", 0.5);
+                            let cx = grad_coord_or(&attrs, "cx", 0.5, user_space);
+                            let cy = grad_coord_or(&attrs, "cy", 0.5, user_space);
+                            let r = grad_coord_or(&attrs, "r", 0.5, user_space);
                             (cx, cy, cx + r, cy)
                         } else {
                             (
-                                num_or(&attrs, "x1", 0.0),
-                                num_or(&attrs, "y1", 0.0),
-                                num_or(&attrs, "x2", 1.0),
-                                num_or(&attrs, "y2", 0.0),
+                                grad_coord_or(&attrs, "x1", 0.0, user_space),
+                                grad_coord_or(&attrs, "y1", 0.0, user_space),
+                                grad_coord_or(&attrs, "x2", 1.0, user_space),
+                                grad_coord_or(&attrs, "y2", 0.0, user_space),
                             )
                         };
                         gradients.insert(

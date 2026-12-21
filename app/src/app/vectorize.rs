@@ -208,16 +208,20 @@ pub fn vectorize_rgba_to_objects(
             if raw_loop.len() < 3 {
                 continue;
             }
-            let doc_pts: Vec<Vec2> = raw_loop
-                .into_iter()
-                .map(|(px, py)| {
-                    Vec2::new(
-                        at.x + (min_x as f32 + px) * scale_x,
-                        at.y + (min_y as f32 + py) * scale_y,
-                    )
-                })
-                .collect();
-            let simplified = douglas_peucker_closed(&doc_pts, opts.simplify_tolerance.max(0.25));
+            let to_doc_pts = |loop_pts: Vec<(f32, f32)>| -> Vec<Vec2> {
+                loop_pts
+                    .into_iter()
+                    .map(|(px, py)| {
+                        Vec2::new(
+                            at.x + (min_x as f32 + px) * scale_x,
+                            at.y + (min_y as f32 + py) * scale_y,
+                        )
+                    })
+                    .collect()
+            };
+            let doc_pts = to_doc_pts(raw_loop);
+            let tol = opts.simplify_tolerance.max(0.25);
+            let simplified = douglas_peucker_closed(&doc_pts, tol);
             if simplified.len() < 3 {
                 continue;
             }
@@ -226,6 +230,15 @@ pub fn vectorize_rgba_to_objects(
             } else {
                 vec![PathHandles::default(); simplified.len()]
             };
+            // Extract enclosed interior holes so rings/donuts stay transparent inside.
+            let hole_loops = extract_interior_holes(&mask, rw, rh);
+            let path_holes: Vec<Vec<Vec2>> = hole_loops
+                .into_iter()
+                .filter_map(|hl| {
+                    let hd = douglas_peucker_closed(&to_doc_pts(hl), tol);
+                    (hd.len() >= 3).then_some(hd)
+                })
+                .collect();
             let rgb = palette[color_idx];
             let avg_alpha = (component
                 .iter()
@@ -243,6 +256,7 @@ pub fn vectorize_rgba_to_objects(
                 )),
                 None,
             );
+            obj.path_holes = path_holes;
             obj.name = format!("Traced #{}", objects.len() + 1);
             objects.push((component.len(), obj));
         }
@@ -454,6 +468,70 @@ fn trace_outer_boundary(mask: &[bool], w: usize, h: usize) -> Vec<(f32, f32)> {
     pts
 }
 
+fn extract_interior_holes(mask: &[bool], rw: usize, rh: usize) -> Vec<Vec<(f32, f32)>> {
+    let pw = rw + 2;
+    let ph = rh + 2;
+    let mut exterior = vec![false; pw * ph];
+    let mut queue = VecDeque::new();
+    exterior[0] = true;
+    queue.push_back((0usize, 0usize));
+    while let Some((x, y)) = queue.pop_front() {
+        for (dx, dy) in [(1isize, 0isize), (-1, 0), (0, 1), (0, -1)] {
+            let nx = x as isize + dx;
+            let ny = y as isize + dy;
+            if nx < 0 || ny < 0 || nx >= pw as isize || ny >= ph as isize {
+                continue;
+            }
+            let (ux, uy) = (nx as usize, ny as usize);
+            if exterior[uy * pw + ux] {
+                continue;
+            }
+            let is_filled =
+                ux >= 1 && uy >= 1 && ux <= rw && uy <= rh && mask[(uy - 1) * rw + (ux - 1)];
+            if !is_filled {
+                exterior[uy * pw + ux] = true;
+                queue.push_back((ux, uy));
+            }
+        }
+    }
+    let mut seen = vec![false; rw * rh];
+    let mut holes = Vec::new();
+    for y in 0..rh {
+        for x in 0..rw {
+            let idx = y * rw + x;
+            if mask[idx] || seen[idx] || exterior[(y + 1) * pw + (x + 1)] {
+                continue;
+            }
+            let mut hole_mask = vec![false; rw * rh];
+            let mut q = VecDeque::new();
+            seen[idx] = true;
+            hole_mask[idx] = true;
+            q.push_back((x, y));
+            while let Some((cx, cy)) = q.pop_front() {
+                for (dx, dy) in [(1isize, 0isize), (-1, 0), (0, 1), (0, -1)] {
+                    let nx = cx as isize + dx;
+                    let ny = cy as isize + dy;
+                    if nx < 0 || ny < 0 || nx >= rw as isize || ny >= rh as isize {
+                        continue;
+                    }
+                    let (ux, uy) = (nx as usize, ny as usize);
+                    let nidx = uy * rw + ux;
+                    if !mask[nidx] && !seen[nidx] && !exterior[(uy + 1) * pw + (ux + 1)] {
+                        seen[nidx] = true;
+                        hole_mask[nidx] = true;
+                        q.push_back((ux, uy));
+                    }
+                }
+            }
+            let pts = trace_outer_boundary(&hole_mask, rw, rh);
+            if pts.len() >= 3 {
+                holes.push(pts);
+            }
+        }
+    }
+    holes
+}
+
 fn douglas_peucker_closed(pts: &[Vec2], tol: f32) -> Vec<Vec2> {
     if pts.len() <= 4 {
         return pts.to_vec();
@@ -639,5 +717,33 @@ mod tests {
             "hard two-color split must fall back to separate vector regions, not a gradient"
         );
         assert_eq!(objs.len(), 2);
+    }
+
+    #[test]
+    fn trace_donut_emits_interior_path_hole() {
+        let mut px = vec![0u8; 16 * 16 * 4];
+        for y in 2..14 {
+            for x in 2..14 {
+                if (6..10).contains(&x) && (6..10).contains(&y) {
+                    continue;
+                }
+                let off = (y * 16 + x) * 4;
+                px[off..off + 4].copy_from_slice(&[240, 120, 40, 255]);
+            }
+        }
+        let objs = vectorize_rgba_to_objects(
+            &px,
+            16,
+            16,
+            Vec2::ZERO,
+            Vec2::new(160.0, 160.0),
+            TraceOptions::default(),
+        );
+        assert_eq!(objs.len(), 1);
+        assert_eq!(
+            objs[0].path_holes.len(),
+            1,
+            "donut/ring trace must preserve its transparent interior hole in path_holes"
+        );
     }
 }

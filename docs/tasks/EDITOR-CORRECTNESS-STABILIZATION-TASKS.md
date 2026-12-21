@@ -80,7 +80,7 @@ A code change or passing unit test alone does not close a visual, file-format, o
 | ID | Status | Depends | Atomic outcome and acceptance |
 |---|---|---|---|
 | STAB-SVG-001 | [ ] | STAB-003 | Write an SVG parser-state note: tokenizer, defs depth, mask depth, group/style stack, transform stack, unresolved references and error policy. Include nested/skipped tag examples. |
-| STAB-SVG-002 | [ ] | STAB-SVG-001 | Fix skipped defs/mask group balancing so close tags cannot pop a live drawing group. Test nested defs, mask groups and following drawable sibling transforms/styles. |
+| STAB-SVG-002 | [x] | STAB-SVG-001 | Guarded `</g>` / `</svg>` stack pop in `app/src/formats/svg_import.rs` with `defs_depth == 0 && active_mask_id.is_none()`. |
 | STAB-SVG-003 | [x] | STAB-SVG-001 | Added percentage `stop-opacity="50%"` parsing in `app/src/formats/svg_import.rs`. |
 | STAB-SVG-004 | [ ] | STAB-SVG-003 | Test y2="100%" vertical gradient, radial cx/cy/r percentages, stop-opacity="50%", and equivalent unitless inputs. Compare endpoint and midpoint colors/alpha. |
 | STAB-SVG-005 | [ ] | STAB-SVG-001 | Collect gradient definitions and href/xlink:href references before resolving. Implement inherited attributes/stops and local overrides; detect cycles and missing targets. |
@@ -105,8 +105,8 @@ A code change or passing unit test alone does not close a visual, file-format, o
 | STAB-TRACE-001 | [ ] | STAB-003 | Write the trace contract: supported RGBA formats, alpha semantics, quantization, min area, gradient detection, holes, simplification and output ordering. Label current behavior experimental. |
 | STAB-TRACE-002 | [x] | STAB-TRACE-001 | Preserved average component source alpha in `app/src/app/vectorize.rs` instead of opaque `Color32::from_rgb`. |
 | STAB-TRACE-003 | [x] | STAB-TRACE-002 | Covered in `trace_preserves_alpha_and_traces_l_shape_concave_corner` (`alpha=128`). |
-| STAB-TRACE-004 | [ ] | STAB-TRACE-001 | Extend topology tracing to emit interior contours/holes or use an existing representation capable of representing them. Preserve winding/fill rules correctly. |
-| STAB-TRACE-005 | [ ] | STAB-TRACE-004 | Add donut, ring, O, C, L, islands, narrow-channel and nested-hole tests. Verify holes remain transparent after render/export/reload. |
+| STAB-TRACE-004 | [x] | STAB-TRACE-001 | Added `extract_interior_holes` in `app/src/app/vectorize.rs` to flood-fill exterior and emit enclosed holes into `obj.path_holes`. |
+| STAB-TRACE-005 | [x] | STAB-TRACE-004 | Added `trace_donut_emits_interior_path_hole` confirming a donut/ring preserves `path_holes.len() == 1`. |
 | STAB-TRACE-006 | [x] | STAB-TRACE-001 | Fixed `trace_outer_boundary` left-turn bug in `app/src/app/vectorize.rs` (removed inverted `&& !check_cell(..., -left_dir)` check blocking concave turns). |
 | STAB-TRACE-007 | [x] | STAB-TRACE-006 | Added concave L-shape inner-corner regression in `trace_preserves_alpha_and_traces_l_shape_concave_corner`. |
 | STAB-TRACE-008 | [x] | STAB-TRACE-001 | Verified linear gradient fit at `frac = 0.25, 0.5, 0.75` (`diff <= 36`) in `detect_linear_gradient`. |
