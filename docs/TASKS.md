@@ -7,8 +7,8 @@ This is the repository-wide task index. CS6 feature-parity tasks live in [AUDIT-
 | ID | Status | Next action |
 |---|---|---|
 | RLS-01 | RESOLVED | v0.4.5 is published from tag SHA `0273c2c2`; all 11 release assets pass checksum and manifest validation. |
-| PR-01 | IN PROGRESS | PR #306 merged as `0e659859`; its exact head `a9f7dd4f` passed 16 required checks with no failures, and all five post-merge workflows passed on merge SHA `0e659859`. PR #300's exact-head checks passed; genuine Adobe Fireworks round-trip acceptance remains open. |
-| BR-01 | IN PROGRESS | 01:39 UTC snapshot (2026-12-21): GitHub has 2 heads (`main` `644903ab`, PR #321 at `13aad419`); GitForge has 11 heads. PR #322 merged as `c72e59dc` and PR #323 as `644903ab`; exact heads `518a23ee` and `b609250a` are preserved as `archive/pr-322-518a23e` and `archive/pr-323-b609250` on both remotes. PR #321 has all 8 applicable GitHub checks passed with 0 failures; its current head still needs its own exact archive tag. GitForge retains `handoff/cs6-native-verification`; this developer account cannot inspect runner inventory (403), so retain the ref until its exact-head run state is known. The five stale GitHub release/review refs remain deleted with verified recovery tags and restored `Safeguards`. See the [branch inventory](audits/BRANCH-INVENTORY-2026-12-20.md). |
+| PR-01 | IN PROGRESS | PR #329 is the current open integration PR (22 commits, 78 files at the 2026-12-21 audit). Latest head `99bf80c9`: coverage, backup CI and CodeQL in progress; cross-platform CI queued at the latest recheck. Recheck exact-head results before review/merge. See [stabilization audit](audits/EDITOR-CORRECTNESS-STABILIZATION-AUDIT-2026-12-21.md). |
+| BR-01 | IN PROGRESS | GitHub branch inventory at stabilization branch creation: `main` (`3a8a7d62`), `feat/consolidate-2026-12-21` (`99bf80c9`), and this new `work/editor-correctness-stabilization-2026-12-21` branch based on that exact PR head. Preserve PR #329 and all local worktrees; do not prune until the agent inventory and PR disposition are complete. GitForge refs remain separately governed by the existing branch inventory. |
 | DOC-01 | IN PROGRESS | Reconcile the live ledger, roadmap, dated plans and public release facts; archive only after mapping unique work. |
 | DOC-02 | RESOLVED | Recovered the ignored 2026-12-17 Vim swap to a separate file, compared it with the tracked plan, found no unique unsaved planning content, and removed the stale swap. |
 | VIS-01 | IN PROGRESS | The marketing site now has its own documented palette and refreshed desktop/mobile light/dark hero evidence; finish the editor-wide component, theme, accessibility and platform audit in the design plan. |
@@ -20,6 +20,7 @@ This is the repository-wide task index. CS6 feature-parity tasks live in [AUDIT-
 | PNG-01 | IN PROGRESS | Adam7 RGBA8 export and the cross-layer Copy/Paste regression merged in PR #313 as `9334d31edf1841ff53c0e29597775733ba1a520c`; exact PR head `a08a30418a46b964185b95cc4b98e8d760e0fb49` is preserved by `archive/pr-313-a08a304` on both remotes. The full `xtask ci` gate passed locally on source commit `979921abb048fbf08a53d42730be46ba2a130cf1`; GitHub's 11 applicable checks passed on the exact PR head. GitForge run `473e600b-3614-4d0f-91c3-4ee731628e8a` still reports running; retain its branch until terminal. UI evidence is `planning/v1-quality-program/evidence/adam7-optimize-panel-2026-12-20.md`. RGB/indexed modes and GIF interlace remain outside the current path. |
 | MKT-01 | IN PROGRESS | Site styling, links and screenshots are complete locally; pass current-head CI and integrate its verified result. |
 | QUAL-01 | IN PROGRESS | Full local `xtask ci` measured root workspace coverage at 80.9% lines / 77.2% functions (configured floors: 80% / 77%) and standalone `app/` at 68.1% lines / 72.8% functions (configured floors: 0% / 0%). Both gates pass, but neither supports the requested 99% target; improve app coverage and ratchet floors from measured baselines. |
+| STAB-01 | IN PROGRESS | New correctness/interoperability workstream created on `work/editor-correctness-stabilization-2026-12-21`, based on PR #329 head `99bf80c9`. Execute the atomic ledger in dependency order: persisted data, nested selection, geometry, SVG, tracing, Fireworks two-way verification, exact-head CI and release evidence. No P0 task may be skipped. |
 
 See the dated audit for phase dependencies and exit criteria.
 
@@ -50,7 +51,7 @@ Use [TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md](tasks/TWO-TREE-EDITOR-CONSOLIDATION
 - [ ] **AT-10** — Execute genuine per-feature functional + visual screenshot audit for all 99 features in `docs/planning/v1-quality-program/`
 
 ## Open GitHub Issues (Tracked)
-The repository-state audit's `gh issue list --state open` check returned no open issues on 2026-12-18. Recheck before assigning new work; older issue references remain historical context, not an active queue.
+Current open issue: [#289 — Fireworks PNG decoding / real-world compatibility](https://github.com/aliasfoxkde/FireCraft/issues/289). It was reopened because Adobe CS6 two-way verification and attachment byte-integrity checks remain incomplete. PR #329 is the current open pull request; verify GitHub before acting because this ledger is branch-local.
 
 
 ## Proposed Architecture Program (Draft)
@@ -64,7 +65,7 @@ The repository-state audit's `gh issue list --state open` check returned no open
 ## Design Refactor and User Follow-Ups
 - [ ] **Design language and shared UI consistency** — the earlier `work/ui-craft-consistency` work is integrated; continue from the remaining audit in the [design refactor plan](planning/DESIGN_REFACTOR_PLAN.md), with the build-matched screenshots, theme/accessibility coverage and all-feature evidence still open.
 - Additional editor interaction and optional extension requests are tracked in [DESIGN-REFACTOR-FOLLOWUPS.md](tasks/DESIGN-REFACTOR-FOLLOWUPS.md). Historical Fireworks extension patterns and request signals are summarized in [FIREWORKS-EXTENSION-OPPORTUNITIES.md](research/FIREWORKS-EXTENSION-OPPORTUNITIES.md).
-- [ ] **Repository quality program** — work through the phased [quality plan](planning/REPOSITORY_QUALITY_PROGRAM.md) and its [atomic task ledger](tasks/REPOSITORY-QUALITY-TASKS.md). Keep AT-10 and the two-tree/app modularization ledgers as the source of record for their scopes.
+- [ ] **Repository quality program** — work through the phased [quality plan](planning/REPOSITORY_QUALITY_PROGRAM.md) and its [atomic task ledger](tasks/REPOSITORY-QUALITY-TASKS.md). Keep AT-10 and the two-tree/app modularization ledgers as the source of record for their scopes. Current-state agent handoff: [AGENT-HANDOFF-2026-12-21.md](history/AGENT-HANDOFF-2026-12-21.md).
 
 ## Cleanup Receipt — 2026-12-20T10:35Z
 

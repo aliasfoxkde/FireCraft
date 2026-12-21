@@ -478,6 +478,16 @@ fn obj_to_svg(obj: &Obj, symbols: &[SymbolDef], next_id: &mut usize, depth: usiz
                     "<path id=\"{pid}\" d=\"{d}\" fill=\"none\"/><text font-family=\"{}\" font-size=\"{}\" font-weight=\"{}\" font-style=\"{}\" fill=\"{}\" opacity=\"{:.2}\"><textPath href=\"#{pid}\" startOffset=\"{}\">{}</textPath></text>",
                     font_family, size, weight, style, fill, op, offset, escaped
                 )
+            } else if obj.rotation_rad.abs() > 1e-6 {
+                let (cx, cy) = obj
+                    .unrotated_bounds()
+                    .map(|(lo, hi)| ((lo.x + hi.x) * 0.5, (lo.y + hi.y) * 0.5))
+                    .unwrap_or((at.x, at.y));
+                let deg = obj.rotation_rad.to_degrees();
+                format!(
+                    "<text x=\"{}\" y=\"{}\" font-family=\"{}\" font-size=\"{}\" font-weight=\"{}\" font-style=\"{}\" fill=\"{}\" opacity=\"{:.2}\" transform=\"rotate({deg:.3} {cx:.3} {cy:.3})\">{}</text>",
+                    at.x, at.y, font_family, size, weight, style, fill, op, escaped
+                )
             } else {
                 format!(
                     "<text x=\"{}\" y=\"{}\" font-family=\"{}\" font-size=\"{}\" font-weight=\"{}\" font-style=\"{}\" fill=\"{}\" opacity=\"{:.2}\">{}</text>",
@@ -539,8 +549,16 @@ fn obj_to_svg(obj: &Obj, symbols: &[SymbolDef], next_id: &mut usize, depth: usiz
             if encoded {
                 let data =
                     base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &png_bytes);
+                let rot_attr = if obj.rotation_rad.abs() > 1e-6 {
+                    let cx = at.x + size.x * 0.5;
+                    let cy = at.y + size.y * 0.5;
+                    let deg = obj.rotation_rad.to_degrees();
+                    format!(" transform=\"rotate({deg:.3} {cx:.3} {cy:.3})\"")
+                } else {
+                    String::new()
+                };
                 format!(
-                    "<image x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" href=\"data:image/png;base64,{data}\"/>",
+                    "<image x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" href=\"data:image/png;base64,{data}\"{rot_attr}/>",
                     at.x, at.y, size.x, size.y
                 )
             } else {
@@ -1363,6 +1381,16 @@ fn draw_obj_content(
                         crate::text_on_path::glyph_placements(&pixel_path, &advances, offset)
                     })
                     .unwrap_or_default();
+                let text_rot = if obj.rotation_rad.abs() > 1e-6 {
+                    let (cx, cy) = obj
+                        .unrotated_bounds()
+                        .map(|(lo, hi)| ((lo.x + hi.x) * 0.5, (lo.y + hi.y) * 0.5))
+                        .unwrap_or((bx as f32, by as f32));
+                    let (sin_a, cos_a) = obj.rotation_rad.sin_cos();
+                    Some((cx, cy, sin_a, cos_a))
+                } else {
+                    None
+                };
                 for (ci, ch) in text.chars().enumerate() {
                     let rows = glyph_5x7(ch);
                     if let Some((origin, angle)) = placements.get(ci) {
@@ -1404,22 +1432,74 @@ fn draw_obj_content(
                         continue;
                     }
                     let gx0 = bx + ci as i32 * adv;
-                    for (ry, row_bits) in rows.iter().enumerate() {
-                        for rx in 0..5 {
-                            if (row_bits >> (4 - rx)) & 1 == 1 {
-                                let x0 = gx0 + (rx as f32 * px_scale).floor() as i32;
-                                let y0 = top_y + (ry as f32 * px_scale).floor() as i32;
-                                let x1 = gx0 + ((rx + 1) as f32 * px_scale).ceil() as i32;
-                                let y1 = top_y + ((ry + 1) as f32 * px_scale).ceil() as i32;
-                                for py in y0..y1 {
-                                    for px in x0..x1 {
-                                        if px >= 0
-                                            && py >= 0
-                                            && px < img.width() as i32
-                                            && py < img.height() as i32
-                                        {
-                                            let old = img.get_pixel(px as u32, py as u32);
-                                            img.put_pixel(px as u32, py as u32, blend(*old, color));
+                    if let Some((cx, cy, sin_a, cos_a)) = text_rot {
+                        let glyph_w = 5.0 * px_scale;
+                        let glyph_h = 7.0 * px_scale;
+                        let f_x0 = gx0 as f32;
+                        let f_y0 = top_y as f32;
+                        let corners = [
+                            (f_x0, f_y0),
+                            (f_x0 + glyph_w, f_y0),
+                            (f_x0 + glyph_w, f_y0 + glyph_h),
+                            (f_x0, f_y0 + glyph_h),
+                        ];
+                        let mut min_dx = f32::INFINITY;
+                        let mut max_dx = f32::NEG_INFINITY;
+                        let mut min_dy = f32::INFINITY;
+                        let mut max_dy = f32::NEG_INFINITY;
+                        for (sx, sy) in corners {
+                            let vx = sx - cx;
+                            let vy = sy - cy;
+                            let rx = cx + vx * cos_a - vy * sin_a;
+                            let ry = cy + vx * sin_a + vy * cos_a;
+                            min_dx = min_dx.min(rx);
+                            max_dx = max_dx.max(rx);
+                            min_dy = min_dy.min(ry);
+                            max_dy = max_dy.max(ry);
+                        }
+                        let x_start = (min_dx.floor() as i32).max(0);
+                        let x_end = (max_dx.ceil() as i32).min(img.width() as i32 - 1);
+                        let y_start = (min_dy.floor() as i32).max(0);
+                        let y_end = (max_dy.ceil() as i32).min(img.height() as i32 - 1);
+                        for dy in y_start..=y_end {
+                            for dx in x_start..=x_end {
+                                let vx = dx as f32 + 0.5 - cx;
+                                let vy = dy as f32 + 0.5 - cy;
+                                let sx = cx + vx * cos_a + vy * sin_a - f_x0;
+                                let sy = cy - vx * sin_a + vy * cos_a - f_y0;
+                                if !(0.0..glyph_w).contains(&sx) || !(0.0..glyph_h).contains(&sy) {
+                                    continue;
+                                }
+                                let gx = (sx / px_scale) as usize;
+                                let gy = (sy / px_scale) as usize;
+                                if gx < 5 && gy < 7 && (rows[gy] >> (4 - gx)) & 1 == 1 {
+                                    let old = img.get_pixel(dx as u32, dy as u32);
+                                    img.put_pixel(dx as u32, dy as u32, blend(*old, color));
+                                }
+                            }
+                        }
+                    } else {
+                        for (ry, row_bits) in rows.iter().enumerate() {
+                            for rx in 0..5 {
+                                if (row_bits >> (4 - rx)) & 1 == 1 {
+                                    let x0 = gx0 + (rx as f32 * px_scale).floor() as i32;
+                                    let y0 = top_y + (ry as f32 * px_scale).floor() as i32;
+                                    let x1 = gx0 + ((rx + 1) as f32 * px_scale).ceil() as i32;
+                                    let y1 = top_y + ((ry + 1) as f32 * px_scale).ceil() as i32;
+                                    for py in y0..y1 {
+                                        for px in x0..x1 {
+                                            if px >= 0
+                                                && py >= 0
+                                                && px < img.width() as i32
+                                                && py < img.height() as i32
+                                            {
+                                                let old = img.get_pixel(px as u32, py as u32);
+                                                img.put_pixel(
+                                                    px as u32,
+                                                    py as u32,
+                                                    blend(*old, color),
+                                                );
+                                            }
                                         }
                                     }
                                 }
@@ -1516,16 +1596,50 @@ fn draw_obj_content(
                     image::imageops::FilterType::Triangle,
                 )
             };
-            let (ox, oy) = to_px(*at);
-            for y in 0..rendered.height() as i32 {
-                for x in 0..rendered.width() as i32 {
-                    let px = ox + x;
-                    let py = oy + y;
-                    if px >= 0 && py >= 0 && px < img.width() as i32 && py < img.height() as i32 {
-                        let mut p = *rendered.get_pixel(x as u32, y as u32);
-                        p.0[3] = (p.0[3] as f32 * alpha as f32 / 255.0) as u8;
-                        let old = img.get_pixel(px as u32, py as u32);
-                        img.put_pixel(px as u32, py as u32, blend(*old, p));
+            if obj.rotation_rad.abs() > 1e-6 {
+                let cx = at.x + size.x * 0.5;
+                let cy = at.y + size.y * 0.5;
+                let (sin_a, cos_a) = (-obj.rotation_rad).sin_cos();
+                let (lo, hi) = obj.bounds().unwrap_or((*at, *at + *size));
+                let x0 = lo.x.floor() as i32;
+                let y0 = lo.y.floor() as i32;
+                let x1 = hi.x.ceil() as i32;
+                let y1 = hi.y.ceil() as i32;
+                let rw = rendered.width() as i32;
+                let rh = rendered.height() as i32;
+                for py in y0..=y1 {
+                    if py < 0 || py >= img.height() as i32 {
+                        continue;
+                    }
+                    for px in x0..=x1 {
+                        if px < 0 || px >= img.width() as i32 {
+                            continue;
+                        }
+                        let dx = (px as f32 + 0.5) - cx;
+                        let dy = (py as f32 + 0.5) - cy;
+                        let sx = (cx + dx * cos_a - dy * sin_a - at.x).floor() as i32;
+                        let sy = (cy + dx * sin_a + dy * cos_a - at.y).floor() as i32;
+                        if sx >= 0 && sx < rw && sy >= 0 && sy < rh {
+                            let mut p = *rendered.get_pixel(sx as u32, sy as u32);
+                            p.0[3] = (p.0[3] as f32 * alpha as f32 / 255.0) as u8;
+                            let old = img.get_pixel(px as u32, py as u32);
+                            img.put_pixel(px as u32, py as u32, blend(*old, p));
+                        }
+                    }
+                }
+            } else {
+                let (ox, oy) = to_px(*at);
+                for y in 0..rendered.height() as i32 {
+                    for x in 0..rendered.width() as i32 {
+                        let px = ox + x;
+                        let py = oy + y;
+                        if px >= 0 && py >= 0 && px < img.width() as i32 && py < img.height() as i32
+                        {
+                            let mut p = *rendered.get_pixel(x as u32, y as u32);
+                            p.0[3] = (p.0[3] as f32 * alpha as f32 / 255.0) as u8;
+                            let old = img.get_pixel(px as u32, py as u32);
+                            img.put_pixel(px as u32, py as u32, blend(*old, p));
+                        }
                     }
                 }
             }

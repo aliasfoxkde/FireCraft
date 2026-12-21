@@ -32,6 +32,9 @@ This roadmap outlines the journey from the current MVP through to the 1.0 releas
 - [x] Non-destructive bitmap filters with a live effect stack are implemented.
 - [x] Popup windows close on outside click.
 - [ ] Repository consolidation and WASM deployment reliability remain in progress; see the two-tree audit and release ledger.
+- [ ] **Correctness and interoperability stabilization is a release gate.** Complete the [stabilization plan](planning/EDITOR-CORRECTNESS-STABILIZATION-PLAN-2026-12-21.md) and [atomic task ledger](tasks/EDITOR-CORRECTNESS-STABILIZATION-TASKS.md): backward-compatible data loading, nested-group editing, geometry, SVG fidelity, bitmap tracing, and native Fireworks verification.
+- [ ] Verify supported .fw.png workflows in both directions against genuine Adobe Fireworks CS6. Internal parser tests and successful flattened-raster fallback do not prove layered interoperability; keep issue [#289](https://github.com/aliasfoxkde/FireCraft/issues/289) open until external tests pass.
+- [ ] Do not tag the next stable release until exact-SHA native/WASM tests, Windows/macOS packages, side-by-side Fireworks comparisons, format/round-trip checks and artifact provenance are complete.
 
 ### v0.5.0 — AI Integration
 - [ ] Work out giving AI full control of API plane with auth (opt-in)
@@ -136,7 +139,7 @@ Integration with Adobe, ArtCraft, Blender, etc.:
 
 **Source version:** 0.4.5. Release notes and validated assets are tracked at [v0.4.5](releases/v0.4.5.md).
 
-**Status verified:** 2026-12-18. See [the live task ledger](TASKS.md) for current execution and [the repository audit](audits/REPO-STATE-AND-EXECUTION-AUDIT-2026-12-18.md) for the release/CI evidence.
+**Status verified:** 2026-12-21 (remote GitHub snapshot). See [the live task ledger](TASKS.md), [correctness stabilization audit](audits/EDITOR-CORRECTNESS-STABILIZATION-AUDIT-2026-12-21.md), and [atomic stabilization tasks](tasks/EDITOR-CORRECTNESS-STABILIZATION-TASKS.md). PR #329 is still under exact-head verification at the recorded checkpoint; this is not a release-candidate declaration.
 
 **Recent Milestones:**
 - v0.4.5: version bump and lockfile corrections; the validated Linux x86_64 and WebAssembly packages are published.

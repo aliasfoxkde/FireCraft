@@ -374,6 +374,7 @@ fn image_opacity_composes_over_a_path() {
             stroke_raw: 0,
             fill_raw: 0xFF_FF_FF_FF,
             fill: None,
+            ..Default::default()
         }),
         fill_start: None,
         fill_end: None,

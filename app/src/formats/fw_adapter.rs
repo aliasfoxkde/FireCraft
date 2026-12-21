@@ -883,11 +883,13 @@ fn color_if_nonzero(raw: i64) -> Option<Color32> {
     }
 }
 
+/// Decodes a Fireworks `FCLi`/`BCLi`/`FGCi`/`BGCi` color integer (`0xAARRGGBB` ARGB,
+/// confirmed against genuine Adobe Fireworks CS6 `Fw_layer_test.fw.png`).
 fn abgr_to_color32(raw: i64) -> Color32 {
     let u = raw as u32;
-    let r = (u & 0xFF) as u8;
+    let b = (u & 0xFF) as u8;
     let g = ((u >> 8) & 0xFF) as u8;
-    let b = ((u >> 16) & 0xFF) as u8;
+    let r = ((u >> 16) & 0xFF) as u8;
     let a = ((u >> 24) & 0xFF) as u8;
     Color32::from_rgba_unmultiplied(
         r,
@@ -901,16 +903,20 @@ fn abgr_to_color32(raw: i64) -> Color32 {
     )
 }
 
+/// Encodes an RGBA8 color as a Fireworks `0xAARRGGBB` ARGB integer.
 fn color32_to_abgr(c: Color32) -> i64 {
     let [r, g, b, a] = c.to_srgba_unmultiplied();
     let (r, g, b, a) = (i64::from(r), i64::from(g), i64::from(b), i64::from(a));
-    (a << 24) | (b << 16) | (g << 8) | r
+    (a << 24) | (r << 16) | (g << 8) | b
 }
 
 /// Converts an `app::doc::Document` into a `crates/doc` [`doc::Document`] so saved
 /// `.fw.png` files carry real Adobe Fireworks `mkTS` + `mkBT` editable layers/text/vectors.
 pub fn to_core_document(src: &Document) -> doc::Document {
     let mut core = doc::Document::default();
+    // Match genuine Adobe Fireworks CS6 MKBv header (VRSi{a}, VRMi{1}).
+    core.info.version = Some(10);
+    core.info.revision = Some(1);
     core.info.canvas = doc::model::Canvas {
         x: 0.0,
         y: 0.0,
@@ -918,7 +924,7 @@ pub fn to_core_document(src: &Document) -> doc::Document {
         height: f64::from(src.height.max(1.0)),
         resolution: f64::from(src.dpi.max(1)),
         resolution_unit: 0,
-        background_raw: 0x00FF_FFFF,
+        background_raw: 0xFFFF_FFFF,
     };
 
     for page in &src.pages {
@@ -1228,6 +1234,7 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
                 stroke_raw: obj.stroke.map(color32_to_abgr).unwrap_or(0),
                 fill_raw: obj.fill.map(color32_to_abgr).unwrap_or(0),
                 fill: obj.gradient.as_ref().map(gradient_fill),
+                ..Default::default()
             });
             p.name = Some(obj.name.clone());
             p.visible = obj.visible;
@@ -1266,6 +1273,7 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
                 stroke_raw: obj.stroke.map(color32_to_abgr).unwrap_or(0),
                 fill_raw: obj.fill.map(color32_to_abgr).unwrap_or(0),
                 fill: obj.gradient.as_ref().map(gradient_fill),
+                ..Default::default()
             });
             if let Some(radius) = primitive {
                 // `PRIv`: the live primitive the path was drawn as, so an
@@ -1352,6 +1360,7 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
                 stroke_raw: obj.stroke.map(color32_to_abgr).unwrap_or(0),
                 fill_raw: obj.fill.map(color32_to_abgr).unwrap_or(0),
                 fill: obj.gradient.as_ref().map(gradient_fill),
+                ..Default::default()
             });
             p.name = Some(obj.name.clone());
             p.visible = obj.visible;
@@ -1384,6 +1393,7 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
                 stroke_raw: obj.stroke.map(color32_to_abgr).unwrap_or(0),
                 fill_raw: 0,
                 fill: obj.gradient.as_ref().map(gradient_fill),
+                ..Default::default()
             });
             p.name = Some(obj.name.clone());
             p.visible = obj.visible;
@@ -1486,6 +1496,7 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
                 stroke_raw: obj.stroke.map(color32_to_abgr).unwrap_or(0),
                 fill_raw: obj.fill.map(color32_to_abgr).unwrap_or(0),
                 fill: obj.gradient.as_ref().map(gradient_fill),
+                ..Default::default()
             });
             p.name = Some(obj.name.clone());
             p.visible = obj.visible;
@@ -1723,6 +1734,11 @@ fn precedes_idat(ctype: &[u8; 4]) -> bool {
             | b"acTL"
             | b"sPLT"
             | b"pHYs"
+            | b"prVW"
+            | b"mkBF"
+            | b"mkTS"
+            | b"mkBS"
+            | b"mkBT"
     )
 }
 

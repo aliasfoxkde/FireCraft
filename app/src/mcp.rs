@@ -106,6 +106,10 @@ pub const COMMAND_CATALOG: &[(&str, &str)] = &[
         "object.flattenToBitmap",
         "Rasterize selection into an editable Bitmap object",
     ),
+    (
+        "object.traceBitmapToVector",
+        "Trace selected Bitmap into editable vector paths (img2svg)",
+    ),
     ("align.left", "Align selection to left edge"),
     (
         "align.centerHorizontal",
@@ -415,6 +419,10 @@ pub fn execute_catalog_command(app: &mut FireCraft, cmd: &str) -> Result<String,
         }
         "object.flattenToBitmap" => {
             app.flatten_selected_to_bitmap();
+            Ok(app.status.clone())
+        }
+        "object.traceBitmapToVector" => {
+            app.trace_selected_bitmap_to_vector(crate::app::vectorize::TraceOptions::default());
             Ok(app.status.clone())
         }
         "align.left" => {

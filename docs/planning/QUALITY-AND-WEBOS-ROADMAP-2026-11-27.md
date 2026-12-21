@@ -505,7 +505,7 @@ Do not average away a failed security or data-integrity gate. Use the scorecard 
 
 The implementation agent must work the phases in order. Do not attempt a broad UI rewrite and pipeline rewrite in one branch.
 
-- [ ] Read `AGENTS.md`, `CLAUDE.md`, current task ledger, product roadmap, architecture docs and release workflows.
+- [ ] Read `AGENTS.md`, current task ledger, product roadmap, architecture docs and release workflows.
 - [ ] Record git status, current branch, main/tag/PR state; preserve all existing changes.
 - [ ] Reconcile Phase 36 with the published v0.3.2 release and attach exact-SHA receipts before changing task states.
 - [ ] Re-run FireCraft full gates and create a dated audit snapshot.

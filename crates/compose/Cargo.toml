@@ -9,18 +9,18 @@ repository.workspace = true
 description = "FireCraft deterministic CPU compositor: document pages to pixels."
 
 [dependencies]
-color = { version = "0.4.5", path = "../color" }
-doc = { version = "0.4.5", path = "../doc" }
-filters = { version = "0.4.5", path = "../filters" }
-geom = { version = "0.4.5", path = "../geom" }
-raster = { version = "0.4.5", path = "../raster" }
-text = { version = "0.4.5", path = "../text" }
+color = { version = "0.4.6", path = "../color" }
+doc = { version = "0.4.6", path = "../doc" }
+filters = { version = "0.4.6", path = "../filters" }
+geom = { version = "0.4.6", path = "../geom" }
+raster = { version = "0.4.6", path = "../raster" }
+text = { version = "0.4.6", path = "../text" }
 vello_cpu = { version = "0.3", default-features = false, features = ["std", "u8_pipeline"] }
 
 [dev-dependencies]
 criterion = "0.7.0"
 flate2 = "1.1.10"
-fwpng = { version = "0.4.5", path = "../fwpng" }
+fwpng = { version = "0.4.6", path = "../fwpng" }
 
 [[bench]]
 name = "render"

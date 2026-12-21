@@ -793,6 +793,7 @@ fn render_text(
             stroke_raw: 0, // ABGR alpha 0 — text never strokes
             fill_raw: fill,
             fill: None,
+            ..Default::default()
         }),
         fill_start: None,
         fill_end: None,

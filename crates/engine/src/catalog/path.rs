@@ -1013,6 +1013,7 @@ impl TypedCommand for PathSetFill {
                             stroke_raw: 0,
                             fill_raw: first.unwrap_or(0),
                             fill: Some(fill),
+                            ..Default::default()
                         });
                     }
                 }
@@ -1081,6 +1082,7 @@ impl TypedCommand for PathSetFillColor {
                             stroke_raw: 0,
                             fill_raw: payload.color_raw,
                             fill: None,
+                            ..Default::default()
                         });
                     }
                 }
@@ -1245,33 +1247,38 @@ impl TypedCommand for PathSetFillEdgeMode {
             });
         }
         let before = access::object(document, NAME, payload.id)?.clone();
-        let (hard_edge, feather) = match payload.mode {
-            FillEdgeMode::Hard => (true, 0),
-            FillEdgeMode::Antialias => (false, 0),
-            FillEdgeMode::Feather => (false, payload.feather),
+        let (hard_edge, feather, paint_edge) = match payload.mode {
+            FillEdgeMode::Hard => (true, 0, doc::model::FillEdge::Hard),
+            FillEdgeMode::Antialias => (false, 0, doc::model::FillEdge::AntiAlias),
+            FillEdgeMode::Feather => (false, payload.feather, doc::model::FillEdge::Feather),
         };
+        let norm_feather = (feather as f64 / 100.0).clamp(0.0, 1.0);
         let applied = match document.registry.get_mut(payload.id) {
             Some(ObjectData::Path(path)) => {
                 match &mut path.paint {
-                    Some(paint) => match &mut paint.fill {
-                        Some(fill) => {
-                            fill.hard_edge = hard_edge;
-                            fill.feather = feather;
+                    Some(paint) => {
+                        paint.fill_edge = paint_edge;
+                        paint.fill_feather = norm_feather;
+                        match &mut paint.fill {
+                            Some(fill) => {
+                                fill.hard_edge = hard_edge;
+                                fill.feather = feather;
+                            }
+                            None => {
+                                paint.fill = Some(doc::Fill {
+                                    shape: doc::FillShape::Solid,
+                                    shape_extended: true,
+                                    texture_blend: 0,
+                                    feather,
+                                    stamping: None,
+                                    hard_edge,
+                                    gradient: None,
+                                    dither: None,
+                                    pattern: None,
+                                });
+                            }
                         }
-                        None => {
-                            paint.fill = Some(doc::Fill {
-                                shape: doc::FillShape::Solid,
-                                shape_extended: true,
-                                texture_blend: 0,
-                                feather,
-                                stamping: None,
-                                hard_edge,
-                                gradient: None,
-                                dither: None,
-                                pattern: None,
-                            });
-                        }
-                    },
+                    }
                     // A path with no paint at all still carries a fill
                     // edge once the panel sets one; mirror setFill's
                     // materialization with the CS6 default paint.
@@ -1290,6 +1297,9 @@ impl TypedCommand for PathSetFillEdgeMode {
                                 dither: None,
                                 pattern: None,
                             }),
+                            fill_edge: paint_edge,
+                            fill_feather: norm_feather,
+                            ..Default::default()
                         });
                     }
                 }
@@ -1407,6 +1417,7 @@ impl TypedCommand for PathSetPatternFill {
                             stroke_raw: 0,
                             fill_raw: 0,
                             fill: Some(fill),
+                            ..Default::default()
                         });
                     }
                 }
@@ -1902,6 +1913,7 @@ mod tests {
                 stroke_raw: 0x11,
                 fill_raw: 0x22,
                 fill: None,
+                ..Default::default()
             }),
             fill_start: None,
             fill_end: None,
@@ -2783,6 +2795,8 @@ mod tests {
                 Some(paint) => {
                     assert_eq!(paint.stroke_raw, 0x11);
                     assert_eq!(paint.fill_raw, 0x22);
+                    assert_eq!(paint.fill_edge, doc::model::FillEdge::Hard);
+                    assert_eq!(paint.fill_feather, 0.0);
                 }
                 None => panic!("paint kept"),
             },
@@ -2815,6 +2829,8 @@ mod tests {
             ObjectData::Path(path) => {
                 let paint = path.paint.as_ref().expect("paint materialized");
                 assert_eq!(paint.fill_raw, 0xFF00_0000, "CS6 default fill color");
+                assert_eq!(paint.fill_edge, doc::model::FillEdge::Feather);
+                assert!((paint.fill_feather - 0.04).abs() < 1e-6);
                 let fill = paint.fill.as_ref().expect("fill materialized");
                 assert_eq!(fill.feather, 4);
                 assert!(!fill.hard_edge);

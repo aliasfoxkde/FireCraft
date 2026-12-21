@@ -739,6 +739,7 @@ impl FireCraft {
         self.selected_layer = 0;
         self.textures.clear();
         self.focus_canvas = true;
+        let _ = crate::persistence::save(self);
     }
 }
 

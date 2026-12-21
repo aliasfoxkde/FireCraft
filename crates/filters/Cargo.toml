@@ -9,7 +9,7 @@ repository.workspace = true
 description = "Deterministic CPU image kernels for FireCraft: point ops, convolutions, seeded noise."
 
 [dependencies]
-color = { version = "0.4.5", path = "../color" }
+color = { version = "0.4.6", path = "../color" }
 
 [lints]
 workspace = true

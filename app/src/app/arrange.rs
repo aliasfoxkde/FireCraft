@@ -548,6 +548,9 @@ impl FireCraft {
                 p.y = axis - p.y;
             }
         };
+        if obj.rotation_rad.abs() > 1e-6 {
+            obj.rotation_rad = (-obj.rotation_rad).rem_euclid(std::f32::consts::TAU);
+        }
         match &mut obj.kind {
             Shape::Rect { min, max, .. } | Shape::Slice { min, max, .. } => {
                 reflect_pt(min);
@@ -720,6 +723,25 @@ impl FireCraft {
         };
     }
 
+    /// Rotates the current selection by 180° around its collective center in one undo step.
+    pub fn rotate_180(&mut self) {
+        let Some((lo, hi)) = self.selected_bounds() else {
+            return;
+        };
+        let centre = (lo + hi) * 0.5;
+        let locations = self.selected_object_locations();
+        self.push_undo("Rotate 180°");
+        let page = self.doc_mut().page_mut();
+        for (li, oi) in locations {
+            if let Some(obj) = page.layers.get_mut(li).and_then(|l| l.objects.get_mut(oi)) {
+                Self::rotate_obj_by_angle(obj, centre, std::f32::consts::PI);
+            }
+        }
+        page.sync_state();
+        self.textures.clear();
+        self.status = "Rotated 180°".to_string();
+    }
+
     pub fn rotate_90(&mut self) {
         let Some((lo, hi)) = self.selected_object().and_then(|o| o.bounds()) else {
             return;
@@ -766,9 +788,27 @@ impl FireCraft {
                     }
                 }
             }
-            Shape::Text { at, .. }
-            | Shape::Bitmap { at, .. }
-            | Shape::SymbolInstance { at, .. } => rotate(at),
+            Shape::Text { .. } | Shape::Bitmap { .. } | Shape::SymbolInstance { .. } => {
+                let delta_q = std::f32::consts::FRAC_PI_2;
+                if let Some((lo, hi)) = obj.unrotated_bounds() {
+                    let old_c = (lo + hi) * 0.5;
+                    let mut new_c = old_c;
+                    rotate(&mut new_c);
+                    let shift = new_c - old_c;
+                    match &mut obj.kind {
+                        Shape::Text { at, .. }
+                        | Shape::Bitmap { at, .. }
+                        | Shape::SymbolInstance { at, .. } => *at += shift,
+                        _ => {}
+                    }
+                } else if let Shape::Text { at, .. }
+                | Shape::Bitmap { at, .. }
+                | Shape::SymbolInstance { at, .. } = &mut obj.kind
+                {
+                    rotate(at);
+                }
+                obj.rotation_rad = (obj.rotation_rad + delta_q).rem_euclid(std::f32::consts::TAU);
+            }
             Shape::Group { children } => {
                 for ch in children.iter_mut() {
                     if let Some((clo, chi)) = ch.bounds() {
@@ -812,6 +852,8 @@ impl FireCraft {
             }
         }
 
+        let unrotated_center = obj.unrotated_bounds().map(|(lo, hi)| (lo + hi) * 0.5);
+
         match &mut obj.kind {
             Shape::Polygon {
                 center, angle_rad, ..
@@ -842,14 +884,28 @@ impl FireCraft {
             Shape::Rect { min, max, .. }
             | Shape::Gradient { min, max, .. }
             | Shape::Slice { min, max, .. } => {
-                rot_pt(min);
-                rot_pt(max);
+                let old_c = (*min + *max) * 0.5;
+                let mut new_c = old_c;
+                rot_pt(&mut new_c);
+                let shift = new_c - old_c;
+                *min += shift;
+                *max += shift;
+                obj.rotation_rad = (obj.rotation_rad + delta_rad).rem_euclid(std::f32::consts::TAU);
             }
-            Shape::Ellipse { center, .. }
-            | Shape::Text { at: center, .. }
-            | Shape::Bitmap { at: center, .. }
-            | Shape::SymbolInstance { at: center, .. } => {
+            Shape::Ellipse { center, .. } => {
                 rot_pt(center);
+            }
+            Shape::Text { at, .. }
+            | Shape::Bitmap { at, .. }
+            | Shape::SymbolInstance { at, .. } => {
+                if let Some(old_c) = unrotated_center {
+                    let mut new_c = old_c;
+                    rot_pt(&mut new_c);
+                    *at += new_c - old_c;
+                } else {
+                    rot_pt(at);
+                }
+                obj.rotation_rad = (obj.rotation_rad + delta_rad).rem_euclid(std::f32::consts::TAU);
             }
             Shape::Group { children } => {
                 for ch in children.iter_mut() {
@@ -920,9 +976,31 @@ impl FireCraft {
                     }
                 }
             }
-            Shape::Text { at, .. }
-            | Shape::Bitmap { at, .. }
-            | Shape::SymbolInstance { at, .. } => rotate(at),
+            Shape::Text { .. } | Shape::Bitmap { .. } | Shape::SymbolInstance { .. } => {
+                let delta_q = if clockwise {
+                    std::f32::consts::FRAC_PI_2
+                } else {
+                    -std::f32::consts::FRAC_PI_2
+                };
+                if let Some((lo, hi)) = obj.unrotated_bounds() {
+                    let old_c = (lo + hi) * 0.5;
+                    let mut new_c = old_c;
+                    rotate(&mut new_c);
+                    let shift = new_c - old_c;
+                    match &mut obj.kind {
+                        Shape::Text { at, .. }
+                        | Shape::Bitmap { at, .. }
+                        | Shape::SymbolInstance { at, .. } => *at += shift,
+                        _ => {}
+                    }
+                } else if let Shape::Text { at, .. }
+                | Shape::Bitmap { at, .. }
+                | Shape::SymbolInstance { at, .. } = &mut obj.kind
+                {
+                    rotate(at);
+                }
+                obj.rotation_rad = (obj.rotation_rad + delta_q).rem_euclid(std::f32::consts::TAU);
+            }
             Shape::Group { children } => {
                 for ch in children.iter_mut() {
                     if let Some((clo, chi)) = ch.bounds() {
@@ -1360,5 +1438,97 @@ mod tests {
             panic!("bitmap shape should remain a bitmap");
         };
         assert_eq!(&pixels[..4], &[4, 0, 0, 255]);
+    }
+
+    #[test]
+    fn rotating_bitmap_and_text_around_own_center_preserves_center_and_updates_rotation_rad() {
+        let mut bmp = Obj::new(
+            Shape::Bitmap {
+                at: Vec2::new(100.0, 50.0),
+                size: Vec2::new(80.0, 40.0),
+                pixels: vec![255; 2 * 2 * 4].into(),
+                pixel_size: Vec2::new(2.0, 2.0),
+            },
+            None,
+            None,
+        );
+        let (lo, hi) = bmp.bounds().expect("bitmap bounds");
+        let center = (lo + hi) * 0.5;
+        FireCraft::rotate_obj_by_angle(&mut bmp, center, std::f32::consts::FRAC_PI_2);
+        let (rlo, rhi) = bmp.bounds().expect("rotated bitmap bounds");
+        let rcenter = (rlo + rhi) * 0.5;
+        close(rcenter.x, center.x);
+        close(rcenter.y, center.y);
+        close(rhi.x - rlo.x, 40.0);
+        close(rhi.y - rlo.y, 80.0);
+        close(bmp.rotation_rad, std::f32::consts::FRAC_PI_2);
+    }
+
+    #[test]
+    fn drag_rotate_across_pi_seam_does_not_jump() {
+        let mut app = FireCraft::new(None);
+        let idx = rect(&mut app, Vec2::new(100.0, 100.0), Vec2::new(200.0, 160.0));
+        app.select_single(Some(idx));
+        let (lo, hi) = app.selected_bounds().expect("bounds");
+        let center = (lo + hi) * 0.5;
+        let sel = eframe::egui::Rect::from_min_max(lo.to_pos2(), hi.to_pos2());
+        let knob = crate::canvas::rotate_handle_pos(sel, app.doc().zoom).to_vec2();
+        app.on_pointer_down(knob, Vec2::ZERO, false, false, false);
+        assert!(
+            app.drag
+                .as_ref()
+                .is_some_and(|d| d.kind == DragKind::Rotate)
+        );
+        // Drag across the -PI / +PI seam at 9 o'clock (left of center).
+        app.on_pointer_drag(center + Vec2::new(-60.0, -5.0), false);
+        app.on_pointer_drag(center + Vec2::new(-60.0, 5.0), false);
+        app.on_pointer_up(center + Vec2::new(-60.0, 5.0), false);
+        let (nlo, nhi) = bounds(&app, idx);
+        let ncenter = (nlo + nhi) * 0.5;
+        close(ncenter.x, center.x);
+        close(ncenter.y, center.y);
+    }
+
+    #[test]
+    fn image_size_scales_corner_radius_once_when_scale_styles_enabled() {
+        let mut app = FireCraft::new(None);
+        let (pw, ph) = (app.doc().page().width, app.doc().page().height);
+        let idx = app.push_object(Obj::new(
+            Shape::Rect {
+                min: Vec2::new(20.0, 20.0),
+                max: Vec2::new(120.0, 80.0),
+                corner_radius: 10.0,
+                filled: true,
+            },
+            Some(Color32::BLUE),
+            None,
+        ));
+        app.apply_image_size_advanced(pw * 2.0, ph * 2.0, 72, false, 0, true, true, 0.0);
+        let Shape::Rect { corner_radius, .. } =
+            app.doc().page().layers[app.selected_layer].objects[idx].kind
+        else {
+            panic!("expected rect");
+        };
+        close(corner_radius, 20.0);
+
+        let mut app_no_styles = FireCraft::new(None);
+        let idx2 = app_no_styles.push_object(Obj::new(
+            Shape::Rect {
+                min: Vec2::new(20.0, 20.0),
+                max: Vec2::new(120.0, 80.0),
+                corner_radius: 10.0,
+                filled: true,
+            },
+            Some(Color32::BLUE),
+            None,
+        ));
+        app_no_styles.apply_image_size_advanced(pw * 2.0, ph * 2.0, 72, false, 0, false, true, 0.0);
+        let Shape::Rect {
+            corner_radius: r2, ..
+        } = app_no_styles.doc().page().layers[app_no_styles.selected_layer].objects[idx2].kind
+        else {
+            panic!("expected rect");
+        };
+        close(r2, 10.0);
     }
 }

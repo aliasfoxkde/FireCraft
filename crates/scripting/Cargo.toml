@@ -1,6 +1,6 @@
 [package]
 name = "scripting"
-version = "0.4.5"
+version = "0.4.6"
 edition = "2024"
 rust-version = "1.95"
 license = "Apache-2.0"
@@ -11,9 +11,9 @@ description = "FireCraft scripting host: boa_engine embedding, sandbox limits, a
 [dependencies]
 boa_engine = "0.20"
 boa_gc = "0.20"
-doc = { version = "0.4.5", path = "../doc", features = ["serde"] }
-geom = { version = "0.4.5", path = "../geom" }
-engine = { version = "0.4.5", path = "../engine" }
+doc = { version = "0.4.6", path = "../doc", features = ["serde"] }
+geom = { version = "0.4.6", path = "../geom" }
+engine = { version = "0.4.6", path = "../engine" }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 
 # wasm32-unknown-unknown needs getrandom's browser backend; boa pulls

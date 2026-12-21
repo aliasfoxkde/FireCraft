@@ -122,6 +122,8 @@ impl CommandRegistry {
     pub fn execute(app: &mut FireCraft, id: &str) -> Result<String, CommandError> {
         let spec = Self::validate(app, id)?;
         if id == "panel.intelligence" {
+            app.code_workspace
+                .set_extension_enabled("core.intelligence", true);
             app.show_bottom_inspector = true;
             app.bottom_collapsed = false;
             app.bottom_tab = 3;

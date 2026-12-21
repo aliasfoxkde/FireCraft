@@ -1,11 +1,15 @@
 //! Classic high-contrast Pointer and Subselection cursors.
 
+#[cfg(not(target_arch = "wasm32"))]
 use crate::app::Tool;
+#[cfg(not(target_arch = "wasm32"))]
 use eframe::egui::CustomCursorImage;
 #[cfg(any(target_arch = "wasm32", test))]
 use eframe::egui::{Color32, Painter, Pos2, Shape as EguiShape, Stroke, Vec2};
+#[cfg(not(target_arch = "wasm32"))]
 use std::sync::{Arc, OnceLock};
 
+#[cfg(not(target_arch = "wasm32"))]
 const SIZE: [u16; 2] = [16, 21];
 const OUTLINE: [(f32, f32); 7] = [
     (0.5, 0.5),
@@ -25,16 +29,20 @@ const INNER: [(f32, f32); 7] = [
     (5.5, 10.0),
     (11.0, 10.0),
 ];
+#[cfg(not(target_arch = "wasm32"))]
 const ROTATE_ARROW: [(f32, f32); 3] = [(17.5, 2.5), (12.5, 4.0), (16.5, 8.0)];
 
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CursorOverlay {
+    #[allow(dead_code)]
     Pointer,
     Subselect,
     Resize(usize),
     Rotate,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn image(tool: Tool) -> Option<CustomCursorImage> {
     static POINTER: OnceLock<CustomCursorImage> = OnceLock::new();
     static SUBSELECT: OnceLock<CustomCursorImage> = OnceLock::new();
@@ -46,6 +54,7 @@ pub fn image(tool: Tool) -> Option<CustomCursorImage> {
     Some(cursor.clone())
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn rotation_image() -> CustomCursorImage {
     static ROTATION: OnceLock<CustomCursorImage> = OnceLock::new();
     ROTATION.get_or_init(create_rotation).clone()
@@ -205,6 +214,7 @@ fn paint_rotate(painter: &Painter, center: Pos2) {
     ));
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn create(is_subselect: bool) -> CustomCursorImage {
     let width = usize::from(SIZE[0]);
     let height = usize::from(SIZE[1]);
@@ -237,6 +247,7 @@ fn create(is_subselect: bool) -> CustomCursorImage {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn inside(point: (f32, f32), polygon: &[(f32, f32)]) -> bool {
     let mut contained = false;
     let mut previous = polygon.len() - 1;
@@ -251,6 +262,7 @@ fn inside(point: (f32, f32), polygon: &[(f32, f32)]) -> bool {
     contained
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn create_rotation() -> CustomCursorImage {
     let size = [20_u16, 20_u16];
     let mut rgba = vec![0; usize::from(size[0]) * usize::from(size[1]) * 4];

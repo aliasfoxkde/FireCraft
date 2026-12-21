@@ -291,7 +291,7 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
             );
         }
         _ => {
-            // Chat & API Keys summary row
+            // Chat & API Keys + TraceDraw / Vectorization controls
             ui.horizontal(|ui| {
                 if app.ai_rx.is_some() {
                     ui.spinner();
@@ -303,6 +303,26 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
                 );
                 if ui.small_button("API Keys").clicked() {
                     app.show_ai_settings = true;
+                }
+                if ui
+                    .small_button("Trace Bitmap → Vector (Experimental)")
+                    .on_hover_text("Experimental: trace selected raster bitmap into vector paths (preserves original bitmap in one undo step)")
+                    .clicked()
+                {
+                    app.trace_selected_bitmap_to_vector(
+                        crate::app::vectorize::TraceOptions::default(),
+                    );
+                }
+                if ui
+                    .small_button("TraceDraw AI SVG (Chat)")
+                    .on_hover_text("Ask configured AI endpoint to generate SVG markup in the chat panel (review before importing)")
+                    .clicked()
+                {
+                    if app.ai_prompt.trim().is_empty() {
+                        app.ai_prompt = "Generate a clean vector icon in SVG (<svg viewBox=\"0 0 240 240\">...</svg>)".to_string();
+                    }
+                    app.ai_chat_open = true;
+                    app.send_ai_chat_prompt();
                 }
                 ui.separator();
                 ui.label(RichText::new(&app.ai_status).small().color(p.text_dim));

@@ -57,6 +57,7 @@ fn path_appearance(object: &ObjectData) -> Option<Appearance> {
             stroke_raw: 0,
             fill_raw: 0,
             fill: None,
+            ..Default::default()
         }),
         fill_start: path.fill_start,
         fill_end: path.fill_end,
@@ -650,6 +651,7 @@ mod tests {
                         dither: None,
                         pattern: None,
                     }),
+                    ..Default::default()
                 },
                 fill_start: geom::Point::new(0.0, 0.0),
                 fill_end: geom::Point::new(32.0, 0.0),
@@ -680,6 +682,7 @@ mod tests {
                     stroke_raw: 1,
                     fill_raw: 2,
                     fill: None,
+                    ..Default::default()
                 },
                 fill_start: geom::Point::ZERO,
                 fill_end: geom::Point::ZERO,
@@ -725,6 +728,7 @@ mod tests {
                     stroke_raw: 0x11,
                     fill_raw: 0x22,
                     fill: None,
+                    ..Default::default()
                 }),
             ),
             square(4.0, 4.0, 12.0, 12.0, None),
@@ -819,6 +823,7 @@ mod tests {
                 stroke_raw: 0xaa,
                 fill_raw: 0xbb,
                 fill: None,
+                ..Default::default()
             }),
         )]);
         document.styles = vec![StyleEntry {
@@ -829,6 +834,7 @@ mod tests {
                 stroke_raw: 0,
                 fill_raw: 0,
                 fill: None,
+                ..Default::default()
             },
             fill_start: geom::Point::ZERO,
             fill_end: geom::Point::ZERO,
@@ -1016,6 +1022,38 @@ mod tests {
         )
         .unwrap();
         assert!(matches!(noop, Delta::Noop));
+    }
+
+    #[test]
+    fn import_library_replays_legacy_paint_style_without_new_fields() {
+        let (mut document, _ids) = document_with(&[]);
+        let before = document_bytes(&document);
+        let mut entry = serde_json::to_value(&library()[0]).expect("serialize base StyleEntry");
+        let paint_obj = entry
+            .get_mut("paint")
+            .and_then(serde_json::Value::as_object_mut)
+            .expect("entry paint object");
+        for added_field in [
+            "fill_edge",
+            "fill_feather",
+            "fill_texture",
+            "fill_texture_amount",
+            "fill_texture_transparent",
+            "stroke_position",
+            "stroke_style",
+            "stroke_edge",
+        ] {
+            paint_obj.remove(added_field);
+        }
+        let legacy_payload = json!({ "entries": [entry] });
+        let delta = apply_by_name(&mut document, "style.importLibrary", legacy_payload)
+            .expect("legacy style.importLibrary payload must replay");
+        assert_eq!(document.styles.len(), 1);
+        let paint = &document.styles[0].paint;
+        assert_eq!(paint.fill_edge, doc::model::FillEdge::default());
+        assert_eq!(paint.fill_feather, 0.0);
+        delta.apply_inverse(&mut document).unwrap();
+        assert_eq!(document_bytes(&document), before);
     }
 
     #[test]

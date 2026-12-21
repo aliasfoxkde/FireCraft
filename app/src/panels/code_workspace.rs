@@ -112,6 +112,7 @@ pub struct ExtensionEntry {
     pub description: String,
     pub enabled: bool,
     pub run_count: usize,
+    pub manifest_only: bool,
 }
 
 /// All state for Notebook, Markdown Editor, Terminal, and Extensions.
@@ -127,6 +128,9 @@ pub struct CodeWorkspaceState {
     pub extensions: Vec<ExtensionEntry>,
     pub ext_filter: ExtensionCategory,
     pub ext_search: String,
+    pub ext_install_open: bool,
+    pub ext_manifest_draft: String,
+    pub ext_install_status: String,
     pub debug_input: String,
     pub debug_lines: Vec<TerminalLine>,
 }
@@ -200,6 +204,7 @@ impl Default for CodeWorkspaceState {
                     description: "Arranges all objects on the active layer into a clean, evenly spaced responsive grid.".to_string(),
                     enabled: false,
                     run_count: 0,
+                    manifest_only: false,
                 },
                 ExtensionEntry {
                     id: "core.palette-extractor".to_string(),
@@ -210,6 +215,7 @@ impl Default for CodeWorkspaceState {
                     description: "Scans visible objects and adds a labeled color swatch strip along the bottom edge.".to_string(),
                     enabled: false,
                     run_count: 0,
+                    manifest_only: false,
                 },
                 ExtensionEntry {
                     id: "core.css-tokens".to_string(),
@@ -220,6 +226,7 @@ impl Default for CodeWorkspaceState {
                     description: "Generates CSS custom properties (--fc-color-*, --fc-canvas-w/h) and copies them to clipboard.".to_string(),
                     enabled: false,
                     run_count: 0,
+                    manifest_only: false,
                 },
                 ExtensionEntry {
                     id: "core.artboard-pack".to_string(),
@@ -230,6 +237,7 @@ impl Default for CodeWorkspaceState {
                     description: "Creates Mobile (390×844), Tablet (768×1024), and Desktop (1440×900) pages in one click.".to_string(),
                     enabled: false,
                     run_count: 0,
+                    manifest_only: false,
                 },
                 ExtensionEntry {
                     id: "core.vector-cleanup".to_string(),
@@ -240,6 +248,7 @@ impl Default for CodeWorkspaceState {
                     description: "Snaps all vector object coordinates to crisp whole pixels and simplifies selected paths.".to_string(),
                     enabled: false,
                     run_count: 0,
+                    manifest_only: false,
                 },
                 ExtensionEntry {
                     id: "core.lorem-filler".to_string(),
@@ -250,10 +259,58 @@ impl Default for CodeWorkspaceState {
                     description: "Inserts clean placeholder headline & body copy onto the active layer for UI mockups.".to_string(),
                     enabled: false,
                     run_count: 0,
+                    manifest_only: false,
+                },
+                ExtensionEntry {
+                    id: "core.intelligence".to_string(),
+                    name: "Intelligence".to_string(),
+                    version: "1.0.0".to_string(),
+                    author: "FireCraft Core".to_string(),
+                    category: ExtensionCategory::Automation,
+                    description: "Opt-in AI assistant, TraceDraw SVG generation, bitmap vectorization, memory, and model settings tab.".to_string(),
+                    enabled: false,
+                    run_count: 0,
+                    manifest_only: false,
+                },
+                ExtensionEntry {
+                    id: "core.notebook".to_string(),
+                    name: "Notebook".to_string(),
+                    version: "1.0.0".to_string(),
+                    author: "FireCraft Core".to_string(),
+                    category: ExtensionCategory::Automation,
+                    description: "Opt-in interactive canvas scripting notebook (.fcnb) dock tab.".to_string(),
+                    enabled: false,
+                    run_count: 0,
+                    manifest_only: false,
+                },
+                ExtensionEntry {
+                    id: "core.terminal".to_string(),
+                    name: "Terminal".to_string(),
+                    version: "1.0.0".to_string(),
+                    author: "FireCraft Core".to_string(),
+                    category: ExtensionCategory::Automation,
+                    description: "Opt-in FireCraft command-line terminal dock tab.".to_string(),
+                    enabled: false,
+                    run_count: 0,
+                    manifest_only: false,
+                },
+                ExtensionEntry {
+                    id: "core.debug".to_string(),
+                    name: "Debug".to_string(),
+                    version: "1.0.0".to_string(),
+                    author: "FireCraft Core".to_string(),
+                    category: ExtensionCategory::Automation,
+                    description: "Opt-in diagnostics, state inspector, and document validator dock tab.".to_string(),
+                    enabled: false,
+                    run_count: 0,
+                    manifest_only: false,
                 },
             ],
             ext_filter: ExtensionCategory::All,
             ext_search: String::new(),
+            ext_install_open: false,
+            ext_manifest_draft: String::new(),
+            ext_install_status: String::new(),
             debug_input: String::new(),
             debug_lines: vec![TerminalLine {
                 text: format!(
@@ -269,6 +326,46 @@ impl Default for CodeWorkspaceState {
                 is_error: false,
             }],
         }
+    }
+}
+
+impl CodeWorkspaceState {
+    pub fn extension_enabled(&self, id: &str) -> bool {
+        self.extensions.iter().any(|e| e.id == id && e.enabled)
+    }
+
+    pub fn set_extension_enabled(&mut self, id: &str, enabled: bool) {
+        if let Some(ext) = self.extensions.iter_mut().find(|e| e.id == id) {
+            ext.enabled = enabled;
+        }
+    }
+
+    /// Validates a schema-v1 `firecraft-extension.json` manifest via `crates/extensions`
+    /// and installs it disabled-by-default.
+    pub fn install_extension_manifest(&mut self, json: &str) -> Result<String, String> {
+        let manifest = ::extensions::Manifest::parse_json(json)
+            .map_err(|e| format!("Invalid manifest: {e}"))?;
+        if manifest.bundled {
+            return Err("Community manifests must set \"bundled\": false".to_string());
+        }
+        if self.extensions.iter().any(|e| e.id == manifest.id) {
+            return Err(format!("Extension `{}` is already installed", manifest.id));
+        }
+        let name = manifest.name.clone();
+        self.extensions.push(ExtensionEntry {
+            id: manifest.id,
+            name: manifest.name,
+            version: manifest.version,
+            author: manifest.author,
+            category: ExtensionCategory::Automation,
+            description: manifest.description,
+            enabled: false,
+            run_count: 0,
+            manifest_only: true,
+        });
+        Ok(format!(
+            "Installed `{name}` (disabled by default — check the box to enable)"
+        ))
     }
 }
 
@@ -1107,7 +1204,38 @@ pub fn run_extension(app: &mut FireCraft, ext_idx: usize) {
             app.select_single(Some(idx));
             app.status = "Inserted placeholder headline copy".to_string();
         }
+        "core.intelligence" => {
+            app.bottom_tab = 3;
+            app.show_bottom_inspector = true;
+            app.bottom_collapsed = false;
+            app.status = "Opened Intelligence extension tab".to_string();
+        }
+        "core.notebook" => {
+            app.bottom_tab = 4;
+            app.show_bottom_inspector = true;
+            app.bottom_collapsed = false;
+            app.status = "Opened Notebook extension tab".to_string();
+        }
+        "core.terminal" => {
+            app.bottom_tab = 5;
+            app.show_bottom_inspector = true;
+            app.bottom_collapsed = false;
+            app.status = "Opened Terminal extension tab".to_string();
+        }
+        "core.debug" => {
+            app.bottom_tab = 6;
+            app.show_bottom_inspector = true;
+            app.bottom_collapsed = false;
+            app.status = "Opened Debug extension tab".to_string();
+        }
         _ => {
+            if ext.manifest_only {
+                app.status = format!(
+                    "Extension '{}' is manifest-only and has no execution handler yet",
+                    ext.name
+                );
+                return;
+            }
             app.status = format!("Ran extension '{}'", ext.name);
         }
     }
@@ -2001,14 +2129,77 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui
+                .small_button(if app.code_workspace.ext_install_open {
+                    "Close Installer"
+                } else {
+                    "+ Install Manifest"
+                })
+                .on_hover_text("Validate and install a community firecraft-extension.json manifest")
+                .clicked()
+            {
+                app.code_workspace.ext_install_open = !app.code_workspace.ext_install_open;
+            }
+            if ui
                 .small_button("+ Open Notebook Script")
                 .on_hover_text("Create or run custom automation scripts in Notebook")
                 .clicked()
             {
+                app.code_workspace
+                    .set_extension_enabled("core.notebook", true);
+                app.bottom_tab = 4;
                 app.code_workspace.split_pane = CodeSplitPane::Notebook;
             }
         });
     });
+    if app.code_workspace.ext_install_open {
+        Frame::new()
+            .fill(p.panel_alt)
+            .stroke(Stroke::new(1.0, p.accent))
+            .corner_radius(2.0)
+            .inner_margin(egui::Margin::symmetric(6, 5))
+            .show(ui, |ui| {
+                ui.label(
+                    RichText::new(
+                        "Paste a schema v1 firecraft-extension.json manifest (starts disabled):",
+                    )
+                    .small()
+                    .color(p.text),
+                );
+                ui.add(
+                    TextEdit::multiline(&mut app.code_workspace.ext_manifest_draft)
+                        .desired_rows(4)
+                        .desired_width(f32::INFINITY)
+                        .font(egui::TextStyle::Monospace)
+                        .hint_text("{\"schema\":1,\"id\":\"org.example.hello\",...}"),
+                );
+                ui.horizontal(|ui| {
+                    if ui.small_button("Validate & Install").clicked() {
+                        let json = app.code_workspace.ext_manifest_draft.clone();
+                        match app.code_workspace.install_extension_manifest(&json) {
+                            Ok(msg) => {
+                                app.code_workspace.ext_install_status = msg.clone();
+                                app.status = msg;
+                            }
+                            Err(err) => {
+                                app.code_workspace.ext_install_status = format!("Error: {err}");
+                            }
+                        }
+                    }
+                    if !app.code_workspace.ext_install_status.is_empty() {
+                        let col = if app.code_workspace.ext_install_status.starts_with("Error:") {
+                            Color32::from_rgb(235, 110, 110)
+                        } else {
+                            p.accent
+                        };
+                        ui.label(
+                            RichText::new(&app.code_workspace.ext_install_status)
+                                .small()
+                                .color(col),
+                        );
+                    }
+                });
+            });
+    }
     ui.separator();
 
     let query = app.code_workspace.ext_search.trim().to_ascii_lowercase();
@@ -2063,13 +2254,15 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
-                                    if ui
-                                        .add_enabled(
-                                            ext.enabled,
-                                            egui::Button::new("▶ Run").small(),
-                                        )
-                                        .clicked()
-                                    {
+                                    let run_resp = ui.add_enabled(
+                                        ext.enabled && !ext.manifest_only,
+                                        egui::Button::new("▶ Run").small(),
+                                    );
+                                    if ext.manifest_only {
+                                        run_resp.on_disabled_hover_text(
+                                            "Manifest-only community extension (no execution handler yet)",
+                                        );
+                                    } else if run_resp.clicked() {
                                         run_idx = Some(idx);
                                     }
                                     if ext.run_count > 0 {
@@ -2407,5 +2600,43 @@ mod tests {
         assert_eq!(app.doc().pages.len(), pages_before);
         assert_eq!(app.code_workspace.extensions[3].run_count, 0);
         assert!(app.status.contains("Enable"));
+    }
+
+    #[test]
+    fn reference_extension_manifest_installs_disabled_by_default() {
+        let manifest =
+            include_str!("../../../extensions/template-hello-firecraft/firecraft-extension.json");
+        let mut app = FireCraft::new(None);
+        let msg = app
+            .code_workspace
+            .install_extension_manifest(manifest)
+            .expect("reference manifest must validate");
+        assert!(msg.contains("disabled by default"));
+        assert!(
+            !app.code_workspace
+                .extension_enabled("org.example.hello-firecraft")
+        );
+        assert!(
+            app.code_workspace
+                .install_extension_manifest(manifest)
+                .is_err(),
+            "duplicate extension ID must be rejected"
+        );
+    }
+
+    #[test]
+    fn workspace_extensions_gate_bottom_dock_tabs() {
+        let mut app = FireCraft::new(None);
+        for id in [
+            "core.intelligence",
+            "core.notebook",
+            "core.terminal",
+            "core.debug",
+        ] {
+            assert!(!app.code_workspace.extension_enabled(id));
+        }
+        app.code_workspace
+            .set_extension_enabled("core.terminal", true);
+        assert!(app.code_workspace.extension_enabled("core.terminal"));
     }
 }

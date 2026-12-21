@@ -1193,6 +1193,7 @@ mod tests {
             stroke_raw: 0,
             fill_raw: 0xFF_00_00_80, // ABGR: alpha 255, red 128
             fill: None,
+            ..Default::default()
         });
         // testdoc's square spans 0..9; shove it inside the canvas
         // instead of hugging the edge.

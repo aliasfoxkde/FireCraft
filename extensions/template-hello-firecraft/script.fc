@@ -1,0 +1,5 @@
+# Hello FireCraft — Reference Community Extension Script
+# Run this from the Notebook or Terminal extension (enable them in Extensions).
+rect 80 80 260 120
+fill #2563eb
+text 104 148 "Hello from Extension!"
