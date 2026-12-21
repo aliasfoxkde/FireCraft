@@ -1,7 +1,7 @@
 # Agent handoff — FireCraft repository quality program
 
 **Date:** 2026-12-21
-**Repository:** aliasfoxkde/FireCraft (GitHub `origin`, GitForge mirror `gitforge` at `http://localhost:42782/mkinney/FireCraft.git`)
+**Repository:** aliasfoxkde/FireCraft (GitHub `origin`, plus local GitForge mirror when configured)
 **Base SHA:** `3a8a7d62` (main)
 **Handoff branch:** `docs/agent-handoff-2026-12-21`
 **Task ledger:** [../tasks/REPOSITORY-QUALITY-TASKS.md](../tasks/REPOSITORY-QUALITY-TASKS.md)
