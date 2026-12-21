@@ -822,7 +822,6 @@ impl Obj {
                 }
             }
             Shape::Text { at, size, .. } => {
-                *at = Vec2::new(lo.x, hi.y);
                 // Scale the font by the axis that changed most, so horizontal
                 // handle drags scale the text too (not just vertical ones).
                 if let Some((old_lo, old_hi)) = prev_bounds {
@@ -832,6 +831,12 @@ impl Obj {
                 } else {
                     *size = (new_size.y / 1.2).clamp(6.0, 240.0);
                 }
+                let anchor_x = match self.text_style.align {
+                    TextAlign::Left => lo.x,
+                    TextAlign::Center => (lo.x + hi.x) * 0.5,
+                    TextAlign::Right => hi.x,
+                };
+                *at = Vec2::new(anchor_x, hi.y);
             }
             Shape::Bitmap {
                 at,
