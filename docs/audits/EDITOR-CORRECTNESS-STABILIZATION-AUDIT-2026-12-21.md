@@ -58,7 +58,7 @@ Latest runs observed for head 99bf80c:
 | Workflow | Run | Observed state |
 |---|---:|---|
 | CI (cross-platform) | 50776808265 | Queued |
-| CodeQL | 50776808612 | Queued |
+| CodeQL | 50776808612 | In progress (latest recheck) |
 | Code coverage | 50776808684 | In progress |
 | CI (backup) | 50776809082 | In progress |
 
