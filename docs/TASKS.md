@@ -7,7 +7,7 @@ This is the repository-wide task index. CS6 feature-parity tasks live in [AUDIT-
 | ID | Status | Next action |
 |---|---|---|
 | RLS-01 | RESOLVED | v0.4.5 is published from tag SHA `0273c2c2`; all 11 release assets pass checksum and manifest validation. |
-| PR-01 | IN PROGRESS | PR #329 is the current open integration PR (22 commits, 78 files at the 2026-12-21 audit). Latest head `99bf80c9`: coverage and backup CI in progress; CodeQL and cross-platform CI queued at the recorded snapshot. Recheck exact-head results before review/merge. See [stabilization audit](audits/EDITOR-CORRECTNESS-STABILIZATION-AUDIT-2026-12-21.md). |
+| PR-01 | IN PROGRESS | PR #329 is the current open integration PR (22 commits, 78 files at the 2026-12-21 audit). Latest head `99bf80c9`: coverage, backup CI and CodeQL in progress; cross-platform CI queued at the latest recheck. Recheck exact-head results before review/merge. See [stabilization audit](audits/EDITOR-CORRECTNESS-STABILIZATION-AUDIT-2026-12-21.md). |
 | BR-01 | IN PROGRESS | GitHub branch inventory at stabilization branch creation: `main` (`3a8a7d62`), `feat/consolidate-2026-12-21` (`99bf80c9`), and this new `work/editor-correctness-stabilization-2026-12-21` branch based on that exact PR head. Preserve PR #329 and all local worktrees; do not prune until the agent inventory and PR disposition are complete. GitForge refs remain separately governed by the existing branch inventory. |
 | DOC-01 | IN PROGRESS | Reconcile the live ledger, roadmap, dated plans and public release facts; archive only after mapping unique work. |
 | DOC-02 | RESOLVED | Recovered the ignored 2026-12-17 Vim swap to a separate file, compared it with the tracked plan, found no unique unsaved planning content, and removed the stale swap. |
