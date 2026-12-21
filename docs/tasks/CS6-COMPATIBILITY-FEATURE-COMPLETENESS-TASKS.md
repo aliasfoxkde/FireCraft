@@ -175,7 +175,9 @@ Never mark complete from code presence alone. Update the proof column with commi
 | Copy HTML action copies CSS | CONFIRMED | menu action calls copy_selected_css |
 | Extension rail buttons ignore enabled state | CONFIRMED | Notebook/Markdown/AI rows render unconditionally; handlers auto-enable selected IDs |
 | Gradient guide stale | CONFIRMED | source has kinds/multi-stops; guide describes old two-stop limitation |
-| Adobe CS6 two-way compatibility | NOT ASSESSED / EXTERNAL GATE OPEN | issue #289 remains open; current docs explicitly say external verification pending |\n| Expanded color picker geometry | VISUAL-OBSERVED / BUILD ID UNKNOWN | supplied compact/expanded screenshots plus hard-coded 274/430px placement estimate in app/src/panels/mod.rs |\n| Contextual eyedropper | SOURCE-CONFIRMED discoverability gap | global Tool::Picker exists and is tested; color popover has no direct Pick from Canvas action |
+| Adobe CS6 two-way compatibility | NOT ASSESSED / EXTERNAL GATE OPEN | issue #289 remains open; current docs explicitly say external verification pending |
+| Expanded color picker geometry | VISUAL-OBSERVED / BUILD ID UNKNOWN | supplied compact/expanded screenshots plus hard-coded 274/430px placement estimate in app/src/panels/mod.rs |
+| Contextual eyedropper | SOURCE-CONFIRMED discoverability gap | global Tool::Picker exists and is tested; color popover has no direct Pick from Canvas action |
 
 ## Proof log
 
