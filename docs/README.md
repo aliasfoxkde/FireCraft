@@ -48,6 +48,7 @@
 - [research/OPEN-SOURCE-REFERENCE-AUDIT-2026-12-18.md](research/OPEN-SOURCE-REFERENCE-AUDIT-2026-12-18.md) — pinned review of supplied editor projects, including Inkscape, with clean-room recommendations.
 - [research/FIREWORKS-EXTENSION-OPPORTUNITIES.md](research/FIREWORKS-EXTENSION-OPPORTUNITIES.md) — Historical extension catalog and community request research.
 - [DESIGN.md](DESIGN.md) — Current application design-system rules and source-backed tokens.
+- [planning/CODE-QUALITY-SECURITY-AUDIT-PLAN-2026-12-21.md](planning/CODE-QUALITY-SECURITY-AUDIT-PLAN-2026-12-21.md) — Next-phase OSS code quality, security, and harness audit plan ([tasks](tasks/CODE-QUALITY-SECURITY-AUDIT-TASKS.md), [handoff](history/CODE-QUALITY-SECURITY-AUDIT-HANDOFF-2026-12-21.md)).
 
 ## External tool and UI references
 - [Browser Automation Stack Audit](research/browser-automation-stack.md) — screenshot failure evidence, a Firefox-backed capture tool, and an engine-neutral middleware direction.
