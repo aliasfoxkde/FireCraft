@@ -418,7 +418,10 @@ pub fn parse_svg_str(text: &str) -> Document {
                 if let Some(tf) = attrs.get("transform") {
                     cur.xf = cur.xf.mul(parse_svg_transform(tf));
                 }
-                let fill_grad_id = attrs.get("fill").and_then(|f| extract_url_id(f)).map(str::to_string);
+                let fill_grad_id = attrs
+                    .get("fill")
+                    .and_then(|f| extract_url_id(f))
+                    .map(str::to_string);
                 let mask_grad_id = attrs
                     .get("mask")
                     .and_then(|m| extract_url_id(m))
@@ -461,7 +464,8 @@ pub fn parse_svg_str(text: &str) -> Document {
                         let mut gfill = gdef.to_gradient_fill(o.bounds());
                         if let Some(mgid) = mask_grad_id.as_ref()
                             && let Some(mgdef) = gradients.get(mgid)
-                            && let Some((first_m, last_m)) = mgdef.stops.first().zip(mgdef.stops.last())
+                            && let Some((first_m, last_m)) =
+                                mgdef.stops.first().zip(mgdef.stops.last())
                         {
                             // Apply linear fade mask opacity endpoints across the masked gradient.
                             let a0 = first_m.1.a() as f32 / 255.0;

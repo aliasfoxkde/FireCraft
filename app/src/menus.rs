@@ -2618,8 +2618,8 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         }
         if nav.row(ui, p, true, "Animation Settings…", "") {
             app.focus_or_open_panel(crate::app::PanelId::States);
-            app.status = "Animation Settings: configure frame delay & looping in States panel"
-                .to_string();
+            app.status =
+                "Animation Settings: configure frame delay & looping in States panel".to_string();
         }
     });
     nav.submenu(ui, p, app.frames as u64, "Symbol", |ui, nav| {
@@ -2633,9 +2633,8 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     nav.submenu(ui, p, app.frames as u64, "Pop-up Menu", |ui, nav| {
         if nav.row(ui, p, true, "Edit Pop-up Menu…", "") {
             app.focus_or_open_panel(crate::app::PanelId::Behaviors);
-            app.status =
-                "Pop-up Menu: configure slice/hotspot menu behaviors in Behaviors panel"
-                    .to_string();
+            app.status = "Pop-up Menu: configure slice/hotspot menu behaviors in Behaviors panel"
+                .to_string();
         }
     });
     nav.submenu(ui, p, app.frames as u64, "Mask", |ui, nav| {

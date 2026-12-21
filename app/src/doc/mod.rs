@@ -530,12 +530,7 @@ impl Obj {
         }
         let c = (lo + hi) * 0.5;
         let (sin_a, cos_a) = self.rotation_rad.sin_cos();
-        let corners = [
-            lo,
-            Vec2::new(hi.x, lo.y),
-            hi,
-            Vec2::new(lo.x, hi.y),
-        ];
+        let corners = [lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)];
         let mut rlo = Vec2::splat(f32::MAX);
         let mut rhi = Vec2::splat(f32::MIN);
         for p in corners {

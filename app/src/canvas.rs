@@ -3142,8 +3142,12 @@ fn paint_silhouette(
             handles,
         } => {
             if points.len() > 1 {
-                let path_points =
-                    crate::geometry::flatten_path(points, handles, *closed, (0.75 / zoom.clamp(0.25, 2.0)).clamp(0.4, 3.0));
+                let path_points = crate::geometry::flatten_path(
+                    points,
+                    handles,
+                    *closed,
+                    (0.75 / zoom.clamp(0.25, 2.0)).clamp(0.4, 3.0),
+                );
                 let bounds = obj.bounds();
                 let center = bounds.map(|(lo, hi)| (lo + hi) * 0.5).unwrap_or_default();
                 let scaled_points: Vec<Vec2> = path_points
@@ -4198,8 +4202,12 @@ fn draw_obj(
             handles,
         } => {
             if points.len() > 1 {
-                let path_points =
-                    crate::geometry::flatten_path(points, handles, *closed, (0.75 / zoom.clamp(0.25, 2.0)).clamp(0.4, 3.0));
+                let path_points = crate::geometry::flatten_path(
+                    points,
+                    handles,
+                    *closed,
+                    (0.75 / zoom.clamp(0.25, 2.0)).clamp(0.4, 3.0),
+                );
                 let pts: Vec<Pos2> = path_points
                     .iter()
                     .map(|p| to_screen(origin, zoom, *p))
@@ -4337,11 +4345,8 @@ fn draw_obj(
                     .unrotated_bounds()
                     .map(|(lo, hi)| to_screen(origin, zoom, (lo + hi) * 0.5))
                     .unwrap_or_else(|| anchor + galley.size() * 0.5);
-                let shape = egui::Shape::Text(egui::epaint::TextShape::new(
-                    anchor,
-                    galley,
-                    text_col,
-                ));
+                let shape =
+                    egui::Shape::Text(egui::epaint::TextShape::new(anchor, galley, text_col));
                 let clipped = vec![egui::epaint::ClippedShape {
                     clip_rect: painter.clip_rect(),
                     shape,
@@ -4353,10 +4358,7 @@ fn draw_obj(
                         for vertex in &mut mesh.vertices {
                             let d = vertex.pos - sc;
                             vertex.pos = sc
-                                + Vec2::new(
-                                    d.x * cos_a - d.y * sin_a,
-                                    d.x * sin_a + d.y * cos_a,
-                                );
+                                + Vec2::new(d.x * cos_a - d.y * sin_a, d.x * sin_a + d.y * cos_a);
                         }
                         painter.add(egui::Shape::mesh(mesh));
                     }
@@ -5067,15 +5069,11 @@ fn draw_obj(
                             let d = p - c;
                             c + Vec2::new(d.x * cos_a - d.y * sin_a, d.x * sin_a + d.y * cos_a)
                         };
-                        let corners: Vec<Pos2> = [
-                            lo,
-                            Vec2::new(hi.x, lo.y),
-                            hi,
-                            Vec2::new(lo.x, hi.y),
-                        ]
-                        .into_iter()
-                        .map(|p| to_screen(origin, zoom, rot_doc(p)))
-                        .collect();
+                        let corners: Vec<Pos2> =
+                            [lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)]
+                                .into_iter()
+                                .map(|p| to_screen(origin, zoom, rot_doc(p)))
+                                .collect();
                         painter.add(egui::Shape::closed_line(corners.clone(), sel_stroke));
                         for corner in corners {
                             draw_vertex_dot(painter, corner);
@@ -5187,7 +5185,11 @@ fn draw_obj(
                 egui::StrokeKind::Middle,
             );
         };
-        match obj.nested_child(&app.selected_group_path).unwrap_or(obj).kind {
+        match obj
+            .nested_child(&app.selected_group_path)
+            .unwrap_or(obj)
+            .kind
+        {
             Shape::Path {
                 ref points,
                 closed,

@@ -381,7 +381,11 @@ fn trace_outer_boundary(mask: &[bool], w: usize, h: usize) -> Vec<(f32, f32)> {
         return Vec::new();
     };
     let is_filled = |x: isize, y: isize| -> bool {
-        x >= 0 && y >= 0 && (x as usize) < w && (y as usize) < h && mask[y as usize * w + x as usize]
+        x >= 0
+            && y >= 0
+            && (x as usize) < w
+            && (y as usize) < h
+            && mask[y as usize * w + x as usize]
     };
     // Trace clockwise around cell corners starting at (sx, sy) heading East (dx=1, dy=0).
     let mut x = sx as isize;

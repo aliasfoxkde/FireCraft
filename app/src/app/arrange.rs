@@ -785,9 +785,7 @@ impl FireCraft {
                     }
                 }
             }
-            Shape::Text { .. }
-            | Shape::Bitmap { .. }
-            | Shape::SymbolInstance { .. } => {
+            Shape::Text { .. } | Shape::Bitmap { .. } | Shape::SymbolInstance { .. } => {
                 let delta_q = std::f32::consts::FRAC_PI_2;
                 if let Some((lo, hi)) = obj.unrotated_bounds() {
                     let old_c = (lo + hi) * 0.5;
@@ -806,8 +804,7 @@ impl FireCraft {
                 {
                     rotate(at);
                 }
-                obj.rotation_rad =
-                    (obj.rotation_rad + delta_q).rem_euclid(std::f32::consts::TAU);
+                obj.rotation_rad = (obj.rotation_rad + delta_q).rem_euclid(std::f32::consts::TAU);
             }
             Shape::Group { children } => {
                 for ch in children.iter_mut() {
@@ -852,9 +849,7 @@ impl FireCraft {
             }
         }
 
-        let unrotated_center = obj
-            .unrotated_bounds()
-            .map(|(lo, hi)| (lo + hi) * 0.5);
+        let unrotated_center = obj.unrotated_bounds().map(|(lo, hi)| (lo + hi) * 0.5);
 
         match &mut obj.kind {
             Shape::Polygon {
@@ -892,8 +887,7 @@ impl FireCraft {
                 let shift = new_c - old_c;
                 *min += shift;
                 *max += shift;
-                obj.rotation_rad =
-                    (obj.rotation_rad + delta_rad).rem_euclid(std::f32::consts::TAU);
+                obj.rotation_rad = (obj.rotation_rad + delta_rad).rem_euclid(std::f32::consts::TAU);
             }
             Shape::Ellipse { center, .. } => {
                 rot_pt(center);
@@ -908,8 +902,7 @@ impl FireCraft {
                 } else {
                     rot_pt(at);
                 }
-                obj.rotation_rad =
-                    (obj.rotation_rad + delta_rad).rem_euclid(std::f32::consts::TAU);
+                obj.rotation_rad = (obj.rotation_rad + delta_rad).rem_euclid(std::f32::consts::TAU);
             }
             Shape::Group { children } => {
                 for ch in children.iter_mut() {
@@ -980,9 +973,7 @@ impl FireCraft {
                     }
                 }
             }
-            Shape::Text { .. }
-            | Shape::Bitmap { .. }
-            | Shape::SymbolInstance { .. } => {
+            Shape::Text { .. } | Shape::Bitmap { .. } | Shape::SymbolInstance { .. } => {
                 let delta_q = std::f32::consts::FRAC_PI_2;
                 if let Some((lo, hi)) = obj.unrotated_bounds() {
                     let old_c = (lo + hi) * 0.5;
@@ -1001,8 +992,7 @@ impl FireCraft {
                 {
                     rotate(at);
                 }
-                obj.rotation_rad =
-                    (obj.rotation_rad + delta_q).rem_euclid(std::f32::consts::TAU);
+                obj.rotation_rad = (obj.rotation_rad + delta_q).rem_euclid(std::f32::consts::TAU);
             }
             Shape::Group { children } => {
                 for ch in children.iter_mut() {
@@ -1477,7 +1467,11 @@ mod tests {
         let sel = eframe::egui::Rect::from_min_max(lo.to_pos2(), hi.to_pos2());
         let knob = crate::canvas::rotate_handle_pos(sel, app.doc().zoom).to_vec2();
         app.on_pointer_down(knob, Vec2::ZERO, false, false, false);
-        assert!(app.drag.as_ref().is_some_and(|d| d.kind == DragKind::Rotate));
+        assert!(
+            app.drag
+                .as_ref()
+                .is_some_and(|d| d.kind == DragKind::Rotate)
+        );
         // Drag across the -PI / +PI seam at 9 o'clock (left of center).
         app.on_pointer_drag(center + Vec2::new(-60.0, -5.0), false);
         app.on_pointer_drag(center + Vec2::new(-60.0, 5.0), false);

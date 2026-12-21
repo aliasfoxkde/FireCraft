@@ -21,9 +21,9 @@ use eframe::glow;
 use std::path::PathBuf;
 
 mod arrange;
-pub mod vectorize;
 mod edit;
 mod files;
+pub mod vectorize;
 #[cfg(test)]
 pub(crate) use files::FileService;
 mod find_replace;
@@ -4605,10 +4605,10 @@ impl FireCraft {
                 } else {
                     self.push_undo("Fill Canvas Background");
                     let fill = if self.tool == Tool::Pencil {
-            self.stroke
-        } else {
-            self.fill
-        };
+                        self.stroke
+                    } else {
+                        self.fill
+                    };
                     self.doc_mut().page_mut().bg_color = fill;
                     self.doc_mut().page_mut().sync_state();
                     self.textures.clear();
@@ -6187,8 +6187,7 @@ impl FireCraft {
                             .rem_euclid(std::f32::consts::TAU)
                             - std::f32::consts::PI)
                             .to_degrees();
-                        self.status =
-                            format!("Rotate: {total_deg:.1}° (hold Shift for 15° snap)");
+                        self.status = format!("Rotate: {total_deg:.1}° (hold Shift for 15° snap)");
                     }
                 }
             }
@@ -6282,7 +6281,10 @@ impl FireCraft {
                         let (radius, strength) = if self.tool == Tool::Freeform {
                             ((self.brush_size * 1.6).max(16.0), base_strength)
                         } else {
-                            ((self.brush_size * 2.5).max(24.0), (base_strength * 0.85).clamp(0.1, 1.0))
+                            (
+                                (self.brush_size * 2.5).max(24.0),
+                                (base_strength * 0.85).clamp(0.1, 1.0),
+                            )
                         };
                         self.with_selected_mut(|obj| {
                             if let Shape::Path {
