@@ -262,7 +262,7 @@ Required end-to-end flows:
 - Enable/disable each extension and verify left Tools widget, dock panels, shortcuts and commands track state.
 - Export SVG, PNG and all claimed target formats and compare results with canvas.
 
-Do not merge or release on a red/unknown gate. Record exact SHA and mark remaining platform or Adobe blockers explicitly.
+Do not merge or release on a red/unknown gate. Record exact SHA and mark remaining platform or Adobe blockers explicitly. Open a PR against main only after the independent validation and final release gates pass; merge only after review and all required CI checks are green.
 
 ## Definition of done
 
