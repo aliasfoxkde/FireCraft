@@ -938,11 +938,9 @@ impl FireCraft {
         } else {
             "Mask Hide All"
         });
-        let mask_color = if reveal {
-            Color32::WHITE
-        } else {
-            Color32::TRANSPARENT
-        };
+        // Always use an opaque mask rect so `invert: false` reveals (alpha = 1)
+        // and `invert: true` hides (1 - alpha = 0) consistently.
+        let mask_color = Color32::WHITE;
         let mut mask_rect = Obj::new(
             Shape::Rect {
                 min: lo,

@@ -548,6 +548,9 @@ impl FireCraft {
                 p.y = axis - p.y;
             }
         };
+        if obj.rotation_rad.abs() > 1e-6 {
+            obj.rotation_rad = (-obj.rotation_rad).rem_euclid(std::f32::consts::TAU);
+        }
         match &mut obj.kind {
             Shape::Rect { min, max, .. } | Shape::Slice { min, max, .. } => {
                 reflect_pt(min);

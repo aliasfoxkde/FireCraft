@@ -334,6 +334,9 @@ impl CodeWorkspaceState {
     pub fn install_extension_manifest(&mut self, json: &str) -> Result<String, String> {
         let manifest = ::extensions::Manifest::parse_json(json)
             .map_err(|e| format!("Invalid manifest: {e}"))?;
+        if manifest.bundled {
+            return Err("Community manifests must set \"bundled\": false".to_string());
+        }
         if self.extensions.iter().any(|e| e.id == manifest.id) {
             return Err(format!("Extension `{}` is already installed", manifest.id));
         }

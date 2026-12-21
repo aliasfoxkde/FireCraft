@@ -619,9 +619,15 @@ impl Obj {
                 // the longest line — counting the newline itself made selection boxes too wide
                 // and made multi-line bodies look like they overflowed their cards.
                 let lines = text.split('\n').count().max(1) as f32;
+                let w = text_width(text, *size);
+                let (x0, x1) = match self.text_style.align {
+                    TextAlign::Left => (at.x, at.x + w),
+                    TextAlign::Center => (at.x - w * 0.5, at.x + w * 0.5),
+                    TextAlign::Right => (at.x - w, at.x),
+                };
                 Some((
-                    Vec2::new(at.x, at.y - size * 1.2 * lines),
-                    Vec2::new(at.x + text_width(text, *size), at.y),
+                    Vec2::new(x0, at.y - size * 1.2 * lines),
+                    Vec2::new(x1, at.y),
                 ))
             }
             Shape::Gradient { min, max, .. } => Some(((*min).min(*max), (*min).max(*max))),
