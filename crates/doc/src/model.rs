@@ -607,6 +607,74 @@ pub struct SymbolDefinition {
     pub op_code: Option<String>,
 }
 
+/// Fill edge rendering mode.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum FillEdge {
+    /// Hard (non-anti-aliased) edge.
+    Hard,
+    /// Anti-aliased edge (default).
+    #[default]
+    AntiAlias,
+    /// Feathered edge.
+    Feather,
+}
+
+/// Fill texture preset.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum FillTexture {
+    /// No texture (default).
+    #[default]
+    None,
+    /// Grain texture.
+    Grain,
+    /// Parchment texture.
+    Parchment,
+    /// Lines texture.
+    Lines,
+    /// Grid texture.
+    Grid,
+    /// Wood texture.
+    Wood,
+    /// Canvas texture.
+    Canvas,
+    /// Dots texture.
+    Dots,
+}
+
+/// Stroke position relative to the path.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum StrokePosition {
+    /// Inside the path.
+    Inside,
+    /// Centered on the path (default).
+    #[default]
+    Center,
+    /// Outside the path.
+    Outside,
+}
+
+/// Stroke rendering style.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum StrokeStyle {
+    /// Basic hard stroke (default).
+    #[default]
+    BasicHard,
+    /// Basic soft stroke.
+    BasicSoft,
+    /// Pixel soft stroke.
+    PixelSoft,
+    /// Dashed stroke.
+    Dashed,
+    /// Dotted stroke.
+    Dotted,
+    /// Calligraphy stroke.
+    Calligraphy,
+}
+
 /// Paint style carried by a path's `PATv`. M4 maps the two solid
 /// colours; M15 decodes the `FPLv` fill subtree (`FSXi`/`FSHi` kind,
 /// texture blend, feather, stamping, hard edge, `FGLv` gradient
@@ -624,6 +692,43 @@ pub struct PaintStyle {
     /// the pattern carries no subtree (or one that could not be
     /// modeled — the whole subtree then rides the bag).
     pub fill: Option<Fill>,
+    /// Fill edge rendering mode.
+    pub fill_edge: FillEdge,
+    /// Fill feather amount (0.0..=1.0).
+    pub fill_feather: f64,
+    /// Fill texture preset.
+    pub fill_texture: FillTexture,
+    /// Fill texture amount (0.0..=1.0).
+    pub fill_texture_amount: f64,
+    /// Fill texture transparent mode.
+    pub fill_texture_transparent: bool,
+    /// Stroke position relative to the path.
+    pub stroke_position: StrokePosition,
+    /// Stroke rendering style.
+    pub stroke_style: StrokeStyle,
+    /// Stroke edge softness (0.0..=1.0).
+    pub stroke_edge: f64,
+}
+
+impl PaintStyle {
+    /// Validate paint values, clamping hostile or malformed persisted data.
+    /// Returns a new `PaintStyle` with all values within safe bounds.
+    #[must_use]
+    pub fn validate(&self) -> Self {
+        Self {
+            stroke_raw: self.stroke_raw,
+            fill_raw: self.fill_raw,
+            fill: self.fill.as_ref().map(|f| f.validate()),
+            fill_edge: self.fill_edge,
+            fill_feather: self.fill_feather.clamp(0.0, 1.0),
+            fill_texture: self.fill_texture,
+            fill_texture_amount: self.fill_texture_amount.clamp(0.0, 1.0),
+            fill_texture_transparent: self.fill_texture_transparent,
+            stroke_position: self.stroke_position,
+            stroke_style: self.stroke_style,
+            stroke_edge: self.stroke_edge.clamp(0.0, 1.0),
+        }
+    }
 }
 
 /// One named style: a `ZSTv` record inside the style library list
@@ -816,6 +921,17 @@ pub struct GradientStop {
     pub color_raw: i64,
 }
 
+impl GradientStop {
+    /// Validate gradient stop, clamping position to 0.0..=1.0.
+    #[must_use]
+    pub fn validate(&self) -> Self {
+        Self {
+            position: self.position.clamp(0.0, 1.0),
+            color_raw: self.color_raw,
+        }
+    }
+}
+
 /// A `FGLv` fill gradient: the three control-point lists the format
 /// carries. `rgb`/`alpha` are the modern `FGYv` split (which ramp a
 /// file actually uses is not observable from the dictionary alone —
@@ -833,6 +949,18 @@ pub struct Gradient {
     pub alpha: Vec<GradientStop>,
 }
 
+impl Gradient {
+    /// Validate gradient values, clamping positions to safe bounds.
+    #[must_use]
+    pub fn validate(&self) -> Self {
+        Self {
+            vertices: self.vertices.iter().map(|s| s.validate()).collect(),
+            rgb: self.rgb.iter().map(|s| s.validate()).collect(),
+            alpha: self.alpha.iter().map(|s| s.validate()).collect(),
+        }
+    }
+}
+
 /// Web dither colours (`FD1i`..`FD4i`, `FDTb`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -841,6 +969,14 @@ pub struct Dither {
     pub colors: [Option<i64>; 4],
     /// `FDTb` — dither transparent.
     pub transparent: Option<bool>,
+}
+
+impl Dither {
+    /// Validate dither values (colors are raw i64, no clamping needed).
+    #[must_use]
+    pub fn validate(&self) -> Self {
+        *self
+    }
 }
 
 /// A `FPLv` fill definition. Named slots and identity metadata that
@@ -875,6 +1011,25 @@ pub struct Fill {
     pub pattern: Option<PatternTile>,
 }
 
+impl Fill {
+    /// Validate fill values, clamping hostile or malformed persisted data.
+    /// Returns a new `Fill` with all values within safe bounds.
+    #[must_use]
+    pub fn validate(&self) -> Self {
+        Self {
+            shape: self.shape,
+            shape_extended: self.shape_extended,
+            texture_blend: self.texture_blend.clamp(0, 1000),
+            feather: self.feather.clamp(0, i64::MAX),
+            stamping: self.stamping.filter(|&s| (1..=2).contains(&s)),
+            hard_edge: self.hard_edge,
+            gradient: self.gradient.as_ref().map(|g| g.validate()),
+            dither: self.dither.as_ref().map(|d| d.validate()),
+            pattern: self.pattern.as_ref().map(|p| p.validate()),
+        }
+    }
+}
+
 /// `FPTv` — one pattern fill's tile: the name plus the `IMGv` raster
 /// (pixel extent, tile side, `TILv` references into the document's
 /// `mkBT` bank).
@@ -889,6 +1044,19 @@ pub struct PatternTile {
     pub tile_size: i64,
     /// `TILv` — tile references, left-to-right top-to-bottom.
     pub tiles: Vec<TileRef>,
+}
+
+impl PatternTile {
+    /// Validate pattern tile values, clamping dimensions to safe bounds.
+    #[must_use]
+    pub fn validate(&self) -> Self {
+        Self {
+            name: self.name.clone(),
+            pixels: (self.pixels.0.max(0), self.pixels.1.max(0)),
+            tile_size: self.tile_size.clamp(1, 4096),
+            tiles: self.tiles.clone(),
+        }
+    }
 }
 
 /// `PTHv` — a vector path.
@@ -1527,6 +1695,14 @@ pub(crate) mod tests {
                 stroke_raw: 0xFF_00_00_FF,
                 fill_raw: 0x00_FF_00_FF,
                 fill: None,
+                fill_edge: Default::default(),
+                fill_feather: 0.0,
+                fill_texture: Default::default(),
+                fill_texture_amount: 0.0,
+                fill_texture_transparent: false,
+                stroke_position: Default::default(),
+                stroke_style: Default::default(),
+                stroke_edge: 0.0,
             }),
             fill_start: None,
             fill_end: None,
