@@ -930,6 +930,8 @@ fn ai_tools_section(
             "AI Memory & Intelligence — inspect context and models",
         );
         if mem_resp.clicked() {
+            app.code_workspace
+                .set_extension_enabled("core.intelligence", true);
             app.show_bottom_inspector = true;
             app.bottom_collapsed = false;
             app.bottom_tab = 3;
@@ -987,6 +989,8 @@ fn ai_tools_section(
             if term_open {
                 app.bottom_collapsed = true;
             } else {
+                app.code_workspace
+                    .set_extension_enabled("core.terminal", true);
                 app.show_bottom_inspector = true;
                 app.bottom_collapsed = false;
                 app.bottom_tab = 5;

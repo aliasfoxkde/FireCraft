@@ -3274,6 +3274,8 @@ fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     }
     let mut intel = app.show_bottom_inspector && !app.bottom_collapsed && app.bottom_tab == 3;
     if nav.check_row(ui, p, &mut intel, "Intelligence", "") {
+        app.code_workspace
+            .set_extension_enabled("core.intelligence", true);
         app.show_bottom_inspector = true;
         app.bottom_collapsed = false;
         app.bottom_tab = 3;

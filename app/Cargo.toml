@@ -25,6 +25,7 @@ style = "warn"
 
 [dependencies]
 doc = { version = "0.4.5", path = "../crates/doc", features = ["serde"] }
+extensions = { version = "0.4.5", path = "../crates/extensions" }
 fwpng = { version = "0.4.5", path = "../crates/fwpng", features = ["serde"] }
 geom = { version = "0.4.5", path = "../crates/geom", features = ["serde"] }
 io = { version = "0.4.5", path = "../crates/io" }

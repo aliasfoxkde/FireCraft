@@ -1213,6 +1213,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "extensions"
+version = "0.4.5"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "fastrand"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1280,6 +1288,7 @@ dependencies = [
  "egui",
  "embed-resource",
  "engine",
+ "extensions",
  "fwpng",
  "geo",
  "geom",
