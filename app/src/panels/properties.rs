@@ -3722,7 +3722,10 @@ fn show_gradient_editor_popover(
     selected_color_stop: &mut usize,
 ) -> (bool, bool) {
     let mut changed = false;
-    let mut keep_open = !ctx.input(|i| i.key_pressed(egui::Key::Escape));
+    let picker_open_id = egui::Id::unique("firecraft_gradient_stop_picker_open");
+    let picker_open = ctx.data(|data| data.get_temp::<bool>(picker_open_id).unwrap_or(false));
+    let escape_pressed = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+    let mut keep_open = !escape_pressed || picker_open;
 
     let track_id = egui::Id::unique("prop_grad_active_track");
     let op_sel_id = egui::Id::unique("prop_grad_selected_opacity_stop");
@@ -3757,6 +3760,7 @@ fn show_gradient_editor_popover(
     egui::Area::new(egui::Id::unique("prop_gradient_editor_popover"))
         .order(egui::Order::Foreground)
         .fixed_pos(egui::pos2(pos_x, pos_y))
+        .constrain(true)
         .show(ctx, |ui| {
             egui::Frame::popup(ui.style())
                 .fill(p.panel)

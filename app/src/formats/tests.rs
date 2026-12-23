@@ -1,4 +1,5 @@
 use super::*;
+use crate::doc::GradientKind;
 use eframe::egui::Color32;
 
 /// Golden-file comparison. Normalization is limited to line endings and trailing whitespace,
@@ -335,6 +336,128 @@ fn svg_export_preserves_the_object_gradient_axis() {
     let html = export_html_with_options(&doc, &HtmlExportOptions::default());
     assert!(html.contains("obj_grad_0"));
     assert!(html.contains("x1=\"10\" y1=\"55\" x2=\"110\" y2=\"55\""));
+}
+
+#[test]
+fn svg_selection_export_preserves_multistop_color_and_opacity_ramps() {
+    let mut object = Obj::new(
+        Shape::Rect {
+            min: Vec2::ZERO,
+            max: Vec2::new(100.0, 80.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::BLACK),
+        None,
+    );
+    let mut gradient = GradientFill::with_stops(
+        GradientKind::Linear,
+        &[
+            (0.0, Color32::from_rgba_unmultiplied(255, 0, 0, 255)),
+            (0.35, Color32::from_rgba_unmultiplied(0, 255, 0, 255)),
+            (1.0, Color32::from_rgba_unmultiplied(0, 0, 255, 255)),
+        ],
+    );
+    gradient = gradient.with_opacity_stops(&[(0.0, 0.0), (0.6, 0.45), (1.0, 1.0)]);
+    object.gradient = Some(gradient);
+    let svg = export_selection_svg(&[object.clone(), object], &[]);
+    assert!(svg.contains("offset=\"0.350000\""));
+    assert!(svg.contains("offset=\"0.600000\""));
+    assert!(svg.contains("stop-opacity=\"0.000000\""));
+    assert!(svg.contains("stop-opacity=\"0.450000\""));
+    assert!(svg.contains("id=\"obj_grad_0\""));
+    assert!(svg.contains("id=\"obj_grad_1\""));
+    let imported = parse_svg_str(&svg);
+    let imported_gradient = imported.page().layers[0].objects[0]
+        .gradient
+        .as_ref()
+        .expect("SVG gradient remains editable");
+    assert!(imported_gradient.active_stop_count() >= 3);
+    assert!((imported_gradient.start_pos.x - 0.5).abs() < 0.01);
+}
+
+#[test]
+fn svg_radial_gradient_round_trip_keeps_focal_point() {
+    let mut object = Obj::new(
+        Shape::Rect {
+            min: Vec2::ZERO,
+            max: Vec2::new(100.0, 100.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::BLACK),
+        None,
+    );
+    let mut gradient = GradientFill::new(Color32::RED, Color32::BLUE);
+    gradient.kind = GradientKind::Radial;
+    gradient.start_pos = Vec2::new(0.5, 0.5);
+    gradient.end_pos = Vec2::new(0.9, 0.5);
+    gradient.third_pos = Some(Vec2::new(0.4, 0.45));
+    object.gradient = Some(gradient);
+    let imported = parse_svg_str(&export_selection_svg(&[object], &[]));
+    let result = imported.page().layers[0].objects[0]
+        .gradient
+        .as_ref()
+        .expect("radial gradient remains editable");
+    assert_eq!(result.kind, GradientKind::Radial);
+    assert!((result.third_pos.expect("focal point").x - 0.4).abs() < 0.01);
+}
+
+#[test]
+fn clipboard_gradient_data_survives_layered_png_save_and_reopen() {
+    let mut doc = Document::new(120.0, 90.0);
+    let mut object = Obj::new(
+        Shape::Rect {
+            min: Vec2::new(8.0, 9.0),
+            max: Vec2::new(88.0, 69.0),
+            corner_radius: 3.0,
+            filled: true,
+        },
+        None,
+        None,
+    );
+    let mut gradient = GradientFill::with_stops(
+        GradientKind::Waves,
+        &[
+            (0.0, Color32::RED),
+            (0.27, Color32::GREEN),
+            (1.0, Color32::BLUE),
+        ],
+    );
+    gradient.start_pos = Vec2::new(0.1, 0.2);
+    gradient.end_pos = Vec2::new(0.9, 0.8);
+    gradient.third_pos = Some(Vec2::new(0.3, 0.4));
+    gradient = gradient.with_opacity_stops(&[(0.0, 0.0), (0.43, 0.62), (1.0, 1.0)]);
+    object.gradient = Some(gradient.clone());
+    doc.page_mut().layers[0].objects.push(object);
+
+    let path = Path::new("clipboard-gradient-reopen.fw.png");
+    let bytes = save_bytes(&doc, path).expect("layered FireCraft PNG saves");
+    let reopened = open_bytes(path, &bytes).expect("layered FireCraft PNG reopens");
+    assert_eq!(
+        reopened.page().layers[0].objects[0].gradient,
+        Some(gradient)
+    );
+}
+
+#[test]
+fn svg_selection_export_reports_custom_gradient_fallback() {
+    let mut object = Obj::new(
+        Shape::Rect {
+            min: Vec2::ZERO,
+            max: Vec2::new(20.0, 20.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::RED),
+        None,
+    );
+    let mut gradient = GradientFill::new(Color32::BLACK, Color32::WHITE);
+    gradient.kind = GradientKind::Diamond;
+    object.gradient = Some(gradient);
+    let svg = export_selection_svg(&[object], &[]);
+    assert!(svg.contains("standard SVG cannot represent Diamond"));
+    assert!(!svg.contains("<linearGradient"));
 }
 
 #[test]

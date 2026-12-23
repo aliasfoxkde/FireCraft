@@ -275,8 +275,48 @@ pub fn export_svg(doc: &Document) -> String {
     out
 }
 
+pub(crate) fn export_selection_svg(objects: &[Obj], symbols: &[SymbolDef]) -> String {
+    let mut out =
+        String::from("<svg xmlns=\"http://www.w3.org/2000/svg\" version=\"1.1\">\n<defs>\n");
+    let mut next_id = 0;
+    let mut elements = Vec::with_capacity(objects.len());
+    let mut unsupported = Vec::new();
+    for object in objects {
+        if let Some(gradient) = object.gradient.as_ref()
+            && !matches!(
+                gradient.kind,
+                crate::doc::GradientKind::Linear | crate::doc::GradientKind::Radial
+            )
+        {
+            unsupported.push(gradient.kind.label());
+        }
+        elements.push(obj_to_svg(object, symbols, &mut next_id, 0));
+    }
+    out.push_str("</defs>\n");
+    if !unsupported.is_empty() {
+        unsupported.sort_unstable();
+        unsupported.dedup();
+        out.push_str(&format!(
+            "<metadata>FireCraft gradient fallback: standard SVG cannot represent {}; gradient fills use the object's flat fallback color.</metadata>\n",
+            unsupported.join(", ")
+        ));
+    }
+    for element in elements {
+        out.push_str(&element);
+        out.push('\n');
+    }
+    out.push_str("</svg>\n");
+    out
+}
+
 fn object_gradient_svg(obj: &Obj, idx: usize) -> Option<(String, String)> {
     let gradient = obj.gradient.as_ref()?;
+    if !matches!(
+        gradient.kind,
+        crate::doc::GradientKind::Linear | crate::doc::GradientKind::Radial
+    ) {
+        return None;
+    }
     if !matches!(
         &obj.kind,
         Shape::Rect { .. }
@@ -298,18 +338,49 @@ fn object_gradient_svg(obj: &Obj, idx: usize) -> Option<(String, String)> {
         lo.y + size.y * gradient.end_pos.y,
     );
     let id = format!("obj_grad_{idx}");
-    let (x1, y1, x2, y2, start_color, end_color) = if (end - start).length_sq() <= 1.0e-12 {
-        let color = gradient.start.lerp_to_gamma(gradient.end, 0.5);
-        (lo.x, lo.y, lo.x, hi.y, color, color)
+    let stops = svg_gradient_stops(gradient);
+    let defs = if gradient.kind == crate::doc::GradientKind::Linear {
+        format!(
+            r#"<linearGradient id="{id}" gradientUnits="userSpaceOnUse" x1="{}" y1="{}" x2="{}" y2="{}">{stops}</linearGradient>"#,
+            start.x, start.y, end.x, end.y
+        )
     } else {
-        (start.x, start.y, end.x, end.y, gradient.start, gradient.end)
+        let radius = (end - start).length().max(0.001);
+        let focal = gradient
+            .third_pos
+            .map(|pos| lo + size * pos)
+            .unwrap_or(start);
+        format!(
+            r#"<radialGradient id="{id}" gradientUnits="userSpaceOnUse" cx="{}" cy="{}" r="{radius}" fx="{}" fy="{}">{stops}</radialGradient>"#,
+            start.x, start.y, focal.x, focal.y
+        )
     };
-    let defs = format!(
-        r#"<defs><linearGradient id="{id}" gradientUnits="userSpaceOnUse" x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}"><stop offset="0%" stop-color="{}"/><stop offset="100%" stop-color="{}"/></linearGradient></defs>"#,
-        crate::colors::hex_of(start_color),
-        crate::colors::hex_of(end_color)
-    );
+    let defs = format!("<defs>{defs}</defs>");
     Some((defs, format!("url(#{id})")))
+}
+
+fn svg_gradient_stops(gradient: &crate::doc::GradientFill) -> String {
+    let mut offsets = (0..gradient.active_stop_count())
+        .map(|index| gradient.stop_at(index).offset.clamp(0.0, 1.0))
+        .chain(
+            (0..gradient.active_opacity_stop_count())
+                .map(|index| gradient.opacity_stop_at(index).offset.clamp(0.0, 1.0)),
+        )
+        .collect::<Vec<_>>();
+    offsets.sort_by(f32::total_cmp);
+    offsets.dedup_by(|a, b| (*a - *b).abs() < 1.0e-5);
+    offsets
+        .into_iter()
+        .map(|offset| {
+            let color = gradient.sample_color_t(offset);
+            let opacity =
+                gradient.sample_opacity_t(offset).clamp(0.0, 1.0) * (color.a() as f32 / 255.0);
+            format!(
+                r#"<stop offset="{offset:.6}" stop-color="{}" stop-opacity="{opacity:.6}"/>"#,
+                crate::colors::hex_of(color)
+            )
+        })
+        .collect()
 }
 
 fn obj_to_svg(obj: &Obj, symbols: &[SymbolDef], next_id: &mut usize, depth: usize) -> String {
