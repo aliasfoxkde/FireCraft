@@ -874,12 +874,6 @@ impl FireCraft {
         } else {
             None
         };
-        #[cfg(all(not(target_arch = "wasm32"), not(test)))]
-        if invalid_native_private && native_image.is_none() {
-            self.status =
-                "Could not paste clipboard data: FireCraft payload is invalid".to_string();
-            return;
-        }
         #[cfg(any(target_arch = "wasm32", test))]
         let native_image: Option<(f32, f32, Vec<u8>)> = None;
 
@@ -894,6 +888,17 @@ impl FireCraft {
         };
         #[cfg(any(target_arch = "wasm32", test))]
         let native_text: Option<String> = None;
+
+        #[cfg(all(not(target_arch = "wasm32"), not(test)))]
+        if invalid_native_private
+            && native_image.is_none()
+            && event_non_empty.is_none()
+            && native_text.is_none()
+        {
+            self.status =
+                "Could not paste clipboard data: FireCraft payload is invalid".to_string();
+            return;
+        }
 
         self.paste_from_clipboard_sources(event_non_empty, native_image, native_text);
     }
@@ -1826,6 +1831,26 @@ mod tests {
         assert_eq!(objects.len(), 1);
         assert_eq!(objects[0].gradient, Some(gradient));
         assert_eq!(app.status, "Pasted 1 editable FireCraft object(s)");
+    }
+
+    #[test]
+    fn invalid_native_private_data_falls_through_to_event_text() {
+        let mut app = app_with_rects(0);
+        app.paste_with_sources(
+            Some("fallback text"),
+            Some(b"not a FireCraft payload".to_vec()),
+            Some("<svg invalid".to_string()),
+        );
+
+        let object = &app.doc().page().layers[0].objects[0];
+        let Shape::Text { text, .. } = &object.kind else {
+            panic!("invalid private data falls through to pasted text");
+        };
+        assert_eq!(text, "fallback text");
+        assert_eq!(
+            app.status,
+            "Pasted text from system clipboard as Text object"
+        );
     }
 
     #[test]
