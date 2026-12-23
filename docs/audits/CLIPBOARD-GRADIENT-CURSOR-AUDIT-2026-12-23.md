@@ -186,10 +186,10 @@ Test cursor alignment separately from hit testing:
 - Screen pointer maps to the expected canvas and document position.
 - Subselection anchor/handle hit regions remain stable screen-space sizes across zoom.
 - Hover feedback and clicked object/anchor agree.
-- Pan, split views, floating canvas, browser zoom and OS scaling introduce no systematic offset.
+- Viewport dragging, split views, floating canvas, browser zoom and OS scaling introduce no systematic offset.
 - Clicking a visible anchor with the cursor tip selects that anchor, not a neighboring node or offset point.
 
-For each test, record pointer screen position, canvas rectangle, pan, zoom, document position, hit-test result and target identity. Correct the first divergence; do not merely enlarge hit tolerance to conceal a cursor hotspot error.
+For each test, record pointer screen position, canvas rectangle, viewport offset, zoom, document position, hit-test result and target identity. Correct the first divergence; do not merely enlarge hit tolerance to conceal a cursor hotspot error.
 
 ### CUR-003 — Avoidable per-frame cursor geometry allocation
 
@@ -216,9 +216,9 @@ Precompute fixed vertices/triangles or use static mesh data. Preserve shape and 
 
 **Gradient Editor:** two/max stops; color and opacity tracks; single-click, double-click, empty-track add, drag move/delete, reverse, position/angle, presets, nested picker at all viewport edges, dark/light themes, undo and persistence.
 
-**Cursor:** native and WASM, 25/50/100/200/400% canvas zoom, 100% and elevated DPI/DPR/browser zoom, pan/split/floating canvas, viewport edges, tool/focus transitions, anchor hover/click identity.
+**Cursor:** native and WASM, 25/50/100/200/400% canvas zoom, 100% and elevated DPI/DPR/browser zoom, viewport offset/split/floating canvas, viewport edges, tool/focus transitions, anchor hover/click identity.
 
-Each receipt records source SHA, build, OS/browser, viewport, display scale/DPR, browser zoom, canvas zoom/pan, clipboard flavors, pasted object kind and before/after screenshots.
+Each receipt records source SHA, build, OS/browser, viewport, display scale/DPR, browser zoom, canvas zoom/viewport offset, clipboard flavors, pasted object kind and before/after screenshots.
 
 ## 7. Exit criteria
 
