@@ -787,7 +787,7 @@ impl FireCraft {
         let event_non_empty = event_text.filter(|s| !s.is_empty());
 
         #[cfg_attr(any(target_arch = "wasm32", test), allow(unused_variables))]
-        let mut invalid_native_private = false;
+        let invalid_native_private;
         if let Some((objects, symbols)) =
             native_private.as_deref().and_then(crate::clipboard::decode)
         {
