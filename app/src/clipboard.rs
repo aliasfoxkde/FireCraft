@@ -39,9 +39,9 @@ struct BrowserWireBundle {
     png: Option<String>,
 }
 
-pub(crate) fn decode_browser_bundle(
-    value: &str,
-) -> Option<(Option<Vec<u8>>, Option<String>, Option<Vec<u8>>)> {
+type DecodedBrowserBundle = (Option<Vec<u8>>, Option<String>, Option<Vec<u8>>);
+
+pub(crate) fn decode_browser_bundle(value: &str) -> Option<DecodedBrowserBundle> {
     let json = value.strip_prefix("FIRECRAFT_BUNDLE:")?;
     if json.len() > MAX_PAYLOAD_BYTES.saturating_mul(3) {
         return None;
@@ -155,7 +155,11 @@ fn preflight_pixel_buffers(value: &serde_json::Value, depth: usize, expanded: &m
             if !encoded.len().is_multiple_of(12) {
                 return false;
             }
-            for record in encoded.as_bytes().chunks_exact(12) {
+            let (records, remainder) = encoded.as_bytes().as_chunks::<12>();
+            if !remainder.is_empty() {
+                return false;
+            }
+            for record in records {
                 let Ok(run_text) = std::str::from_utf8(&record[..4]) else {
                     return false;
                 };
@@ -250,8 +254,8 @@ fn validate_object(object: &Obj, depth: usize, count: &mut usize) -> bool {
     {
         return false;
     }
-    if let Some(gradient) = &object.gradient {
-        if !gradient.start_pos.is_finite()
+    if let Some(gradient) = &object.gradient
+        && (!gradient.start_pos.is_finite()
             || !gradient.end_pos.is_finite()
             || gradient.third_pos.is_some_and(|point| !point.is_finite())
             || gradient.stop_count as usize > crate::doc::MAX_GRADIENT_STOPS
@@ -261,10 +265,9 @@ fn validate_object(object: &Obj, depth: usize, count: &mut usize) -> bool {
             || (0..gradient.active_opacity_stop_count()).any(|index| {
                 let stop = gradient.opacity_stop_at(index);
                 !stop.offset.is_finite() || !stop.opacity.is_finite()
-            })
-        {
-            return false;
-        }
+            }))
+    {
+        return false;
     }
     if object
         .path_holes
