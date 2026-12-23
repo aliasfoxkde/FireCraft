@@ -88,4 +88,15 @@ A same-process harness test does not prove clipboard behavior between independen
 
 | Task | Source SHA | Platform/runtime | Command/workflow | Result | Evidence |
 |---|---|---|---|---|---|
-| — | — | — | No implementation evidence recorded yet. | OPEN | — |
+| CGC-011, CGC-015, CGC-016, CGC-020, CGC-021, CGC-024 | `3a0056796480d3664e9edf0969c9a4577353da2d` | Linux x86_64; Rust unit tests | `cargo test --offline --manifest-path app/Cargo.toml --lib` | 725 passed, 0 failed, 2 ignored. Includes malformed private payload fallthrough, SVG multi-stop/alpha rendering, radial focal round-trip and layered PNG save/reopen. | App test output, 2026-12-23 |
+| CGC-012, CGC-013, CGC-017 | `3a0056796480d3664e9edf0969c9a4577353da2d` | Linux X11 via Xvfb; separate test processes | `xvfb-run -a host-build-lease -- cargo test --offline --manifest-path app/Cargo.toml --lib clipboard::tests::native_clipboard_payload_reaches_a_separate_process -- --ignored --nocapture` | PASS. Child process read FireCraft JSON, SVG and PNG formats; Windows/macOS/Wayland and full UI-to-UI Paste remain unverified. | `app/src/clipboard.rs` ignored integration test |
+| CGC-051 (partial) | `b7dc6f209cda4c9dc7454238ac28301035254e31` | Linux x86_64 | `cargo fmt --manifest-path app/Cargo.toml -- --check`; `host-build-lease -- cargo clippy --offline --manifest-path app/Cargo.toml --all-targets -- -D warnings`; `python3 scripts/check_docs.py` | PASS: formatting, strict Clippy, and 528-file Markdown link check. Root CI and native/WASM release builds are not yet recorded. | 2026-12-23 command receipts |
+| CGC-053 (partial) | `b7dc6f209cda4c9dc7454238ac28301035254e31` | Linux X11 via Xvfb; separate test processes | Same ignored native clipboard command above | Queued behind shared-host I/O pressure at ledger update time; no result claimed for this SHA. | Pending |
+
+## Acceptance gaps
+
+- The full app suite and passing cross-process clipboard receipt above were produced before the final lint-only source commit (`b7dc6f2`). Rerun them at the final source SHA before marking their rows verified.
+- External SVG import retains effective alpha but does not reconstruct FireCraft's independent opacity-stop model. The current test does not establish exact editable opacity settings.
+- Advanced picker and Gradient Editor dimensions are position-constrained, but very small viewport widths/heights can still exceed the available area.
+- Required zoom/DPI pointer hit tests, stop double-click interaction tests, real browser `ClipboardItem` transport, native/WASM visual evidence, full save/reopen UI flow, Windows/macOS lanes and independent reviewer acceptance remain outstanding.
+- Independent review on 2026-12-23 found these gaps and did not accept the branch. Do not mark affected atomic tasks VERIFIED until they are fixed and the exact-SHA evidence is rerun.
