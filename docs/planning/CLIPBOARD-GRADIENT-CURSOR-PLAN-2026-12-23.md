@@ -30,7 +30,7 @@ This is a focused clipboard/component workstream. Do not redesign workspace mode
 - Reproduce regular Copy/Paste using two independent FireCraft instances and a multi-stop gradient object. Inspect pasted object kind and all gradient fields.
 - Reproduce Copy Selection as SVG separately and inspect generated markup.
 - Record clipboard MIME/types after Copy.
-- Reproduce cursor artifact/precision using a path with nearby anchors/handles. Record pointer, canvas rect, pan/zoom, doc coordinate and hit target.
+- Reproduce cursor artifact/precision using a path with nearby anchors/handles. Record pointer, canvas rect, viewport offset/zoom, doc coordinate and hit target.
 - Reproduce color-stop click/double-click and advanced picker at multiple viewport edges.
 - Capture before evidence. No product code changes before the failure paths are isolated.
 
