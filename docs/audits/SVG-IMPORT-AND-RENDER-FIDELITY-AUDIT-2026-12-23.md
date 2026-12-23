@@ -426,3 +426,10 @@ Each evidence receipt records exact source SHA, app build, OS/browser, viewport,
 ## 10. Current disposition
 
 No code was changed in this audit. No customer SVG was available for reproduction. The findings are based on the current source and existing regression tests. The next agent should start with Phase 0 and the atomic ledger, then reproduce each high-impact case with isolated fixtures before changing the importer. Do not label a parser, renderer, or round-trip fix complete without evidence at all relevant stages.
+
+
+## 11. Execution tracking
+
+Implementation tasks are tracked in the [Editor Correctness Stabilization task ledger](../tasks/EDITOR-CORRECTNESS-STABILIZATION-TASKS.md), new rows **STAB-SVG-019 through STAB-SVG-037**. Follow the [SVG Import and Render Fidelity Execution Plan](../planning/SVG-IMPORT-RENDER-FIDELITY-PLAN-2026-12-23.md) and the [agent handoff](../history/SVG-IMPORT-RENDER-FIDELITY-HANDOFF-2026-12-23.md).
+
+No importer, model or renderer code has been changed as part of this audit. The first implementation task is exact reproduction with a real SVG and stage-by-stage evidence; subsequent fixes must be committed and validated atomically.
