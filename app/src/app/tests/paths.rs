@@ -556,6 +556,40 @@ fn split_selected_path_respects_selected_anchor_nodes() {
 }
 
 #[test]
+fn subselection_anchor_hit_tolerance_stays_constant_in_screen_space_across_zoom() {
+    let mut app = FireCraft::new(None);
+    app.doc_mut().page_mut().layers[0].objects.clear();
+    let index = app.push_object(Obj::new(
+        Shape::Path {
+            points: vec![Vec2::new(10.0, 20.0), Vec2::new(510.0, 20.0)],
+            closed: false,
+            handles: vec![],
+        },
+        None,
+        Some(Color32::BLACK),
+    ));
+    app.select_single(Some(index));
+    app.set_tool(Tool::Subselect);
+
+    for zoom in [0.25, 0.5, 1.0, 2.0, 4.0] {
+        app.doc_mut().zoom = zoom;
+        let first = Vec2::new(10.0, 20.0);
+        assert_eq!(
+            app.selected_path_node_at(first + Vec2::new(12.0 / zoom, 0.0)),
+            Some(0),
+            "12 screen-pixel offset should hit at {:.0}% zoom",
+            zoom * 100.0
+        );
+        assert_eq!(
+            app.selected_path_node_at(first + Vec2::new(15.0 / zoom, 0.0)),
+            None,
+            "15 screen-pixel offset should miss at {:.0}% zoom",
+            zoom * 100.0
+        );
+    }
+}
+
+#[test]
 fn knife_tool_cuts_unselected_vector_on_another_visible_layer() {
     let mut app = FireCraft::new(None);
     app.doc_mut().page_mut().layers[0].objects.clear();

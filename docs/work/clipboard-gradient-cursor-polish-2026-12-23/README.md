@@ -1,6 +1,6 @@
 # Clipboard, Gradient and Cursor Polish
 
-**Branch:** `work/clipboard-gradient-cursor-polish-2026-12-23`  
+**Branch:** `work/clipboard-gradient-cursor-polish-2026-12-23`
 **Audit baseline:** `da53f8bdd55369df5aa0d36f6ea8ac87e203c8ba`
 
 ## Private clipboard format
@@ -32,11 +32,12 @@ PNG. Browser Cut waits for the write promise result before deleting source data.
 ## SVG gradient boundary
 
 Standard linear and radial gradients export every active color and opacity
-offset. Radial center, radius and focal coordinates are represented when
-available. The importer restores the resulting stops and radial focal point.
-FireCraft-only gradient kinds remain exact in the private payload. Exported SVG
-includes metadata explaining when a custom gradient uses the object's flat fill
-fallback; paste status repeats that limitation.
+offset, including effective SVG stop alpha. FireCraft SVG metadata also retains
+the independent color alpha and opacity ramps so FireCraft can restore the
+editable `GradientFill` state exactly. Radial center, radius and focal
+coordinates are represented when available. FireCraft-only gradient kinds
+remain exact in the private payload; SVG export uses an explicitly reported
+flat-fill fallback for those kinds.
 
 ## Evidence
 
