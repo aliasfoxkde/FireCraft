@@ -1,7 +1,43 @@
 # CS6 Compatibility & Completeness Work Summary
 **Branch:** `work/cs6-compatibility-completeness-2026-12-21`
-**Date:** 2026-12-22
-**Status:** Verification complete; independent review in progress
+**Date:** 2026-12-23
+**Status:** Merge integrated; full verification green; ready for PR
+
+## 2026-12-23 Integration & Re-verification
+
+The remote tip of this branch (`97ff3c0a docs: clarify Properties dynamic-state
+acceptance`) was merged into the local branch as `9676523a`. Five files
+conflicted (`crates/doc/src/model.rs`, `crates/engine/src/catalog/path.rs`,
+`crates/compose/src/render.rs`, `app/src/formats/fw_adapter.rs`,
+`app/src/formats/tests.rs`); all were resolved to the remote side after
+verifying the remote already contained the local `Default::default()` /
+`PaintStyle` field-init changes (the remote is a superset). The merge is
+coherent: no conflict markers remain, the three Properties multi-selection
+tests and the strengthened `xs[0] == 20.0` assertion survived, and the
+`docs/work/…` ledger is intact.
+
+A follow-up `style(app)` commit (`d2b9dd3d4e`) applied `cargo fmt` to the
+merged Properties tests (the auto-merge reflowed some lines); formatting only,
+no logic change.
+
+### Re-verification after merge (all green)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Core crates build | `cargo build -p doc -p compose -p engine` | success |
+| App build | `cargo build` (app/) | success |
+| Multi-selection tests | `cargo test --lib multi_selection` | 9/9 pass |
+| Full app lib suite | `cargo test --lib` (app/) | **719 passed / 0 failed / 1 ignored** |
+| App integration tests | `cargo test --test cli --test hygiene --test mcp` | 12 + 5 + 10 pass |
+| Core crate tests | `cargo test -p doc -p compose -p engine` | all pass |
+| fmt gates | `cargo fmt --check` (workspace / web / app) | clean, exit 0 |
+| Clippy (core) | `cargo clippy -p doc -p compose -p engine --all-targets -- -D warnings` | clean |
+| Clippy (app) | `cargo clippy --all-targets -- -D warnings` (app/) | clean |
+
+The app lib suite grew from 689 to **719** tests: the merge brought in the
+remote's additional Properties/panel coverage. All checks ran under the managed
+host build queue; the host was congested by an unrelated project's coverage
+sweep, so several gates required retrying until admission was granted.
 
 ## Completed Work
 
@@ -106,7 +142,11 @@ All surfaces render correctly and consistently; no new visual defects found.
 (Plus 29 pre-existing CM-02 `PaintStyle` field-init files in the working tree.)
 
 ## Remaining Work
-1. **Independent reviewer:** `PropertiesReviewer` agent inspecting finished
-   components and repeating the dynamic Properties workflows (in progress).
-2. **Final technical + release validation:** workspace-level checks and PR
-   preparation once the review lands.
+1. ~~**Independent reviewer:** `PropertiesReviewer` agent inspecting finished
+   components and repeating the dynamic Properties workflows.~~ **Done** —
+   returned approve-with-nits (correctness `correct`, confidence 0.9); both
+   actionable nits (test strength, evidence accuracy) were addressed and
+   re-verified.
+2. ~~**Final technical + release validation.**~~ **Done** — merge integrated and
+   the full gate set re-run green (see the 2026-12-23 table above).
+3. **Open the PR** against `main` once the branch is pushed.

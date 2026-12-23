@@ -1,6 +1,35 @@
 # CS6 Compatibility & Completeness Task Ledger
 **Branch:** `work/cs6-compatibility-completeness-2026-12-21`
-**Updated:** 2026-12-22
+**Updated:** 2026-12-23
+
+## 2026-12-23 Integration & Re-verification
+
+### ✅ Merge integration
+- [x] Merged remote tip `97ff3c0a` into the local branch as `9676523a`
+- [x] Resolved 5 conflict files to the remote side (verified the remote is a
+      superset of the local `PaintStyle` field-init changes):
+      `crates/doc/src/model.rs`, `crates/engine/src/catalog/path.rs`,
+      `crates/compose/src/render.rs`, `app/src/formats/fw_adapter.rs`,
+      `app/src/formats/tests.rs`
+- [x] Confirmed merge coherence: no conflict markers, the 3 Properties
+      multi-selection tests + strengthened `xs[0] == 20.0` assertion intact,
+      `docs/work/…` ledger intact
+- [x] `style(app)` commit `d2b9dd3d4e`: `cargo fmt` on the merged Properties
+      tests (formatting only)
+
+### ✅ Re-verification after merge (all green)
+- [x] Core crates build: `cargo build -p doc -p compose -p engine` → success
+- [x] App build: `cargo build` (app/) → success
+- [x] Multi-selection tests: `cargo test --lib multi_selection` → 9/9 pass
+- [x] Full app lib suite: `cargo test --lib` (app/) → **719 passed / 0 failed /
+      1 ignored** (grew from 689; merge added remote Properties/panel coverage)
+- [x] App integration tests: `cargo test --test cli --test hygiene --test mcp`
+      → 12 + 5 + 10 pass
+- [x] Core crate tests: `cargo test -p doc -p compose -p engine` → all pass
+- [x] fmt gates: `cargo fmt --check` (workspace / web / app) → clean, exit 0
+- [x] Clippy (core): `cargo clippy -p doc -p compose -p engine --all-targets --
+      -D warnings` → clean
+- [x] Clippy (app): `cargo clippy --all-targets -- -D warnings` (app/) → clean
 
 ## Completed Tasks
 
@@ -84,10 +113,13 @@ pre-existing gap scoped to a later CM task, not a regression introduced here.
 ## Remaining Tasks
 
 ### High Priority
-1. **Independent reviewer:** `PropertiesReviewer` agent inspecting finished
-   components and repeating the dynamic Properties workflows (in progress).
-2. **Final technical + release validation:** workspace-level checks and PR
-   preparation once the review lands.
+1. ~~**Independent reviewer:** `PropertiesReviewer` agent inspecting finished
+   components and repeating the dynamic Properties workflows.~~ **Done** —
+   approve-with-nits (correctness `correct`, confidence 0.9); both actionable
+   nits addressed and re-verified.
+2. ~~**Final technical + release validation.**~~ **Done** — merge integrated and
+   the full gate set re-run green (see the 2026-12-23 section above).
+3. **Open the PR** against `main` once the branch is pushed.
 
 ## Files Modified (this branch)
 - `app/src/panels/properties.rs`: multi-selection layout polish + 3 regression
@@ -97,10 +129,13 @@ pre-existing gap scoped to a later CM task, not a regression introduced here.
 
 (Plus 29 pre-existing CM-02 `PaintStyle` field-init files in the working tree.)
 
-## Verification Status
-- ✅ Full app lib suite: 689 passed / 0 failed / 1 ignored
-- ✅ Properties tests: 9/9 pass
-- ✅ Clippy `-D warnings`: clean
+## Verification Status (post-merge, 2026-12-23)
+- ✅ Full app lib suite: **719 passed / 0 failed / 1 ignored**
+- ✅ Properties multi-selection tests: 9/9 pass
+- ✅ App integration tests (cli/hygiene/mcp): 12 + 5 + 10 pass
+- ✅ Core crate tests (doc/compose/engine): all pass
+- ✅ fmt gates (workspace / web / app): clean, exit 0
+- ✅ Clippy `-D warnings` (core + app): clean
 - ✅ `io` crate compile: exit 0 (E0425 resolved)
 - ✅ Visual evidence: 10 captures, all render correctly
-- ⏳ Independent review: in progress
+- ✅ Independent review: approve-with-nits, nits addressed
