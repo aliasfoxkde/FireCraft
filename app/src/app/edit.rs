@@ -2,6 +2,15 @@
 
 use super::*;
 
+fn should_report_invalid_native_private_payload(
+    invalid_private_payload: bool,
+    has_native_image: bool,
+    has_event_text: bool,
+    has_native_text: bool,
+) -> bool {
+    invalid_private_payload && !has_native_image && !has_event_text && !has_native_text
+}
+
 impl FireCraft {
     pub fn push_undo(&mut self, label: &str) {
         // One undo step per call. Coalescing drag frames by label alone merged
@@ -890,11 +899,12 @@ impl FireCraft {
         let native_text: Option<String> = None;
 
         #[cfg(all(not(target_arch = "wasm32"), not(test)))]
-        if invalid_native_private
-            && native_image.is_none()
-            && event_non_empty.is_none()
-            && native_text.is_none()
-        {
+        if should_report_invalid_native_private_payload(
+            invalid_native_private,
+            native_image.is_some(),
+            event_non_empty.is_some(),
+            native_text.is_some(),
+        ) {
             self.status =
                 "Could not paste clipboard data: FireCraft payload is invalid".to_string();
             return;
@@ -1835,6 +1845,12 @@ mod tests {
 
     #[test]
     fn invalid_native_private_data_falls_through_to_event_text() {
+        assert!(should_report_invalid_native_private_payload(
+            true, false, false, false
+        ));
+        assert!(!should_report_invalid_native_private_payload(
+            true, false, true, false
+        ));
         let mut app = app_with_rects(0);
         app.paste_with_sources(
             Some("fallback text"),
