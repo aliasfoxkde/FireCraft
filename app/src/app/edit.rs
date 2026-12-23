@@ -771,7 +771,35 @@ impl FireCraft {
     }
 
     pub fn paste_with_text(&mut self, event_text: Option<&str>) {
+        #[cfg(all(not(target_arch = "wasm32"), not(test)))]
+        let (native_private, native_svg) = crate::clipboard::read_native_structured();
+        #[cfg(any(target_arch = "wasm32", test))]
+        let (native_private, native_svg) = (None, None);
+        self.paste_with_sources(event_text, native_private, native_svg);
+    }
+
+    fn paste_with_sources(
+        &mut self,
+        event_text: Option<&str>,
+        native_private: Option<Vec<u8>>,
+        native_svg: Option<String>,
+    ) {
         let event_non_empty = event_text.filter(|s| !s.is_empty());
+
+        #[cfg_attr(any(target_arch = "wasm32", test), allow(unused_variables))]
+        let mut invalid_native_private = false;
+        if let Some((objects, symbols)) =
+            native_private.as_deref().and_then(crate::clipboard::decode)
+        {
+            self.paste_structured_objects(objects, symbols);
+            return;
+        }
+        if let Some(svg) = native_svg.as_deref()
+            && self.paste_svg_text(svg)
+        {
+            return;
+        }
+        invalid_native_private = native_private.is_some();
 
         if let Some(event) = event_non_empty
             && event.starts_with("FIRECRAFT_BUNDLE:")
@@ -805,26 +833,6 @@ impl FireCraft {
             self.status =
                 "Could not paste clipboard data: no supported representation was valid".to_string();
             return;
-        }
-
-        #[cfg(all(not(target_arch = "wasm32"), not(test)))]
-        let mut invalid_native_private = false;
-        #[cfg(all(not(target_arch = "wasm32"), not(test)))]
-        if event_non_empty.is_none() {
-            let (private_payload, svg) = crate::clipboard::read_native_structured();
-            if let Some((objects, symbols)) = private_payload
-                .as_deref()
-                .and_then(crate::clipboard::decode)
-            {
-                self.paste_structured_objects(objects, symbols);
-                return;
-            }
-            if let Some(svg) = svg
-                && self.paste_svg_text(&svg)
-            {
-                return;
-            }
-            invalid_native_private = private_payload.is_some();
         }
 
         // The WASM clipboard API reports pasted images as binary files. The browser
@@ -1793,6 +1801,28 @@ mod tests {
             "png": null
         });
         app.paste_with_text(Some(&format!("FIRECRAFT_BUNDLE:{bundle}")));
+        let objects = &app.doc().page().layers[0].objects;
+        assert_eq!(objects.len(), 1);
+        assert_eq!(objects[0].gradient, Some(gradient));
+        assert_eq!(app.status, "Pasted 1 editable FireCraft object(s)");
+    }
+
+    #[test]
+    fn native_structured_clipboard_precedes_nonempty_paste_event_text() {
+        let mut app = app_with_rects(0);
+        let mut object = rect(30.0);
+        let mut gradient = GradientFill::new(Color32::RED, Color32::BLUE);
+        gradient.kind = crate::doc::GradientKind::Radial;
+        gradient.opacity_stops[1].opacity = 0.37;
+        object.gradient = Some(gradient.clone());
+        let private = crate::clipboard::encode(&[object], &[]).expect("structured payload");
+
+        app.paste_with_sources(
+            Some("ordinary text emitted by the platform"),
+            Some(private),
+            Some("<svg><rect x=\"1\" y=\"1\" width=\"2\" height=\"2\"/></svg>".to_string()),
+        );
+
         let objects = &app.doc().page().layers[0].objects;
         assert_eq!(objects.len(), 1);
         assert_eq!(objects[0].gradient, Some(gradient));
