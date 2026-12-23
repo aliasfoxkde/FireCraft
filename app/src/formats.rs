@@ -339,9 +339,35 @@ fn object_gradient_svg(obj: &Obj, idx: usize) -> Option<(String, String)> {
     );
     let id = format!("obj_grad_{idx}");
     let stops = svg_gradient_stops(gradient);
+    let firecraft_color_stops = gradient.stops[..gradient.active_stop_count()]
+        .iter()
+        .map(|stop| {
+            let [red, green, blue, alpha] = stop.color.to_srgba_unmultiplied();
+            format!(
+                "{},{},{},{},{}",
+                stop.offset.clamp(0.0, 1.0),
+                red,
+                green,
+                blue,
+                alpha
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(";");
+    let firecraft_opacity_stops = gradient.opacity_stops[..gradient.active_opacity_stop_count()]
+        .iter()
+        .map(|stop| {
+            format!(
+                "{},{}",
+                stop.offset.clamp(0.0, 1.0),
+                stop.opacity.clamp(0.0, 1.0)
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(";");
     let defs = if gradient.kind == crate::doc::GradientKind::Linear {
         format!(
-            r#"<linearGradient id="{id}" gradientUnits="userSpaceOnUse" x1="{}" y1="{}" x2="{}" y2="{}">{stops}</linearGradient>"#,
+            r#"<linearGradient id="{id}" gradientUnits="userSpaceOnUse" x1="{}" y1="{}" x2="{}" y2="{}" data-firecraft-color-stops="{firecraft_color_stops}" data-firecraft-opacity-stops="{firecraft_opacity_stops}">{stops}</linearGradient>"#,
             start.x, start.y, end.x, end.y
         )
     } else {
@@ -351,7 +377,7 @@ fn object_gradient_svg(obj: &Obj, idx: usize) -> Option<(String, String)> {
             .map(|pos| lo + size * pos)
             .unwrap_or(start);
         format!(
-            r#"<radialGradient id="{id}" gradientUnits="userSpaceOnUse" cx="{}" cy="{}" r="{radius}" fx="{}" fy="{}">{stops}</radialGradient>"#,
+            r#"<radialGradient id="{id}" gradientUnits="userSpaceOnUse" cx="{}" cy="{}" r="{radius}" fx="{}" fy="{}" data-firecraft-color-stops="{firecraft_color_stops}" data-firecraft-opacity-stops="{firecraft_opacity_stops}">{stops}</radialGradient>"#,
             start.x, start.y, focal.x, focal.y
         )
     };
@@ -373,11 +399,11 @@ fn svg_gradient_stops(gradient: &crate::doc::GradientFill) -> String {
         .into_iter()
         .map(|offset| {
             let color = gradient.sample_color_t(offset);
-            let opacity =
-                gradient.sample_opacity_t(offset).clamp(0.0, 1.0) * (color.a() as f32 / 255.0);
+            let [red, green, blue, alpha] = color.to_srgba_unmultiplied();
+            let opacity = gradient.sample_opacity_t(offset).clamp(0.0, 1.0)
+                * (alpha as f32 / 255.0);
             format!(
-                r#"<stop offset="{offset:.6}" stop-color="{}" stop-opacity="{opacity:.6}"/>"#,
-                crate::colors::hex_of(color)
+                r##"<stop offset="{offset:.6}" stop-color="#{red:02X}{green:02X}{blue:02X}" stop-opacity="{opacity:.6}"/>"##
             )
         })
         .collect()

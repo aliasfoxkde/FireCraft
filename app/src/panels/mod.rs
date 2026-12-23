@@ -38,6 +38,28 @@ use eframe::egui::{
     Vec2, pos2,
 };
 
+pub(super) fn bounded_popover_rect(
+    anchor: egui::Pos2,
+    desired_size: Vec2,
+    viewport: Rect,
+    place_above: bool,
+) -> Rect {
+    let size = Vec2::new(
+        desired_size.x.clamp(1.0, viewport.width().max(1.0)),
+        desired_size.y.clamp(1.0, viewport.height().max(1.0)),
+    );
+    let max_x = (viewport.right() - size.x).max(viewport.left());
+    let max_y = (viewport.bottom() - size.y).max(viewport.top());
+    let x = (anchor.x - size.x * 0.5).clamp(viewport.left(), max_x);
+    let requested_y = if place_above {
+        anchor.y - size.y
+    } else {
+        anchor.y
+    };
+    let y = requested_y.clamp(viewport.top(), max_y);
+    Rect::from_min_size(pos2(x, y), size)
+}
+
 /// A titled, tabbed panel container matching the Fireworks CS6 dock look
 /// (`screenshots/Fireworks_Layout_Design.jpg`). Includes a leading collapse chevron and shared
 /// double-click-to-collapse
@@ -636,39 +658,42 @@ fn cs6_color_button(
         let mut show_wheel: bool = ui.ctx().data(|d| d.get_temp(wheel_id).unwrap_or(false));
         let screen = ui.ctx().content_rect();
         let cols = 21usize;
-        let cell = ((screen.width() - 20.0) / cols as f32).clamp(5.0, 11.0);
+        let max_popup_w = (screen.width() - 8.0).max(1.0);
+        let popup_margin = screen.width().min(screen.height()).clamp(0.0, 6.0) as i8;
+        let content_w = (max_popup_w - 2.0 * f32::from(popup_margin)).max(0.01);
+        let cell = (content_w / cols as f32).clamp(0.01, 11.0);
         let grid_w = cols as f32 * cell;
-        let pop_w = grid_w;
-        let pop_h = (screen.height() - 16.0).clamp(72.0, 380.0);
-        let pop_pos = pos2(
-            well_r.left().clamp(
-                screen.left() + 4.0,
-                (screen.right() - pop_w - 4.0).max(screen.left() + 4.0),
-            ),
-            if well_r.bottom() + pop_h + 6.0 <= screen.bottom() {
-                well_r.bottom() + 3.0
+        let pop_w = grid_w + 2.0 * f32::from(popup_margin);
+        let max_popup_h = screen.height().max(1.0);
+        let pop_h = max_popup_h.min(380.0);
+        let place_above = well_r.bottom() + pop_h > screen.bottom();
+        let anchor = pos2(
+            well_r.left() + pop_w * 0.5,
+            if place_above {
+                well_r.top()
             } else {
-                (well_r.top() - pop_h - 4.0).max(screen.top() + 4.0)
+                well_r.bottom()
             },
         );
+        let pop_rect = bounded_popover_rect(anchor, Vec2::new(pop_w, pop_h), screen, place_above);
         let mut close_pop = ui.input(|i| i.key_pressed(egui::Key::Escape));
         let mut set_none = false;
         let area_resp = egui::Area::new(ui.make_persistent_id((id_salt, "cs6_swatch_popover")))
-            .fixed_pos(pop_pos)
+            .fixed_pos(pop_rect.min)
             .constrain(true)
             .order(egui::Order::Foreground)
             .show(ui.ctx(), |ui| {
                 egui::ScrollArea::vertical()
                     .id_salt((id_salt, "picker_scroll"))
-                    .max_height(pop_h - 8.0)
+                    .max_height((pop_h - 16.0).max(8.0))
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
                         egui::Frame::menu(ui.style())
                             .fill(p.panel)
                             .stroke(Stroke::new(1.0, p.stroke))
-                            .inner_margin(egui::Margin::same(6))
+                            .inner_margin(egui::Margin::same(popup_margin))
                             .show(ui, |ui| {
-                                ui.set_width(pop_w);
+                                ui.set_width(grid_w);
                                 let mut hover_color: Option<Color32> = None;
 
                                 // 1. Fireworks CS6 21×11 Hue × Lightness Spectrum Matrix
@@ -2765,6 +2790,32 @@ mod registry_tests {
     fn registry_height_is_the_public_default() {
         assert_eq!(default_panel_height(PanelId::Layers), 188.0);
         assert_eq!(default_panel_height(PanelId::Info), 118.0);
+    }
+
+    #[test]
+    fn picker_overlay_rect_stays_inside_normal_and_small_viewports() {
+        for viewport in [
+            Rect::from_min_size(pos2(0.0, 0.0), Vec2::new(1280.0, 800.0)),
+            Rect::from_min_size(pos2(0.0, 0.0), Vec2::new(180.0, 120.0)),
+            Rect::from_min_size(pos2(0.0, 0.0), Vec2::new(80.0, 56.0)),
+        ] {
+            for anchor in [
+                viewport.left_top(),
+                viewport.right_top(),
+                viewport.left_bottom(),
+                viewport.right_bottom(),
+            ] {
+                for place_above in [false, true] {
+                    let rect = bounded_popover_rect(
+                        anchor,
+                        Vec2::new(276.0, 204.0),
+                        viewport,
+                        place_above,
+                    );
+                    assert!(viewport.contains_rect(rect));
+                }
+            }
+        }
     }
 
     #[test]

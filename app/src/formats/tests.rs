@@ -327,8 +327,8 @@ fn svg_export_preserves_the_object_gradient_axis() {
 
     let svg = export_svg(&doc);
     assert!(svg.contains(
-            "<linearGradient id=\"obj_grad_0\" gradientUnits=\"userSpaceOnUse\" x1=\"10\" y1=\"55\" x2=\"110\" y2=\"55\">"
-        ));
+        "<linearGradient id=\"obj_grad_0\" gradientUnits=\"userSpaceOnUse\" x1=\"10\" y1=\"55\" x2=\"110\" y2=\"55\""
+    ));
     assert!(svg.contains("fill=\"url(#obj_grad_0)\""));
     assert!(svg.contains("stop-color=\"#000000\""));
     assert!(svg.contains("stop-color=\"#FFFFFF\""));
@@ -359,6 +359,7 @@ fn svg_selection_export_preserves_multistop_color_and_opacity_ramps() {
         ],
     );
     gradient = gradient.with_opacity_stops(&[(0.0, 0.0), (0.6, 0.45), (1.0, 1.0)]);
+    let expected_gradient = gradient.clone();
     object.gradient = Some(gradient);
     let svg = export_selection_svg(&[object.clone(), object], &[]);
     assert!(svg.contains("offset=\"0.350000\""));
@@ -372,7 +373,23 @@ fn svg_selection_export_preserves_multistop_color_and_opacity_ramps() {
         .gradient
         .as_ref()
         .expect("SVG gradient remains editable");
-    assert!(imported_gradient.active_stop_count() >= 3);
+    assert_eq!(imported_gradient.active_stop_count(), 3);
+    for index in 0..expected_gradient.active_stop_count() {
+        assert_eq!(
+            imported_gradient.stop_at(index),
+            expected_gradient.stop_at(index)
+        );
+    }
+    assert_eq!(
+        imported_gradient.active_opacity_stop_count(),
+        expected_gradient.active_opacity_stop_count()
+    );
+    for index in 0..expected_gradient.active_opacity_stop_count() {
+        assert_eq!(
+            imported_gradient.opacity_stop_at(index),
+            expected_gradient.opacity_stop_at(index)
+        );
+    }
     assert!((imported_gradient.start_pos.x - 0.5).abs() < 0.01);
 }
 
@@ -394,13 +411,77 @@ fn svg_radial_gradient_round_trip_keeps_focal_point() {
     gradient.end_pos = Vec2::new(0.9, 0.5);
     gradient.third_pos = Some(Vec2::new(0.4, 0.45));
     object.gradient = Some(gradient);
-    let imported = parse_svg_str(&export_selection_svg(&[object], &[]));
+    let svg = export_selection_svg(&[object], &[]);
+    assert!(svg.contains("data-firecraft-color-stops="));
+    assert!(svg.contains("data-firecraft-opacity-stops="));
+    let imported = parse_svg_str(&svg);
     let result = imported.page().layers[0].objects[0]
         .gradient
         .as_ref()
         .expect("radial gradient remains editable");
     assert_eq!(result.kind, GradientKind::Radial);
     assert!((result.third_pos.expect("focal point").x - 0.4).abs() < 0.01);
+}
+
+#[test]
+fn svg_linear_gradient_round_trip_keeps_maximum_independent_stop_ramps() {
+    let mut object = Obj::new(
+        Shape::Rect {
+            min: Vec2::ZERO,
+            max: Vec2::new(100.0, 60.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::BLACK),
+        None,
+    );
+    let colors = (0..crate::doc::MAX_GRADIENT_STOPS)
+        .map(|index| {
+            (
+                index as f32 / (crate::doc::MAX_GRADIENT_STOPS - 1) as f32,
+                Color32::from_rgba_unmultiplied(
+                    (index * 19) as u8,
+                    (255 - index * 13) as u8,
+                    (index * 7) as u8,
+                    (255 - index * 11) as u8,
+                ),
+            )
+        })
+        .collect::<Vec<_>>();
+    let opacity = (0..crate::doc::MAX_OPACITY_STOPS)
+        .map(|index| {
+            (
+                index as f32 / (crate::doc::MAX_OPACITY_STOPS - 1) as f32,
+                index as f32 / (crate::doc::MAX_OPACITY_STOPS - 1) as f32,
+            )
+        })
+        .collect::<Vec<_>>();
+    let expected =
+        GradientFill::with_stops(GradientKind::Linear, &colors).with_opacity_stops(&opacity);
+    object.gradient = Some(expected.clone());
+
+    let svg = export_selection_svg(&[object], &[]);
+    assert!(svg.contains("data-firecraft-color-stops="));
+    assert!(svg.contains("data-firecraft-opacity-stops="));
+    let imported = parse_svg_str(&svg);
+    let actual = imported.page().layers[0].objects[0]
+        .gradient
+        .as_ref()
+        .expect("standard SVG gradient is editable after import");
+    assert_eq!(actual.active_stop_count(), expected.active_stop_count());
+    assert_eq!(
+        actual.active_opacity_stop_count(),
+        expected.active_opacity_stop_count()
+    );
+    for index in 0..expected.active_stop_count() {
+        assert_eq!(actual.stop_at(index), expected.stop_at(index), "{svg}");
+    }
+    for index in 0..expected.active_opacity_stop_count() {
+        assert_eq!(
+            actual.opacity_stop_at(index),
+            expected.opacity_stop_at(index)
+        );
+    }
 }
 
 #[test]
