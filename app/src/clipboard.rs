@@ -463,6 +463,24 @@ fn valid_symbol_refs(object: &Obj, ids: &std::collections::HashSet<usize>) -> bo
 mod tests {
     use super::*;
 
+    fn native_test_gradient() -> crate::doc::GradientFill {
+        let mut gradient = crate::doc::GradientFill::with_stops(
+            crate::doc::GradientKind::Radial,
+            &[
+                (0.0, egui::Color32::RED),
+                (0.37, egui::Color32::from_rgb(35, 180, 90)),
+                (1.0, egui::Color32::BLUE),
+            ],
+        )
+        .with_opacity_stops(&[(0.0, 1.0), (0.63, 0.42), (1.0, 0.78)]);
+        gradient.start_pos = egui::Vec2::new(0.15, 0.2);
+        gradient.end_pos = egui::Vec2::new(0.8, 0.65);
+        gradient.third_pos = Some(egui::Vec2::new(0.3, 0.4));
+        gradient.normalize_stops();
+        gradient.normalize_opacity_stops();
+        gradient
+    }
+
     #[test]
     fn structured_clipboard_round_trip_keeps_gradient_settings() {
         let mut object = Obj::new(
@@ -509,10 +527,7 @@ mod tests {
             let (objects, symbols) = decode(&bytes).expect("private clipboard data validates");
             assert_eq!(symbols.len(), 0);
             assert_eq!(objects.len(), 1);
-            assert_eq!(
-                objects[0].gradient.as_ref().map(|gradient| gradient.kind),
-                Some(crate::doc::GradientKind::Radial)
-            );
+            assert_eq!(objects[0].gradient, Some(native_test_gradient()));
             assert!(context.get_buffer("image/svg+xml").is_ok());
             assert!(context.get_buffer("image/png").is_ok());
             return;
@@ -528,10 +543,7 @@ mod tests {
             None,
             None,
         );
-        let mut gradient = crate::doc::GradientFill::new(egui::Color32::RED, egui::Color32::BLUE);
-        gradient.kind = crate::doc::GradientKind::Radial;
-        gradient.third_pos = Some(egui::Vec2::new(0.3, 0.4));
-        object.gradient = Some(gradient);
+        object.gradient = Some(native_test_gradient());
         let payload = encode(&[object], &[]).expect("test payload");
         let mut png = Vec::new();
         image::codecs::png::PngEncoder::new(&mut png)
