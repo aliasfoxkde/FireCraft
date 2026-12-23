@@ -19,4 +19,4 @@
 
 ## Acceptance boundary
 
-These captures show native and WASM startup at the same source SHA. They do not prove full UI-to-UI clipboard paste, cursor target accuracy across DPI/zoom, stop double-click/save-reopen, or cross-platform acceptance. Those gaps remain in the atomic ledger.
+These captures show native and WASM startup at source SHA `9ba2dae1e05ee251c264d820a072538c19834a44`. The later `2c77e206832c0c887ff297a2c52fdc5f11219619` commit only expands the `#[cfg(test)]` native child-process gradient fixture. They do not prove full UI-to-UI clipboard paste, cursor target accuracy across DPI/zoom, stop double-click/save-reopen, or cross-platform acceptance. Those gaps remain in the atomic ledger.
