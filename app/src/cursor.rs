@@ -6,7 +6,6 @@ use crate::app::Tool;
 use eframe::egui::CustomCursorImage;
 #[cfg(any(target_arch = "wasm32", test))]
 use eframe::egui::{Color32, Painter, Pos2, Shape as EguiShape, Stroke, Vec2};
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::{Arc, OnceLock};
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -72,6 +71,32 @@ pub fn paint_overlay(painter: &Painter, position: Pos2, cursor: CursorOverlay) {
 
 #[cfg(any(target_arch = "wasm32", test))]
 fn paint_pointer(painter: &Painter, position: Pos2, is_subselect: bool) {
+    let context = painter.ctx();
+    let layer = eframe::egui::LayerId::new(
+        eframe::egui::Order::Tooltip,
+        eframe::egui::Id::unique("firecraft_pointer_cursor"),
+    );
+    context.set_transform_layer(
+        layer,
+        eframe::egui::emath::TSTransform::from_translation(position.to_vec2()),
+    );
+    context
+        .layer_painter(layer)
+        .with_clip_rect(painter.clip_rect())
+        .add(EguiShape::mesh(cursor_mesh(is_subselect)));
+}
+
+#[cfg(any(target_arch = "wasm32", test))]
+fn cursor_mesh(is_subselect: bool) -> Arc<egui::Mesh> {
+    static POINTER: OnceLock<Arc<egui::Mesh>> = OnceLock::new();
+    static SUBSELECT: OnceLock<Arc<egui::Mesh>> = OnceLock::new();
+    let slot = if is_subselect { &SUBSELECT } else { &POINTER };
+    slot.get_or_init(|| build_pointer_mesh(is_subselect))
+        .clone()
+}
+
+#[cfg(any(target_arch = "wasm32", test))]
+fn build_pointer_mesh(is_subselect: bool) -> Arc<egui::Mesh> {
     let (outline, fill) = if is_subselect {
         (
             Color32::from_rgb(20, 20, 22),
@@ -83,43 +108,27 @@ fn paint_pointer(painter: &Painter, position: Pos2, is_subselect: bool) {
             Color32::from_rgb(20, 20, 22),
         )
     };
-    fill_polygon(painter, position, &OUTLINE, outline);
-    stroke_polygon(painter, position, &OUTLINE, fill, 1.0);
-    fill_polygon(painter, position, &INNER, fill);
+    let mut mesh = egui::Mesh::default();
+    append_polygon_mesh(&mut mesh, &OUTLINE, outline);
+    append_polygon_mesh(&mut mesh, &INNER, fill);
+    Arc::new(mesh)
 }
 
 #[cfg(any(target_arch = "wasm32", test))]
-fn fill_polygon(painter: &Painter, origin: Pos2, polygon: &[(f32, f32)], color: Color32) {
-    let local_points: Vec<_> = polygon.iter().map(|&(x, y)| Vec2::new(x, y)).collect();
-    let screen_points: Vec<_> = polygon
-        .iter()
-        .map(|&(x, y)| origin + Vec2::new(x, y))
-        .collect();
-    let Some(triangles) = crate::geometry::triangulate_simple_polygon(&local_points) else {
-        return;
-    };
-    for triangle in triangles {
-        painter.add(EguiShape::convex_polygon(
-            triangle.map(|index| screen_points[index]).to_vec(),
-            color,
-            Stroke::NONE,
-        ));
-    }
-}
-
-#[cfg(any(target_arch = "wasm32", test))]
-fn stroke_polygon(
-    painter: &Painter,
-    origin: Pos2,
-    polygon: &[(f32, f32)],
-    color: Color32,
-    width: f32,
-) {
+fn append_polygon_mesh(mesh: &mut egui::Mesh, polygon: &[(f32, f32)], color: Color32) {
     let points = polygon
         .iter()
-        .map(|&(x, y)| origin + Vec2::new(x, y))
-        .collect();
-    painter.add(EguiShape::closed_line(points, Stroke::new(width, color)));
+        .map(|&(x, y)| Vec2::new(x, y))
+        .collect::<Vec<_>>();
+    if let Some(triangles) = crate::geometry::triangulate_simple_polygon(&points) {
+        for [a, b, c] in triangles {
+            let base = mesh.vertices.len() as u32;
+            for index in [a, b, c] {
+                mesh.colored_vertex(points[index].to_pos2(), color);
+            }
+            mesh.add_triangle(base, base + 1, base + 2);
+        }
+    }
 }
 
 #[cfg(any(target_arch = "wasm32", test))]

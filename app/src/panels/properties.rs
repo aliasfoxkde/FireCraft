@@ -3364,7 +3364,10 @@ fn show_gradient_editor_popover(
     selected_color_stop: &mut usize,
 ) -> (bool, bool) {
     let mut changed = false;
-    let mut keep_open = !ctx.input(|i| i.key_pressed(egui::Key::Escape));
+    let picker_open_id = egui::Id::unique("firecraft_gradient_stop_picker_open");
+    let picker_open = ctx.data(|data| data.get_temp::<bool>(picker_open_id).unwrap_or(false));
+    let escape_pressed = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+    let mut keep_open = !escape_pressed || picker_open;
 
     let track_id = egui::Id::unique("prop_grad_active_track");
     let op_sel_id = egui::Id::unique("prop_grad_selected_opacity_stop");
@@ -3399,6 +3402,7 @@ fn show_gradient_editor_popover(
     egui::Area::new(egui::Id::unique("prop_gradient_editor_popover"))
         .order(egui::Order::Foreground)
         .fixed_pos(egui::pos2(pos_x, pos_y))
+        .constrain(true)
         .show(ctx, |ui| {
             egui::Frame::popup(ui.style())
                 .fill(p.panel)
@@ -3669,6 +3673,24 @@ fn show_gradient_editor_popover(
                                 active_track = ActiveGradientTrack::Color;
                                 *selected_color_stop = idx;
                                 dragging_color = Some(idx);
+                            }
+                        } else if col_resp.double_clicked()
+                            && let Some(pos) = col_resp.interact_pointer_pos()
+                        {
+                            let t = ((pos.x - col_track.left()) / col_track.width().max(1.0))
+                                .clamp(0.0, 1.0);
+                            if let Some((idx, dist)) = (0..col_n)
+                                .map(|i| (i, (g.stop_at(i).offset - t).abs()))
+                                .min_by(|a, b| a.1.total_cmp(&b.1))
+                                && dist <= 0.055
+                            {
+                                active_track = ActiveGradientTrack::Color;
+                                *selected_color_stop = idx;
+                                let open_id =
+                                    egui::Id::unique("firecraft_force_gradient_stop_color_open");
+                                ui.ctx().data_mut(|data| {
+                                    data.insert_temp(open_id, true);
+                                });
                             }
                         } else if col_resp.clicked()
                             && let Some(pos) = col_resp.interact_pointer_pos()

@@ -210,6 +210,8 @@ struct SvgRawGradientDef {
     cx: Option<f32>,
     cy: Option<f32>,
     r: Option<f32>,
+    fx: Option<f32>,
+    fy: Option<f32>,
     user_space: Option<bool>,
     href: Option<String>,
     stops: Vec<(f32, Color32)>,
@@ -222,6 +224,8 @@ struct SvgGradientDef {
     y1: f32,
     x2: f32,
     y2: f32,
+    fx: Option<f32>,
+    fy: Option<f32>,
     user_space: bool,
     stops: Vec<(f32, Color32)>,
 }
@@ -244,9 +248,23 @@ impl SvgGradientDef {
             let p2 = xf.apply(Vec2::new(self.x2, self.y2));
             g.start_pos = Vec2::new((p1.x - lo.x) / size.x, (p1.y - lo.y) / size.y);
             g.end_pos = Vec2::new((p2.x - lo.x) / size.x, (p2.y - lo.y) / size.y);
+            if self.kind == GradientKind::Radial
+                && let (Some(fx), Some(fy)) = (self.fx, self.fy)
+            {
+                let focal = xf.apply(Vec2::new(fx, fy));
+                g.third_pos = Some(Vec2::new(
+                    (focal.x - lo.x) / size.x,
+                    (focal.y - lo.y) / size.y,
+                ));
+            }
         } else {
             g.start_pos = Vec2::new(self.x1, self.y1);
             g.end_pos = Vec2::new(self.x2, self.y2);
+            if self.kind == GradientKind::Radial
+                && let (Some(fx), Some(fy)) = (self.fx, self.fy)
+            {
+                g.third_pos = Some(Vec2::new(fx, fy));
+            }
         }
         g
     }
@@ -282,6 +300,8 @@ fn resolve_gradient_defs(
             cx: cur.cx.or(p.cx),
             cy: cur.cy.or(p.cy),
             r: cur.r.or(p.r),
+            fx: cur.fx.or(p.fx),
+            fy: cur.fy.or(p.fy),
             user_space: cur.user_space.or(p.user_space),
             href: None,
             stops: if cur.stops.is_empty() {
@@ -318,6 +338,8 @@ fn resolve_gradient_defs(
                     y1,
                     x2,
                     y2,
+                    fx: r.fx,
+                    fy: r.fy,
                     user_space,
                     stops: r.stops,
                 },
@@ -441,6 +463,8 @@ pub fn parse_svg_str(text: &str) -> Document {
                                 cx: opt_grad_coord(&attrs, "cx", us),
                                 cy: opt_grad_coord(&attrs, "cy", us),
                                 r: opt_grad_coord(&attrs, "r", us),
+                                fx: opt_grad_coord(&attrs, "fx", us),
+                                fy: opt_grad_coord(&attrs, "fy", us),
                                 user_space,
                                 href: extract_href_id(&attrs),
                                 stops: Vec::new(),
