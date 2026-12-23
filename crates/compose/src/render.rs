@@ -793,14 +793,7 @@ fn render_text(
             stroke_raw: 0, // ABGR alpha 0 — text never strokes
             fill_raw: fill,
             fill: None,
-            fill_edge: doc::FillEdge::default(),
-            fill_feather: 0.0,
-            fill_texture: doc::FillTexture::default(),
-            fill_texture_amount: 0.0,
-            fill_texture_transparent: false,
-            stroke_position: doc::StrokePosition::default(),
-            stroke_style: doc::StrokeStyle::default(),
-            stroke_edge: 0.0,
+            ..Default::default()
         }),
         fill_start: None,
         fill_end: None,

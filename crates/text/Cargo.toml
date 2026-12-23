@@ -16,8 +16,8 @@ fontdb = { version = "0.23", default-features = false, features = ["std"] }
 swash = { version = "0.2.6", default-features = false, features = ["render", "scale"] }
 # The `Fallback` trait's method signature exposes unicode_script::Script.
 unicode-script = "0.5"
-doc = { version = "0.4.5", path = "../doc" }
-geom = { version = "0.4.5", path = "../geom" }
+doc = { version = "0.4.7", path = "../doc" }
+geom = { version = "0.4.7", path = "../geom" }
 
 [lints]
 workspace = true

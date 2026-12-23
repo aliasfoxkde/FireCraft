@@ -8,6 +8,17 @@
 - [Documentation inventory](audits/DOCUMENTATION-INVENTORY.md) and [generated register](inventory/DOCUMENT-REGISTER.csv) — tracked-document roles, source history, inbound links, and recorded gaps in ownership/review metadata.
 - [AUDIT-AND-ATOMIC-TASKS.md](AUDIT-AND-ATOMIC-TASKS.md) — Source-backed CS6 audit & atomic task specs (`AT-01`..`AT-10`).
 - [audits/REPO-STATE-AND-EXECUTION-AUDIT-2026-12-18.md](audits/REPO-STATE-AND-EXECUTION-AUDIT-2026-12-18.md) — Current release, PR/branch, evidence and execution audit.
+- [audits/EDITOR-CORRECTNESS-STABILIZATION-AUDIT-2026-12-21.md](audits/EDITOR-CORRECTNESS-STABILIZATION-AUDIT-2026-12-21.md) — Source-backed baseline audit for document compatibility, selection, geometry, SVG, tracing and Fireworks interoperability.
+- [audits/CS6-COMPATIBILITY-FEATURE-COMPLETENESS-AUDIT-2026-12-21.md](audits/CS6-COMPATIBILITY-FEATURE-COMPLETENESS-AUDIT-2026-12-21.md) — Source-backed compatibility/product audit covering native Fireworks PNG, path editing, snapping, cursor, filters, gradients, HTML/CSS extraction and extension-aware Tools visibility.
+- [audits/UI-INTERACTION-AND-VISUAL-QUALITY-AUDIT-2026-12-21.md](audits/UI-INTERACTION-AND-VISUAL-QUALITY-AUDIT-2026-12-21.md) — Screenshot-informed audit rubric for GUI consistency, popover geometry, color-picker/eyedropper workflows, cross-platform visual evidence and independent acceptance.
+- [audits/WORKSPACE-PANEL-WINDOW-DIALOG-POLISH-AUDIT-2026-12-21.md](audits/WORKSPACE-PANEL-WINDOW-DIALOG-POLISH-AUDIT-2026-12-21.md) — Individual panel/window/dialog component audit covering headers, tabs, internal layout, spacing, alignment, controls and dynamic Properties states. Preserves working workspace modes and overall arrangement.
+- [planning/CS6-COMPATIBILITY-FEATURE-COMPLETENESS-PLAN-2026-12-21.md](planning/CS6-COMPATIBILITY-FEATURE-COMPLETENESS-PLAN-2026-12-21.md) — Dependency-ordered execution plan from P0 editing correctness through Fireworks CS6 external validation and release gates.
+- [tasks/CS6-COMPATIBILITY-FEATURE-COMPLETENESS-TASKS.md](tasks/CS6-COMPATIBILITY-FEATURE-COMPLETENESS-TASKS.md) — Atomic implementation, regression, evidence and release task ledger.
+- [research/COLORZILLA-GRADIENT-EDITOR-REFERENCE-2026-12-21.md](research/COLORZILLA-GRADIENT-EDITOR-REFERENCE-2026-12-21.md) — Clean-room feature mapping for gradient presets, stop editing, import/export and persistence.
+- [history/CS6-COMPATIBILITY-FEATURE-COMPLETENESS-HANDOFF-2026-12-21.md](history/CS6-COMPATIBILITY-FEATURE-COMPLETENESS-HANDOFF-2026-12-21.md) — Concise copy/paste execution contract for the assigned agent.
+- [planning/EDITOR-CORRECTNESS-STABILIZATION-PLAN-2026-12-21.md](planning/EDITOR-CORRECTNESS-STABILIZATION-PLAN-2026-12-21.md) — Dependency-ordered stabilization plan with Fireworks side-by-side verification.
+- [tasks/EDITOR-CORRECTNESS-STABILIZATION-TASKS.md](tasks/EDITOR-CORRECTNESS-STABILIZATION-TASKS.md) — Atomic task ledger and exact acceptance criteria.
+- [history/EDITOR-CORRECTNESS-STABILIZATION-ANTIGRAVITY-HANDOFF-2026-12-21.md](history/EDITOR-CORRECTNESS-STABILIZATION-ANTIGRAVITY-HANDOFF-2026-12-21.md) — Helium/Antigravity execution contract for browser, computer-use and side-by-side validation.
 - [audits/CONSOLIDATION-RECHECK-2026-12-19.md](audits/CONSOLIDATION-RECHECK-2026-12-19.md) — Updated PR #290 baseline, branch ancestry/divergence, check snapshot and safe consolidation sequence.
 - [audits/BRANCH-INVENTORY-2026-12-20.md](audits/BRANCH-INVENTORY-2026-12-20.md) — Current GitHub/GitForge ref and local worktree inventory with preservation decisions.
 - [audits/GITFORGE-BRANCH-REF-CLEANUP-2026-12-18.md](audits/GITFORGE-BRANCH-REF-CLEANUP-2026-12-18.md) — Exact-commit receipts for safely removed GitForge refs and preserved unmerged work.
@@ -22,7 +33,7 @@
 - [planning/REFERENCE-TO-ROADMAP-EXECUTION-PLAN-2026-12.md](planning/REFERENCE-TO-ROADMAP-EXECUTION-PLAN-2026-12.md) — ordered, gated work plan connecting reference research to the live FireCraft task ledger.
 - [research/OPEN-SOURCE-REFERENCE-AUDIT-2026-12-18.md](research/OPEN-SOURCE-REFERENCE-AUDIT-2026-12-18.md) — pinned review of supplied editor projects, including Inkscape, with clean-room recommendations.
 - [research/FIREWORKS-EXTENSION-OPPORTUNITIES.md](research/FIREWORKS-EXTENSION-OPPORTUNITIES.md) — Historical extension catalog and community request research.
-- [../DESIGN.md](../DESIGN.md) — Current application design-system rules and source-backed tokens.
+- [DESIGN.md](DESIGN.md) — Current application design-system rules and source-backed tokens.
 
 ## External tool and UI references
 - [Browser Automation Stack Audit](research/browser-automation-stack.md) — screenshot failure evidence, a Firefox-backed capture tool, and an engine-neutral middleware direction.
@@ -50,5 +61,6 @@
 - [research/two-tree-reference-project-audit-2026-12-07.md](research/two-tree-reference-project-audit-2026-12-07.md) — VectorCraft, PhotoCraft, OxyBrush and engineering skill audit.
 - [standards/APP-INTEGRATION-CONTRACT.md](standards/APP-INTEGRATION-CONTRACT.md) — reusable API/backend, SDK, CLI, MCP, auth and security contract for current and future apps.
 - [history/TWO-TREE-EDITOR-AGENT-HANDOFF-2026-12-07.md](history/TWO-TREE-EDITOR-AGENT-HANDOFF-2026-12-07.md) — copy/paste execution contract for the assigned agent.
+- [history/AGENT-HANDOFF-2026-12-21.md](history/AGENT-HANDOFF-2026-12-21.md) — current-state handoff for the repository quality program (ledger, PRs, worktrees, constraints, verification commands).
 - [.agents/skills/README.md](../.agents/skills/README.md) — available architecture, design, review and app-integration skills.
 - [standards/THIRD-PARTY-ENGINEERING-SKILL-NOTICE.md](standards/THIRD-PARTY-ENGINEERING-SKILL-NOTICE.md) — attribution and license notice for the adapted engineering skill material.

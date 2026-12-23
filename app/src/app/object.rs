@@ -552,67 +552,7 @@ impl FireCraft {
                 max,
                 corner_radius,
                 ..
-            } => {
-                let lo = min.min(*max);
-                let hi = min.max(*max);
-                let radius = (*corner_radius)
-                    .max(0.0)
-                    .min((hi.x - lo.x) * 0.5)
-                    .min((hi.y - lo.y) * 0.5);
-                if radius <= 0.5 {
-                    return (
-                        vec![lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)],
-                        vec![crate::doc::PathHandles::default(); 4],
-                    );
-                }
-                let control = radius * 0.552_284_8;
-                (
-                    vec![
-                        Vec2::new(lo.x + radius, lo.y),
-                        Vec2::new(hi.x - radius, lo.y),
-                        Vec2::new(hi.x, lo.y + radius),
-                        Vec2::new(hi.x, hi.y - radius),
-                        Vec2::new(hi.x - radius, hi.y),
-                        Vec2::new(lo.x + radius, hi.y),
-                        Vec2::new(lo.x, hi.y - radius),
-                        Vec2::new(lo.x, lo.y + radius),
-                    ],
-                    vec![
-                        crate::doc::PathHandles {
-                            incoming: Vec2::new(-control, 0.0),
-                            outgoing: Vec2::ZERO,
-                        },
-                        crate::doc::PathHandles {
-                            incoming: Vec2::ZERO,
-                            outgoing: Vec2::new(control, 0.0),
-                        },
-                        crate::doc::PathHandles {
-                            incoming: Vec2::new(0.0, -control),
-                            outgoing: Vec2::ZERO,
-                        },
-                        crate::doc::PathHandles {
-                            incoming: Vec2::ZERO,
-                            outgoing: Vec2::new(0.0, control),
-                        },
-                        crate::doc::PathHandles {
-                            incoming: Vec2::new(control, 0.0),
-                            outgoing: Vec2::ZERO,
-                        },
-                        crate::doc::PathHandles {
-                            incoming: Vec2::ZERO,
-                            outgoing: Vec2::new(-control, 0.0),
-                        },
-                        crate::doc::PathHandles {
-                            incoming: Vec2::new(0.0, control),
-                            outgoing: Vec2::ZERO,
-                        },
-                        crate::doc::PathHandles {
-                            incoming: Vec2::ZERO,
-                            outgoing: Vec2::new(0.0, -control),
-                        },
-                    ],
-                )
-            }
+            } => Obj::rounded_rect_path_with_handles(*min, *max, *corner_radius),
             Shape::Ellipse { center, radius, .. } => {
                 let rx = radius.x.abs();
                 let ry = radius.y.abs();
@@ -982,6 +922,154 @@ impl FireCraft {
             });
             self.status = "Mask group: the top object masks the rest".to_string();
         }
+    }
+
+    /// Modify > Mask > Reveal All / Hide All: creates or updates a vector mask on the selection.
+    pub fn add_mask_reveal_or_hide(&mut self, reveal: bool) {
+        let Some((lo, hi)) = self.selected_bounds() else {
+            return;
+        };
+        let layer = self.selected_layer;
+        let Some(idx) = self.selected else {
+            return;
+        };
+        self.push_undo(if reveal {
+            "Mask Reveal All"
+        } else {
+            "Mask Hide All"
+        });
+        // Always use an opaque mask rect so `invert: false` reveals (alpha = 1)
+        // and `invert: true` hides (1 - alpha = 0) consistently.
+        let mask_color = Color32::WHITE;
+        let mut mask_rect = Obj::new(
+            Shape::Rect {
+                min: lo,
+                max: hi,
+                corner_radius: 0.0,
+                filled: true,
+            },
+            Some(mask_color),
+            None,
+        );
+        mask_rect.name = if reveal {
+            "Mask (Reveal All)".to_string()
+        } else {
+            "Mask (Hide All)".to_string()
+        };
+        if let Some(obj) = self
+            .doc_mut()
+            .page_mut()
+            .layers
+            .get_mut(layer)
+            .and_then(|l| l.objects.get_mut(idx))
+        {
+            if let Shape::Group { children } = &mut obj.kind
+                && obj
+                    .effects
+                    .iter()
+                    .any(|e| matches!(e, LiveEffect::MaskGroup { .. }))
+            {
+                if children.len() >= 2 {
+                    if let Some(last) = children.last_mut() {
+                        *last = mask_rect;
+                    }
+                } else {
+                    children.push(mask_rect);
+                }
+                for eff in &mut obj.effects {
+                    if let LiveEffect::MaskGroup {
+                        enabled,
+                        luminance,
+                        invert,
+                    } = eff
+                    {
+                        *enabled = true;
+                        *luminance = false;
+                        *invert = !reveal;
+                    }
+                }
+            } else {
+                let mut target = obj.clone();
+                let preserved_opacity = target.opacity;
+                target.opacity = 1.0;
+                let mut group = Obj::new(
+                    Shape::Group {
+                        children: vec![target, mask_rect],
+                    },
+                    None,
+                    None,
+                );
+                group.opacity = preserved_opacity;
+                group.effects.push(LiveEffect::MaskGroup {
+                    enabled: true,
+                    luminance: false,
+                    invert: !reveal,
+                });
+                *obj = group;
+            }
+        }
+        self.doc_mut().page_mut().sync_state();
+        self.textures.clear();
+        self.status = if reveal {
+            "Mask: Reveal All applied".to_string()
+        } else {
+            "Mask: Hide All applied".to_string()
+        };
+    }
+
+    /// Modify > Selective JPEG > Save Selection as JPEG Mask.
+    pub fn save_selection_as_jpeg_mask(&mut self) {
+        if let Some(sel) = self.bitmap_selection.clone() {
+            self.selective_jpeg_mask = Some(sel);
+            self.status = "Saved active pixel selection as Selective JPEG Mask".to_string();
+            return;
+        }
+        let Some(target_idx) = self.selected else {
+            self.status = "Select a bitmap or pixel selection for Selective JPEG Mask".to_string();
+            return;
+        };
+        let Some((lo, hi, pixel_w, pixel_h)) = self
+            .doc()
+            .page()
+            .layers
+            .get(self.selected_layer)
+            .and_then(|l| l.objects.get(target_idx))
+            .and_then(|o| match o.kind {
+                Shape::Bitmap { pixel_size, .. } => o.bounds().map(|(lo, hi)| {
+                    (
+                        lo,
+                        hi,
+                        pixel_size.x.round().clamp(1.0, 2000.0) as usize,
+                        pixel_size.y.round().clamp(1.0, 2000.0) as usize,
+                    )
+                }),
+                _ => None,
+            })
+        else {
+            self.status =
+                "Selective JPEG Mask requires a bitmap object or pixel selection".to_string();
+            return;
+        };
+        let mask_len = pixel_w.saturating_mul(pixel_h).min(4_000_000);
+        self.selective_jpeg_mask = Some(crate::app::BitmapSelection {
+            layer: self.selected_layer,
+            object: target_idx,
+            width: pixel_w,
+            height: pixel_h,
+            mask: vec![true; mask_len],
+            outline: crate::app::BitmapSelectionOutline::Rect { min: lo, max: hi },
+        });
+        self.status = "Saved bitmap bounds as Selective JPEG Mask".to_string();
+    }
+
+    /// Modify > Selective JPEG > Restore JPEG Mask as Selection.
+    pub fn restore_jpeg_mask_as_selection(&mut self) {
+        let Some(mask) = self.selective_jpeg_mask.clone() else {
+            self.status = "No Selective JPEG Mask saved".to_string();
+            return;
+        };
+        self.bitmap_selection = Some(mask);
+        self.status = "Restored Selective JPEG Mask as pixel selection".to_string();
     }
 
     /// Attaches the selected text object to the selected path (Text > Attach to Path).
@@ -1648,7 +1736,7 @@ impl FireCraft {
     }
 
     pub fn delete_point_from_selected_path(&mut self) {
-        let Some(obj) = self.selected_object() else {
+        let Some(obj) = self.selected_subselect_object() else {
             self.status = "Select a path and anchor point first".to_string();
             return;
         };
@@ -1675,7 +1763,7 @@ impl FireCraft {
             return;
         }
         self.push_undo("Delete Path Point");
-        self.with_selected_mut(|obj| {
+        self.with_selected_subselect_mut(|obj| {
             if let Shape::Path {
                 points, handles, ..
             } = &mut obj.kind
@@ -1780,7 +1868,7 @@ impl FireCraft {
             return;
         }
         self.push_undo("Convert to Corner Point");
-        self.with_selected_mut(|obj| {
+        self.with_selected_subselect_mut(|obj| {
             if let Shape::Path { handles, .. } = &mut obj.kind {
                 for &index in &selected {
                     if let Some(handle) = handles.get_mut(index) {
@@ -1802,7 +1890,7 @@ impl FireCraft {
             return;
         }
         self.push_undo("Convert to Smooth Point");
-        self.with_selected_mut(|obj| {
+        self.with_selected_subselect_mut(|obj| {
             if let Shape::Path {
                 points,
                 handles,
@@ -2630,23 +2718,43 @@ impl FireCraft {
     }
 
     pub fn flatten_selected_to_bitmap(&mut self) {
-        let mut indices = if !self.selected_set.is_empty() {
-            self.selected_set.clone()
-        } else if let Some(idx) = self.selected {
-            vec![idx]
-        } else {
+        let mut locations = self.selected_object_locations();
+        if locations.is_empty() {
             return;
-        };
-        indices.sort_unstable();
-        let layer = self.selected_layer;
+        }
+        locations.sort_unstable();
+        let mut layer = self.selected_layer;
+        let has_non_slice;
         let objs: Vec<Obj> = {
-            let Some(l) = self.doc().page().layers.get(layer) else {
-                return;
-            };
-            indices
+            let page = self.doc().page();
+            if page.layers.get(layer).is_some_and(|l| l.is_web_layer) {
+                if let Some(&(non_web_li, _)) = locations
+                    .iter()
+                    .find(|&&(li, _)| page.layers.get(li).is_some_and(|l| !l.is_web_layer))
+                {
+                    layer = non_web_li;
+                } else if let Some(first_non_web) = page.layers.iter().position(|l| !l.is_web_layer)
+                {
+                    layer = first_non_web;
+                }
+            }
+            let collected: Vec<Obj> = locations
                 .iter()
-                .filter_map(|&i| l.objects.get(i).cloned())
-                .collect()
+                .filter_map(|&(li, oi)| {
+                    let l = page.layers.get(li)?;
+                    let mut o = l.objects.get(oi)?.clone();
+                    o.opacity = (o.opacity * l.opacity).clamp(0.0, 1.0);
+                    Some(o)
+                })
+                .collect();
+            has_non_slice = collected
+                .iter()
+                .any(|o| !matches!(o.kind, Shape::Slice { .. }));
+            if has_non_slice && page.layers.get(layer).is_some_and(|l| l.is_web_layer) {
+                self.status = "Cannot flatten mixed artwork onto the Web Layer".to_string();
+                return;
+            }
+            collected
         };
         if objs.is_empty() {
             return;
@@ -2705,27 +2813,37 @@ impl FireCraft {
         self.push_undo("Flatten Selection");
         let img = crate::formats::rasterize_selection(&objs, lo, hi, &self.doc().symbols);
         let (w, h) = (img.width() as f32, img.height() as f32);
-        let first_idx = indices[0];
-        if let Some(l) = self.doc_mut().page_mut().layers.get_mut(layer) {
-            for &i in indices.iter().rev() {
-                if i < l.objects.len() {
-                    l.objects.remove(i);
+        let first_idx = locations
+            .iter()
+            .filter(|&&(li, _)| li == layer)
+            .map(|&(_, oi)| oi)
+            .min()
+            .unwrap_or(0);
+        {
+            let page = self.doc_mut().page_mut();
+            for &(li, oi) in locations.iter().rev() {
+                if let Some(l) = page.layers.get_mut(li)
+                    && oi < l.objects.len()
+                {
+                    l.objects.remove(oi);
                 }
             }
-            let mut flat = Obj::new(
-                Shape::Bitmap {
-                    at: lo,
-                    pixels: img.into_raw().into(),
-                    size: Vec2::new(w, h),
-                    pixel_size: Vec2::new(w, h),
-                },
-                None,
-                None,
-            );
-            flat.name = format!("Flattened Bitmap ({:.0}×{:.0})", w, h);
-            let insert_at = first_idx.min(l.objects.len());
-            l.objects.insert(insert_at, flat);
-            self.select_single(Some(insert_at));
+            if let Some(l) = page.layers.get_mut(layer) {
+                let mut flat = Obj::new(
+                    Shape::Bitmap {
+                        at: lo,
+                        pixels: img.into_raw().into(),
+                        size: Vec2::new(w, h),
+                        pixel_size: Vec2::new(w, h),
+                    },
+                    None,
+                    None,
+                );
+                flat.name = format!("Flattened Bitmap ({:.0}×{:.0})", w, h);
+                let insert_at = first_idx.min(l.objects.len());
+                l.objects.insert(insert_at, flat);
+                self.select_single(Some(insert_at));
+            }
         }
         self.doc_mut().page_mut().sync_state();
         self.textures.clear();

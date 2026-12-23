@@ -126,6 +126,60 @@ fn resizing_a_multi_layer_selection_scales_every_object_as_one_region() {
 }
 
 #[test]
+fn resizing_a_group_keeps_shapes_and_bitmaps_in_the_same_transform_region() {
+    let mut app = FireCraft::new(None);
+    let rounded = Obj::new(
+        Shape::Rect {
+            min: Vec2::ZERO,
+            max: Vec2::new(10.0, 10.0),
+            corner_radius: 2.0,
+            filled: true,
+        },
+        Some(Color32::from_rgb(40, 120, 220)),
+        None,
+    );
+    let bitmap = Obj::new(
+        Shape::Bitmap {
+            at: Vec2::new(20.0, 0.0),
+            pixels: vec![255; 2 * 2 * 4].into(),
+            size: Vec2::new(10.0, 10.0),
+            pixel_size: Vec2::splat(2.0),
+        },
+        None,
+        None,
+    );
+    app.push_object(Obj::new(
+        Shape::Group {
+            children: vec![rounded, bitmap],
+        },
+        None,
+        None,
+    ));
+    app.select_single(Some(0));
+
+    app.set_selected_bounds(Vec2::ZERO, Vec2::new(60.0, 20.0));
+
+    let Shape::Group { children } = &app.doc().page().layers[app.selected_layer].objects[0].kind
+    else {
+        panic!("the resized selection should remain a group");
+    };
+    assert_eq!(children[0].bounds(), Some((Vec2::ZERO, Vec2::splat(20.0))));
+    let Shape::Rect { corner_radius, .. } = children[0].kind else {
+        panic!("uniform group resize should preserve the rounded rectangle");
+    };
+    assert_eq!(corner_radius, 4.0);
+
+    assert_eq!(
+        children[1].bounds(),
+        Some((Vec2::new(40.0, 0.0), Vec2::new(60.0, 20.0)))
+    );
+    let Shape::Bitmap { pixel_size, .. } = children[1].kind else {
+        panic!("group resize should preserve the bitmap source");
+    };
+    assert_eq!(pixel_size, Vec2::splat(2.0));
+}
+
+#[test]
 fn aggregate_resize_preserves_sub_pixel_selection_dimensions() {
     let mut app = FireCraft::new(None);
     let rect = |min: Vec2, max: Vec2| {

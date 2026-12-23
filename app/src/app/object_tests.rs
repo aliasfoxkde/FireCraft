@@ -611,6 +611,146 @@ fn flatten_selection_preserves_drop_shadow_feather_beyond_shape_bounds() {
 }
 
 #[test]
+fn knife_tool_cuts_intersected_object_even_when_another_is_selected() {
+    let mut app = FireCraft::new(None);
+    let r1 = app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(10.0, 10.0),
+            max: Vec2::new(50.0, 50.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::RED),
+        None,
+    ));
+    let _r2 = app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(100.0, 10.0),
+            max: Vec2::new(180.0, 90.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::BLUE),
+        None,
+    ));
+    app.select_single(Some(r1));
+    app.knife_cut_along_segment(Vec2::new(140.0, 0.0), Vec2::new(140.0, 100.0));
+    assert_eq!(
+        app.doc().page().layers[app.selected_layer].objects.len(),
+        3,
+        "knife should cut the intersected rectangle even when another object was selected"
+    );
+}
+
+#[test]
+fn knife_cut_diagonal_through_corners_splits_rectangle() {
+    let mut app = FireCraft::new(None);
+    let idx = app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(20.0, 20.0),
+            max: Vec2::new(120.0, 120.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::GREEN),
+        None,
+    ));
+    app.select_single(Some(idx));
+    app.knife_cut_along_segment(Vec2::new(10.0, 10.0), Vec2::new(130.0, 130.0));
+    assert_eq!(
+        app.doc().page().layers[app.selected_layer].objects.len(),
+        2,
+        "diagonal corner-to-corner knife cut must split rectangle into 2 triangles"
+    );
+}
+
+#[test]
+fn flatten_selected_to_bitmap_preserves_rotated_bitmap_dimensions() {
+    let mut app = FireCraft::new(None);
+    let mut bmp = Obj::new(
+        Shape::Bitmap {
+            at: Vec2::new(40.0, 40.0),
+            size: Vec2::new(40.0, 20.0),
+            pixels: vec![255; 40 * 20 * 4].into(),
+            pixel_size: Vec2::new(40.0, 20.0),
+        },
+        None,
+        None,
+    );
+    bmp.rotation_rad = std::f32::consts::FRAC_PI_2;
+    let idx = app.push_object(bmp);
+    app.select_single(Some(idx));
+    app.flatten_selected_to_bitmap();
+    let flat = &app.doc().page().layers[app.selected_layer].objects[0];
+    let Shape::Bitmap { size, pixels, .. } = &flat.kind else {
+        panic!("expected flattened Bitmap");
+    };
+    assert!((size.x - 20.0).abs() <= 1.0 && (size.y - 40.0).abs() <= 1.0);
+    assert!(pixels.iter().skip(3).step_by(4).any(|&a| a > 0));
+}
+
+#[test]
+fn mask_reveal_hide_and_selective_jpeg_mask_round_trip() {
+    let mut app = FireCraft::new(None);
+    let idx = app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(10.0, 10.0),
+            max: Vec2::new(60.0, 60.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::RED),
+        None,
+    ));
+    app.select_single(Some(idx));
+    app.add_mask_reveal_or_hide(true);
+    let masked = app.selected_object().expect("masked group");
+    assert!(matches!(masked.kind, Shape::Group { .. }));
+    assert!(masked.effects.iter().any(|e| matches!(
+        e,
+        crate::doc::LiveEffect::MaskGroup {
+            enabled: true,
+            invert: false,
+            ..
+        }
+    )));
+    app.add_mask_reveal_or_hide(false);
+    let hidden = app.selected_object().expect("hidden group");
+    assert!(hidden.effects.iter().any(|e| matches!(
+        e,
+        crate::doc::LiveEffect::MaskGroup {
+            enabled: true,
+            invert: true,
+            ..
+        }
+    )));
+    // Non-bitmap target must be rejected instead of saving a mismatched mask.
+    app.save_selection_as_jpeg_mask();
+    assert!(app.selective_jpeg_mask.is_none());
+
+    // Scaled bitmap saves a Selective JPEG Mask sized to its pixel_size (not document size).
+    let bm = app.push_object(Obj::new(
+        Shape::Bitmap {
+            at: Vec2::new(0.0, 0.0),
+            pixels: vec![255; 10 * 10 * 4].into(),
+            size: Vec2::new(40.0, 40.0),
+            pixel_size: Vec2::new(10.0, 10.0),
+        },
+        None,
+        None,
+    ));
+    app.select_single(Some(bm));
+    app.save_selection_as_jpeg_mask();
+    let saved_mask = app.selective_jpeg_mask.as_ref().expect("bitmap jpeg mask");
+    assert_eq!((saved_mask.width, saved_mask.height), (10, 10));
+    app.bitmap_selection = None;
+    app.restore_jpeg_mask_as_selection();
+    assert!(app.bitmap_selection.is_some());
+    app.rotate_180();
+    assert!(app.status.contains("180"));
+}
+
+#[test]
 fn motion_tween_keyframes_interpolates_position_scale_and_opacity_with_easing() {
     let mut app = FireCraft::new(None);
     app.push_object(Obj::new(

@@ -1,6 +1,6 @@
 [package]
 name = "app"
-version = "0.4.5"
+version = "0.4.7"
 edition = "2024"
 rust-version = "1.95"
 license = "Apache-2.0"
@@ -13,16 +13,16 @@ name = "firecraft"
 path = "src/main.rs"
 
 [dependencies]
-app-cli = { version = "0.4.5", path = "../app-cli", optional = true }
-color = { version = "0.4.5", path = "../color" }
-compose = { version = "0.4.5", path = "../compose" }
-doc = { version = "0.4.5", path = "../doc" }
-engine = { version = "0.4.5", path = "../engine" }
-fwpng = { version = "0.4.5", path = "../fwpng" }
-io = { version = "0.4.5", path = "../io" }
+app-cli = { version = "0.4.7", path = "../app-cli", optional = true }
+color = { version = "0.4.7", path = "../color" }
+compose = { version = "0.4.7", path = "../compose" }
+doc = { version = "0.4.7", path = "../doc" }
+engine = { version = "0.4.7", path = "../engine" }
+fwpng = { version = "0.4.7", path = "../fwpng" }
+io = { version = "0.4.7", path = "../io" }
 flate2 = "1"
-webexport = { version = "0.4.5", path = "../webexport" }
-geom = { version = "0.4.5", path = "../geom" }
+webexport = { version = "0.4.7", path = "../webexport" }
+geom = { version = "0.4.7", path = "../geom" }
 egui = "0.36"
 egui_extras = { version = "0.36", default-features = false, features = ["svg"] }
 eframe = { version = "0.36", default-features = false, features = [
@@ -37,7 +37,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 base64 = "0.22"
-scripting = { version = "0.4.5", path = "../scripting", optional = true }
+scripting = { version = "0.4.7", path = "../scripting", optional = true }
 
 [features]
 default = ["scripting"]

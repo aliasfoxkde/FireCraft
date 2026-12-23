@@ -50,6 +50,50 @@ fn path_bounds_follow_cubic_extrema_instead_of_control_point_hulls() {
 }
 
 #[test]
+fn uniform_rounded_rectangle_resize_scales_its_corner_radius() {
+    let mut rounded = Obj::new(
+        Shape::Rect {
+            min: Vec2::ZERO,
+            max: Vec2::new(100.0, 50.0),
+            corner_radius: 10.0,
+            filled: true,
+        },
+        Some(Color32::WHITE),
+        None,
+    );
+
+    rounded.set_bounds(Vec2::ZERO, Vec2::new(200.0, 100.0));
+
+    let Shape::Rect { corner_radius, .. } = rounded.kind else {
+        panic!("uniform resize should preserve the editable rounded rectangle");
+    };
+    assert_eq!(corner_radius, 20.0);
+}
+
+#[test]
+fn non_uniform_rounded_rectangle_resize_preserves_corner_proportions_as_a_path() {
+    let mut rounded = Obj::new(
+        Shape::Rect {
+            min: Vec2::ZERO,
+            max: Vec2::splat(100.0),
+            corner_radius: 20.0,
+            filled: true,
+        },
+        Some(Color32::WHITE),
+        None,
+    );
+
+    rounded.set_bounds(Vec2::ZERO, Vec2::new(200.0, 50.0));
+
+    let Shape::Path { handles, .. } = &rounded.kind else {
+        panic!("non-uniform resize should preserve anisotropic corner geometry");
+    };
+    assert_eq!(rounded.bounds(), Some((Vec2::ZERO, Vec2::new(200.0, 50.0))));
+    assert!((handles[1].outgoing.x - 20.0 * 0.552_284_8 * 2.0).abs() < 0.001);
+    assert!((handles[2].incoming.y - -20.0 * 0.552_284_8 * 0.5).abs() < 0.001);
+}
+
+#[test]
 fn gradient_projection_uses_normalized_direction_and_preserves_legacy_vertical_fill() {
     let legacy: GradientFill = serde_json::from_str(r#"{"start":[1,2,3,255],"end":[4,5,6,255]}"#)
         .expect("two-stop gradients from older documents remain readable");

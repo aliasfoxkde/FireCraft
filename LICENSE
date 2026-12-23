@@ -238,3 +238,16 @@ Phosphor Icons are licensed under the MIT License; the notice and license text a
 [`app/assets/fonts/LICENSE-MIT`](app/assets/fonts/LICENSE-MIT). The font was obtained from
 [`egui-phosphor` 0.14.0](https://github.com/amPerl/egui-phosphor), which packages the upstream
 Phosphor font for egui applications.
+
+## Trademark & Project Notice
+
+FireCraft is an independent project and is not affiliated with, sponsored by,
+or endorsed by Adobe Inc. Adobe and Fireworks are trademarks or registered
+trademarks of Adobe Inc.; the names describe compatible workflows and file
+formats only.
+
+## Independent JPEG Group Notice
+
+This software is based in part on the work of the Independent JPEG Group.
+The `jpeg-encoder` dependency carries IJG-derived code; see its license terms
+and source distribution for the associated conditions.

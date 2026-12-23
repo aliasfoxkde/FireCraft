@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "org.example.hello-firecraft",
+  "version": "1.0.0",
+  "api_major": 1,
+  "name": "Hello FireCraft (Reference Extension)",
+  "author": "FireCraft Community",
+  "description": "Minimal reference extension demonstrating a validated schema-v1 manifest and runnable canvas script.",
+  "bundled": false,
+  "default_enabled": false,
+  "targets": ["native", "wasm"],
+  "capabilities": ["document-read-summary", "document-write-active-layer"]
+}

@@ -98,6 +98,10 @@ pub fn save(
         ihdr.extend_from_slice(&height.to_be_bytes());
         ihdr.extend_from_slice(&[8, 6, 0, 0, 0]);
         write_chunk(&mut out, b"IHDR", &ihdr);
+        // Authentic Adobe Fireworks CS6 emits a 72-byte `mkBF` header before `mkTS`.
+        let mut mkbf = [0u8; 72];
+        mkbf[..8].copy_from_slice(&[0xFA, 0xDE, 0xCA, 0xFE, 0x00, 0x00, 0x00, 0x04]);
+        write_chunk(&mut out, b"mkBF", &mkbf);
         write_chunk(&mut out, b"mkTS", &compressed);
         // Every bank tile the document owns: without them the file
         // names a tile the bank does not carry, and every render of it

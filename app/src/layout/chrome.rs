@@ -570,18 +570,26 @@ fn extensions_panel(ui: &mut Ui, app: &mut FireCraft) {
 }
 
 pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
-    // Fireworks CS6 bottom dock: Properties, Symbol Properties, Extensions, Intelligence, Notebook & Terminal.
-    const TABS: &[&str] = &[
-        "Properties",
-        "Symbol Properties",
-        "Extensions",
-        "Intelligence",
-        "Notebook",
-        "Terminal",
-        "Debug",
-    ];
-    let mut tab = app.bottom_tab.min(TABS.len() - 1);
-    let active_tab = tab;
+    // Core Fireworks CS6 bottom dock tabs are always visible; Intelligence, Notebook,
+    // Terminal, and Debug appear only when their corresponding extension is enabled.
+    let mut tab_ids: Vec<usize> = vec![0, 1, 2];
+    let mut tab_labels: Vec<&str> = vec!["Properties", "Symbol Properties", "Extensions"];
+    for (id, ext_id, label) in [
+        (3usize, "core.intelligence", "Intelligence"),
+        (4usize, "core.notebook", "Notebook"),
+        (5usize, "core.terminal", "Terminal"),
+        (6usize, "core.debug", "Debug"),
+    ] {
+        if app.code_workspace.extension_enabled(ext_id) {
+            tab_ids.push(id);
+            tab_labels.push(label);
+        }
+    }
+    let mut visible_tab = tab_ids
+        .iter()
+        .position(|&id| id == app.bottom_tab)
+        .unwrap_or(0);
+    let active_tab = tab_ids[visible_tab];
     let palette = app.palette;
     let collapsed = app.bottom_collapsed;
 
@@ -609,11 +617,12 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
         grip_resp.on_hover_text("Drag to resize · double-click to reset height");
     }
 
+    let tab_before_body = app.bottom_tab;
     let (toggle, collapse_rect) = panels::panel_collapsible(
         ui,
         "Properties",
-        TABS,
-        &mut tab,
+        &tab_labels,
+        &mut visible_tab,
         palette,
         if collapsed {
             None
@@ -669,7 +678,9 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
     if toggle {
         app.bottom_collapsed = !app.bottom_collapsed;
     }
-    app.bottom_tab = tab;
+    if app.bottom_tab == tab_before_body {
+        app.bottom_tab = tab_ids[visible_tab.min(tab_ids.len() - 1)];
+    }
 }
 
 /// Global bottom status bar rendered below Properties (at the very bottom of

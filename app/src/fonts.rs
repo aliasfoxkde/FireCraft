@@ -145,6 +145,41 @@ pub const CRAFT_INDEX_FAMILIES: &[(&str, &str, &str)] = &[
         "serif",
         "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/notoserif/NotoSerif%5Bwdth%2Cwght%5D.ttf",
     ),
+    (
+        "Poppins",
+        "sans-serif",
+        "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/poppins/Poppins-Regular.ttf",
+    ),
+    (
+        "Montserrat",
+        "sans-serif",
+        "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/montserrat/Montserrat%5Bwght%5D.ttf",
+    ),
+    (
+        "Lato",
+        "sans-serif",
+        "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/lato/Lato-Regular.ttf",
+    ),
+    (
+        "Raleway",
+        "sans-serif",
+        "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/raleway/Raleway%5Bwght%5D.ttf",
+    ),
+    (
+        "Merriweather",
+        "serif",
+        "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/merriweather/Merriweather%5Bopsz%2Cwdth%2Cwght%5D.ttf",
+    ),
+    (
+        "Fira Code",
+        "monospace",
+        "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/firacode/FiraCode%5Bwght%5D.ttf",
+    ),
+    (
+        "Space Grotesk",
+        "display",
+        "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf",
+    ),
 ];
 
 type PendingFontDownloads = Arc<Mutex<Vec<(String, Vec<u8>)>>>;

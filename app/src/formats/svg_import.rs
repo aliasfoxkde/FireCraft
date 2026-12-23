@@ -1,8 +1,9 @@
 use super::extract_firecraft_payload;
 use super::fw_adapter;
 use super::svg_paths::parse_svg_path_data;
-use crate::doc::{Document, Obj, Shape};
+use crate::doc::{Document, GradientFill, GradientKind, Obj, Shape};
 use eframe::egui::{Color32, Vec2};
+use std::collections::HashMap;
 use std::path::Path;
 
 pub(super) fn open_raster_bytes(path: &Path, bytes: &[u8]) -> Result<Document, String> {
@@ -178,6 +179,7 @@ impl SvgAffine {
 struct SvgState {
     xf: SvgAffine,
     fill: Option<Color32>,
+    fill_grad_id: Option<String>,
     fill_explicit: bool,
     stroke: Option<Color32>,
     stroke_width: f32,
@@ -189,6 +191,7 @@ impl Default for SvgState {
         Self {
             xf: SvgAffine::identity(),
             fill: Some(Color32::BLACK),
+            fill_grad_id: None,
             fill_explicit: false,
             stroke: None,
             stroke_width: 1.0,
@@ -197,17 +200,296 @@ impl Default for SvgState {
     }
 }
 
+#[derive(Clone)]
+struct SvgRawGradientDef {
+    kind: GradientKind,
+    x1: Option<f32>,
+    y1: Option<f32>,
+    x2: Option<f32>,
+    y2: Option<f32>,
+    cx: Option<f32>,
+    cy: Option<f32>,
+    r: Option<f32>,
+    user_space: Option<bool>,
+    href: Option<String>,
+    stops: Vec<(f32, Color32)>,
+}
+
+#[derive(Clone)]
+struct SvgGradientDef {
+    kind: GradientKind,
+    x1: f32,
+    y1: f32,
+    x2: f32,
+    y2: f32,
+    user_space: bool,
+    stops: Vec<(f32, Color32)>,
+}
+
+impl SvgGradientDef {
+    fn to_gradient_fill(&self, obj_bounds: Option<(Vec2, Vec2)>, xf: SvgAffine) -> GradientFill {
+        let mut list = self.stops.clone();
+        if list.is_empty() {
+            list.push((0.0, Color32::BLACK));
+            list.push((1.0, Color32::WHITE));
+        } else if list.len() == 1 {
+            list.push((1.0, list[0].1));
+        }
+        let mut g = GradientFill::with_stops(self.kind, &list);
+        if self.user_space
+            && let Some((lo, hi)) = obj_bounds
+        {
+            let size = (hi - lo).max(Vec2::splat(1.0));
+            let p1 = xf.apply(Vec2::new(self.x1, self.y1));
+            let p2 = xf.apply(Vec2::new(self.x2, self.y2));
+            g.start_pos = Vec2::new((p1.x - lo.x) / size.x, (p1.y - lo.y) / size.y);
+            g.end_pos = Vec2::new((p2.x - lo.x) / size.x, (p2.y - lo.y) / size.y);
+        } else {
+            g.start_pos = Vec2::new(self.x1, self.y1);
+            g.end_pos = Vec2::new(self.x2, self.y2);
+        }
+        g
+    }
+}
+
+fn resolve_gradient_defs(
+    raw: &HashMap<String, SvgRawGradientDef>,
+) -> HashMap<String, SvgGradientDef> {
+    fn resolve_one(
+        id: &str,
+        raw: &HashMap<String, SvgRawGradientDef>,
+        visiting: &mut Vec<String>,
+    ) -> Option<SvgRawGradientDef> {
+        if visiting.iter().any(|v| v == id) {
+            return None;
+        }
+        let cur = raw.get(id)?.clone();
+        visiting.push(id.to_string());
+        let parent = cur
+            .href
+            .as_deref()
+            .and_then(|pid| resolve_one(pid, raw, visiting));
+        visiting.pop();
+        let Some(p) = parent else {
+            return Some(cur);
+        };
+        Some(SvgRawGradientDef {
+            kind: cur.kind,
+            x1: cur.x1.or(p.x1),
+            y1: cur.y1.or(p.y1),
+            x2: cur.x2.or(p.x2),
+            y2: cur.y2.or(p.y2),
+            cx: cur.cx.or(p.cx),
+            cy: cur.cy.or(p.cy),
+            r: cur.r.or(p.r),
+            user_space: cur.user_space.or(p.user_space),
+            href: None,
+            stops: if cur.stops.is_empty() {
+                p.stops
+            } else {
+                cur.stops
+            },
+        })
+    }
+
+    let mut out = HashMap::new();
+    for id in raw.keys() {
+        let mut visiting = Vec::new();
+        if let Some(r) = resolve_one(id, raw, &mut visiting) {
+            let user_space = r.user_space.unwrap_or(false);
+            let (x1, y1, x2, y2) = if matches!(r.kind, GradientKind::Radial) {
+                let cx = r.cx.unwrap_or(0.5);
+                let cy = r.cy.unwrap_or(0.5);
+                let rad = r.r.unwrap_or(0.5);
+                (cx, cy, cx + rad, cy)
+            } else {
+                (
+                    r.x1.unwrap_or(0.0),
+                    r.y1.unwrap_or(0.0),
+                    r.x2.unwrap_or(1.0),
+                    r.y2.unwrap_or(0.0),
+                )
+            };
+            out.insert(
+                id.clone(),
+                SvgGradientDef {
+                    kind: r.kind,
+                    x1,
+                    y1,
+                    x2,
+                    y2,
+                    user_space,
+                    stops: r.stops,
+                },
+            );
+        }
+    }
+    out
+}
+
+fn opt_grad_coord(attrs: &HashMap<String, String>, key: &str, user_space: bool) -> Option<f32> {
+    let raw = attrs.get(key)?;
+    let t = raw.trim();
+    if let Some(pct) = t.strip_suffix('%') {
+        let v = pct.trim().parse::<f32>().ok()?;
+        Some(if user_space { v } else { v / 100.0 })
+    } else {
+        t.parse::<f32>().ok()
+    }
+}
+
+fn extract_href_id(attrs: &HashMap<String, String>) -> Option<String> {
+    let raw = attrs.get("href").or_else(|| attrs.get("xlink:href"))?;
+    let s = raw.trim();
+    let id = s.strip_prefix('#').unwrap_or(s);
+    if id.is_empty() {
+        None
+    } else {
+        Some(id.to_string())
+    }
+}
+
+fn extract_url_id(raw: &str) -> Option<&str> {
+    let s = raw.trim();
+    let inner = s.strip_prefix("url(")?.strip_suffix(')')?.trim();
+    let inner = inner.trim_matches('"').trim_matches('\'');
+    inner.strip_prefix('#').or(Some(inner))
+}
+
+fn parse_svg_stop(attrs: &HashMap<String, String>) -> (f32, Color32) {
+    let raw_off = attrs.get("offset").map(String::as_str).unwrap_or("0");
+    let off = if let Some(pct) = raw_off.trim().strip_suffix('%') {
+        pct.trim().parse::<f32>().unwrap_or(0.0) / 100.0
+    } else {
+        raw_off.trim().parse::<f32>().unwrap_or(0.0)
+    }
+    .clamp(0.0, 1.0);
+    let base_col = attrs
+        .get("stop-color")
+        .and_then(|c| parse_svg_paint(c))
+        .unwrap_or(Color32::BLACK);
+    let stop_a = attrs
+        .get("stop-opacity")
+        .and_then(|s| {
+            let t = s.trim();
+            if let Some(pct) = t.strip_suffix('%') {
+                pct.trim().parse::<f32>().ok().map(|v| v / 100.0)
+            } else {
+                t.parse::<f32>().ok()
+            }
+        })
+        .unwrap_or(1.0)
+        .clamp(0.0, 1.0);
+    let a = ((base_col.a() as f32 / 255.0) * stop_a * 255.0)
+        .round()
+        .clamp(0.0, 255.0) as u8;
+    (
+        off,
+        Color32::from_rgba_unmultiplied(base_col.r(), base_col.g(), base_col.b(), a),
+    )
+}
+
 pub fn parse_svg_str(text: &str) -> Document {
     let mut doc = Document::new(800.0, 600.0);
     let mut explicit_size = false;
     let mut max_x = 0.0f32;
     let mut max_y = 0.0f32;
-    let mut stack: Vec<SvgState> = vec![SvgState::default()];
+    let tokens = svg_tokens(text);
 
-    for token in svg_tokens(text) {
+    // Pass 1: collect all gradient and mask definitions so forward references
+    // and href/xlink:href inheritance chains resolve regardless of order.
+    let mut raw_gradients: HashMap<String, SvgRawGradientDef> = HashMap::new();
+    let mut masks: HashMap<String, String> = HashMap::new();
+    let mut active_grad_id: Option<String> = None;
+    let mut active_mask_id: Option<String> = None;
+    for token in &tokens {
         match token {
             SvgToken::Close(tag) => {
-                if (tag == "g" || tag == "svg") && stack.len() > 1 {
+                if tag == "lineargradient" || tag == "radialgradient" {
+                    active_grad_id = None;
+                } else if tag == "mask" {
+                    active_mask_id = None;
+                }
+            }
+            SvgToken::Open {
+                tag,
+                attrs,
+                self_closing,
+                ..
+            } => {
+                let mut attrs = attrs.clone();
+                merge_style_attr(&mut attrs);
+                if tag == "lineargradient" || tag == "radialgradient" {
+                    if let Some(id) = attrs.get("id").cloned() {
+                        let is_radial = tag == "radialgradient";
+                        let user_space = attrs
+                            .get("gradientunits")
+                            .map(|u| u.eq_ignore_ascii_case("userSpaceOnUse"));
+                        let us = user_space.unwrap_or(false);
+                        raw_gradients.insert(
+                            id.clone(),
+                            SvgRawGradientDef {
+                                kind: if is_radial {
+                                    GradientKind::Radial
+                                } else {
+                                    GradientKind::Linear
+                                },
+                                x1: opt_grad_coord(&attrs, "x1", us),
+                                y1: opt_grad_coord(&attrs, "y1", us),
+                                x2: opt_grad_coord(&attrs, "x2", us),
+                                y2: opt_grad_coord(&attrs, "y2", us),
+                                cx: opt_grad_coord(&attrs, "cx", us),
+                                cy: opt_grad_coord(&attrs, "cy", us),
+                                r: opt_grad_coord(&attrs, "r", us),
+                                user_space,
+                                href: extract_href_id(&attrs),
+                                stops: Vec::new(),
+                            },
+                        );
+                        if !*self_closing {
+                            active_grad_id = Some(id);
+                        }
+                    }
+                } else if tag == "stop" {
+                    if let Some(gid) = active_grad_id.as_ref()
+                        && let Some(gdef) = raw_gradients.get_mut(gid)
+                    {
+                        gdef.stops.push(parse_svg_stop(&attrs));
+                    }
+                } else if tag == "mask" {
+                    if let Some(id) = attrs.get("id").cloned()
+                        && !*self_closing
+                    {
+                        active_mask_id = Some(id);
+                    }
+                } else if let Some(mid) = active_mask_id.as_ref()
+                    && let Some(fill_raw) = attrs.get("fill")
+                    && let Some(gid) = extract_url_id(fill_raw)
+                {
+                    masks.insert(mid.clone(), gid.to_string());
+                }
+            }
+        }
+    }
+    let gradients = resolve_gradient_defs(&raw_gradients);
+
+    // Pass 2: emit drawable objects using resolved definitions.
+    let mut stack: Vec<SvgState> = vec![SvgState::default()];
+    let mut defs_depth = 0usize;
+    let mut mask_depth = 0usize;
+
+    for token in tokens {
+        match token {
+            SvgToken::Close(tag) => {
+                if tag == "mask" {
+                    mask_depth = mask_depth.saturating_sub(1);
+                } else if tag == "defs" || tag == "clippath" {
+                    defs_depth = defs_depth.saturating_sub(1);
+                } else if (tag == "g" || tag == "svg")
+                    && defs_depth == 0
+                    && mask_depth == 0
+                    && stack.len() > 1
+                {
                     stack.pop();
                 }
             }
@@ -253,13 +535,25 @@ pub fn parse_svg_str(text: &str) -> Document {
                     continue;
                 }
 
-                if matches!(
-                    tag.as_str(),
-                    "defs" | "lineargradient" | "radialgradient" | "clippath" | "mask"
-                ) {
+                if tag == "defs" || tag == "clippath" {
                     if !self_closing {
-                        stack.push(stack.last().cloned().unwrap_or_default());
+                        defs_depth += 1;
                     }
+                    continue;
+                }
+
+                if tag == "mask" {
+                    if !self_closing {
+                        mask_depth += 1;
+                    }
+                    continue;
+                }
+
+                if tag == "lineargradient" || tag == "radialgradient" || tag == "stop" {
+                    continue;
+                }
+
+                if defs_depth > 0 || mask_depth > 0 {
                     continue;
                 }
 
@@ -268,9 +562,20 @@ pub fn parse_svg_str(text: &str) -> Document {
                     cur.xf = cur.xf.mul(parse_svg_transform(tf));
                 }
                 if let Some(fill_raw) = attrs.get("fill") {
-                    cur.fill = parse_svg_paint(fill_raw);
-                    cur.fill_explicit = true;
+                    if let Some(gid) = extract_url_id(fill_raw) {
+                        cur.fill_grad_id = Some(gid.to_string());
+                        cur.fill_explicit = true;
+                    } else {
+                        cur.fill = parse_svg_paint(fill_raw);
+                        cur.fill_grad_id = None;
+                        cur.fill_explicit = true;
+                    }
                 }
+                let mask_grad_id = attrs
+                    .get("mask")
+                    .and_then(|m| extract_url_id(m))
+                    .and_then(|mid| masks.get(mid))
+                    .cloned();
                 if let Some(stroke_raw) = attrs.get("stroke") {
                     cur.stroke = parse_svg_paint(stroke_raw);
                 }
@@ -290,12 +595,37 @@ pub fn parse_svg_str(text: &str) -> Document {
 
                 let xf = cur.xf;
                 let fill_col = cur.fill;
+                let fill_grad_id = cur.fill_grad_id;
                 let stroke_col = cur.stroke;
                 let sw = cur.stroke_width.max(0.5);
                 let opacity = cur.opacity;
 
                 let mut push_obj = |mut o: Obj| {
                     o.opacity = opacity;
+                    if let Some(mgid) = mask_grad_id.as_ref()
+                        && let Some(mgdef) = gradients.get(mgid)
+                        && let Some((first_m, last_m)) = mgdef.stops.first().zip(mgdef.stops.last())
+                    {
+                        let a0 = first_m.1.a() as f32 / 255.0;
+                        let a1 = last_m.1.a() as f32 / 255.0;
+                        let avg_a = ((a0 + a1) * 0.5).clamp(0.0, 1.0);
+                        o.opacity *= avg_a;
+                    }
+                    if let Some(gid) = fill_grad_id.as_ref()
+                        && let Some(gdef) = gradients.get(gid)
+                    {
+                        let bounds = o.bounds();
+                        let mut gfill = gdef.to_gradient_fill(bounds, xf);
+                        o.fill = Some(gfill.start);
+                        gfill.normalize_stops();
+                        if let Shape::Group { children } = &mut o.kind {
+                            for child in children.iter_mut() {
+                                child.fill = Some(gfill.start);
+                                child.gradient = Some(gfill.clone());
+                            }
+                        }
+                        o.gradient = Some(gfill);
+                    }
                     if let Some((lo, hi)) = o.bounds() {
                         max_x = max_x.max(lo.x).max(hi.x);
                         max_y = max_y.max(lo.y).max(hi.y);

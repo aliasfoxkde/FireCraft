@@ -26,6 +26,45 @@ fn live_filter_context_menu(
     }
 }
 
+fn draw_freeform_tool_controls(
+    ui: &mut Ui,
+    app: &mut FireCraft,
+    p: crate::theme::Palette,
+    include_size: bool,
+) {
+    if include_size {
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("Tool Size:").small().color(p.text_dim));
+            ui.add(egui::Slider::new(&mut app.brush_size, 1.0..=64.0).suffix(" px"));
+            ui.label(RichText::new("Intensity:").small().color(p.text_dim));
+            ui.add(
+                egui::Slider::new(&mut app.freeform_strength, 0.1..=1.0)
+                    .custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
+                    .custom_parser(|text| {
+                        text.trim_end_matches('%')
+                            .parse::<f64>()
+                            .ok()
+                            .map(|v| v / 100.0)
+                    }),
+            );
+        });
+    } else {
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("Intensity:").small().color(p.text_dim));
+            ui.add(
+                egui::Slider::new(&mut app.freeform_strength, 0.1..=1.0)
+                    .custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
+                    .custom_parser(|text| {
+                        text.trim_end_matches('%')
+                            .parse::<f64>()
+                            .ok()
+                            .map(|v| v / 100.0)
+                    }),
+            );
+        });
+    }
+}
+
 /// The bottom Properties Inspector (CS6 bottom dock):
 /// When an object is selected: Name, Type, editable X/Y/W/H, Fill, Stroke, Width, Opacity,
 /// Corner Radius / Star Points / Text Font / Slice URL, plus Live Filters (+) stack.
@@ -420,6 +459,10 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
     let obj: Option<Obj> = app.selected_object();
     match obj {
         Some(obj) => {
+            if matches!(app.tool, Tool::Freeform | Tool::ReshapeArea) {
+                draw_freeform_tool_controls(ui, app, p, true);
+                ui.separator();
+            }
             let is_bitmap_or_slice = matches!(obj.kind, Shape::Bitmap { .. } | Shape::Slice { .. });
             ui.horizontal_top(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(6.0, 3.0);
@@ -1826,6 +1869,15 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             });
                             app.doc_mut().dirty = true;
                         }
+                        if ui
+                            .small_button("Trace to Vector (img2svg)")
+                            .on_hover_text("Convert this raster bitmap into editable vector paths")
+                            .clicked()
+                        {
+                            app.trace_selected_bitmap_to_vector(
+                                crate::app::vectorize::TraceOptions::default(),
+                            );
+                        }
                     }
                     if app.tool == Tool::Distort {
                         ui.horizontal(|ui| {
@@ -3090,12 +3142,15 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         | Tool::Sharpen
                         | Tool::Dodge
                         | Tool::Burn
+                        | Tool::Freeform
+                        | Tool::ReshapeArea
                 ) {
                     ui.vertical(|ui| {
                         ui.horizontal(|ui| {
                             let size_label = match app.tool {
                                 Tool::Eraser => "Eraser Size:",
                                 Tool::Stamp => "Stamp Size:",
+                                Tool::Freeform | Tool::ReshapeArea => "Tool Size:",
                                 _ => "Brush Size:",
                             };
                             ui.label(RichText::new(size_label).small().color(p.text_dim));
@@ -3103,6 +3158,9 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 egui::Slider::new(&mut app.brush_size, 1.0..=64.0).suffix(" px"),
                             );
                         });
+                        if matches!(app.tool, Tool::Freeform | Tool::ReshapeArea) {
+                            draw_freeform_tool_controls(ui, app, p, false);
+                        }
                         if matches!(
                             app.tool,
                             Tool::Brush | Tool::Eraser | Tool::Stamp | Tool::Smudge

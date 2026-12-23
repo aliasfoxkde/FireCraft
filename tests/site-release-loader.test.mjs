@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
+  GROUP_ICONS,
   isTrustedDownloadUrl,
   categorizeAsset,
   selectSafeAssets,
@@ -120,4 +121,14 @@ test("theme toggle cycles through system, dark, and light modes", () => {
   assert.equal(nextTheme("dark"), "light");
   assert.equal(nextTheme("light"), "system");
   assert.match(nextTheme("unknown"), /system/);
+});
+
+test("every platform icon is a valid standalone SVG with xmlns", () => {
+  for (const [group, svg] of Object.entries(GROUP_ICONS)) {
+    assert.match(
+      svg,
+      /^<svg[^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"/,
+      `${group} icon must include SVG xmlns so it never renders as a broken image`,
+    );
+  }
 });

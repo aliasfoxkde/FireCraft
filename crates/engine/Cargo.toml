@@ -10,12 +10,12 @@ description = "FireCraft editor engine: command registry, inverse deltas, transa
 
 [dependencies]
 base64 = "0.22"
-compose = { version = "0.4.5", path = "../compose" }
-doc = { version = "0.4.5", path = "../doc", features = ["serde"] }
-geom = { version = "0.4.5", path = "../geom" }
-raster = { version = "0.4.5", path = "../raster", features = ["serde"] }
-text = { version = "0.4.5", path = "../text" }
-vector = { version = "0.4.5", path = "../vector" }
+compose = { version = "0.4.7", path = "../compose" }
+doc = { version = "0.4.7", path = "../doc", features = ["serde"] }
+geom = { version = "0.4.7", path = "../geom" }
+raster = { version = "0.4.7", path = "../raster", features = ["serde"] }
+text = { version = "0.4.7", path = "../text" }
+vector = { version = "0.4.7", path = "../vector" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 

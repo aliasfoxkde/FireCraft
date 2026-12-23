@@ -273,11 +273,38 @@ pub struct Obj {
     /// Interior cutout rings for compound `Shape::Path` objects (e.g. Punch / boolean holes).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub path_holes: Vec<Vec<Vec2>>,
+    /// Clockwise rotation angle in radians around the object's center for shapes
+    /// whose geometry is stored axis-aligned (`Bitmap`, `Text`, `SymbolInstance`,
+    /// `Gradient`, `Slice`).
+    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    pub rotation_rad: f32,
     #[serde(skip)]
     pub(crate) path_triangulation_cache: crate::geometry::PathTriangulationCache,
 }
 
 impl Obj {
+    pub fn nested_child(&self, path: &[usize]) -> Option<&Obj> {
+        let mut cur = self;
+        for &idx in path {
+            match &cur.kind {
+                Shape::Group { children } => cur = children.get(idx)?,
+                _ => return None,
+            }
+        }
+        Some(cur)
+    }
+
+    pub fn nested_child_mut(&mut self, path: &[usize]) -> Option<&mut Obj> {
+        let mut cur = self;
+        for &idx in path {
+            match &mut cur.kind {
+                Shape::Group { children } => cur = children.get_mut(idx)?,
+                _ => return None,
+            }
+        }
+        Some(cur)
+    }
+
     pub fn new(kind: Shape, fill: Option<Color32>, stroke: Option<Color32>) -> Self {
         let name = match &kind {
             Shape::Rect { corner_radius, .. } => {
@@ -342,6 +369,7 @@ impl Obj {
             text_style: TextStyle::default(),
             nine_slice: None,
             path_holes: Vec::new(),
+            rotation_rad: 0.0,
             path_triangulation_cache: crate::geometry::PathTriangulationCache::default(),
         }
     }
@@ -428,8 +456,93 @@ impl Obj {
         pts
     }
 
+    pub(crate) fn rounded_rect_path_with_handles(
+        min: Vec2,
+        max: Vec2,
+        corner_radius: f32,
+    ) -> (Vec<Vec2>, Vec<PathHandles>) {
+        let lo = min.min(max);
+        let hi = min.max(max);
+        let radius = corner_radius
+            .max(0.0)
+            .min((hi.x - lo.x) * 0.5)
+            .min((hi.y - lo.y) * 0.5);
+        if radius <= 0.5 {
+            return (
+                vec![lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)],
+                vec![PathHandles::default(); 4],
+            );
+        }
+        let k = 0.552_284_8 * radius;
+        (
+            vec![
+                Vec2::new(lo.x + radius, lo.y),
+                Vec2::new(hi.x - radius, lo.y),
+                Vec2::new(hi.x, lo.y + radius),
+                Vec2::new(hi.x, hi.y - radius),
+                Vec2::new(hi.x - radius, hi.y),
+                Vec2::new(lo.x + radius, hi.y),
+                Vec2::new(lo.x, hi.y - radius),
+                Vec2::new(lo.x, lo.y + radius),
+            ],
+            vec![
+                PathHandles {
+                    incoming: Vec2::new(-k, 0.0),
+                    outgoing: Vec2::ZERO,
+                },
+                PathHandles {
+                    incoming: Vec2::ZERO,
+                    outgoing: Vec2::new(k, 0.0),
+                },
+                PathHandles {
+                    incoming: Vec2::new(0.0, -k),
+                    outgoing: Vec2::ZERO,
+                },
+                PathHandles {
+                    incoming: Vec2::ZERO,
+                    outgoing: Vec2::new(0.0, k),
+                },
+                PathHandles {
+                    incoming: Vec2::new(k, 0.0),
+                    outgoing: Vec2::ZERO,
+                },
+                PathHandles {
+                    incoming: Vec2::ZERO,
+                    outgoing: Vec2::new(-k, 0.0),
+                },
+                PathHandles {
+                    incoming: Vec2::new(0.0, k),
+                    outgoing: Vec2::ZERO,
+                },
+                PathHandles {
+                    incoming: Vec2::ZERO,
+                    outgoing: Vec2::new(0.0, -k),
+                },
+            ],
+        )
+    }
+
     /// The axis-aligned bounding box, always normalised so `lo <= hi` on both axes.
     pub fn bounds(&self) -> Option<(Vec2, Vec2)> {
+        let (lo, hi) = self.unrotated_bounds()?;
+        if self.rotation_rad.abs() <= 1e-6 {
+            return Some((lo, hi));
+        }
+        let c = (lo + hi) * 0.5;
+        let (sin_a, cos_a) = self.rotation_rad.sin_cos();
+        let corners = [lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)];
+        let mut rlo = Vec2::splat(f32::MAX);
+        let mut rhi = Vec2::splat(f32::MIN);
+        for p in corners {
+            let d = p - c;
+            let rp = c + Vec2::new(d.x * cos_a - d.y * sin_a, d.x * sin_a + d.y * cos_a);
+            rlo = rlo.min(rp);
+            rhi = rhi.max(rp);
+        }
+        Some((rlo, rhi))
+    }
+
+    pub fn unrotated_bounds(&self) -> Option<(Vec2, Vec2)> {
         match &self.kind {
             Shape::Rect { min, max, .. } => Some(((*min).min(*max), (*min).max(*max))),
             Shape::Ellipse { center, radius, .. } => {
@@ -506,9 +619,15 @@ impl Obj {
                 // the longest line — counting the newline itself made selection boxes too wide
                 // and made multi-line bodies look like they overflowed their cards.
                 let lines = text.split('\n').count().max(1) as f32;
+                let w = text_width(text, *size);
+                let (x0, x1) = match self.text_style.align {
+                    TextAlign::Left => (at.x, at.x + w),
+                    TextAlign::Center => (at.x - w * 0.5, at.x + w * 0.5),
+                    TextAlign::Right => (at.x - w, at.x),
+                };
                 Some((
-                    Vec2::new(at.x, at.y - size * 1.2 * lines),
-                    Vec2::new(at.x + text_width(text, *size), at.y),
+                    Vec2::new(x0, at.y - size * 1.2 * lines),
+                    Vec2::new(x1, at.y),
                 ))
             }
             Shape::Gradient { min, max, .. } => Some(((*min).min(*max), (*min).max(*max))),
@@ -604,10 +723,61 @@ impl Obj {
         // longer scale with the rest of the selection.
         let new_size = (hi - lo).max(Vec2::splat(f32::EPSILON));
         let prev_bounds = self.bounds();
+        if let (Shape::Rect { corner_radius, .. }, Some((old_lo, old_hi))) =
+            (&self.kind, prev_bounds)
+            && *corner_radius > 0.5
+        {
+            let old_size = (old_hi - old_lo).max(Vec2::splat(f32::EPSILON));
+            let scale = new_size / old_size;
+            let tolerance = scale.x.max(scale.y).max(1.0) * 1.0e-5;
+            if (scale.x - scale.y).abs() > tolerance {
+                let Shape::Rect {
+                    min,
+                    max,
+                    corner_radius,
+                    ..
+                } = &self.kind
+                else {
+                    return;
+                };
+                let (mut points, mut handles) =
+                    Self::rounded_rect_path_with_handles(*min, *max, *corner_radius);
+                for point in &mut points {
+                    *point = lo + ((*point - old_lo) / old_size) * new_size;
+                }
+                for handle in &mut handles {
+                    handle.incoming =
+                        Vec2::new(handle.incoming.x * scale.x, handle.incoming.y * scale.y);
+                    handle.outgoing =
+                        Vec2::new(handle.outgoing.x * scale.x, handle.outgoing.y * scale.y);
+                }
+                self.kind = Shape::Path {
+                    points,
+                    closed: true,
+                    handles,
+                };
+                self.smart_shape = None;
+                self.path_triangulation_cache = crate::geometry::PathTriangulationCache::default();
+                return;
+            }
+        }
         match &mut self.kind {
-            Shape::Rect { min, max, .. }
-            | Shape::Gradient { min, max, .. }
-            | Shape::Slice { min, max, .. } => {
+            Shape::Rect {
+                min,
+                max,
+                corner_radius,
+                ..
+            } => {
+                if let Some((old_lo, old_hi)) = prev_bounds {
+                    let old_size = (old_hi - old_lo).max(Vec2::splat(f32::EPSILON));
+                    let scale = new_size / old_size;
+                    *corner_radius =
+                        ((*corner_radius).max(0.0) * scale.x).min(new_size.x.min(new_size.y) * 0.5);
+                }
+                *min = lo;
+                *max = lo + new_size;
+            }
+            Shape::Gradient { min, max, .. } | Shape::Slice { min, max, .. } => {
                 *min = lo;
                 *max = lo + new_size;
             }
@@ -652,7 +822,6 @@ impl Obj {
                 }
             }
             Shape::Text { at, size, .. } => {
-                *at = Vec2::new(lo.x, hi.y);
                 // Scale the font by the axis that changed most, so horizontal
                 // handle drags scale the text too (not just vertical ones).
                 if let Some((old_lo, old_hi)) = prev_bounds {
@@ -662,6 +831,12 @@ impl Obj {
                 } else {
                     *size = (new_size.y / 1.2).clamp(6.0, 240.0);
                 }
+                let anchor_x = match self.text_style.align {
+                    TextAlign::Left => lo.x,
+                    TextAlign::Center => (lo.x + hi.x) * 0.5,
+                    TextAlign::Right => hi.x,
+                };
+                *at = Vec2::new(anchor_x, hi.y);
             }
             Shape::Bitmap {
                 at,

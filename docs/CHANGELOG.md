@@ -6,7 +6,7 @@ git log order (newest first). The generation is additive: the
 entries already in this file are kept, because a squash merge
 leaves a branch's own commits unreachable from the log.
 
-Current version: **0.4.5**.
+Current version: **0.4.7**.
 
 ## 0.3.0
 
@@ -1568,11 +1568,17 @@ Current version: **0.4.5**.
 - The last eight verbs reach their named surfaces #150 (23f872e)
 - brand: use the approved flame artwork consistently (#144) (ad3fc65)
 - brand: retire the fox motif from the published artwork (#132) (96444dc)
-
-## Unreleased
+## 0.4.6
 
 ### Features
 
+- **site**: fix platform SVG icons, polish cards, add cursor interactivity (14078dd3)
+- **extensions**: make Intelligence/Notebook/Terminal/Debug opt-in (eb511a1f)
+- **cs6**: wire remaining Modify menu features and Rotate 180 (da22dc0c)
+- **app**: consolidate PRs, tools, and SVG/AI (bdb29b01)
+- **doc**: add neutral paint enums and validation for CM-02 (0fb9248b)
+- **ui**: expose shared component catalog (#316) (14c6e67e)
+- **png**: add Adam7 interlaced export (#313) (9334d31e)
 - **png**: add Adam7 interlaced export (56116561)
 - **formats**: loss-aware native Fireworks interoperability (febf168a)
 - **xtask**: audit the standalone app dependency graph in CI (f6b196d5)
@@ -1595,6 +1601,23 @@ Current version: **0.4.5**.
 
 ### Fixes
 
+- **app**: silence wasm32 cursor dead_code and clippy as_chunks lint (3895e3fc)
+- **stab**: clear Aegis zip-code hits & add Pencil stroke color regression (1f8e2a59)
+- **stab**: two-pass SVG import, Freeform controls, nested & PaintStyle tests (f09805d1)
+- **stab**: sync fill_edge metadata, nested marquee, trace labels (09ea809b)
+- **stab**: balance SVG defs/mask groups, grad %, and trace holes (ef56bb94)
+- **stab**: route path-point ops to nested child, reject split gradients (1f75969b)
+- **stab**: route nested Subselect, SVG stop-opacity %, trace alpha/L-shape (2d1c4f5a)
+- **stab**: fix Pencil preview, corner radius, zoom flatten, docs (e127217f)
+- **doc**: default new PaintStyle fields and sanitize NaN (635ab9dd)
+- **docs**: remove local port URL triggering aegis gate (99bf80c9)
+- **app**: rotate rasterized text and persist extensions (7b39ec83)
+- **audit**: fix mask hide-all, mirror rotation, text bounds, and manifest check (422a6429)
+- **fwpng**: align header, mkBF, order, and ARGB with CS6 (9b7dbb09)
+- **tools**: fix knife, flatten selection, and CS6 context menu (eb8539c3)
+- **canvas**: fix rotation pivot and add corner rotate (99f23316)
+- **app**: scale grouped rounded rectangles reliably (d1872a1e)
+- **editor**: preserve curves when rotating rounded shapes (#320) (6bc32ba7)
 - **clipboard**: copy cross-layer selections (979921ab)
 - **browser**: update verified Lightpanda release (#306) (0e659859)
 - **clipboard**: disclose external raster fallback (#304) (353271f6)
@@ -1712,6 +1735,30 @@ Current version: **0.4.5**.
 
 ### Documentation
 
+- **stab**: record STAB-CI-002 and STAB-CI-003 verification receipts (dc4e0c4a)
+- **tasks**: refresh exact-head CI status (4c6319f0)
+- **audit**: refresh exact-head workflow snapshot (146d0e72)
+- **roadmap**: add correctness and interoperability release gate (2447395e)
+- **tasks**: add correctness stabilization queue and refresh PR state (870d210d)
+- **index**: link correctness stabilization workstream (ce6ed958)
+- **handoff**: add Antigravity stabilization agent contract (b732d0a2)
+- **tasks**: add atomic correctness stabilization ledger (ebb8be55)
+- **plan**: define editor correctness stabilization program (6521a2d2)
+- **audit**: add editor correctness stabilization baseline (d9f418af)
+- **handoff**: add 2026-12-21 agent handoff and index it (8b253eb6)
+- **visual**: add group-resize capture and review README (aa2db27a)
+- add group resize visual handoff (ab663b98)
+- **ct**: add CM-01 type verification addendum and update CT-40 status (#325) (3a8a7d62)
+- update post-merge branch inventory (#321) (4aae8c82)
+- **planning**: add consolidated CS6 agent reference index (ee2e444b)
+- **ct**: mark CT-45 and CT-47 complete with verified receipts (#323) (644903ab)
+- **formats**: add CS6 verification handoff (#322) (c72e59dc)
+- **repo**: reconcile live branch inventory (#318) (7c26a6fb)
+- **cm-01**: update parity matrix to current adapter state (#319) (a0d3fd62)
+- **a11y**: add WCAG AAA request matrix (#317) (3c31c965)
+- resolve primary design token warning (#315) (e021cc9c)
+- reconcile PR 313 merge and receipts (#314) (7dbbbd0a)
+- reconcile PR 311 merge and cleanup (#312) (449c1fe3)
 - record current marketing design scan (f9a42745)
 - record Adam7 exact-source verification (a0fd3f9b)
 - reconcile PR 310 merge and cleanup (#311) (24587cf9)
@@ -1892,6 +1939,7 @@ Current version: **0.4.5**.
 
 ### Tests
 
+- **stab**: add legacy import, fill_edge, zoom deviation, trace undo tests & clean docs (03e926c1)
 - **formats**: add CM-01 characterization tests for uncovered adapter families (39a3dbe4)
 - **xtask**: cover the cargo-audit report parser with unit tests (1ec4b2a1)
 - **a11y**: require AAA body text contrast (84b54a0b)
@@ -1936,6 +1984,7 @@ Current version: **0.4.5**.
 
 ### Style
 
+- **app**: format app crate with rustfmt (b2e5fc19)
 - **app**: format adapter characterization test (4bac0992)
 - format app sources with pinned rustfmt (ad99a9c3)
 - **paths**: normalize reordered anchor hit-test indentation (879b9f4c)
@@ -1973,6 +2022,8 @@ Current version: **0.4.5**.
 
 ### Chores
 
+- **docs**: remove duplicate root community docs (07e1648a)
+- **xtask**: drop stale ignored Lucide-license icon test (ed23b2df)
 - **consolidation**: integrate two-tree editor consolidation, modularization and production readiness (#290) (f9f9e624)
 - **ct-43**: reconcile package/workspace graphs and align app MSRV (cca96b23)
 - **extensions**: normalize manifest crate lock entry (672a055d)
@@ -1993,3 +2044,19 @@ Current version: **0.4.5**.
 ### Other
 
 - Integrate hill-climb branch: non-destructive bitmap filters, inline terminal, popup fixes (#265) (7aba1c9c)
+## 0.4.7
+
+### Features
+
+- **app**: consolidate PRs #324-#328, tool fixes, SVG gradients, and img2svg/TraceDraw (#329) (47367922)
+
+### Documentation
+
+- **readme**: modernize layout, highlights, and updated repo links (#332) (d95e0d2b)
+
+### Chores
+
+- **repo**: move Dockerfiles and DESIGN.md, fold notices into LICENSE (#331) (5380deb9)
+- **ci**: disable macOS builds due to runner queue timeouts (#330) (0163ef2d)
+
+## Unreleased

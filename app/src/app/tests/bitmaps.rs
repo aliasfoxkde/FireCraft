@@ -617,6 +617,44 @@ fn pencil_tool_stamps_hard_edged_pixels_onto_bitmap_with_undo() {
 }
 
 #[test]
+fn pencil_tool_uses_stroke_color_when_fill_differs() {
+    let mut app = FireCraft::new(None);
+    app.set_tool(Tool::Pencil);
+    app.fill = Color32::from_rgb(220, 20, 20);
+    app.stroke = Color32::from_rgb(20, 80, 220);
+
+    app.on_pointer_down(
+        Vec2::new(20.0, 20.0),
+        Vec2::new(20.0, 20.0),
+        false,
+        false,
+        false,
+    );
+    app.on_pointer_drag(Vec2::new(30.0, 20.0), false);
+    app.on_pointer_up(Vec2::new(30.0, 20.0), false);
+
+    let Some(Shape::Bitmap { pixels, .. }) =
+        app.doc().page().layers[0].objects.last().map(|o| &o.kind)
+    else {
+        panic!("expected stamped Pencil bitmap");
+    };
+    let mut found_stroke = false;
+    let mut found_fill = false;
+    for px in pixels.as_chunks::<4>().0 {
+        if px[3] > 0 {
+            if px[0] == 20 && px[1] == 80 && px[2] == 220 {
+                found_stroke = true;
+            }
+            if px[0] == 220 && px[1] == 20 && px[2] == 20 {
+                found_fill = true;
+            }
+        }
+    }
+    assert!(found_stroke, "Pencil must stamp app.stroke color");
+    assert!(!found_fill, "Pencil must not stamp app.fill color");
+}
+
+#[test]
 fn run_bitmap_filter_pushes_undo_on_bitmap() {
     let mut app = FireCraft::new(None);
     let pixels = vec![
