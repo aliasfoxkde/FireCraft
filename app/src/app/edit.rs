@@ -2,6 +2,7 @@
 
 use super::*;
 
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 fn should_report_invalid_native_private_payload(
     invalid_private_payload: bool,
     has_native_image: bool,
