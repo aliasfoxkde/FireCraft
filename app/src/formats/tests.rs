@@ -1779,6 +1779,7 @@ fn native_gradient_import_keeps_full_rgb_alpha_vertices_and_handles() {
             dither: None,
             pattern: None,
         }),
+    ..Default::default()
     });
 
     let core = core_with_object(::doc::ObjectData::Path(path));
@@ -1893,6 +1894,7 @@ fn native_single_alpha_stop_is_imported_as_constant_opacity() {
             dither: None,
             pattern: None,
         }),
+    ..Default::default()
     });
     let core = core_with_object(::doc::ObjectData::Path(path));
     let opened = super::fw_adapter::from_core_document(&core, Path::new("single-alpha.fw.png"));
@@ -1973,6 +1975,7 @@ fn native_gradient_handles_normalize_to_rendered_bezier_bounds() {
             dither: None,
             pattern: None,
         }),
+    ..Default::default()
     });
     let core = core_with_object(::doc::ObjectData::Path(path));
     let opened = super::fw_adapter::from_core_document(&core, Path::new("curve-gradient.fw.png"));

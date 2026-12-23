@@ -23,6 +23,7 @@ fn solid(name: &str, fill_raw: i64) -> StyleEntry {
             stroke_raw: 0xFF33_3322,
             fill_raw,
             fill: None,
+            ..Default::default()
         },
         fill_start: geom::Point::ZERO,
         fill_end: geom::Point::new(100.0, 0.0),

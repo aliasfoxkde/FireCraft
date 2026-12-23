@@ -1228,6 +1228,7 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
                 stroke_raw: obj.stroke.map(color32_to_abgr).unwrap_or(0),
                 fill_raw: obj.fill.map(color32_to_abgr).unwrap_or(0),
                 fill: obj.gradient.as_ref().map(gradient_fill),
+            ..Default::default()
             });
             p.name = Some(obj.name.clone());
             p.visible = obj.visible;
@@ -1266,6 +1267,7 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
                 stroke_raw: obj.stroke.map(color32_to_abgr).unwrap_or(0),
                 fill_raw: obj.fill.map(color32_to_abgr).unwrap_or(0),
                 fill: obj.gradient.as_ref().map(gradient_fill),
+            ..Default::default()
             });
             if let Some(radius) = primitive {
                 // `PRIv`: the live primitive the path was drawn as, so an
@@ -1352,6 +1354,7 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
                 stroke_raw: obj.stroke.map(color32_to_abgr).unwrap_or(0),
                 fill_raw: obj.fill.map(color32_to_abgr).unwrap_or(0),
                 fill: obj.gradient.as_ref().map(gradient_fill),
+            ..Default::default()
             });
             p.name = Some(obj.name.clone());
             p.visible = obj.visible;
@@ -1384,6 +1387,7 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
                 stroke_raw: obj.stroke.map(color32_to_abgr).unwrap_or(0),
                 fill_raw: 0,
                 fill: obj.gradient.as_ref().map(gradient_fill),
+            ..Default::default()
             });
             p.name = Some(obj.name.clone());
             p.visible = obj.visible;
@@ -1486,6 +1490,7 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
                 stroke_raw: obj.stroke.map(color32_to_abgr).unwrap_or(0),
                 fill_raw: obj.fill.map(color32_to_abgr).unwrap_or(0),
                 fill: obj.gradient.as_ref().map(gradient_fill),
+            ..Default::default()
             });
             p.name = Some(obj.name.clone());
             p.visible = obj.visible;

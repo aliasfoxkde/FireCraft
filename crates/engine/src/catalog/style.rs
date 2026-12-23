@@ -57,6 +57,7 @@ fn path_appearance(object: &ObjectData) -> Option<Appearance> {
             stroke_raw: 0,
             fill_raw: 0,
             fill: None,
+            ..Default::default()
         }),
         fill_start: path.fill_start,
         fill_end: path.fill_end,
@@ -650,6 +651,7 @@ mod tests {
                         dither: None,
                         pattern: None,
                     }),
+                    ..Default::default()
                 },
                 fill_start: geom::Point::new(0.0, 0.0),
                 fill_end: geom::Point::new(32.0, 0.0),
@@ -680,6 +682,7 @@ mod tests {
                     stroke_raw: 1,
                     fill_raw: 2,
                     fill: None,
+                    ..Default::default()
                 },
                 fill_start: geom::Point::ZERO,
                 fill_end: geom::Point::ZERO,
@@ -725,6 +728,7 @@ mod tests {
                     stroke_raw: 0x11,
                     fill_raw: 0x22,
                     fill: None,
+                    ..Default::default()
                 }),
             ),
             square(4.0, 4.0, 12.0, 12.0, None),
@@ -819,6 +823,7 @@ mod tests {
                 stroke_raw: 0xaa,
                 fill_raw: 0xbb,
                 fill: None,
+                ..Default::default()
             }),
         )]);
         document.styles = vec![StyleEntry {
@@ -829,6 +834,7 @@ mod tests {
                 stroke_raw: 0,
                 fill_raw: 0,
                 fill: None,
+                ..Default::default()
             },
             fill_start: geom::Point::ZERO,
             fill_end: geom::Point::ZERO,

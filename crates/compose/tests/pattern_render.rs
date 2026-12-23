@@ -111,6 +111,7 @@ fn pattern_square(
                 dither: None,
                 pattern: Some(pattern),
             }),
+            ..Default::default()
         }),
         fill_start: handles.map(|(start, _)| start),
         fill_end: handles.map(|(_, end)| end),

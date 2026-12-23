@@ -42,6 +42,7 @@ fn square() -> PathObject {
             stroke_raw: 0,
             fill_raw: 0xFF_00_00_FF,
             fill: None,
+            ..Default::default()
         }),
         fill_start: None,
         fill_end: None,
@@ -176,6 +177,7 @@ fn fill_on_top_orders_two_paths() {
         stroke_raw: 0xFF_00_00_00,
         fill_raw: 0xFF_00_00_FF,
         fill: None,
+        ..Default::default()
     });
     let (svg, _) = encode(&document(vec![ObjectData::Path(path)]));
     let d = "M 0 0 L 4 0 L 4 4 L 0 4 L 0 0 Z";
@@ -207,6 +209,7 @@ fn semi_transparent_paint_gets_a_paint_opacity() {
         stroke_raw: 0,
         fill_raw: 0x80_00_00_FF, // alpha 128 red
         fill: None,
+        ..Default::default()
     });
     let (svg, _) = encode(&document(vec![ObjectData::Path(path)]));
     assert!(

@@ -336,6 +336,7 @@ fn random_path(rng: &mut FuzzRng, index: usize) -> ObjectData {
                 stroke_raw: rng.next_u64() as i64,
                 fill_raw: rng.next_u64() as i64,
                 fill: None,
+                ..Default::default()
             })
         } else {
             None
@@ -521,6 +522,7 @@ fn random_style(rng: &mut FuzzRng, index: usize) -> doc::StyleEntry {
                 dither: None,
                 pattern: None,
             }),
+            ..Default::default()
         },
         fill_start: geom::Point::ZERO,
         fill_end: geom::Point::new(rng.below(64) as f64, rng.below(64) as f64),

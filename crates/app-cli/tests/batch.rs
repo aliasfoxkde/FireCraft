@@ -137,6 +137,7 @@ fn path_square(registry: &mut doc::Registry, x: f64, fill: i64) -> doc::ObjectId
             stroke_raw: 0,
             fill_raw: fill,
             fill: None,
+            ..Default::default()
         }),
         fill_start: None,
         fill_end: None,

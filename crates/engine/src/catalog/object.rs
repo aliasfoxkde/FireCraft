@@ -252,6 +252,7 @@ impl TypedCommand for SetObjectFill {
                             stroke_raw: 0,
                             fill_raw: payload.color_raw,
                             fill: None,
+                            ..Default::default()
                         });
                     }
                 }
@@ -310,6 +311,7 @@ impl TypedCommand for SetObjectStroke {
                             stroke_raw: payload.color_raw,
                             fill_raw: 0,
                             fill: None,
+                            ..Default::default()
                         });
                     }
                 }
@@ -2409,6 +2411,7 @@ impl TypedCommand for CreatePath {
                 stroke_raw: 0,         // transparent black — no stroke yet
                 fill_raw: 0xFF00_0000, // ABGR opaque black — the CS6 new-path fill
                 fill: None,
+                ..Default::default()
             }),
             fill_start: None,
             fill_end: None,
@@ -2527,6 +2530,7 @@ impl TypedCommand for CreatePolyline {
                 stroke_raw: 0,         // transparent black — no stroke yet
                 fill_raw: 0xFF00_0000, // ABGR opaque black — the CS6 new-path fill
                 fill: None,
+                ..Default::default()
             }),
             fill_start: None,
             fill_end: None,
