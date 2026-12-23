@@ -4328,12 +4328,24 @@ mod tests {
 
         let shapes = frame(&ctx, &mut app, Vec::new());
         // Verify multi-selection header appears
-        assert!(shapes.iter().any(|s| shape_contains_text(&s.shape, "2 Objects Selected")));
+        assert!(
+            shapes
+                .iter()
+                .any(|s| shape_contains_text(&s.shape, "2 Objects Selected"))
+        );
         // Verify align buttons appear
         assert!(shapes.iter().any(|s| shape_contains_text(&s.shape, "Left")));
-        assert!(shapes.iter().any(|s| shape_contains_text(&s.shape, "Center H")));
+        assert!(
+            shapes
+                .iter()
+                .any(|s| shape_contains_text(&s.shape, "Center H"))
+        );
         // Verify appearance controls appear
-        assert!(shapes.iter().any(|s| shape_contains_text(&s.shape, "Selection Appearance:")));
+        assert!(
+            shapes
+                .iter()
+                .any(|s| shape_contains_text(&s.shape, "Selection Appearance:"))
+        );
     }
 
     #[test]
@@ -4341,7 +4353,12 @@ mod tests {
         let mut app = app_with_object(rectangle());
         // Add second object offset 50px to the right so the two differ in x.
         let mut obj2 = Obj::new(rectangle(), Some(Color32::LIGHT_BLUE), None);
-        if let Shape::Rect { ref mut min, ref mut max, .. } = obj2.kind {
+        if let Shape::Rect {
+            ref mut min,
+            ref mut max,
+            ..
+        } = obj2.kind
+        {
             min.x += 50.0;
             max.x += 50.0;
         }
@@ -4360,16 +4377,25 @@ mod tests {
         // selection-minimum value pins the reference-frame contract: a regression
         // that aligned to the canvas would move both objects to x=0.0 instead.
         let objects = &app.doc().page().layers[0].objects;
-        let mut xs: Vec<f32> = objects.iter().filter_map(|o| {
-            if let Shape::Rect { min, .. } = o.kind {
-                Some(min.x)
-            } else {
-                None
-            }
-        }).collect();
+        let mut xs: Vec<f32> = objects
+            .iter()
+            .filter_map(|o| {
+                if let Shape::Rect { min, .. } = o.kind {
+                    Some(min.x)
+                } else {
+                    None
+                }
+            })
+            .collect();
         xs.sort_by(|a, b| a.partial_cmp(b).unwrap());
-        assert_eq!(xs[0], xs[1], "Both objects should align to the same x position");
-        assert_eq!(xs[0], 20.0, "Align-left should use the selection bounds (min x = 20.0), not the canvas edge");
+        assert_eq!(
+            xs[0], xs[1],
+            "Both objects should align to the same x position"
+        );
+        assert_eq!(
+            xs[0], 20.0,
+            "Align-left should use the selection bounds (min x = 20.0), not the canvas edge"
+        );
     }
 
     #[test]
@@ -4387,7 +4413,11 @@ mod tests {
 
         // Verify multi-selection mode
         let multi_shapes = frame(&ctx, &mut app, Vec::new());
-        assert!(multi_shapes.iter().any(|s| shape_contains_text(&s.shape, "2 Objects Selected")));
+        assert!(
+            multi_shapes
+                .iter()
+                .any(|s| shape_contains_text(&s.shape, "2 Objects Selected"))
+        );
 
         // Deselect one object (simulate clicking on single object)
         app.selected = Some(0);
@@ -4395,9 +4425,17 @@ mod tests {
 
         // Verify transition to single-object mode
         let single_shapes = frame(&ctx, &mut app, Vec::new());
-        assert!(!single_shapes.iter().any(|s| shape_contains_text(&s.shape, "Objects Selected")));
+        assert!(
+            !single_shapes
+                .iter()
+                .any(|s| shape_contains_text(&s.shape, "Objects Selected"))
+        );
         // Single-object mode shows the object type label instead. `rectangle()` uses a
         // non-zero corner radius, so `Obj::type_label()` reports "Rounded Rect".
-        assert!(single_shapes.iter().any(|s| shape_contains_text(&s.shape, "Rounded Rect")));
+        assert!(
+            single_shapes
+                .iter()
+                .any(|s| shape_contains_text(&s.shape, "Rounded Rect"))
+        );
     }
 }
