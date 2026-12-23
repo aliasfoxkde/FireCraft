@@ -786,8 +786,6 @@ impl FireCraft {
     ) {
         let event_non_empty = event_text.filter(|s| !s.is_empty());
 
-        #[cfg_attr(any(target_arch = "wasm32", test), allow(unused_variables))]
-        let invalid_native_private;
         if let Some((objects, symbols)) =
             native_private.as_deref().and_then(crate::clipboard::decode)
         {
@@ -799,7 +797,8 @@ impl FireCraft {
         {
             return;
         }
-        invalid_native_private = native_private.is_some();
+        #[cfg(all(not(target_arch = "wasm32"), not(test)))]
+        let invalid_native_private = native_private.is_some();
 
         if let Some(event) = event_non_empty
             && event.starts_with("FIRECRAFT_BUNDLE:")

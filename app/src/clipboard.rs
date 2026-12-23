@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::doc::{Obj, SymbolDef};
 
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(crate) const FIRECRAFT_CLIPBOARD_MIME: &str = "application/x-firecraft-objects+json";
 const MAX_PAYLOAD_BYTES: usize = 32 * 1024 * 1024;
 const MAX_OBJECTS: usize = 4096;
