@@ -23,6 +23,9 @@
 - [planning/CLIPBOARD-GRADIENT-CURSOR-PLAN-2026-12-23.md](planning/CLIPBOARD-GRADIENT-CURSOR-PLAN-2026-12-23.md) — Phased native/WASM plan for multi-format clipboard, SVG gradient fidelity, cursor correction and Gradient Editor UX.
 - [tasks/CLIPBOARD-GRADIENT-CURSOR-TASKS-2026-12-23.md](tasks/CLIPBOARD-GRADIENT-CURSOR-TASKS-2026-12-23.md) — Atomic CGC tasks with reproduction, platform matrix and exact-SHA acceptance.
 - [history/CLIPBOARD-GRADIENT-CURSOR-HANDOFF-2026-12-23.md](history/CLIPBOARD-GRADIENT-CURSOR-HANDOFF-2026-12-23.md) — Copy/paste implementation handoff and validation contract.
+- [audits/SVG-IMPORT-AND-RENDER-FIDELITY-AUDIT-2026-12-23.md](audits/SVG-IMPORT-AND-RENDER-FIDELITY-AUDIT-2026-12-23.md) — Current-source audit of standalone SVG loading, geometry, paths, CSS, masks/clips, resources, model conversion, loss reporting, security and performance.
+- [planning/SVG-IMPORT-RENDER-FIDELITY-PLAN-2026-12-23.md](planning/SVG-IMPORT-RENDER-FIDELITY-PLAN-2026-12-23.md) — Phased plan to fix SVG fidelity without confusing the standalone importer with the separate usvg-based core importer.
+- [history/SVG-IMPORT-RENDER-FIDELITY-HANDOFF-2026-12-23.md](history/SVG-IMPORT-RENDER-FIDELITY-HANDOFF-2026-12-23.md) — Agent handoff with reproduction, architecture constraints, regression corpus and validation gates.
 - [audits/CONSOLIDATION-RECHECK-2026-12-19.md](audits/CONSOLIDATION-RECHECK-2026-12-19.md) — Updated PR #290 baseline, branch ancestry/divergence, check snapshot and safe consolidation sequence.
 - [audits/BRANCH-INVENTORY-2026-12-20.md](audits/BRANCH-INVENTORY-2026-12-20.md) — Current GitHub/GitForge ref and local worktree inventory with preservation decisions.
 - [audits/GITFORGE-BRANCH-REF-CLEANUP-2026-12-18.md](audits/GITFORGE-BRANCH-REF-CLEANUP-2026-12-18.md) — Exact-commit receipts for safely removed GitForge refs and preserved unmerged work.
