@@ -40,3 +40,28 @@ These behaviors are visible in `app/src/app/edit.rs` (`copy_selected`, `paste_wi
 5. Validate `.fw.png` whole-document parsing/writing independently with representative, legally usable fixtures and explicit unsupported-feature reporting.
 
 The external Fireworks interoperability matrix and its application-specific evidence remain open; this research closes only the initial format-feasibility investigation.
+
+
+## Re-audit addendum — 2026-12-23
+
+The standalone application's current Copy/Paste implementation was rechecked against main at da53f8bdd55369df5aa0d36f6ea8ac87e203c8ba.
+
+### Confirmed current behavior
+
+- Regular Copy in app/src/app/edit.rs stores full Obj values only in the current FireCraft process, then publishes a raster image to the external clipboard. Native uses arboard::Clipboard::set_image; WASM writes an image/png ClipboardItem.
+- A second FireCraft process/tab cannot read the first process's clipboard_set. It receives the image and creates a Bitmap object.
+- The browser clipboard reader prefers a non-SVG image/* representation before image/svg+xml. The native paste path also returns immediately when a raster image is available. Multi-format publishing must be accompanied by changed read precedence.
+- Copy Selection as SVG in app/src/app/files.rs is a separate command using formats::export_svg.
+- formats::object_gradient_svg currently exports only a two-stop linearGradient from GradientFill.start/end. It does not serialize active color stops, opacity stops or GradientKind. Therefore the explicit SVG route also loses editable multi-stop gradient state.
+
+### Required design
+
+Use a versioned FireCraft-private clipboard representation for exact FireCraft-to-FireCraft editing, standard image/svg+xml for supported vector interchange and image/png as a visual fallback. Publish multiple formats simultaneously where the native/browser backend supports it. Paste priority must be FireCraft-private, then valid SVG, then raster, then text.
+
+The private payload must preserve object/gradient data and required symbol/resource closure, be schema/size validated, and never execute content. Do not emit a private marker as ordinary visible text. Native and browser fallback behavior must be explicit.
+
+Standard SVG gradient export/import must preserve all represented linear/radial color stops and opacity. FireCraft's non-standard gradient kinds must remain exact through the private format; external SVG output must identify approximation or use a deliberate fallback rather than silently mapping everything to a two-stop linear gradient.
+
+Detailed implementation tasks, cursor precision and Gradient Editor/color-picker work are tracked in the [Clipboard, Gradient and Cursor Accuracy Audit](../audits/CLIPBOARD-GRADIENT-CURSOR-AUDIT-2026-12-23.md), [plan](../planning/CLIPBOARD-GRADIENT-CURSOR-PLAN-2026-12-23.md) and [task ledger](../tasks/CLIPBOARD-GRADIENT-CURSOR-TASKS-2026-12-23.md).
+
+No implementation is claimed by this research addendum. Native simultaneous-format support must be proved separately on Windows, macOS and Linux; browser MIME/permission behavior must be validated in supported browsers.
