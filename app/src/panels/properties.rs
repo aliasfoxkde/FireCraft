@@ -3774,8 +3774,8 @@ fn show_gradient_editor_popover(
     selected_op_stop = selected_op_stop.min(op_count.saturating_sub(1));
 
     let screen = ctx.content_rect();
-    let pop_w = (screen.width() - 8.0).max(1.0).min(276.0);
-    let pop_h = (screen.height() - 8.0).max(1.0).min(204.0);
+    let pop_w = (screen.width() - 8.0).clamp(1.0, 276.0);
+    let pop_h = (screen.height() - 8.0).clamp(1.0, 204.0);
     let pop_rect = crate::panels::bounded_popover_rect(
         egui::pos2(anchor.x + pop_w * 0.5, anchor.y - 10.0),
         Vec2::new(pop_w, pop_h),
