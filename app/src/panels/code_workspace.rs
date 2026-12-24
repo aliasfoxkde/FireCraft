@@ -2278,6 +2278,7 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                     });
                 ui.add_space(2.0);
             }
+            ui.add_space(10.0);
         });
 
     if let Some(idx) = run_idx {
