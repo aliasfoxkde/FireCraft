@@ -690,12 +690,60 @@ pub fn starter_template(kind: DiagramKind) -> DiagramModel {
         ),
         DiagramKind::BpmnProcess => (
             vec![
-                node(1, DiagramNodeKind::Start, "Message received", 60.0, 270.0, 150.0, 60.0),
-                node(2, DiagramNodeKind::Process, "Validate request", 285.0, 270.0, 180.0, 70.0),
-                node(3, DiagramNodeKind::Decision, "Valid?", 550.0, 255.0, 150.0, 100.0),
-                node(4, DiagramNodeKind::Subprocess, "Fulfil order", 780.0, 120.0, 180.0, 75.0),
-                node(5, DiagramNodeKind::Process, "Send rejection", 780.0, 430.0, 180.0, 70.0),
-                node(6, DiagramNodeKind::End, "Complete", 780.0, 565.0, 160.0, 56.0),
+                node(
+                    1,
+                    DiagramNodeKind::Start,
+                    "Message received",
+                    60.0,
+                    270.0,
+                    150.0,
+                    60.0,
+                ),
+                node(
+                    2,
+                    DiagramNodeKind::Process,
+                    "Validate request",
+                    285.0,
+                    270.0,
+                    180.0,
+                    70.0,
+                ),
+                node(
+                    3,
+                    DiagramNodeKind::Decision,
+                    "Valid?",
+                    550.0,
+                    255.0,
+                    150.0,
+                    100.0,
+                ),
+                node(
+                    4,
+                    DiagramNodeKind::Subprocess,
+                    "Fulfil order",
+                    780.0,
+                    120.0,
+                    180.0,
+                    75.0,
+                ),
+                node(
+                    5,
+                    DiagramNodeKind::Process,
+                    "Send rejection",
+                    780.0,
+                    430.0,
+                    180.0,
+                    70.0,
+                ),
+                node(
+                    6,
+                    DiagramNodeKind::End,
+                    "Complete",
+                    780.0,
+                    565.0,
+                    160.0,
+                    56.0,
+                ),
             ],
             vec![
                 edge(1, 1, 2, ""),
@@ -708,10 +756,34 @@ pub fn starter_template(kind: DiagramKind) -> DiagramModel {
         ),
         DiagramKind::UmlSequence => (
             vec![
-                node(1, DiagramNodeKind::Person, "Customer", 120.0, 70.0, 150.0, 64.0),
-                node(2, DiagramNodeKind::Service, "Web app", 420.0, 70.0, 160.0, 64.0),
+                node(
+                    1,
+                    DiagramNodeKind::Person,
+                    "Customer",
+                    120.0,
+                    70.0,
+                    150.0,
+                    64.0,
+                ),
+                node(
+                    2,
+                    DiagramNodeKind::Service,
+                    "Web app",
+                    420.0,
+                    70.0,
+                    160.0,
+                    64.0,
+                ),
                 node(3, DiagramNodeKind::Service, "API", 720.0, 70.0, 160.0, 64.0),
-                node(4, DiagramNodeKind::DataStore, "Database", 720.0, 470.0, 160.0, 64.0),
+                node(
+                    4,
+                    DiagramNodeKind::DataStore,
+                    "Database",
+                    720.0,
+                    470.0,
+                    160.0,
+                    64.0,
+                ),
             ],
             vec![
                 edge(1, 1, 2, "1. Submit"),
@@ -723,11 +795,51 @@ pub fn starter_template(kind: DiagramKind) -> DiagramModel {
         ),
         DiagramKind::StateMachine => (
             vec![
-                node(1, DiagramNodeKind::Start, "Initial", 70.0, 290.0, 130.0, 56.0),
-                node(2, DiagramNodeKind::Process, "Draft", 285.0, 285.0, 150.0, 66.0),
-                node(3, DiagramNodeKind::Decision, "Validated?", 530.0, 265.0, 160.0, 100.0),
-                node(4, DiagramNodeKind::Process, "Published", 785.0, 155.0, 160.0, 66.0),
-                node(5, DiagramNodeKind::Process, "Rejected", 785.0, 420.0, 160.0, 66.0),
+                node(
+                    1,
+                    DiagramNodeKind::Start,
+                    "Initial",
+                    70.0,
+                    290.0,
+                    130.0,
+                    56.0,
+                ),
+                node(
+                    2,
+                    DiagramNodeKind::Process,
+                    "Draft",
+                    285.0,
+                    285.0,
+                    150.0,
+                    66.0,
+                ),
+                node(
+                    3,
+                    DiagramNodeKind::Decision,
+                    "Validated?",
+                    530.0,
+                    265.0,
+                    160.0,
+                    100.0,
+                ),
+                node(
+                    4,
+                    DiagramNodeKind::Process,
+                    "Published",
+                    785.0,
+                    155.0,
+                    160.0,
+                    66.0,
+                ),
+                node(
+                    5,
+                    DiagramNodeKind::Process,
+                    "Rejected",
+                    785.0,
+                    420.0,
+                    160.0,
+                    66.0,
+                ),
                 node(6, DiagramNodeKind::End, "Final", 785.0, 555.0, 130.0, 56.0),
             ],
             vec![
@@ -741,11 +853,51 @@ pub fn starter_template(kind: DiagramKind) -> DiagramModel {
         ),
         DiagramKind::C4Architecture => (
             vec![
-                node(1, DiagramNodeKind::Person, "Customer", 70.0, 270.0, 160.0, 64.0),
-                node(2, DiagramNodeKind::Service, "Web application", 330.0, 255.0, 190.0, 76.0),
-                node(3, DiagramNodeKind::Service, "Order API", 620.0, 120.0, 180.0, 72.0),
-                node(4, DiagramNodeKind::Service, "Identity service", 620.0, 400.0, 180.0, 72.0),
-                node(5, DiagramNodeKind::DataStore, "Order database", 850.0, 255.0, 140.0, 76.0),
+                node(
+                    1,
+                    DiagramNodeKind::Person,
+                    "Customer",
+                    70.0,
+                    270.0,
+                    160.0,
+                    64.0,
+                ),
+                node(
+                    2,
+                    DiagramNodeKind::Service,
+                    "Web application",
+                    330.0,
+                    255.0,
+                    190.0,
+                    76.0,
+                ),
+                node(
+                    3,
+                    DiagramNodeKind::Service,
+                    "Order API",
+                    620.0,
+                    120.0,
+                    180.0,
+                    72.0,
+                ),
+                node(
+                    4,
+                    DiagramNodeKind::Service,
+                    "Identity service",
+                    620.0,
+                    400.0,
+                    180.0,
+                    72.0,
+                ),
+                node(
+                    5,
+                    DiagramNodeKind::DataStore,
+                    "Order database",
+                    850.0,
+                    255.0,
+                    140.0,
+                    76.0,
+                ),
             ],
             vec![
                 edge(1, 1, 2, "uses"),
@@ -756,21 +908,101 @@ pub fn starter_template(kind: DiagramKind) -> DiagramModel {
         ),
         DiagramKind::RackLayout => (
             vec![
-                node(1, DiagramNodeKind::Device, "Core switch · U01–U02", 330.0, 40.0, 340.0, 70.0),
-                node(2, DiagramNodeKind::Device, "Patch panel · U03", 330.0, 125.0, 340.0, 55.0),
-                node(3, DiagramNodeKind::Device, "Firewall · U04–U05", 330.0, 195.0, 340.0, 70.0),
-                node(4, DiagramNodeKind::Device, "Compute · U06–U12", 330.0, 280.0, 340.0, 150.0),
-                node(5, DiagramNodeKind::Device, "UPS · U13–U16", 330.0, 445.0, 340.0, 110.0),
+                node(
+                    1,
+                    DiagramNodeKind::Device,
+                    "Core switch · U01–U02",
+                    330.0,
+                    40.0,
+                    340.0,
+                    70.0,
+                ),
+                node(
+                    2,
+                    DiagramNodeKind::Device,
+                    "Patch panel · U03",
+                    330.0,
+                    125.0,
+                    340.0,
+                    55.0,
+                ),
+                node(
+                    3,
+                    DiagramNodeKind::Device,
+                    "Firewall · U04–U05",
+                    330.0,
+                    195.0,
+                    340.0,
+                    70.0,
+                ),
+                node(
+                    4,
+                    DiagramNodeKind::Device,
+                    "Compute · U06–U12",
+                    330.0,
+                    280.0,
+                    340.0,
+                    150.0,
+                ),
+                node(
+                    5,
+                    DiagramNodeKind::Device,
+                    "UPS · U13–U16",
+                    330.0,
+                    445.0,
+                    340.0,
+                    110.0,
+                ),
             ],
             vec![],
         ),
         DiagramKind::GanttTimeline => (
             vec![
-                node(1, DiagramNodeKind::Process, "Discovery", 80.0, 90.0, 180.0, 64.0),
-                node(2, DiagramNodeKind::Process, "Design", 300.0, 190.0, 220.0, 64.0),
-                node(3, DiagramNodeKind::Process, "Implementation", 560.0, 290.0, 250.0, 64.0),
-                node(4, DiagramNodeKind::Process, "Testing", 650.0, 390.0, 180.0, 64.0),
-                node(5, DiagramNodeKind::End, "Release", 840.0, 500.0, 120.0, 56.0),
+                node(
+                    1,
+                    DiagramNodeKind::Process,
+                    "Discovery",
+                    80.0,
+                    90.0,
+                    180.0,
+                    64.0,
+                ),
+                node(
+                    2,
+                    DiagramNodeKind::Process,
+                    "Design",
+                    300.0,
+                    190.0,
+                    220.0,
+                    64.0,
+                ),
+                node(
+                    3,
+                    DiagramNodeKind::Process,
+                    "Implementation",
+                    560.0,
+                    290.0,
+                    250.0,
+                    64.0,
+                ),
+                node(
+                    4,
+                    DiagramNodeKind::Process,
+                    "Testing",
+                    650.0,
+                    390.0,
+                    180.0,
+                    64.0,
+                ),
+                node(
+                    5,
+                    DiagramNodeKind::End,
+                    "Release",
+                    840.0,
+                    500.0,
+                    120.0,
+                    56.0,
+                ),
             ],
             vec![
                 edge(1, 1, 2, "FS"),
@@ -781,12 +1013,60 @@ pub fn starter_template(kind: DiagramKind) -> DiagramModel {
         ),
         DiagramKind::DataDashboard => (
             vec![
-                node(1, DiagramNodeKind::DataStore, "Sales data", 60.0, 245.0, 170.0, 76.0),
-                node(2, DiagramNodeKind::Process, "Aggregate metrics", 300.0, 245.0, 190.0, 76.0),
-                node(3, DiagramNodeKind::Service, "Revenue by month", 560.0, 80.0, 190.0, 110.0),
-                node(4, DiagramNodeKind::Service, "Orders by region", 560.0, 250.0, 190.0, 110.0),
-                node(5, DiagramNodeKind::Service, "Conversion trend", 560.0, 420.0, 190.0, 110.0),
-                node(6, DiagramNodeKind::Service, "Executive summary", 800.0, 245.0, 170.0, 76.0),
+                node(
+                    1,
+                    DiagramNodeKind::DataStore,
+                    "Sales data",
+                    60.0,
+                    245.0,
+                    170.0,
+                    76.0,
+                ),
+                node(
+                    2,
+                    DiagramNodeKind::Process,
+                    "Aggregate metrics",
+                    300.0,
+                    245.0,
+                    190.0,
+                    76.0,
+                ),
+                node(
+                    3,
+                    DiagramNodeKind::Service,
+                    "Revenue by month",
+                    560.0,
+                    80.0,
+                    190.0,
+                    110.0,
+                ),
+                node(
+                    4,
+                    DiagramNodeKind::Service,
+                    "Orders by region",
+                    560.0,
+                    250.0,
+                    190.0,
+                    110.0,
+                ),
+                node(
+                    5,
+                    DiagramNodeKind::Service,
+                    "Conversion trend",
+                    560.0,
+                    420.0,
+                    190.0,
+                    110.0,
+                ),
+                node(
+                    6,
+                    DiagramNodeKind::Service,
+                    "Executive summary",
+                    800.0,
+                    245.0,
+                    170.0,
+                    76.0,
+                ),
             ],
             vec![
                 edge(1, 1, 2, "records"),
@@ -844,8 +1124,12 @@ fn open_selected_subprocess(studio: &mut DiagramStudioState) -> bool {
     studio.parent_models.push((parent, Some(selected_id)));
     studio.model = Some(child);
     studio.selected_node = None;
-    studio.issues = studio.model.as_ref().map_or_else(Vec::new, validate_diagram);
-    studio.status = "Opened subprocess. Changes are retained for this Diagram Studio session.".to_owned();
+    studio.issues = studio
+        .model
+        .as_ref()
+        .map_or_else(Vec::new, validate_diagram);
+    studio.status =
+        "Opened subprocess. Changes are retained for this Diagram Studio session.".to_owned();
     true
 }
 
@@ -861,7 +1145,10 @@ fn return_to_parent(studio: &mut DiagramStudioState) -> bool {
     };
     studio.model = Some(parent);
     studio.selected_node = selected_node;
-    studio.issues = studio.model.as_ref().map_or_else(Vec::new, validate_diagram);
+    studio.issues = studio
+        .model
+        .as_ref()
+        .map_or_else(Vec::new, validate_diagram);
     studio.status = "Returned to parent diagram.".to_owned();
     true
 }
@@ -1324,8 +1611,7 @@ fn render_window(ui: &mut egui::Ui, app: &mut FireCraft) {
                 studio.selected_node = Some(id);
                 studio.issues = validate_diagram(model);
                 studio.status =
-                    "Added a process node. Select it and use Connect to to add an edge."
-                        .to_owned();
+                    "Added a process node. Select it and use Connect to to add an edge.".to_owned();
             }
             if ui
                 .add_enabled(studio.model.is_some(), egui::Button::new("Validate"))
@@ -1337,7 +1623,10 @@ fn render_window(ui: &mut egui::Ui, app: &mut FireCraft) {
             }
             if ui
                 .add_enabled(
-                    studio.model.as_ref().is_some_and(|model| !model.edges.is_empty()),
+                    studio
+                        .model
+                        .as_ref()
+                        .is_some_and(|model| !model.edges.is_empty()),
                     egui::Button::new("Auto layout"),
                 )
                 .clicked()
@@ -1346,7 +1635,9 @@ fn render_window(ui: &mut egui::Ui, app: &mut FireCraft) {
                 if apply_layered_layout(model) {
                     studio.status = "Applied deterministic layered layout.".to_owned();
                 } else {
-                    studio.status = "Auto layout requires a connected acyclic graph with valid endpoints.".to_owned();
+                    studio.status =
+                        "Auto layout requires a connected acyclic graph with valid endpoints."
+                            .to_owned();
                 }
             }
             let has_errors = studio
@@ -1459,11 +1750,7 @@ fn apply_layered_layout(model: &mut DiagramModel) -> bool {
     }
 
     let known_ids: HashSet<u64> = model.nodes.iter().map(|node| node.id).collect();
-    let mut indegree: HashMap<u64, usize> = model
-        .nodes
-        .iter()
-        .map(|node| (node.id, 0))
-        .collect();
+    let mut indegree: HashMap<u64, usize> = model.nodes.iter().map(|node| (node.id, 0)).collect();
     let mut outgoing: HashMap<u64, Vec<u64>> = HashMap::new();
 
     for connector in &model.edges {
@@ -1471,7 +1758,10 @@ fn apply_layered_layout(model: &mut DiagramModel) -> bool {
             return false;
         }
         *indegree.entry(connector.to).or_insert(0) += 1;
-        outgoing.entry(connector.from).or_default().push(connector.to);
+        outgoing
+            .entry(connector.from)
+            .or_default()
+            .push(connector.to);
     }
 
     let mut roots: Vec<u64> = indegree
@@ -1510,7 +1800,8 @@ fn apply_layered_layout(model: &mut DiagramModel) -> bool {
     let max_rank = ranks.values().copied().max().unwrap_or(0);
     let mut layers: HashMap<usize, Vec<u64>> = HashMap::new();
     for node in &model.nodes {
-        layers.entry(ranks.get(&node.id).copied().unwrap_or(0))
+        layers
+            .entry(ranks.get(&node.id).copied().unwrap_or(0))
             .or_default()
             .push(node.id);
     }
@@ -1842,7 +2133,7 @@ mod tests {
     #[test]
     fn flowchart_requires_a_reachable_end_and_decision_outcomes() {
         let mut model = starter_template(DiagramKind::Flowchart);
-        model.edges.retain(|item| item.id != 4 && item.id != 6);
+        model.edges.retain(|item| !matches!(item.id, 3 | 4 | 5 | 6));
         let issues = validate_diagram(&model);
         assert!(
             issues
@@ -1911,14 +2202,21 @@ mod tests {
     #[test]
     fn connector_controls_model_adds_a_labeled_edge_and_validation_updates() {
         let mut model = starter_template(DiagramKind::MindMap);
-        assert!(add_connector(&mut model, 1, 2, "owns"));
-        assert!(model.edges.iter().any(|item| item.from == 1 && item.to == 2 && item.label == "owns"));
+        assert!(add_connector(&mut model, 2, 1, "owns"));
+        assert!(
+            model
+                .edges
+                .iter()
+                .any(|item| item.from == 2 && item.to == 1 && item.label == "owns")
+        );
         assert!(!add_connector(&mut model, 1, 2, "duplicate"));
         assert!(!add_connector(&mut model, 1, 1, "self"));
         assert!(!add_connector(&mut model, 1, 9999, "missing"));
-        assert!(!validate_diagram(&model)
-            .iter()
-            .any(|issue| issue.code == "graph.dangling-edge"));
+        assert!(
+            !validate_diagram(&model)
+                .iter()
+                .any(|issue| issue.code == "graph.dangling-edge")
+        );
     }
 
     #[test]
@@ -1930,19 +2228,23 @@ mod tests {
         assert!(open_selected_subprocess(&mut state));
         assert_eq!(state.parent_models.len(), 1);
         let child_id = state.model.as_ref().unwrap().id.clone();
-        assert!(state
-            .model
-            .as_ref()
-            .unwrap()
-            .title
-            .contains("Provision access"));
+        assert!(
+            state
+                .model
+                .as_ref()
+                .unwrap()
+                .title
+                .contains("Provision access")
+        );
 
         state.model.as_mut().unwrap().title.push_str(" — edited");
         assert!(return_to_parent(&mut state));
         assert_eq!(state.selected_node, Some(5));
-        assert!(state.model.as_ref().unwrap().nodes[4]
-            .child_diagram_id
-            .is_some());
+        assert!(
+            state.model.as_ref().unwrap().nodes[4]
+                .child_diagram_id
+                .is_some()
+        );
         assert!(state.child_diagrams.contains_key(&child_id));
 
         assert!(open_selected_subprocess(&mut state));
