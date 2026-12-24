@@ -73,6 +73,8 @@ Target:
 
 `UI intent → typed diagram operation → engine::Session / CommandRegistry → canonical doc extension payload → history delta + dirty state → shared layout/validation result → UI render`
 
+The root editor exposes `Editor::set_diagram_workspace` as the canonical adapter entry point. It is a programmatic surface for an extension adapter, not a default-visible editor feature; the standalone app UI remains gated by CT-40/41/52.
+
 ## Cross-interface tests
 
 - Schema-v1 parse/serialize round trip, migration, stable IDs, hostile-input limits and unknown fields.

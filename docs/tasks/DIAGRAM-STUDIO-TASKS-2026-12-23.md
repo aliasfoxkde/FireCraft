@@ -41,7 +41,7 @@ Status: [ ] not started, [~] in progress, [x] verified complete with exact-SHA e
 | DIA-021 | [~] | DIA-020 | Stable IDs, generic reference/geometry validation, payload cap and unknown-field round trips exist; migration and broader hostile-input coverage remain open. |
 | DIA-022 | [ ] | DIA-020 | Implement approved semantic sidecar or native embedded document storage. |
 | DIA-023 | [ ] | DIA-022 | Save/reopen, duplicate, copy/paste and export preserve semantic relationships/unknown fields. |
-| DIA-024 | [~] | DIA-020 | `diagram.setWorkspace` uses the canonical command registry and document delta; UI mutation migration remains gated on CT-40/41/52. |
+| DIA-024 | [~] | DIA-020 | `Editor::set_diagram_workspace` routes through the canonical command registry and document delta; root editor undo/redo test passes. Standalone UI mutation migration remains gated on CT-40/41/52. |
 | DIA-025 | [~] | DIA-024 | Canonical session undo/redo, dirty tracking and independent session-history tests pass; recovery and full multi-document persistence coverage remain open. |
 
 ## Wave 3 — editor, layout and routing
