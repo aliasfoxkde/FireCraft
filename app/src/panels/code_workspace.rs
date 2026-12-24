@@ -2637,6 +2637,29 @@ mod tests {
     }
 
     #[test]
+    fn diagram_studio_disabled_run_does_not_open_or_enable_it() {
+        let mut app = FireCraft::new(None);
+        let index = app.code_workspace.extensions.iter()
+            .position(|extension| extension.id == "core.diagram-studio")
+            .expect("Diagram Studio is bundled");
+        run_extension(&mut app, index);
+        assert!(!app.code_workspace.extensions[index].enabled);
+        assert!(!app.code_workspace.diagram_studio.open);
+        assert_eq!(app.code_workspace.extensions[index].run_count, 0);
+        assert!(app.status.contains("Enable"));
+    }
+
+    #[test]
+    fn diagram_widget_template_manifest_validates_as_disabled_community_package() {
+        let manifest = include_str!("../../../extensions/template-diagram-widget/firecraft-extension.json");
+        let parsed = ::extensions::Manifest::parse_json(manifest)
+            .expect("community widget metadata must satisfy the schema");
+        assert_eq!(parsed.id, "org.example.diagram-widget");
+        assert!(!parsed.bundled);
+        assert!(!parsed.default_enabled);
+    }
+
+    #[test]
     fn reference_extension_manifest_installs_disabled_by_default() {
         let manifest =
             include_str!("../../../extensions/template-hello-firecraft/firecraft-extension.json");

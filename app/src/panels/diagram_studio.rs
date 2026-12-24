@@ -1456,6 +1456,14 @@ mod tests {
     }
 
     #[test]
+    fn disabled_window_request_is_revoked() {
+        let mut app = FireCraft::new(None);
+        app.code_workspace.diagram_studio.open = true;
+        show_window(&egui::Context::default(), &mut app);
+        assert!(!app.code_workspace.diagram_studio.open);
+    }
+
+    #[test]
     fn vector_output_is_a_single_group_with_native_vector_children() {
         let model = starter_template(DiagramKind::Flowchart);
         let object = diagram_to_vector_group(&model, Vec2::new(1200.0, 900.0));
