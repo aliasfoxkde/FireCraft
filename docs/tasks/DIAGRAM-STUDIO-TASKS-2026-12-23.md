@@ -22,7 +22,7 @@ Status: [ ] not started, [~] in progress, [x] verified complete with exact-SHA e
 |---|---|---|---|
 | DIA-010 | [~] | DIA-000 | Bundled core.diagram-studio manifest and disabled manager entry; strict schema test. |
 | DIA-011 | [~] | DIA-010 | Tools/Window gated on explicit enable; click does not enable; disabling closes window. |
-| DIA-012 | [~] | DIA-011 | Starter graph families, node dragging/labels, basic validation and grouped vector insertion. |
+| DIA-012 | [~] | DIA-011 | Starter graph families, node dragging/labels, directed connector creation/labels, basic validation and grouped vector insertion. |
 | DIA-013 | [ ] | DIA-012 | Tests for default absence, enabled visibility, disable revocation and stale-action blocking. |
 | DIA-014 | [ ] | DIA-012 | App tests, fmt, strict Clippy, docs, WASM build and browser smoke; exact-SHA receipt. |
 | DIA-015 | [ ] | DIA-014 | Native/WASM screenshots, keyboard, accessibility and visual acceptance. |
@@ -43,7 +43,7 @@ Status: [ ] not started, [~] in progress, [x] verified complete with exact-SHA e
 | ID | Status | Depends | Acceptance |
 |---|---|---|---|
 | DIA-030 | [ ] | DIA-020 | Create/select/multi-select/move/resize/rotate/duplicate/delete/group/reorder. |
-| DIA-031 | [ ] | DIA-030 | Typed ports/connectors, endpoint attachment, labels, arrows, waypoints and routing. |
+| DIA-031 | [~] | DIA-030 | Basic directed connectors and labels are implemented in the starter editor; add typed ports, endpoint attachment, edit/delete/reconnect, waypoints and routing. |
 | DIA-032 | [ ] | DIA-030 | Pages/layers/stencils, snap/guides, search, minimap, breadcrumbs, keyboard navigation. |
 | DIA-033 | [ ] | DIA-031 | Deterministic tree/org layout and golden tests. |
 | DIA-034 | [ ] | DIA-031 | Layered DAG/flow/data layout with branch routing and fixed geometry. |

@@ -16,7 +16,8 @@ Build Diagram Studio as a bundled, default-disabled FireCraft extension. Deliver
 - Tools rail button and Window menu command only while explicitly enabled.
 - Window closes and refuses to open when the extension is disabled.
 - Sixteen starter types: flowchart, org chart, mind map, network, UML class, floor plan, ER diagram, swimlane, data flow, BPMN process, UML sequence, state machine, C4 architecture, rack layout, Gantt timeline and data dashboard.
-- Draggable nodes, editable labels and basic generic/flowchart/org-chart validation.
+- Draggable nodes, editable labels, basic directed connector creation with labels, and generic/flowchart/org-chart validation.
+- Connector helper rejects self-links, duplicate directed links and missing endpoints.
 - In-memory subprocess drill-down and back-navigation; child edits are retained while the Diagram Studio session stays open.
 - One grouped editable FireCraft vector output with connector lines, arrowheads, shapes and text.
 - Unit tests cover starter graphs, graph failures, subprocess navigation, disabled-window behavior and vector grouping; the latest head still needs fresh CI confirmation.
@@ -26,7 +27,7 @@ Build Diagram Studio as a bundled, default-disabled FireCraft extension. Deliver
 
 1. Compile/test exact branch and fix fmt/Clippy/runtime issues.
 2. Add UI tests for default absence, enabled Tools/Window, disable revocation and stale action blocking.
-3. Verify one undo removes a single inserted vector group.
+3. Verify one undo removes a single inserted vector group and add coverage for connector controls/edge labeling.
 4. Add and validate the declarative community widget template.
 5. Capture native/WASM build-matched screenshots.
 6. Continue semantic persistence and canonical model/session integration before expanding features.
