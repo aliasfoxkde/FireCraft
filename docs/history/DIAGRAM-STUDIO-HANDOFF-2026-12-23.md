@@ -16,8 +16,9 @@ Build Diagram Studio as a bundled, default-disabled FireCraft extension. Deliver
 - Tools rail button and Window menu command only while explicitly enabled.
 - Window closes and refuses to open when the extension is disabled.
 - Sixteen starter types: flowchart, org chart, mind map, network, UML class, floor plan, ER diagram, swimlane, data flow, BPMN process, UML sequence, state machine, C4 architecture, rack layout, Gantt timeline and data dashboard.
-- Draggable nodes, editable labels, basic directed connector creation with labels, and generic/flowchart/org-chart validation.
+- Draggable nodes, editable labels, basic directed connector creation with labels, deterministic layered auto-layout for connected acyclic graphs, and generic/flowchart/org-chart validation.
 - Connector helper rejects self-links, duplicate directed links and missing endpoints.
+- Layered layout is deterministic for a given graph and refuses cycles or dangling edge endpoints; it is not yet collision-aware or pin-aware.
 - In-memory subprocess drill-down and back-navigation; child edits are retained while the Diagram Studio session stays open.
 - One grouped editable FireCraft vector output with connector lines, arrowheads, shapes and text.
 - Unit tests cover starter graphs, graph failures, subprocess navigation, disabled-window behavior and vector grouping; the latest head still needs fresh CI confirmation.

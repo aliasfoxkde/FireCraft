@@ -58,13 +58,15 @@ Use the existing FireCraft clipboard contract; do not rasterize vector/gradient 
 ## 5. Layout and routing
 
 Deterministic providers:
+- Layered DAG for processes, flowcharts, data flow and dependencies. A first in-app implementation now exists: stable-ID-sorted topological ranks, fixed node dimensions, and cycle/endpoint rejection.
 - Tree/hierarchy for org charts, taxonomy and mind maps.
-- Layered DAG for processes, flowcharts, data flow and dependencies.
 - Orthogonal routing for UML, ERD, networks and infrastructure.
 - Radial/circular for mind maps and hub diagrams.
 - Swimlane for cross-functional processes.
 - Grid/packing for racks, tables, stencils and floor-plan components.
 - Force-directed exploratory layout with pinned nodes and stable seed.
+
+The initial layered provider is intentionally basic: it is deterministic and accepts connected acyclic graphs, but does not yet optimize edge crossings, avoid all node overlaps, preserve manually pinned nodes or route connectors orthogonally. Those are later layout milestones.
 
 Each layout supports preview, pinned/manual geometry preservation and undoable apply. Benchmark a native implementation against Dagre/ELK before adopting an external runtime.
 
@@ -141,4 +143,4 @@ The extensions/template-diagram-widget package contains a standard manifest, dra
 
 ## 12. Current maturity
 
-The branch contains the default-disabled extension registration and an initial in-memory editor with sixteen starter families, draggable nodes, editable labels, basic generic/flowchart/org-chart checks, directed connector creation between existing nodes with labels and duplicate/self/missing-endpoint guards, insertion as an editable FireCraft vector group, and parent/child subprocess drill-down with back-navigation during the current studio session. The child graph and selected parent context remain in memory only; they are not saved with the FireCraft document. Typed ports, connector deletion/reconnect/waypoints, subprocess boundary ports and breakdown selection, advanced layout, data sources/charts and Visio/SVG adapters remain future work.
+The branch contains the default-disabled extension registration and an initial in-memory editor with sixteen starter families, draggable nodes, editable labels, basic generic/flowchart/org-chart checks, directed connector creation between existing nodes with labels and duplicate/self/missing-endpoint guards, deterministic layered auto-layout for connected acyclic graphs, insertion as an editable FireCraft vector group, and parent/child subprocess drill-down with back-navigation during the current studio session. The child graph and selected parent context remain in memory only; they are not saved with the FireCraft document. Typed ports, connector deletion/reconnect/waypoints, subprocess boundary ports and breakdown selection, advanced layout strategies and collision-aware routing, data sources/charts and Visio/SVG adapters remain future work.

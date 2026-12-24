@@ -46,7 +46,7 @@ Status: [ ] not started, [~] in progress, [x] verified complete with exact-SHA e
 | DIA-031 | [~] | DIA-030 | Basic directed connectors and labels are implemented in the starter editor; add typed ports, endpoint attachment, edit/delete/reconnect, waypoints and routing. |
 | DIA-032 | [ ] | DIA-030 | Pages/layers/stencils, snap/guides, search, minimap, breadcrumbs, keyboard navigation. |
 | DIA-033 | [ ] | DIA-031 | Deterministic tree/org layout and golden tests. |
-| DIA-034 | [ ] | DIA-031 | Layered DAG/flow/data layout with branch routing and fixed geometry. |
+| DIA-034 | [~] | DIA-031 | A deterministic layered DAG layout exists for connected acyclic graphs; add crossing minimization, non-overlap, branch routing and pinned-node/manual geometry preservation. |
 | DIA-035 | [ ] | DIA-031 | Radial, mind map, swimlane, grid, orthogonal and force-directed strategies. |
 | DIA-036 | [ ] | DIA-035 | Benchmark native Rust against Dagre/ELK including licensing and WASM bundle size. |
 
