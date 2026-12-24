@@ -33,7 +33,7 @@
 - File operation orchestration → `app/files.rs` (already exists)
 
 ### `app/src/canvas.rs` (6,167 lines)
-**Primary responsibility:** Canvas rendering, tool interactions, selection, transforms, zoom/pan
+**Primary responsibility:** Canvas rendering, tool interactions, selection, transforms, zoom/viewport drag
 
 **Key functions:**
 - `show()` — main canvas rendering entry point
@@ -44,7 +44,7 @@
 **Modularization candidates:**
 - Tool-specific rendering → `canvas/tools/` subdirectory
 - Selection and transform logic → `canvas/selection.rs`
-- Zoom/pan state → `canvas/viewport.rs`
+- Zoom/viewport-drag state → `canvas/viewport.rs`
 
 ### `app/src/layout.rs` (2,463 lines)
 **Primary responsibility:** Panel layout, docking, resizing, workspace management
