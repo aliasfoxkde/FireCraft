@@ -2214,7 +2214,9 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                 for ext in &mut app.code_workspace.extensions {
                     if matches!(
                         ext.category,
-                        ExtensionCategory::Layout | ExtensionCategory::Color | ExtensionCategory::Export
+                        ExtensionCategory::Layout
+                            | ExtensionCategory::Color
+                            | ExtensionCategory::Export
                     ) {
                         ext.enabled = true;
                     }
