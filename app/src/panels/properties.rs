@@ -3126,6 +3126,96 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                                 .map(|value| value / 100.0)
                                         }),
                                 );
+                                ui.label(RichText::new("Flow:").small().color(p.text_dim));
+                                ui.add(
+                                    egui::Slider::new(&mut app.brush_flow, 0.05..=1.0)
+                                        .custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
+                                        .custom_parser(|t| {
+                                            t.trim_end_matches('%')
+                                                .parse::<f64>()
+                                                .ok()
+                                                .map(|v| v / 100.0)
+                                        }),
+                                );
+                            });
+                            ui.horizontal_wrapped(|ui| {
+                                ui.spacing_mut().item_spacing = Vec2::new(4.0, 2.0);
+                                ui.label(RichText::new("Spacing:").small().color(p.text_dim));
+                                ui.add(
+                                    egui::Slider::new(&mut app.brush_spacing, 0.05..=2.0)
+                                        .custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
+                                        .custom_parser(|t| {
+                                            t.trim_end_matches('%')
+                                                .parse::<f64>()
+                                                .ok()
+                                                .map(|v| v / 100.0)
+                                        }),
+                                );
+                                ui.label(RichText::new("Scatter:").small().color(p.text_dim));
+                                ui.add(
+                                    egui::Slider::new(&mut app.brush_scatter, 0.0..=2.0)
+                                        .custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
+                                        .custom_parser(|t| {
+                                            t.trim_end_matches('%')
+                                                .parse::<f64>()
+                                                .ok()
+                                                .map(|v| v / 100.0)
+                                        }),
+                                );
+                                ui.label(RichText::new("Angle:").small().color(p.text_dim));
+                                ui.add(
+                                    egui::Slider::new(&mut app.brush_angle_deg, 0.0..=360.0)
+                                        .suffix("°"),
+                                );
+                                ui.label(RichText::new("Roundness:").small().color(p.text_dim));
+                                ui.add(
+                                    egui::Slider::new(&mut app.brush_roundness, 0.1..=1.0)
+                                        .custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
+                                        .custom_parser(|t| {
+                                            t.trim_end_matches('%')
+                                                .parse::<f64>()
+                                                .ok()
+                                                .map(|v| v / 100.0)
+                                        }),
+                                );
+                            });
+                            ui.horizontal_wrapped(|ui| {
+                                ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
+                                ui.label(RichText::new("Preset:").small().color(p.text_dim));
+                                for (
+                                    name,
+                                    size,
+                                    feather,
+                                    op,
+                                    flow,
+                                    spacing,
+                                    scatter,
+                                    angle,
+                                    round,
+                                ) in [
+                                    ("Soft Round", 20.0, 0.55, 1.0, 0.85, 0.18, 0.0, 0.0, 1.0),
+                                    ("Hard Ink", 8.0, 0.0, 1.0, 1.0, 0.10, 0.0, 0.0, 1.0),
+                                    ("Calligraphy", 18.0, 0.05, 1.0, 0.95, 0.08, 0.0, 42.0, 0.25),
+                                    ("Charcoal", 22.0, 0.45, 0.9, 0.45, 0.22, 0.65, 15.0, 0.6),
+                                    ("Airbrush", 42.0, 0.95, 0.75, 0.18, 0.12, 0.35, 0.0, 1.0),
+                                ] {
+                                    let active = app.brush_preset_name == name;
+                                    if ui
+                                        .selectable_label(active, RichText::new(name).small())
+                                        .clicked()
+                                    {
+                                        app.brush_preset_name = name.to_string();
+                                        app.brush_size = size;
+                                        app.brush_feather = feather;
+                                        app.brush_opacity = op;
+                                        app.brush_flow = flow;
+                                        app.brush_spacing = spacing;
+                                        app.brush_scatter = scatter;
+                                        app.brush_angle_deg = angle;
+                                        app.brush_roundness = round;
+                                        app.status = format!("Brush preset: {name}");
+                                    }
+                                }
                             });
                         }
                         if matches!(

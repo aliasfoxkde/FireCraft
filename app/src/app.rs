@@ -777,6 +777,18 @@ pub struct FireCraft {
     pub brush_feather: f32,
     /// Brush stroke opacity in 0.0..=1.0.
     pub brush_opacity: f32,
+    /// Krita-inspired per-dab flow accumulation in 0.05..=1.0.
+    pub brush_flow: f32,
+    /// Krita-inspired dab spacing as a fraction of brush diameter (0.05..=2.0).
+    pub brush_spacing: f32,
+    /// Krita-inspired deterministic dab scatter radius factor (0.0..=2.0).
+    pub brush_scatter: f32,
+    /// Brush tip rotation angle in degrees (0.0..=360.0).
+    pub brush_angle_deg: f32,
+    /// Brush tip roundness / aspect ratio (0.1..=1.0; 1.0 = circle/square).
+    pub brush_roundness: f32,
+    /// Active brush preset label shown in the Brush Properties inspector.
+    pub brush_preset_name: String,
     pub freeform_strength: f32,
     pub brush_shape: BrushShape,
     /// Soft edge width as a fraction of the eraser radius (0 = hard edge).
@@ -1130,6 +1142,12 @@ impl FireCraft {
             brush_size: constants::BRUSH_SIZE_DEFAULT,
             brush_feather: 0.25,
             brush_opacity: 1.0,
+            brush_flow: 1.0,
+            brush_spacing: 0.25,
+            brush_scatter: 0.0,
+            brush_angle_deg: 0.0,
+            brush_roundness: 1.0,
+            brush_preset_name: "Soft Round".to_string(),
             freeform_strength: 0.75,
             brush_shape: BrushShape::Round,
             eraser_feather: 0.2,
@@ -5344,6 +5362,10 @@ impl FireCraft {
             .unwrap_or(self.brush_feather)
             .clamp(0.0, 1.0);
         let opacity = self.brush_opacity.clamp(0.01, 1.0);
+        let flow = self.brush_flow.clamp(0.05, 1.0);
+        let roundness = self.brush_roundness.clamp(0.1, 1.0);
+        let angle_rad = self.brush_angle_deg.to_radians();
+        let (cos_a, sin_a) = (angle_rad.cos(), angle_rad.sin());
         let shape = self.brush_shape;
         let fill = if self.tool == Tool::Pencil {
             self.stroke
@@ -5386,7 +5408,7 @@ impl FireCraft {
         let center_y = (doc_pos.y - at.y) * px_per_doc_y;
         let radius_x = (radius * px_per_doc_x).ceil() as isize;
         let radius_y = (radius * px_per_doc_y).ceil() as isize;
-        let src_a = (fill.a() as f32 / 255.0) * opacity;
+        let src_a = (fill.a() as f32 / 255.0) * opacity * flow;
         let [sr, sg, sb, _] = fill.to_srgba_unmultiplied();
         let mut changed = false;
         for y in (center_y.floor() as isize - radius_y).max(0)
@@ -5397,9 +5419,11 @@ impl FireCraft {
             {
                 let dx = (x as f32 + 0.5 - center_x) / px_per_doc_x;
                 let dy = (y as f32 + 0.5 - center_y) / px_per_doc_y;
+                let rx = dx * cos_a + dy * sin_a;
+                let ry = (-dx * sin_a + dy * cos_a) / roundness;
                 let distance = match shape {
-                    BrushShape::Round => dx.hypot(dy),
-                    BrushShape::Square => dx.abs().max(dy.abs()),
+                    BrushShape::Round => rx.hypot(ry),
+                    BrushShape::Square => rx.abs().max(ry.abs()),
                 };
                 if distance > radius {
                     continue;
@@ -5447,11 +5471,27 @@ impl FireCraft {
         feather_override: Option<f32>,
     ) {
         let distance = (to - from).length();
-        let spacing = (self.brush_size * 0.25).clamp(0.5, 8.0);
+        let spacing = (self.brush_size * self.brush_spacing.clamp(0.05, 2.0)).clamp(0.5, 48.0);
+        let scatter = self.brush_scatter.clamp(0.0, 2.0) * (self.brush_size * 0.5);
         let steps = (distance / spacing).ceil().max(1.0) as usize;
         for step in 1..=steps {
             let t = step as f32 / steps as f32;
-            self.paint_brush_at_with_feather(from + (to - from) * t, feather_override);
+            let mut pos = from + (to - from) * t;
+            if scatter > 0.01 {
+                // Deterministic pseudo-random offset derived from step & position (no RNG state needed).
+                let h1 = ((pos.x * 12.9898 + pos.y * 78.233 + step as f32 * 37.719).sin()
+                    * 43_758.547)
+                    .fract()
+                    * 2.0
+                    - 1.0;
+                let h2 = ((pos.x * 93.9898 + pos.y * 67.345 + step as f32 * 19.19).sin()
+                    * 24_634.635)
+                    .fract()
+                    * 2.0
+                    - 1.0;
+                pos += Vec2::new(h1 * scatter, h2 * scatter);
+            }
+            self.paint_brush_at_with_feather(pos, feather_override);
         }
     }
 
