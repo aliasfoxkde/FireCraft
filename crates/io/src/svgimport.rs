@@ -110,7 +110,7 @@ pub fn decode(bytes: &[u8]) -> Result<ImportedSvg, ImportError> {
     };
     let mut fontdb = usvg::fontdb::Database::new();
     for face in text::FACE_BINARIES {
-        let _ = fontdb.load_font_data(face.to_vec());
+        fontdb.load_font_data(face.to_vec());
     }
     let font_resolver = usvg::FontdbResolver::new(move || fontdb);
     let resolvers = usvg::Resolvers {
