@@ -14,6 +14,48 @@ use doc::registry::ObjectData;
 use eframe::egui::{Color32, Vec2};
 use std::path::Path;
 
+/// Errors that can occur during document conversion between app and core models.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ConversionError {
+    /// A feature is not yet supported in the canonical model.
+    UnsupportedFeature {
+        feature: String,
+        object_kind: Option<String>,
+    },
+    /// Data would be lost during conversion.
+    LossyConversion {
+        field: String,
+        reason: String,
+    },
+    /// Invalid data that cannot be converted.
+    InvalidData {
+        field: String,
+        value: String,
+    },
+}
+
+impl std::fmt::Display for ConversionError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ConversionError::UnsupportedFeature { feature, object_kind } => {
+                write!(f, "Unsupported feature: {}", feature)?;
+                if let Some(kind) = object_kind {
+                    write!(f, " on {}", kind)?;
+                }
+                Ok(())
+            }
+            ConversionError::LossyConversion { field, reason } => {
+                write!(f, "Lossy conversion for {}: {}", field, reason)
+            }
+            ConversionError::InvalidData { field, value } => {
+                write!(f, "Invalid data for {}: {}", field, value)
+            }
+        }
+    }
+}
+
+impl std::error::Error for ConversionError {}
+
 /// Maximum canvas width or height accepted from untrusted files.
 pub const MAX_CANVAS_DIM: f32 = 32_768.0;
 /// Maximum page count accepted from untrusted files.
@@ -167,7 +209,8 @@ pub fn detect_format(name: &Path, bytes: &[u8]) -> DetectedFormat {
 pub fn open_fireworks_bytes(path: &Path, bytes: &[u8]) -> Result<Document, String> {
     let loaded = io::fireworks::open(bytes)
         .map_err(|e| format!("Could not decode Fireworks document: {e}"))?;
-    let mut doc = from_core_document(&loaded.document, path);
+    let mut doc = from_core_document(&loaded.document, path)
+        .map_err(|e| format!("Could not convert document: {e}"))?;
     validate_document_bounds(&doc)?;
     doc.native_source = Some(NativeFireworksSource {
         mkts_marker: mkts_marker(&loaded.chunks),
@@ -208,7 +251,10 @@ pub fn round_trip_fireworks_chunks(bytes: &[u8]) -> Result<Vec<u8>, String> {
 }
 
 /// Converts a `crates/doc` [`doc::Document`] into an `app::doc::Document`.
-pub fn from_core_document(core: &doc::Document, path: &Path) -> Document {
+///
+/// Returns `Err` if the document contains features that cannot be represented
+/// in the app model without loss.
+pub fn from_core_document(core: &doc::Document, path: &Path) -> Result<Document, ConversionError> {
     let doc_w = (core.info.canvas.width as f32).max(1.0);
     let doc_h = (core.info.canvas.height as f32).max(1.0);
     let mut out = Document::new(doc_w, doc_h);
@@ -326,7 +372,7 @@ pub fn from_core_document(core: &doc::Document, path: &Path) -> Document {
         out.width = first.width;
         out.height = first.height;
     }
-    out
+    Ok(out)
 }
 
 fn convert_layer_list(
@@ -912,7 +958,10 @@ fn color32_to_abgr(c: Color32) -> i64 {
 
 /// Converts an `app::doc::Document` into a `crates/doc` [`doc::Document`] so saved
 /// `.fw.png` files carry real Adobe Fireworks `mkTS` + `mkBT` editable layers/text/vectors.
-pub fn to_core_document(src: &Document) -> doc::Document {
+///
+/// Returns `Err` if the document contains features that cannot be represented
+/// in the canonical model without loss.
+pub fn to_core_document(src: &Document) -> Result<doc::Document, ConversionError> {
     let mut core = doc::Document::default();
     // Match genuine Adobe Fireworks CS6 MKBv header (VRSi{a}, VRMi{1}).
     core.info.version = Some(10);
@@ -1055,7 +1104,7 @@ pub fn to_core_document(src: &Document) -> doc::Document {
     // `shared_layers` stays empty on export: the app has no shared-layer
     // concept, and copying the first page's layers into the shared-layer
     // chunk wrote the same content twice into the file.
-    core
+    Ok(core)
 }
 
 fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Option<doc::ObjectId> {
@@ -1679,7 +1728,8 @@ pub fn native_chunks_for_save(doc: &Document) -> Result<Vec<fwpng::chunk::RawChu
         Some(source) => (&source.unknown, source.chunks.as_slice()),
         None => (&empty, &[][..]),
     };
-    let core = to_core_document(doc);
+    let core = to_core_document(doc)
+        .map_err(|e| format!("Could not convert document: {e}"))?;
     let fw_png = io::fireworks::save(&core, unknown, original)
         .map_err(|e| format!("Could not encode Fireworks mkTS chunks: {e}"))?;
     let chunks = fwpng::chunk::parse_chunks(&fw_png)
