@@ -152,6 +152,7 @@ impl Default for DiagramStudioState {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn node(
     id: u64,
     kind: DiagramNodeKind,
@@ -575,8 +576,7 @@ fn draw_diagram_canvas(ui: &mut egui::Ui, studio: &mut DiagramStudioState) {
         let (Some(from), Some(to)) = (find_node(model, item.from), find_node(model, item.to)) else {
             continue;
         };
-        let start = node_center(from);
-        let end = node_center(to);
+        let (start, end) = edge_intersection(from, to);
         let screen_start = design_rect(start, Vec2::ZERO, canvas).min;
         let screen_end = design_rect(end, Vec2::ZERO, canvas).min;
         let stroke = Stroke::new(1.5, ui.visuals().widgets.inactive.fg_stroke.color);
@@ -843,7 +843,8 @@ fn diagram_to_vector_group(model: &DiagramModel, page_size: Vec2) -> Obj {
     }
 
     for item in &model.nodes {
-        let rect = Rect::from_min_size(transform(item.position).to_pos2(), item.size * scale);
+        let transformed = transform(item.position);
+        let rect = Rect::from_min_size(Pos2::new(transformed.x, transformed.y), item.size * scale);
         let fill = node_color(item.kind);
         let border = node_border(item.kind);
         let shape = match item.kind {
@@ -960,6 +961,16 @@ mod tests {
         model.edges.push(edge(99, 4, 1, "invalid loop"));
         let issues = validate_diagram(&model);
         assert!(issues.iter().any(|issue| issue.code == "orgchart.reporting-cycle"));
+    }
+
+    #[test]
+    fn generic_validation_rejects_duplicate_ids_and_dangling_edges() {
+        let mut model = starter_template(DiagramKind::MindMap);
+        model.nodes.push(model.nodes[0].clone());
+        model.edges.push(edge(99, 1, 9999, "missing"));
+        let issues = validate_diagram(&model);
+        assert!(issues.iter().any(|issue| issue.code == "graph.duplicate-node-id"));
+        assert!(issues.iter().any(|issue| issue.code == "graph.dangling-edge"));
     }
 
     #[test]
