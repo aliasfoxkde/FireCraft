@@ -135,10 +135,16 @@ pub enum FillTexture {
     Wood,
     Canvas,
     Dots,
+    Crosshatch,
+    DiagonalLines,
+    Brick,
+    Hexagon,
+    Marble,
+    Checker,
 }
 
 impl FillTexture {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 14] = [
         Self::None,
         Self::Grain,
         Self::Parchment,
@@ -147,6 +153,12 @@ impl FillTexture {
         Self::Wood,
         Self::Canvas,
         Self::Dots,
+        Self::Crosshatch,
+        Self::DiagonalLines,
+        Self::Brick,
+        Self::Hexagon,
+        Self::Marble,
+        Self::Checker,
     ];
 
     pub fn label(self) -> &'static str {
@@ -159,6 +171,12 @@ impl FillTexture {
             Self::Wood => "Wood",
             Self::Canvas => "Canvas",
             Self::Dots => "Dots",
+            Self::Crosshatch => "Crosshatch",
+            Self::DiagonalLines => "Diagonal Lines",
+            Self::Brick => "Brick",
+            Self::Hexagon => "Hexagon",
+            Self::Marble => "Marble",
+            Self::Checker => "Checker",
         }
     }
 
