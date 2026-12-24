@@ -1323,47 +1323,59 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                 "Δ", "Ω", "π", "µ", "♠", "♣", "♥", "♦", "★", "☆", "✓", "✕", "◊",
             ];
             ui.spacing_mut().item_spacing = Vec2::new(2.0, 2.0);
-            let glyph_w = ((ui.available_width() - 8.0 * 2.0) / 9.0).clamp(20.0, 30.0);
-            for row in glyphs.chunks(9) {
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing = Vec2::new(2.0, 2.0);
-                    for g in row {
-                        let (r, resp) =
-                            ui.allocate_exact_size(Vec2::new(glyph_w, 20.0), Sense::click());
-                        resp.widget_info(|| {
-                            egui::WidgetInfo::labeled(
-                                egui::Role::Button,
-                                true,
-                                format!("Insert '{g}'"),
-                            )
+            egui::ScrollArea::vertical()
+                .id_salt("special_chars_scroll")
+                .auto_shrink([false, false])
+                .max_height(ui.available_height())
+                .show(ui, |ui| {
+                    let glyph_w = ((ui.available_width() - 8.0 * 2.0) / 9.0).clamp(20.0, 30.0);
+                    for row in glyphs.chunks(9) {
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing = Vec2::new(2.0, 2.0);
+                            for g in row {
+                                let (r, resp) = ui
+                                    .allocate_exact_size(Vec2::new(glyph_w, 20.0), Sense::click());
+                                resp.widget_info(|| {
+                                    egui::WidgetInfo::labeled(
+                                        egui::Role::Button,
+                                        true,
+                                        format!("Insert '{g}'"),
+                                    )
+                                });
+                                ui.painter().rect_filled(
+                                    r,
+                                    0.0,
+                                    if resp.hovered() { p.well } else { p.panel_alt },
+                                );
+                                ui.painter().rect_stroke(
+                                    r,
+                                    0.0,
+                                    Stroke::new(
+                                        1.0,
+                                        if resp.hovered() { p.accent } else { p.stroke },
+                                    ),
+                                    egui::StrokeKind::Middle,
+                                );
+                                ui.painter().text(
+                                    r.center(),
+                                    Align2::CENTER_CENTER,
+                                    *g,
+                                    FontId::proportional(11.5),
+                                    p.text,
+                                );
+                                if resp
+                                    .on_hover_text(format!(
+                                        "Insert '{g}' into canvas or selected text"
+                                    ))
+                                    .clicked()
+                                {
+                                    app.insert_special_glyph(g);
+                                }
+                            }
                         });
-                        ui.painter().rect_filled(
-                            r,
-                            0.0,
-                            if resp.hovered() { p.well } else { p.panel_alt },
-                        );
-                        ui.painter().rect_stroke(
-                            r,
-                            0.0,
-                            Stroke::new(1.0, if resp.hovered() { p.accent } else { p.stroke }),
-                            egui::StrokeKind::Middle,
-                        );
-                        ui.painter().text(
-                            r.center(),
-                            Align2::CENTER_CENTER,
-                            *g,
-                            FontId::proportional(11.5),
-                            p.text,
-                        );
-                        if resp
-                            .on_hover_text(format!("Insert '{g}' into canvas or selected text"))
-                            .clicked()
-                        {
-                            app.insert_special_glyph(g);
-                        }
                     }
+                    ui.add_space(8.0);
                 });
-            }
         }
         1 => {
             // Image Editing — Fireworks CS6 top quick-tool bar + 5 collapsible accordion sections
@@ -1561,13 +1573,20 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                 .auto_shrink([false, false])
                 .max_height(ui.available_height())
                 .show(ui, |ui| {
-                    let card_sz = ((ui.available_width() - 8.0) / 3.0).clamp(58.0, 82.0);
-                    for row in AutoShapeKind::ALL.chunks(3) {
+                    let gap = 4.0;
+                    let min_card_w = 68.0;
+                    let avail_w = ui.available_width().max(min_card_w);
+                    let cols = ((avail_w + gap) / (min_card_w + gap)).floor().max(2.0) as usize;
+                    let card_w =
+                        ((avail_w - gap * (cols.saturating_sub(1)) as f32) / cols as f32).max(58.0);
+                    let card_h = card_w.clamp(58.0, 82.0);
+                    let icon_sz = (card_h - 24.0).clamp(24.0, 36.0);
+                    for row in AutoShapeKind::ALL.chunks(cols) {
                         ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
+                            ui.spacing_mut().item_spacing = Vec2::new(gap, gap);
                             for kind in row {
-                                let (r, resp) =
-                                    ui.allocate_exact_size(Vec2::splat(card_sz), Sense::click());
+                                let (r, resp) = ui
+                                    .allocate_exact_size(Vec2::new(card_w, card_h), Sense::click());
                                 let label = kind.label();
                                 resp.widget_info(|| {
                                     egui::WidgetInfo::labeled(
@@ -1592,8 +1611,8 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                                     egui::StrokeKind::Middle,
                                 );
                                 let preview_r = Rect::from_center_size(
-                                    pos2(r.center().x, r.top() + (card_sz - 16.0) * 0.5),
-                                    Vec2::splat(26.0),
+                                    pos2(r.center().x, r.top() + (card_h - 18.0) * 0.5),
+                                    Vec2::splat(icon_sz),
                                 );
                                 draw_auto_shape_preview(
                                     painter, preview_r, *kind, p.accent, p.text,
@@ -1672,12 +1691,33 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                         .color(p.text_dim),
                 );
             } else {
-                let css = selected
+                let generated_css = selected
                     .iter()
                     .map(crate::formats::generate_css_for_object)
                     .collect::<Vec<_>>()
                     .join("\n");
-                ui.horizontal(|ui| {
+                let generated_html = selected
+                    .iter()
+                    .map(crate::formats::generate_html_for_object)
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                let draft_id = ui.make_persistent_id("css_props_edit_draft");
+                let src_id = ui.make_persistent_id("css_props_last_generated");
+                let last_gen: String = ui.ctx().data(|d| d.get_temp(src_id).unwrap_or_default());
+                let mut draft: String = ui
+                    .ctx()
+                    .data(|d| d.get_temp(draft_id))
+                    .unwrap_or_else(|| generated_css.clone());
+                // Refresh draft automatically when selection or live properties change.
+                if last_gen != generated_css {
+                    draft = generated_css.clone();
+                    ui.ctx().data_mut(|d| {
+                        d.insert_temp(src_id, generated_css.clone());
+                        d.insert_temp(draft_id, draft.clone());
+                    });
+                }
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = Vec2::new(4.0, 2.0);
                     let title = if selected.len() > 1 {
                         format!("CSS3 · {} objects", selected.len())
                     } else {
@@ -1685,17 +1725,44 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                     };
                     ui.label(RichText::new(title).small().strong().color(p.text_dim));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.small_button("Copy CSS to Clipboard").clicked() {
-                            app.ctx.copy_text(css.clone());
-                            app.status = "CSS properties copied to system clipboard".to_string();
+                        if ui.small_button("Copy HTML").clicked() {
+                            app.ctx.copy_text(generated_html.clone());
+                            app.status = "HTML + CSS snippet copied to clipboard".to_string();
+                        }
+                        if ui.small_button("Copy CSS").clicked() {
+                            app.ctx.copy_text(draft.clone());
+                            app.status = "CSS properties copied to clipboard".to_string();
+                        }
+                        if selected.len() == 1 && ui.small_button("Apply").clicked() {
+                            let css_to_apply = draft.clone();
+                            app.push_undo("Apply CSS Properties");
+                            let mut count = 0usize;
+                            app.with_selected_mut(|obj| {
+                                count = crate::formats::apply_css_declarations_to_object(
+                                    obj,
+                                    &css_to_apply,
+                                );
+                            });
+                            app.doc_mut().page_mut().sync_state();
+                            app.doc_mut().dirty = true;
+                            let noun = if count == 1 { "property" } else { "properties" };
+                            app.status = format!("Applied {count} CSS {noun}");
                         }
                     });
                 });
                 egui::ScrollArea::vertical()
                     .id_salt("library_panel_scroll")
-                    .max_height(84.0)
+                    .max_height((ui.available_height() - 4.0).max(88.0))
                     .show(ui, |ui| {
-                        ui.code(&css);
+                        let te = ui.add(
+                            egui::TextEdit::multiline(&mut draft)
+                                .font(egui::TextStyle::Monospace)
+                                .desired_width(f32::INFINITY)
+                                .desired_rows(5),
+                        );
+                        if te.changed() {
+                            ui.ctx().data_mut(|d| d.insert_temp(draft_id, draft));
+                        }
                     });
             }
         }

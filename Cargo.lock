@@ -197,6 +197,7 @@ dependencies = [
  "base64",
  "color 0.4.7",
  "compose",
+ "diagram",
  "doc",
  "eframe",
  "egui",
@@ -889,6 +890,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3d7b894f5411737b7867f4827955924d7c254fc9f4d91a6aad6b097804b1018b"
 
 [[package]]
+name = "color_quant"
+version = "2.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "00c1c79b421ca69d94677a49b2ccf389dab3409952aed790594de8fa03b07989"
+
+[[package]]
 name = "combine"
 version = "4.6.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1124,6 +1131,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "diagram"
+version = "0.4.7"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "digest"
 version = "0.10.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1173,6 +1188,7 @@ dependencies = [
 name = "doc"
 version = "0.4.7"
 dependencies = [
+ "diagram",
  "fwpng",
  "geom",
  "raster",
@@ -1369,6 +1385,7 @@ dependencies = [
  "base64",
  "compose",
  "criterion",
+ "diagram",
  "doc",
  "geom",
  "raster",
@@ -1825,7 +1842,7 @@ version = "0.13.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4ae047235e33e2829703574b54fdec96bfbad892062d97fed2f76022287de61b"
 dependencies = [
- "color_quant",
+ "color_quant 1.1.0",
  "weezl",
 ]
 
@@ -1835,7 +1852,7 @@ version = "0.14.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ee8cfcc411d9adbbaba82fb72661cc1bcca13e8bba98b364e62b2dba8f960159"
 dependencies = [
- "color_quant",
+ "color_quant 1.1.0",
  "weezl",
 ]
 
@@ -2196,7 +2213,7 @@ checksum = "e6506c6c10786659413faa717ceebcb8f70731c0a60cbae39795fdf114519c1a"
 dependencies = [
  "bytemuck",
  "byteorder-lite",
- "color_quant",
+ "color_quant 1.1.0",
  "gif 0.14.2",
  "image-webp",
  "moxcms",
@@ -2259,7 +2276,7 @@ name = "io"
 version = "0.4.7"
 dependencies = [
  "base64",
- "color_quant",
+ "color_quant 2.0.0",
  "compose",
  "doc",
  "filters",
@@ -2379,9 +2396,9 @@ dependencies = [
 
 [[package]]
 name = "jpeg-encoder"
-version = "0.6.1"
+version = "0.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b454d911ac55068f53495488d8ccd0646eaa540c033a28ee15b07838afafb01f"
+checksum = "a0370574b86f7eca156b9f298392b5e69a23f8c86f3f865add60bbc2e79467a6"
 
 [[package]]
 name = "js-sys"

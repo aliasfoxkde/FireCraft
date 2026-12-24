@@ -10,17 +10,29 @@ pub(super) fn render_drop_shadows(
     depth: usize,
 ) {
     for effect in &obj.effects {
-        if let LiveEffect::DropShadow {
-            distance,
-            angle_deg,
-            blur,
-            color,
-            enabled: true,
-        } = effect
-        {
-            draw_raster_shadow(
-                img, obj, alpha, *distance, *angle_deg, *blur, *color, symbols, depth,
-            );
+        match effect {
+            LiveEffect::DropShadow {
+                distance,
+                angle_deg,
+                blur,
+                color,
+                enabled: true,
+            } => {
+                draw_raster_shadow(
+                    img, obj, alpha, *distance, *angle_deg, *blur, *color, symbols, depth,
+                );
+            }
+            LiveEffect::SolidShadow {
+                distance,
+                angle_deg,
+                color,
+                enabled: true,
+            } => {
+                draw_raster_shadow(
+                    img, obj, alpha, *distance, *angle_deg, 0.0, *color, symbols, depth,
+                );
+            }
+            _ => {}
         }
     }
 }

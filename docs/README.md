@@ -19,6 +19,10 @@
 - [planning/EDITOR-CORRECTNESS-STABILIZATION-PLAN-2026-12-21.md](planning/EDITOR-CORRECTNESS-STABILIZATION-PLAN-2026-12-21.md) — Dependency-ordered stabilization plan with Fireworks side-by-side verification.
 - [tasks/EDITOR-CORRECTNESS-STABILIZATION-TASKS.md](tasks/EDITOR-CORRECTNESS-STABILIZATION-TASKS.md) — Atomic task ledger and exact acceptance criteria.
 - [history/EDITOR-CORRECTNESS-STABILIZATION-ANTIGRAVITY-HANDOFF-2026-12-21.md](history/EDITOR-CORRECTNESS-STABILIZATION-ANTIGRAVITY-HANDOFF-2026-12-21.md) — Helium/Antigravity execution contract for browser, computer-use and side-by-side validation.
+- [audits/CLIPBOARD-GRADIENT-CURSOR-AUDIT-2026-12-23.md](audits/CLIPBOARD-GRADIENT-CURSOR-AUDIT-2026-12-23.md) — Source-backed audit of cross-instance editable clipboard, SVG gradient loss, Subselection cursor precision, gradient stop double-click and nested color-picker layout.
+- [planning/CLIPBOARD-GRADIENT-CURSOR-PLAN-2026-12-23.md](planning/CLIPBOARD-GRADIENT-CURSOR-PLAN-2026-12-23.md) — Phased native/WASM plan for multi-format clipboard, SVG gradient fidelity, cursor correction and Gradient Editor UX.
+- [tasks/CLIPBOARD-GRADIENT-CURSOR-TASKS-2026-12-23.md](tasks/CLIPBOARD-GRADIENT-CURSOR-TASKS-2026-12-23.md) — Atomic CGC tasks with reproduction, platform matrix and exact-SHA acceptance.
+- [history/CLIPBOARD-GRADIENT-CURSOR-HANDOFF-2026-12-23.md](history/CLIPBOARD-GRADIENT-CURSOR-HANDOFF-2026-12-23.md) — Copy/paste implementation handoff and validation contract.
 - [audits/CONSOLIDATION-RECHECK-2026-12-19.md](audits/CONSOLIDATION-RECHECK-2026-12-19.md) — Updated PR #290 baseline, branch ancestry/divergence, check snapshot and safe consolidation sequence.
 - [audits/BRANCH-INVENTORY-2026-12-20.md](audits/BRANCH-INVENTORY-2026-12-20.md) — Current GitHub/GitForge ref and local worktree inventory with preservation decisions.
 - [audits/GITFORGE-BRANCH-REF-CLEANUP-2026-12-18.md](audits/GITFORGE-BRANCH-REF-CLEANUP-2026-12-18.md) — Exact-commit receipts for safely removed GitForge refs and preserved unmerged work.
@@ -30,6 +34,13 @@
 - [tasks/REPOSITORY-QUALITY-TASKS.md](tasks/REPOSITORY-QUALITY-TASKS.md) — Atomic quality tasks, status and verification requirements.
 - [tasks/DESIGN-REFACTOR-FOLLOWUPS.md](tasks/DESIGN-REFACTOR-FOLLOWUPS.md) — User-requested editor and optional extension follow-ups.
 - [planning/EXTENSION_MARKETPLACE_PLAN.md](planning/EXTENSION_MARKETPLACE_PLAN.md) — Current manager state, security/capability contract and phased work for bundled and remote extensions.
+- [planning/DIAGRAM-STUDIO-PLAN-2026-12-23.md](planning/DIAGRAM-STUDIO-PLAN-2026-12-23.md) — Diagram Studio architecture, phased plan and acceptance gates.
+- [planning/DIAGRAM-STUDIO-CORE-DESIGN-2026-12-24.md](planning/DIAGRAM-STUDIO-CORE-DESIGN-2026-12-24.md) — shared semantic core interface options, selected seam and migration gates.
+- [decisions/0139-diagram-semantic-core-ownership-and-persistence.md](decisions/0139-diagram-semantic-core-ownership-and-persistence.md) — canonical payload, shared crate and engine/session ownership decision.
+- [research/DIAGRAM-STUDIO-TECHNICAL-RESEARCH-2026-12-23.md](research/DIAGRAM-STUDIO-TECHNICAL-RESEARCH-2026-12-23.md) — Visio, SVG, layout, data and dependency research.
+- [tasks/DIAGRAM-STUDIO-TASKS-2026-12-23.md](tasks/DIAGRAM-STUDIO-TASKS-2026-12-23.md) — atomic Diagram Studio implementation ledger.
+- [history/DIAGRAM-STUDIO-HANDOFF-2026-12-23.md](history/DIAGRAM-STUDIO-HANDOFF-2026-12-23.md) — concise copy/paste execution handoff.
+- [audits/DIAGRAM-STUDIO-IMPLEMENTATION-AUDIT-2026-12-23.md](audits/DIAGRAM-STUDIO-IMPLEMENTATION-AUDIT-2026-12-23.md) — source-backed implementation boundary, architecture gaps and CI baseline.
 - [planning/REFERENCE-TO-ROADMAP-EXECUTION-PLAN-2026-12.md](planning/REFERENCE-TO-ROADMAP-EXECUTION-PLAN-2026-12.md) — ordered, gated work plan connecting reference research to the live FireCraft task ledger.
 - [research/OPEN-SOURCE-REFERENCE-AUDIT-2026-12-18.md](research/OPEN-SOURCE-REFERENCE-AUDIT-2026-12-18.md) — pinned review of supplied editor projects, including Inkscape, with clean-room recommendations.
 - [research/FIREWORKS-EXTENSION-OPPORTUNITIES.md](research/FIREWORKS-EXTENSION-OPPORTUNITIES.md) — Historical extension catalog and community request research.
