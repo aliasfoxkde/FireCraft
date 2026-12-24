@@ -255,6 +255,7 @@ pub fn canvas_size_dialog(app: &mut FireCraft) {
                 })
                 .unwrap_or_else(|| "Custom".to_string());
 
+            ui.add_space(6.0);
             ui.horizontal(|ui| {
                 ui.label(RichText::new("Preset:").small().color(p.text_dim));
                 egui::ComboBox::from_id_salt("canvas_size_preset_combo")
@@ -980,16 +981,17 @@ pub fn image_size_dialog(app: &mut FireCraft) {
                                     ui.end_row();
                                 });
 
-                            // Aspect lock bracket indicator (matching CS6)
+                            // Aspect lock toggle button aligned with Width/Height rows (matching CS6)
+                            let lock_label = if app.canvas_constrain {
+                                "🔒"
+                            } else {
+                                "🔓"
+                            };
                             if ui
-                                .selectable_label(
-                                    app.canvas_constrain,
-                                    RichText::new(if app.canvas_constrain {
-                                        "]\n🔒"
-                                    } else {
-                                        "]\n🔓"
-                                    })
-                                    .small(),
+                                .add(
+                                    egui::Button::new(RichText::new(lock_label).small())
+                                        .selected(app.canvas_constrain)
+                                        .min_size(Vec2::new(26.0, 26.0)),
                                 )
                                 .on_hover_text("Toggle Constrain Proportions")
                                 .clicked()
@@ -1194,9 +1196,9 @@ pub fn image_size_dialog(app: &mut FireCraft) {
                 ui.checkbox(&mut current_page_only, "Current page only");
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui
-                        .selectable_label(
-                            show_adv_popup,
-                            RichText::new("Advanced Mode…").small().strong(),
+                        .add(
+                            egui::Button::new(RichText::new("Advanced Mode…").small().strong())
+                                .selected(show_adv_popup),
                         )
                         .on_hover_text(
                             "Open Advanced Mode popup (presets, fit-within box, style/text scaling, filters & telemetry)",

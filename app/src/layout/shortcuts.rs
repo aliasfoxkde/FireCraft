@@ -188,8 +188,10 @@ pub(super) fn shortcuts_with_deferred_close(
         if let Some(fid) = ui.ctx().memory(|m| m.focused()) {
             ui.ctx().memory_mut(|m| m.surrender_focus(fid));
         }
-        let closed_popup =
-            app.active_menu.is_some() || app.context_menu_pos.is_some() || app.has_open_modal();
+        let closed_popup = app.active_menu.is_some()
+            || app.context_menu_pos.is_some()
+            || app.has_open_modal()
+            || egui::Popup::is_any_open(ui.ctx());
         app.active_menu = None;
         app.context_menu_pos = None;
         app.show_command_palette = false;
