@@ -114,3 +114,32 @@ The community widget template is data-only: standard manifest metadata, a draft 
 ## Clean-room and provenance
 
 Use public format specifications as descriptions, not implementation source to port. Do not copy Visio assets, proprietary templates or third-party source code. Every dependency needs version, license, source, maintenance status, security posture, target support, build/bundle impact and update owner. User-imported assets are not redistributed in FireCraft sample packs.
+
+
+## Research refresh — 2026-12-23
+
+### Official Visio sources and format boundaries
+
+- Microsoft Learn says VSDX replaced the older binary VSD and XML VDX formats in Visio 2013. The six current package extensions are VSDX, VSDM, VSSX, VSSM, VSTX and VSTM; only macro-enabled variants can contain VBA. VSDX-family files use Open Packaging Conventions (a ZIP package containing related parts/relationships): [Microsoft file-format introduction](https://learn.microsoft.com/en-us/office/client-developer/visio/introduction-to-the-visio-file-formatvsdx).
+- The current published [MS-VSDX protocol page](https://learn.microsoft.com/en-us/openspecs/sharepoint_protocols/ms-vsdx/) lists revision 11.3, published 2025-11-13. It specifies the Visio Graphics Service/Web Drawing representation; it is not proof of complete desktop-Visio editing fidelity.
+- Microsoft's [MS-VSDX overview](https://learn.microsoft.com/en-us/openspecs/sharepoint_protocols/ms-vsdx/29bd5bbc-db66-46f9-906e-140c5a4e59c8) describes document, pages, masters, shapes, images, comments, data connections, recordsets and formula/recalculation parts.
+- The Library of Congress [VSDX description](https://www.loc.gov/preservation/digital/formats/fdd/fdd000021.shtml) independently lists pages, masters, shapes, images, comments, connections and recordsets. It notes that some desktop editor behavior is not fully described by the public Web Drawing protocol and that external data dependencies can break across contexts.
+
+**Consequence:** a VSDX adapter is an OPC package graph, not a single XML parser. Read first, preserve relationships/unknown parts, and add writing only after no-op and edited round-trip fixtures. Import cached data inertly; never reconnect or refresh an external source automatically. VBA remains inert for VSDM/VSSM/VSTM.
+
+### Format library candidates — refreshed
+
+- **JFLib `diagram_core` / `diagram_io` 0.2.2:** project docs describe a ShapeSheet-oriented model and claim read/write for the six VSDX-family files, VDX XML read, unknown-part preservation and macro payload preservation without execution. Crates.io reports MIT OR Apache-2.0, Rust 1.98 minimum, about 44K SLoC for core and 16K for IO; 0.2.2 is dated 2026-12-02 and remains pre-1.0. Links: [core API](https://jflib.org/docs/api/diagram_core.html), [IO API](https://jflib.org/docs/api/diagram_io.html), [project support notes](https://jflib.org/docs/lib/diagram_io/README.html), [changelog](https://jflib.org/docs/CHANGELOG.html), [core crate metadata](https://crates.io/crates/jflib-diagram-core), [IO crate metadata](https://crates.io/crates/jflib-diagram-io).
+- **Decision:** high-priority spike only, not a production dependency. FireCraft declares Rust 1.95; do not silently raise MSRV to 1.98. Audit exact source and transitive licenses, native/WASM compilation, malicious packages, round-trip corpus, API stability and adapter cost. Treat feature claims as project statements until FireCraft reproduces them.
+- **LibreOffice libvisio:** C++ reader/converter, MPL-2.0, requires Boost, gperf, ICU, librevenge, libxml2 and Perl. Possible isolated native conversion fallback, not a portable Rust/WASM core: [repository/build requirements](https://github.com/LibreOffice/libvisio).
+- **libvisio-rs:** search surfaced a Rust VSD/VSDX-to-SVG parser candidate under GPL-3.0-or-later; license is a material distribution risk and requires a full license/source/fidelity audit before any use: [repository](https://github.com/yeager/libvisio-rs).
+
+### SVG security
+
+SVG 2 supports scripting and external resource references. Script execution includes `script` elements and event-handler attributes; `foreignObject` can embed other namespaces such as HTML. References: [SVG 2 scripting](https://www.w3.org/TR/2026/CR-SVG2-20261006/interact.html), [embedded content](https://www.w3.org/TR/SVG/embedded.html), [external references/security processing](https://www.w3.org/TR/SVG/single-page.html).
+
+**Consequence:** diagram import is static/no-network/no-script by default. Bound XML depth, nodes, path complexity and media sizes; sanitize event handlers, scripts, external URLs, unsafe CSS references and foreignObject. Preserve unsupported source only as inert opaque data where safe, otherwise issue a loss report and refuse destructive overwrite.
+
+### Data import policy
+
+VSDX can contain data connections, recordsets and recalculation rules. Imported data should be treated as inert cached snapshots. New FireCraft connectors require independent user approval, explicit origin/driver scope, timeouts, response/query budgets, cancellation and a host credential broker. Never import credentials or silently refresh external sources.

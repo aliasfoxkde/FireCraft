@@ -7,6 +7,8 @@ Research: ../research/DIAGRAM-STUDIO-TECHNICAL-RESEARCH-2026-12-23.md
 
 Status: [ ] not started, [~] in progress, [x] verified complete with exact-SHA evidence, [!] blocked with dependency. Do not mark complete from source presence alone; record SHA, command, test, platform and result.
 
+**Audit snapshot:** code commit `aa3a43b59cd4977b042691bec77e3a3343b55c6d`, draft PR #344. `fmt` passed at this head; Windows, WASM/gate, Rust coverage/tests and CodeQL had not all reached terminal status at last check. The preceding run reported 729 passed / 2 failed / 1 ignored; both test fixtures were corrected in this head. See [implementation audit](../audits/DIAGRAM-STUDIO-IMPLEMENTATION-AUDIT-2026-12-23.md); recheck exact-head runs before marking verification complete.
+
 ## Wave 0 — research and architecture
 
 | ID | Status | Deliverable |
@@ -24,7 +26,7 @@ Status: [ ] not started, [~] in progress, [x] verified complete with exact-SHA e
 | DIA-011 | [~] | DIA-010 | Tools/Window gated on explicit enable; click does not enable; disabling closes window. |
 | DIA-012 | [~] | DIA-011 | Starter graph families, node dragging/labels, directed connector creation/labels, basic validation and grouped vector insertion. |
 | DIA-013 | [ ] | DIA-012 | Tests for default absence, enabled visibility, disable revocation and stale-action blocking. |
-| DIA-014 | [ ] | DIA-012 | App tests, fmt, strict Clippy, docs, WASM build and browser smoke; exact-SHA receipt. |
+| DIA-014 | [~] | DIA-012 | `fmt` passes on `aa3a43b`; app tests/coverage, Windows, WASM/gate, strict Clippy and final exact-head receipts remain open. |
 | DIA-015 | [ ] | DIA-014 | Native/WASM screenshots, keyboard, accessibility and visual acceptance. |
 
 ## Wave 2 — semantic persistence
@@ -118,3 +120,24 @@ Status: [ ] not started, [~] in progress, [x] verified complete with exact-SHA e
 | DIA-085 | [ ] | DIA-084 | Exact-SHA acceptance report; advertise only reproduced support. |
 
 Do not claim complete Visio/SVG support, semantic persistence, full connector editing, subprocess drill-down or live data adapters until the corresponding rows have evidence.
+
+
+## Pilot stabilization additions
+
+| ID | Status | Depends | Acceptance |
+|---|---|---|---|
+| DIA-016 | [ ] | DIA-010 | Persist extension enable/disable preferences and test restart, immediate UI removal, cancellation and stale-action denial. |
+| DIA-017 | [ ] | DIA-011 | Add UI tests for Tools and Window visibility, enable/disable transitions and window close/reopen lifecycle. |
+| DIA-018 | [ ] | DIA-012 | Add integration test proving one undo removes exactly one inserted editable vector group. |
+| DIA-019 | [ ] | DIA-014 | Record exact-head app test, coverage, fmt, strict Clippy, Windows, WASM, CodeQL and browser smoke receipts. |
+| DIA-086 | [ ] | DIA-070 | Validate widget JSON Schema 2020-12 and every referenced file in CI; reject path traversal, missing resources and duplicate package-qualified IDs. |
+| DIA-087 | [ ] | DIA-020 | Decide shared semantic crate and canonical namespaced document payload with the two-tree consolidation owner before implementing persistence. |
+| DIA-088 | [ ] | DIA-022 | Prove backward compatibility, opaque-field round trips and atomic save/recovery/copy/duplicate behavior. |
+
+## Mandatory execution order
+
+1. Finish DIA-014/DIA-019 and DIA-013/DIA-015 before calling the pilot verified.
+2. Complete DIA-016/DIA-017 and DIA-087 before building the durable editor.
+3. Complete DIA-020..025 before expanding format writers or full type coverage.
+4. Complete editor/layout/rules/subprocess phases before advertising Visio-class authoring.
+5. Keep file codecs, live data and community executable widgets behind their security and compatibility gates.
