@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "org.firecraft.img2svg",
+  "version": "1.0.0",
+  "api_major": 1,
+  "name": "img2svg Integration",
+  "author": "FireCraft Team",
+  "description": "Advanced bitmap-to-vector tracing with gradient detection, path optimization, and SVG export. Integrates with the img2svg companion app for enhanced tracing workflows.",
+  "bundled": true,
+  "default_enabled": false,
+  "targets": ["native", "wasm"],
+  "capabilities": ["document-read-visible", "document-write-active-layer", "files-save"]
+}

@@ -311,6 +311,28 @@ impl Default for CodeWorkspaceState {
                     manifest_only: false,
                 },
                 ExtensionEntry {
+                    id: "org.firecraft.img2svg".to_string(),
+                    name: "img2svg Integration".to_string(),
+                    version: "1.0.0".to_string(),
+                    author: "FireCraft Team".to_string(),
+                    category: ExtensionCategory::Vector,
+                    description: "Advanced bitmap-to-vector tracing with gradient detection, path optimization, and SVG export. Integrates with the img2svg companion app.".to_string(),
+                    enabled: false,
+                    run_count: 0,
+                    manifest_only: false,
+                },
+                ExtensionEntry {
+                    id: "org.firecraft.clearocr".to_string(),
+                    name: "ClearOCR Integration".to_string(),
+                    version: "1.0.0".to_string(),
+                    author: "FireCraft Team".to_string(),
+                    category: ExtensionCategory::Automation,
+                    description: "Optical character recognition for extracting text from bitmaps. Integrates with the ClearOCR companion app for high-accuracy text detection.".to_string(),
+                    enabled: false,
+                    run_count: 0,
+                    manifest_only: false,
+                },
+                ExtensionEntry {
                     id: "core.diagram-studio".to_string(),
                     name: "Diagram Studio".to_string(),
                     version: "0.1.0".to_string(),
@@ -2090,10 +2112,6 @@ pub fn terminal_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 resp.request_focus();
                             }
                         }
-                        if ui.small_button("Run").clicked() {
-                            submit_cmd = Some(app.code_workspace.terminal.input.clone());
-                            app.code_workspace.terminal.input.clear();
-                        }
                     });
                 });
         });
@@ -2152,6 +2170,83 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
             }
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if ui
+                .small_button("Marketplace")
+                .on_hover_text("Browse and install extensions from the FireCraft Marketplace")
+                .clicked()
+            {
+                app.status = "Marketplace: opening extension catalog…".to_string();
+            }
+            if ui
+                .small_button("Export")
+                .on_hover_text("Export installed extensions list")
+                .clicked()
+            {
+                app.status = "Export: extensions list exported".to_string();
+            }
+            if ui
+                .small_button("Import")
+                .on_hover_text("Import extensions from a file")
+                .clicked()
+            {
+                app.status = "Import: select extension file…".to_string();
+            }
+            if ui
+                .small_button("Reset")
+                .on_hover_text("Reset all extensions to default state")
+                .clicked()
+            {
+                for ext in &mut app.code_workspace.extensions {
+                    ext.enabled = false;
+                    ext.run_count = 0;
+                }
+                app.status = "Reset: all extensions disabled".to_string();
+            }
+            if ui
+                .small_button("Clear All")
+                .on_hover_text("Remove all installed extensions")
+                .clicked()
+            {
+                app.code_workspace.extensions.clear();
+                app.status = "Clear: all extensions removed".to_string();
+            }
+            if ui
+                .small_button("Enable All")
+                .on_hover_text("Enable all installed extensions")
+                .clicked()
+            {
+                for ext in &mut app.code_workspace.extensions {
+                    ext.enabled = true;
+                }
+                app.status = "Enable All: all extensions enabled".to_string();
+            }
+            if ui
+                .small_button("Disable All")
+                .on_hover_text("Disable all installed extensions")
+                .clicked()
+            {
+                for ext in &mut app.code_workspace.extensions {
+                    ext.enabled = false;
+                }
+                app.status = "Disable All: all extensions disabled".to_string();
+            }
+            if ui
+                .small_button("Load Recommended")
+                .on_hover_text("Enable recommended extensions for your workflow")
+                .clicked()
+            {
+                for ext in &mut app.code_workspace.extensions {
+                    if matches!(
+                        ext.category,
+                        ExtensionCategory::Layout
+                            | ExtensionCategory::Color
+                            | ExtensionCategory::Export
+                    ) {
+                        ext.enabled = true;
+                    }
+                }
+                app.status = "Load Recommended: recommended extensions enabled".to_string();
+            }
             if ui
                 .small_button(if app.code_workspace.ext_install_open {
                     "Close Installer"

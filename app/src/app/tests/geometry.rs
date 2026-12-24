@@ -148,6 +148,28 @@ fn smart_snapping_aligns_object_to_canvas_center_and_guides() {
 }
 
 #[test]
+fn smart_snapping_canvas_center_works_with_guides_disabled() {
+    let mut app = FireCraft::new(None);
+    app.snap_to_guides = false;
+    app.snap_to_objects = false;
+    app.snap_to_grid = false;
+    app.snap_to_canvas_center = true;
+    let pw = app.doc().page().width;
+    let ph = app.doc().page().height;
+    let snapped = app.snap_pos(Vec2::new(pw * 0.5 + 3.0, ph * 0.5 - 2.0));
+    assert!(
+        (snapped.x - pw * 0.5).abs() < 1e-3,
+        "center snap must work with guides off, got x={}",
+        snapped.x
+    );
+    assert!(
+        (snapped.y - ph * 0.5).abs() < 1e-3,
+        "center snap must work with guides off, got y={}",
+        snapped.y
+    );
+}
+
+#[test]
 fn smart_snapping_aligns_to_canvas_center_and_objects_across_layers() {
     let mut app = FireCraft::new(None);
     *app.doc_mut() = Document::new(400.0, 300.0);

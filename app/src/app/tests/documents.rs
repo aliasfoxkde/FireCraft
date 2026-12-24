@@ -271,6 +271,7 @@ fn nine_slice_tool_drags_a_guide_and_undo_restores_it() {
     app.set_tool(Tool::NineSlice);
     app.snap_to_guides = false;
     app.snap_to_grid = false;
+    app.snap_to_canvas_center = false;
     // Default guides sit at the thirds; grab the left one.
     app.on_pointer_down(Vec2::new(32.0 / 3.0, 16.0), Vec2::ZERO, false, false, false);
     assert!(
