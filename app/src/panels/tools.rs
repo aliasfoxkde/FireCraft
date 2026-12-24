@@ -876,6 +876,9 @@ fn ai_tools_section(
                 false,
                 "Diagram Studio — flowcharts, org charts, mind maps, network diagrams, UML, floor plans and more",
             );
+            diagram_resp.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::Role::Button, true, "Diagram Studio")
+            });
             if diagram_resp.clicked() {
                 app.code_workspace.diagram_studio.open = !diagram_open;
                 app.status = if app.code_workspace.diagram_studio.open {
