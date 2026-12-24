@@ -39,8 +39,8 @@
 ### Bitmap (16 tools)
 | Tool | Status | Score | Live Observed Behavior & Gaps vs. CS6 |
 |---|---|---|---|
-| Marquee Select (`Tool::Marquee`) | **PASS** | 8/10 | Marching-ants selection on Paint Layer (`36852` px). |
-| Oval Marquee (`Tool::OvalMarquee`) | **PASS** | 8/10 | Elliptical marching-ants selection (`42429` px). |
+| Marquee Select (`Tool::Marquee`) | **PASS** | 8/10 | Marching-ants selection on Paint Layer (`36,852` px). |
+| Oval Marquee (`Tool::OvalMarquee`) | **PASS** | 8/10 | Elliptical marching-ants selection (`42,429` px). |
 | Lasso (`Tool::Lasso`) | **PARTIAL** | 4/10 | Dragging on Paint Layer reported `"no objects or points inside loop"` instead of creating a pixel selection. |
 | Polygon Lasso (`Tool::PolygonLasso`) | **PARTIAL** | 5/10 | Places polygon vertices; Properties prompt `", 1 pt(s) · click to add"` clips on the left. |
 | Magic Wand (`Tool::Wand`) | **PASS** | 8/10 | Shows `Tolerance: 32` + `Contiguous`; selected 2 color-matched objects. |
@@ -93,7 +93,7 @@
 |---|---|---|---|
 | Hand (`Tool::Hand`) | **PASS** | 9/10 | Smoothly drags canvas viewport (confirmed via ruler shift). |
 | Zoom (`Tool::Zoom`) | **PASS** | 9/10 | Click zooms in (`36% -> 45%`), `Alt+Click` zooms out (`45% -> 36%`). |
-| Fit in Window (`Tool::Fit`) | **BROKEN** | 2/10 | Activates from `Crop` flyout, but neither selecting it nor clicking canvas resets viewport pan/zoom. |
+| Fit in Window (`Tool::Fit`) | **BROKEN** | 2/10 | Activates from `Crop` flyout, but neither selecting it nor clicking canvas resets viewport scroll/zoom. |
 
 ---
 
