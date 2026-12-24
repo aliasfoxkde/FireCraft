@@ -104,21 +104,25 @@ pub fn decode(bytes: &[u8]) -> Result<ImportedSvg, ImportError> {
         });
     }
 
-    let mut options = usvg::Options {
+    let options = usvg::Options {
         font_family: text::SANS_FAMILY.to_owned(),
         ..usvg::Options::default()
     };
-    {
-        let db = options.fontdb_mut();
-        for face in text::FACE_BINARIES {
-            db.load_font_data(face.to_vec());
-        }
+    let mut fontdb = usvg::fontdb::Database::new();
+    for face in text::FACE_BINARIES {
+        fontdb.load_font_data(face.to_vec());
     }
+    let font_resolver = usvg::FontdbResolver::new(move || fontdb);
+    let resolvers = usvg::Resolvers {
+        font: &font_resolver,
+        ..usvg::Resolvers::default()
+    };
 
-    let tree = usvg::Tree::from_str(text, &options).map_err(|error| ImportError::Decode {
-        format: "svg",
-        reason: error.to_string(),
-    })?;
+    let tree =
+        usvg::Tree::from_str(text, &options, &resolvers).map_err(|error| ImportError::Decode {
+            format: "svg",
+            reason: error.to_string(),
+        })?;
 
     let size = tree.size();
     let width = f64::from(size.width()).round();
@@ -1006,7 +1010,8 @@ fn paint_kind(paint: &usvg::Paint) -> &'static str {
 }
 
 /// usvg's blend enum → the rasterizer's mix vocabulary (both enumerate
-/// the same 16 W3C modes; only the names differ).
+/// the same 16 W3C modes; only the names differ). usvg 0.51.0 added
+/// `PlusLighter` which has no direct Mix equivalent; map it to Normal.
 fn svg_blend(mode: usvg::BlendMode) -> Mix {
     match mode {
         usvg::BlendMode::Normal => Mix::Normal,
@@ -1025,6 +1030,7 @@ fn svg_blend(mode: usvg::BlendMode) -> Mix {
         usvg::BlendMode::Saturation => Mix::Saturation,
         usvg::BlendMode::Color => Mix::Color,
         usvg::BlendMode::Luminosity => Mix::Luminosity,
+        usvg::BlendMode::PlusLighter => Mix::Normal,
     }
 }
 
