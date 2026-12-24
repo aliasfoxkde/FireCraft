@@ -1324,7 +1324,7 @@ fn render_window(ui: &mut egui::Ui, app: &mut FireCraft) {
                 studio.selected_node = Some(id);
                 studio.issues = validate_diagram(model);
                 studio.status =
-                    "Added a process node. Connect it in the full connector editor (planned)."
+                    "Added a process node. Select it and use Connect to to add an edge."
                         .to_owned();
             }
             if ui
