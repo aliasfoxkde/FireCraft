@@ -1122,6 +1122,16 @@ fn native_fw_png_decode_failure_falls_back_to_flat_raster() {
         doc.pages[0].layers[0].objects[0].kind,
         Shape::Bitmap { .. }
     ));
+    // The degraded open must not be silent: the shell needs a notice telling
+    // the user the file opened as a flat bitmap, not an editable document.
+    let warning = doc
+        .import_warning
+        .as_deref()
+        .expect("degraded open must carry an import warning");
+    assert!(
+        warning.contains("flat bitmap"),
+        "warning must explain the flat-bitmap fallback, got: {warning}"
+    );
 }
 
 #[test]
