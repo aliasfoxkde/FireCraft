@@ -2625,7 +2625,8 @@ mod tests {
 
     #[test]
     fn diagram_studio_manifest_is_valid_and_disabled_by_default() {
-        let manifest = include_str!("../../../extensions/bundled/diagram-studio/firecraft-extension.json");
+        let manifest =
+            include_str!("../../../extensions/bundled/diagram-studio/firecraft-extension.json");
         let parsed = ::extensions::Manifest::parse_json(manifest)
             .expect("bundled Diagram Studio manifest must satisfy the extension schema");
         assert_eq!(parsed.id, "core.diagram-studio");
