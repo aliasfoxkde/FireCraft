@@ -1565,18 +1565,16 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                     let min_card_w = 68.0;
                     let avail_w = ui.available_width().max(min_card_w);
                     let cols = ((avail_w + gap) / (min_card_w + gap)).floor().max(2.0) as usize;
-                    let card_w = ((avail_w - gap * (cols.saturating_sub(1)) as f32) / cols as f32)
-                        .max(58.0);
+                    let card_w =
+                        ((avail_w - gap * (cols.saturating_sub(1)) as f32) / cols as f32).max(58.0);
                     let card_h = card_w.clamp(58.0, 82.0);
                     let icon_sz = (card_h - 24.0).clamp(24.0, 36.0);
                     for row in AutoShapeKind::ALL.chunks(cols) {
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing = Vec2::new(gap, gap);
                             for kind in row {
-                                let (r, resp) = ui.allocate_exact_size(
-                                    Vec2::new(card_w, card_h),
-                                    Sense::click(),
-                                );
+                                let (r, resp) = ui
+                                    .allocate_exact_size(Vec2::new(card_w, card_h), Sense::click());
                                 let label = kind.label();
                                 resp.widget_info(|| {
                                     egui::WidgetInfo::labeled(

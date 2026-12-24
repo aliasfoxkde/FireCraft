@@ -5760,7 +5760,7 @@ impl TextureClip<'_> {
                 }
                 xs.sort_by(|a, b| a.total_cmp(b));
                 let mut spans = Vec::new();
-                for pair in xs.chunks_exact(2) {
+                for pair in xs.as_chunks::<2>().0 {
                     let l = pair[0].max(bounds.left());
                     let r = pair[1].min(bounds.right());
                     if r > l {
@@ -5833,7 +5833,7 @@ impl TextureClip<'_> {
                 }
                 ys.sort_by(|a, b| a.total_cmp(b));
                 let mut spans = Vec::new();
-                for pair in ys.chunks_exact(2) {
+                for pair in ys.as_chunks::<2>().0 {
                     let t = pair[0].max(bounds.top());
                     let b = pair[1].min(bounds.bottom());
                     if b > t {
