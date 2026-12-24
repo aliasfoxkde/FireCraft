@@ -1,5 +1,6 @@
 {
-  "$schema": "https://firecraft.app/schemas/diagram-widget-draft-v0.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "Validate this data against the adjacent widget.schema.json file.",
   "schema_version": 0,
   "package_id": "org.example.diagram-widget",
   "contributions": [

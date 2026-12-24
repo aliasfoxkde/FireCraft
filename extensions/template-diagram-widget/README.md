@@ -6,6 +6,7 @@ This package is the starting point for community-authored Diagram Studio contrib
 
 - firecraft-extension.json: schema-v1 extension metadata.
 - widget.json: draft declarative contribution manifest.
+- widget.schema.json: local JSON Schema for the draft widget contract.
 - templates/approval-flow.json: sample semantic flowchart.
 - rules/approval-rules.json: stable rule IDs and declarative assertions.
 - AGENTS.md: authoring constraints.
@@ -23,7 +24,7 @@ The proposed widget contract is a design draft. The current FireCraft host does 
 7. Record format limitations and asset provenance. Do not redistribute proprietary Visio stencils or third-party artwork.
 8. Validate the current extension manifest from the repository root with cargo test -p extensions --offline.
 
-This validates the metadata schema only. It does not prove that the host can execute or trust this widget.
+This validates the metadata schema only. Validate widget.json separately against widget.schema.json with a JSON Schema 2020-12 validator. Neither check proves that the host can execute or trust this widget.
 
 ## Proposed contribution families
 
