@@ -1525,8 +1525,12 @@ fn tool_group_flyout(ui: &mut Ui, app: &mut FireCraft, opened_now: bool) {
         app.insert_auto_shape(kind);
         close = true;
     } else if let Some(tool) = chosen {
-        app.set_tool(tool);
-        app.status = format!("{} selected from {} group", tool.name(), group.name);
+        if tool == Tool::Fit {
+            app.fit_in_window();
+        } else {
+            app.set_tool(tool);
+            app.status = format!("{} selected from {} group", tool.name(), group.name);
+        }
         close = true;
     } else if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
         close = true;
