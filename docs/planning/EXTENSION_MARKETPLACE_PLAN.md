@@ -184,3 +184,17 @@ Sculta and Blender Connect remain feasibility work. No install buttons, integrat
 The standalone app now contains the first-party core.diagram-studio pilot. It is bundled and disabled by default. Its Tools rail item and Window command are gated on explicit enablement; its window closes when disabled. The first slice has starter graph templates, basic graph checks and insertion as a normal editable FireCraft vector group.
 
 This pilot does not make the extension host executable. The community Diagram Widget template is declarative-only and is not loaded by the current host. Semantic graph data is still in-memory and is not persisted with the parent FireCraft project. Do not claim Visio/full-SVG compatibility or active data connectors based on the roadmap. See the dedicated plan, research, task ledger and handoff in docs/README.md.
+
+
+## Diagram Studio pilot reconciliation — 2026-12-23
+
+The opt-in `core.diagram-studio` built-in is wired into the standalone app's Extensions Manager, Tools rail and Window menu. It has 16 starter graph layouts, basic node/connector editing, limited validation, a deterministic layered layout and in-session subprocess navigation. Insertion produces ordinary editable vector artwork.
+
+This does not close extension marketplace architecture work:
+- graph semantics and child diagrams are transient; only the vector group belongs to the current document;
+- enable/disable state is not yet a proven persistent, permissioned lifecycle;
+- `crates/extensions` validates metadata only and grants no runtime authority;
+- the community widget package is data-only and its draft schema still needs automated CI validation;
+- no VSD/VDX/VSDX/VSDM codec, complete SVG implementation, live data connector or executable community runtime is added by this pilot.
+
+Track remaining work through DIA-01 and the dedicated plan/task ledger. Do not promote Diagram Studio as a completed Visio replacement or use it as evidence that third-party executable extensions are supported.

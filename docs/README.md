@@ -33,7 +33,8 @@
 - [planning/DIAGRAM-STUDIO-PLAN-2026-12-23.md](planning/DIAGRAM-STUDIO-PLAN-2026-12-23.md) — Diagram Studio architecture, phased plan and acceptance gates.
 - [research/DIAGRAM-STUDIO-TECHNICAL-RESEARCH-2026-12-23.md](research/DIAGRAM-STUDIO-TECHNICAL-RESEARCH-2026-12-23.md) — Visio, SVG, layout, data and dependency research.
 - [tasks/DIAGRAM-STUDIO-TASKS-2026-12-23.md](tasks/DIAGRAM-STUDIO-TASKS-2026-12-23.md) — atomic Diagram Studio implementation ledger.
-- [history/DIAGRAM-STUDIO-HANDOFF-2026-12-23.md](history/DIAGRAM-STUDIO-HANDOFF-2026-12-23.md) — implementation handoff and current boundaries.
+- [history/DIAGRAM-STUDIO-HANDOFF-2026-12-23.md](history/DIAGRAM-STUDIO-HANDOFF-2026-12-23.md) — concise copy/paste execution handoff.
+- [audits/DIAGRAM-STUDIO-IMPLEMENTATION-AUDIT-2026-12-23.md](audits/DIAGRAM-STUDIO-IMPLEMENTATION-AUDIT-2026-12-23.md) — source-backed implementation boundary, architecture gaps and CI baseline.
 - [planning/REFERENCE-TO-ROADMAP-EXECUTION-PLAN-2026-12.md](planning/REFERENCE-TO-ROADMAP-EXECUTION-PLAN-2026-12.md) — ordered, gated work plan connecting reference research to the live FireCraft task ledger.
 - [research/OPEN-SOURCE-REFERENCE-AUDIT-2026-12-18.md](research/OPEN-SOURCE-REFERENCE-AUDIT-2026-12-18.md) — pinned review of supplied editor projects, including Inkscape, with clean-room recommendations.
 - [research/FIREWORKS-EXTENSION-OPPORTUNITIES.md](research/FIREWORKS-EXTENSION-OPPORTUNITIES.md) — Historical extension catalog and community request research.
