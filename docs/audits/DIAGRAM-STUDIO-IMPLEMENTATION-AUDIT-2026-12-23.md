@@ -54,3 +54,17 @@ Fixed in `aa3a43b`: apply rustfmt output, use a genuinely new connector fixture 
 5. Add JSON Schema validation for `widget.json` and path/resource checks.
 6. Add UI visibility/disable tests and prove one undo removes exactly one editable vector group.
 7. Follow the phase plan and task ledger. No Visio codec or executable community code before persistence and security gates.
+
+## Execution update — 2026-12-24
+
+Implementation commit [`cec24e18f5871699ce1d8aecc2f2719859def655`](https://github.com/aliasfoxkde/FireCraft/commit/cec24e18f5871699ce1d8aecc2f2719859def655) adds extension disable revocation, enablement restart coverage, and a one-step vector-group insertion undo/redo test. It also resolves strict-Clippy findings in the diagram module and its test fixtures.
+
+Local receipts on that exact code SHA:
+
+- `cargo fmt --all -- --check` — passed.
+- `cargo clippy --offline --manifest-path app/Cargo.toml --all-targets -- -D warnings` — passed.
+- `cargo test --offline --manifest-path app/Cargo.toml` — passed: 734 library tests, 1 ignored; CLI 12, hygiene 5, MCP 10.
+
+The preceding GitHub run on `a1f10f226645ed22a877b3e95a917858f0141be3` passed Windows, WASM, CodeQL, Rust coverage, coverage upload and formatting, but its full gate failed on strict Clippy findings. Those findings are fixed locally in the commit above. Exact-head GitHub checks for `cec24e1` have not yet run; pilot verification remains open until they finish.
+
+The follow-up UI lifecycle commit is [`20f22971bee1425328e36bba06ea4e6e8e043bce`](https://github.com/aliasfoxkde/FireCraft/commit/20f22971bee1425328e36bba06ea4e6e8e043bce). It gives the Tools rail entry an explicit accessible name and adds a headless rendered UI test for default absence, enable visibility in both Tools and Window, disable closure, and re-enable availability. Local format, strict Clippy, full app tests, and the focused UI test pass on this exact code SHA. The full app result is 735 library tests passed / 1 ignored, plus CLI 12, hygiene 5, and MCP 10. GitHub checks for `20f2297` are still running; record their final receipts before closing the pilot gate.

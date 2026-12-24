@@ -9,6 +9,8 @@ Status: [ ] not started, [~] in progress, [x] verified complete with exact-SHA e
 
 **Audit snapshot:** code commit `aa3a43b59cd4977b042691bec77e3a3343b55c6d`, draft PR #344. `fmt` passed at this head; Windows, WASM/gate, Rust coverage/tests and CodeQL had not all reached terminal status at last check. The preceding run reported 729 passed / 2 failed / 1 ignored; both test fixtures were corrected in this head. See [implementation audit](../audits/DIAGRAM-STUDIO-IMPLEMENTATION-AUDIT-2026-12-23.md); recheck exact-head runs before marking verification complete.
 
+**Execution update (2026-12-24):** implementation commit `cec24e18f5871699ce1d8aecc2f2719859def655` adds manager-level disable revocation, restart persistence coverage, and one-step insertion undo/redo coverage; it also fixes strict Clippy findings in Diagram Studio. The follow-up UI commit is `20f22971bee1425328e36bba06ea4e6e8e043bce`. On that exact code SHA, local `cargo fmt --all -- --check`, `cargo clippy --offline --manifest-path app/Cargo.toml --all-targets -- -D warnings`, and `cargo test --offline --manifest-path app/Cargo.toml` passed. Test results: 735 library tests passed, 1 ignored; CLI 12 passed; hygiene 5 passed; MCP 10 passed. The rendered lifecycle regression checks the Tools rail and Window menu absent by default, visible after enablement, and restored after re-enable; disabling closes the window state. GitHub exact-head Windows/WASM/CodeQL/coverage/gate receipts are pending for `20f2297`; do not mark DIA-019 or the pilot gate complete yet.
+
 ## Wave 0 — research and architecture
 
 | ID | Status | Deliverable |
@@ -25,8 +27,8 @@ Status: [ ] not started, [~] in progress, [x] verified complete with exact-SHA e
 | DIA-010 | [~] | DIA-000 | Bundled core.diagram-studio manifest and disabled manager entry; strict schema test. |
 | DIA-011 | [~] | DIA-010 | Tools/Window gated on explicit enable; click does not enable; disabling closes window. |
 | DIA-012 | [~] | DIA-011 | Starter graph families, node dragging/labels, directed connector creation/labels, basic validation and grouped vector insertion. |
-| DIA-013 | [ ] | DIA-012 | Tests for default absence, enabled visibility, disable revocation and stale-action blocking. |
-| DIA-014 | [~] | DIA-012 | `fmt` passes on `aa3a43b`; app tests/coverage, Windows, WASM/gate, strict Clippy and final exact-head receipts remain open. |
+| DIA-013 | [~] | DIA-012 | Default absence, rendered Tools/Window visibility, disable revocation and stale-run rejection pass locally on `20f2297`; await exact-head CI. |
+| DIA-014 | [~] | DIA-012 | Local app tests, fmt and strict Clippy pass on `20f2297`; exact-head coverage, Windows, WASM/gate and remaining CI receipts are pending. |
 | DIA-015 | [ ] | DIA-014 | Native/WASM screenshots, keyboard, accessibility and visual acceptance. |
 
 ## Wave 2 — semantic persistence
@@ -126,9 +128,9 @@ Do not claim complete Visio/SVG support, semantic persistence, full connector ed
 
 | ID | Status | Depends | Acceptance |
 |---|---|---|---|
-| DIA-016 | [ ] | DIA-010 | Persist extension enable/disable preferences and test restart, immediate UI removal, cancellation and stale-action denial. |
-| DIA-017 | [ ] | DIA-011 | Add UI tests for Tools and Window visibility, enable/disable transitions and window close/reopen lifecycle. |
-| DIA-018 | [ ] | DIA-012 | Add integration test proving one undo removes exactly one inserted editable vector group. |
+| DIA-016 | [x] | DIA-010 | Workspace snapshot round-trip restores explicit enablement without reopening transient UI; disable closes the window and stale run is denied. Verified in local app suite on `20f22971bee1425328e36bba06ea4e6e8e043bce`. |
+| DIA-017 | [~] | DIA-011 | Added rendered accessibility-tree test for Tools/Window entry visibility, disable closure and re-enable availability on `20f2297`; await exact-head CI. |
+| DIA-018 | [x] | DIA-012 | One insertion creates one editable vector group; one undo removes it and redo restores it. Verified in local app suite on `20f22971bee1425328e36bba06ea4e6e8e043bce`. |
 | DIA-019 | [ ] | DIA-014 | Record exact-head app test, coverage, fmt, strict Clippy, Windows, WASM, CodeQL and browser smoke receipts. |
 | DIA-086 | [ ] | DIA-070 | Validate widget JSON Schema 2020-12 and every referenced file in CI; reject path traversal, missing resources and duplicate package-qualified IDs. |
 | DIA-087 | [ ] | DIA-020 | Decide shared semantic crate and canonical namespaced document payload with the two-tree consolidation owner before implementing persistence. |
