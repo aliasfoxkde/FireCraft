@@ -109,5 +109,24 @@
 | **`Extensions` Tab** | 3rd row clipped at bottom edge. | **Medium** |
 | **`Palette` (`Mixers` subtab) & `Swatches`** | `B: 96%` row and bottom swatch row clip at bottom edge. | **Medium** |
 | **`Chars` (Special Characters)** | Bottom rows clip at bottom edge of panel group 6 (Brave full-desktop screenshot). | **Low** |
-| **Dropdown `Escape` key** | Pressing `Escape` with Blend Mode dropdown open switches active tool to `Pointer`. | **High** |
+| **Dropdown `Escape` key** | Pressing `Escape` with Blend Mode dropdown open switches active tool to `Pointer`. | **Fixed (`735f93e8`)** |
 | **`Edit Stroke` Modal** | Missing CS6 3-tab dialog (`Options`, `Shape`, `Sensitivity`). | **Medium** |
+
+---
+
+## 3. Modal Dialogs, Popups & Menus Live Audit (`https://aliasfoxkde.github.io/FireCraft/app/`, 1280×800)
+
+Verified by the integrated `browser` subagent (`final_step_757.png`, host-verified origin `https://aliasfoxkde.github.io`):
+
+| # | Dialog / Popup | Status | Exact Live Defects Found |
+|---|---|---|---|
+| 1 | `File -> New...` (`New Document`) | **PASS** | `Escape`/`Cancel` preserve tool. Minor tightness: `Canvas color` radio row sits close to bottom divider. |
+| 2 | `Modify -> Canvas -> Canvas Size...` | **PARTIAL** | Transient toolbar bleed on submenu first open; `Escape` on top menu switched tool to `Pointer` (addressed in `735f93e8`); `Preset:` row flush against top divider. |
+| 3 | `Modify -> Canvas -> Image Size...` | **PARTIAL** | Bracket `]` and padlock icon vertically misaligned; padlock shows locked/closed while `Constrain proportions` is **unchecked**; `Advanced Mode...` renders as plain text without button border. |
+| 4 | `Edit -> Preferences...` | **PASS** | 5 tabs (`General`, `Snapping`, `Grid`, `Rulers & Guides`, `Import / Export`); clean layout; `Escape` preserves tool. |
+| 5 | `Edit -> Find and Replace...` | **PASS** | Clean layout, swatches, match count (`9 matching object(s)`); `Escape` preserves tool. |
+| 6 | `File -> Image Preview...` / `Export...` | **PARTIAL** | Both open/close cleanly, but `Image Preview` has **no visual image preview pane** (unlike CS6). |
+| 7 | `Command Palette` (`Commands -> ...` / `Ctrl+K`) | **PARTIAL** | Lives under `Commands` (not `View`); `Ctrl+K` ignored while a top menu is open; `Modify` dropdown rendered over left side of Command Palette (z-order). |
+| 8 | Right-click Context Menu (Object / Canvas) | **PASS** | Object menu (15 items) & Pointer-mode empty-canvas menu (16 items) clean; non-Pointer tools do not open empty-canvas context menu. |
+| 9 | `Filters +` Menu & Submenus | **PARTIAL** | All 5 submenus open cleanly, but `Escape` failed to close on live build (addressed in `735f93e8`), submenus spill onto right dock at `1280×800`, and live `Solid Shadow` adds `Drop Shadow` (fixed in `ea52cb6c`). |
+| 10 | `Help -> About FireCraft` | **PARTIAL** | `WORKFLOW SHORTCUTS` bottom row sits flush on footer divider; blue shortcut labels have low contrast on dark background. |
