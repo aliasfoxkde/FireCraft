@@ -1323,47 +1323,59 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                 "Δ", "Ω", "π", "µ", "♠", "♣", "♥", "♦", "★", "☆", "✓", "✕", "◊",
             ];
             ui.spacing_mut().item_spacing = Vec2::new(2.0, 2.0);
-            let glyph_w = ((ui.available_width() - 8.0 * 2.0) / 9.0).clamp(20.0, 30.0);
-            for row in glyphs.chunks(9) {
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing = Vec2::new(2.0, 2.0);
-                    for g in row {
-                        let (r, resp) =
-                            ui.allocate_exact_size(Vec2::new(glyph_w, 20.0), Sense::click());
-                        resp.widget_info(|| {
-                            egui::WidgetInfo::labeled(
-                                egui::Role::Button,
-                                true,
-                                format!("Insert '{g}'"),
-                            )
+            egui::ScrollArea::vertical()
+                .id_salt("special_chars_scroll")
+                .auto_shrink([false, false])
+                .max_height(ui.available_height())
+                .show(ui, |ui| {
+                    let glyph_w = ((ui.available_width() - 8.0 * 2.0) / 9.0).clamp(20.0, 30.0);
+                    for row in glyphs.chunks(9) {
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing = Vec2::new(2.0, 2.0);
+                            for g in row {
+                                let (r, resp) = ui
+                                    .allocate_exact_size(Vec2::new(glyph_w, 20.0), Sense::click());
+                                resp.widget_info(|| {
+                                    egui::WidgetInfo::labeled(
+                                        egui::Role::Button,
+                                        true,
+                                        format!("Insert '{g}'"),
+                                    )
+                                });
+                                ui.painter().rect_filled(
+                                    r,
+                                    0.0,
+                                    if resp.hovered() { p.well } else { p.panel_alt },
+                                );
+                                ui.painter().rect_stroke(
+                                    r,
+                                    0.0,
+                                    Stroke::new(
+                                        1.0,
+                                        if resp.hovered() { p.accent } else { p.stroke },
+                                    ),
+                                    egui::StrokeKind::Middle,
+                                );
+                                ui.painter().text(
+                                    r.center(),
+                                    Align2::CENTER_CENTER,
+                                    *g,
+                                    FontId::proportional(11.5),
+                                    p.text,
+                                );
+                                if resp
+                                    .on_hover_text(format!(
+                                        "Insert '{g}' into canvas or selected text"
+                                    ))
+                                    .clicked()
+                                {
+                                    app.insert_special_glyph(g);
+                                }
+                            }
                         });
-                        ui.painter().rect_filled(
-                            r,
-                            0.0,
-                            if resp.hovered() { p.well } else { p.panel_alt },
-                        );
-                        ui.painter().rect_stroke(
-                            r,
-                            0.0,
-                            Stroke::new(1.0, if resp.hovered() { p.accent } else { p.stroke }),
-                            egui::StrokeKind::Middle,
-                        );
-                        ui.painter().text(
-                            r.center(),
-                            Align2::CENTER_CENTER,
-                            *g,
-                            FontId::proportional(11.5),
-                            p.text,
-                        );
-                        if resp
-                            .on_hover_text(format!("Insert '{g}' into canvas or selected text"))
-                            .clicked()
-                        {
-                            app.insert_special_glyph(g);
-                        }
                     }
+                    ui.add_space(8.0);
                 });
-            }
         }
         1 => {
             // Image Editing — Fireworks CS6 top quick-tool bar + 5 collapsible accordion sections
