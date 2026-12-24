@@ -836,6 +836,12 @@ pub fn generate_css_for_object(obj: &Obj) -> String {
             crate::colors::hex_of(fill)
         ));
     }
+    if let Some(grad) = obj.gradient.as_ref() {
+        css.push_str(&format!(
+            "  background-image: {};\n",
+            gradient_fill_to_css(grad)
+        ));
+    }
     if let Some(stroke) = obj.stroke
         && obj.width > 0.0
     {
@@ -941,6 +947,197 @@ pub fn generate_css_for_object(obj: &Obj) -> String {
     }
     css.push_str("}\n");
     css
+}
+
+/// Formats a `Color32` stop for CSS3 (`#RRGGBB` when opaque, `rgba(r,g,b,a)` otherwise).
+fn css_color_literal(color: eframe::egui::Color32) -> String {
+    let [r, g, b, a] = color.to_srgba_unmultiplied();
+    if a == 255 {
+        crate::colors::hex_of(color)
+    } else {
+        format!("rgba({r}, {g}, {b}, {:.2})", a as f32 / 255.0)
+    }
+}
+
+/// Converts a multi-stop `GradientFill` (with angle, kind, and opacity stops) to CSS3.
+pub fn gradient_fill_to_css(grad: &crate::doc::GradientFill) -> String {
+    let count = grad.active_stop_count().max(2);
+    let mut stops = Vec::with_capacity(count);
+    for i in 0..count {
+        let stop = grad.stop_at(i);
+        let op = grad.sample_opacity_t(stop.offset);
+        let [r, g, b, a] = stop.color.to_srgba_unmultiplied();
+        let eff_a = ((a as f32 / 255.0) * op * 255.0).round().clamp(0.0, 255.0) as u8;
+        let col = eframe::egui::Color32::from_rgba_unmultiplied(r, g, b, eff_a);
+        stops.push(format!(
+            "{} {:.0}%",
+            css_color_literal(col),
+            stop.offset.clamp(0.0, 1.0) * 100.0
+        ));
+    }
+    let stops_str = stops.join(", ");
+    let angle = (grad.angle_deg().rem_euclid(360.0)).round();
+    match grad.kind {
+        crate::doc::GradientKind::Radial
+        | crate::doc::GradientKind::Ellipse
+        | crate::doc::GradientKind::Contour
+        | crate::doc::GradientKind::Ripples
+        | crate::doc::GradientKind::Diamond => {
+            format!("radial-gradient(circle, {stops_str})")
+        }
+        crate::doc::GradientKind::Cone | crate::doc::GradientKind::Starburst => {
+            format!("conic-gradient(from {angle:.0}deg, {stops_str})")
+        }
+        _ => format!("linear-gradient({angle:.0}deg, {stops_str})"),
+    }
+}
+
+/// Generates a copy-pasteable HTML + CSS3 snippet for a single canvas object.
+pub fn generate_html_for_object(obj: &Obj) -> String {
+    let slug = crate::page::slugify(&obj.name);
+    let css = generate_css_for_object(obj);
+    let inner = match &obj.kind {
+        Shape::Text { text, .. } => text
+            .replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;"),
+        _ => String::new(),
+    };
+    format!("<style>\n{css}</style>\n<div class=\"{slug}\">{inner}</div>\n")
+}
+
+/// Parses CSS3 declarations from the editable CSS Properties panel and applies
+/// supported properties (`width`, `height`, `opacity`, `border-radius`,
+/// `background-color`, `border`, `left`, `top`) onto `obj`.
+/// Returns the number of properties applied.
+pub fn apply_css_declarations_to_object(obj: &mut Obj, css: &str) -> usize {
+    let body = css
+        .split_once('{')
+        .map(|(_, rest)| rest.split_once('}').map(|(b, _)| b).unwrap_or(rest))
+        .unwrap_or(css);
+    let mut applied = 0usize;
+    let mut req_left: Option<f32> = None;
+    let mut req_top: Option<f32> = None;
+    let mut req_width: Option<f32> = None;
+    let mut req_height: Option<f32> = None;
+    let mut req_radius: Option<f32> = None;
+
+    let parse_px = |v: &str| -> Option<f32> {
+        v.trim()
+            .trim_end_matches("px")
+            .trim()
+            .parse::<f32>()
+            .ok()
+            .filter(|n| n.is_finite())
+    };
+    let parse_hex = |v: &str| -> Option<eframe::egui::Color32> {
+        let hex = v.trim().trim_start_matches('#');
+        if hex.len() == 6 {
+            let r = u8::from_str_radix(&hex[0..2], 16).ok()?;
+            let g = u8::from_str_radix(&hex[2..4], 16).ok()?;
+            let b = u8::from_str_radix(&hex[4..6], 16).ok()?;
+            Some(eframe::egui::Color32::from_rgb(r, g, b))
+        } else if hex.len() == 3 {
+            let r = u8::from_str_radix(&hex[0..1], 16).ok()? * 17;
+            let g = u8::from_str_radix(&hex[1..2], 16).ok()? * 17;
+            let b = u8::from_str_radix(&hex[2..3], 16).ok()? * 17;
+            Some(eframe::egui::Color32::from_rgb(r, g, b))
+        } else {
+            None
+        }
+    };
+
+    for raw_decl in body.split(';') {
+        let Some((k, v)) = raw_decl.split_once(':') else {
+            continue;
+        };
+        let key = k.trim().to_ascii_lowercase();
+        let val = v.trim();
+        match key.as_str() {
+            "left" => {
+                if let Some(n) = parse_px(val) {
+                    req_left = Some(n);
+                }
+            }
+            "top" => {
+                if let Some(n) = parse_px(val) {
+                    req_top = Some(n);
+                }
+            }
+            "width" => {
+                if let Some(n) = parse_px(val).filter(|&n| n >= 1.0) {
+                    req_width = Some(n);
+                }
+            }
+            "height" => {
+                if let Some(n) = parse_px(val).filter(|&n| n >= 1.0) {
+                    req_height = Some(n);
+                }
+            }
+            "opacity" => {
+                if let Ok(op) = val.parse::<f32>()
+                    && op.is_finite()
+                {
+                    obj.opacity = op.clamp(0.0, 1.0);
+                    applied += 1;
+                }
+            }
+            "background-color" => {
+                if val.eq_ignore_ascii_case("transparent") || val.eq_ignore_ascii_case("none") {
+                    obj.fill = None;
+                    applied += 1;
+                } else if let Some(c) = parse_hex(val) {
+                    obj.fill = Some(c);
+                    applied += 1;
+                }
+            }
+            "border-radius" => {
+                if let Some(r) = parse_px(val) {
+                    req_radius = Some(r.max(0.0));
+                }
+            }
+            "border" => {
+                if val.eq_ignore_ascii_case("none") {
+                    obj.stroke = None;
+                    obj.width = 0.0;
+                    applied += 1;
+                } else {
+                    let parts: Vec<&str> = val.split_whitespace().collect();
+                    if let Some(w_str) = parts.first()
+                        && let Some(w) = parse_px(w_str)
+                    {
+                        obj.width = w.max(0.0);
+                        applied += 1;
+                    }
+                    if let Some(c_str) = parts.iter().find(|p| p.starts_with('#'))
+                        && let Some(c) = parse_hex(c_str)
+                    {
+                        obj.stroke = Some(c);
+                        applied += 1;
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    if (req_left.is_some() || req_top.is_some() || req_width.is_some() || req_height.is_some())
+        && let Some((lo, hi)) = obj.bounds()
+    {
+        let new_lo = Vec2::new(req_left.unwrap_or(lo.x), req_top.unwrap_or(lo.y));
+        let new_w = req_width.unwrap_or((hi.x - lo.x).max(1.0));
+        let new_h = req_height.unwrap_or((hi.y - lo.y).max(1.0));
+        obj.set_bounds(new_lo, new_lo + Vec2::new(new_w, new_h));
+        applied += 1;
+    }
+    if let Some(r) = req_radius
+        && let Shape::Rect { corner_radius, .. } = &mut obj.kind
+    {
+        *corner_radius = r;
+        applied += 1;
+    }
+
+    applied
 }
 
 /// Renders the document's vector and bitmap objects into an RGBA buffer for raster export.
