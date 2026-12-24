@@ -1425,7 +1425,8 @@ fn the_adapter_round_trip_keeps_a_rects_primitive() {
         None,
     ));
     let core = super::fw_adapter::to_core_document(&doc).expect("conversion should succeed");
-    let back = super::fw_adapter::from_core_document(&core, Path::new("rect.fw.png")).expect("conversion should succeed");
+    let back = super::fw_adapter::from_core_document(&core, Path::new("rect.fw.png"))
+        .expect("conversion should succeed");
     match back.pages[0].layers[0].objects[0].kind {
         Shape::Rect {
             min,
@@ -1460,7 +1461,8 @@ fn the_adapter_round_trip_keeps_a_gradient() {
     ));
     doc.page_mut().layers[0].objects.push(obj);
     let core = fw_adapter::to_core_document(&doc).expect("conversion should succeed");
-    let back = fw_adapter::from_core_document(&core, Path::new("gradient.fw.png")).expect("conversion should succeed");
+    let back = fw_adapter::from_core_document(&core, Path::new("gradient.fw.png"))
+        .expect("conversion should succeed");
     let restored = back.pages[0].layers[0].objects[0]
         .gradient
         .as_ref()
@@ -1488,7 +1490,8 @@ fn the_adapter_round_trip_keeps_bitmap_pixels() {
         None,
     ));
     let core = fw_adapter::to_core_document(&doc).expect("conversion should succeed");
-    let back = fw_adapter::from_core_document(&core, Path::new("bitmap.fw.png")).expect("conversion should succeed");
+    let back = fw_adapter::from_core_document(&core, Path::new("bitmap.fw.png"))
+        .expect("conversion should succeed");
     let Shape::Bitmap { pixels, .. } = &back.pages[0].layers[0].objects[0].kind else {
         panic!(
             "the bitmap is restored as a bitmap, got {:?}",
@@ -1529,7 +1532,8 @@ fn the_adapter_round_trip_keeps_symbols_and_instances() {
     let core = fw_adapter::to_core_document(&doc).expect("conversion should succeed");
     assert_eq!(core.symbols.len(), 1);
     assert_eq!(core.symbols[0].name, "Badge");
-    let back = fw_adapter::from_core_document(&core, Path::new("symbols.fw.png")).expect("conversion should succeed");
+    let back = fw_adapter::from_core_document(&core, Path::new("symbols.fw.png"))
+        .expect("conversion should succeed");
     assert_eq!(back.symbols.len(), 1);
     assert_eq!(back.symbols[0].name, "Badge");
     assert_eq!(
@@ -1585,7 +1589,8 @@ fn adapter_round_trip_text_family() {
     obj.text_style.align = crate::doc::TextAlign::Center;
     doc.page_mut().layers[0].objects.push(obj);
     let core = fw_adapter::to_core_document(&doc).expect("conversion should succeed");
-    let back = fw_adapter::from_core_document(&core, Path::new("text.fw.png")).expect("conversion should succeed");
+    let back = fw_adapter::from_core_document(&core, Path::new("text.fw.png"))
+        .expect("conversion should succeed");
     let restored = &back.pages[0].layers[0].objects[0];
     // Font, size, bold, italic, fill survive.
     match restored.kind {
@@ -1637,7 +1642,8 @@ fn adapter_round_trip_path_family() {
     obj.width = 2.5;
     doc.page_mut().layers[0].objects.push(obj);
     let core = fw_adapter::to_core_document(&doc).expect("conversion should succeed");
-    let back = fw_adapter::from_core_document(&core, Path::new("path.fw.png")).expect("conversion should succeed");
+    let back = fw_adapter::from_core_document(&core, Path::new("path.fw.png"))
+        .expect("conversion should succeed");
     let restored = &back.pages[0].layers[0].objects[0];
     match restored.kind {
         Shape::Path {
@@ -1672,7 +1678,8 @@ fn adapter_round_trip_polygon_is_known_lossy() {
         None,
     ));
     let core = fw_adapter::to_core_document(&doc).expect("conversion should succeed");
-    let back = fw_adapter::from_core_document(&core, Path::new("polygon.fw.png")).expect("conversion should succeed");
+    let back = fw_adapter::from_core_document(&core, Path::new("polygon.fw.png"))
+        .expect("conversion should succeed");
     let restored = &back.pages[0].layers[0].objects[0];
     // KNOWN LOSSY DEFECT: polygon/star params are flattened to a 4-point
     // bounding-box rectangle. The restored shape is a Path, not a Polygon.
@@ -1703,7 +1710,8 @@ fn adapter_round_trip_slice_family() {
         None,
     ));
     let core = fw_adapter::to_core_document(&doc).expect("conversion should succeed");
-    let back = fw_adapter::from_core_document(&core, Path::new("slice.fw.png")).expect("conversion should succeed");
+    let back = fw_adapter::from_core_document(&core, Path::new("slice.fw.png"))
+        .expect("conversion should succeed");
     let restored = &back.pages[0].layers[0].objects[0];
     match restored.kind {
         Shape::Slice {
@@ -1740,7 +1748,8 @@ fn adapter_round_trip_group_family() {
     group.name = "MyGroup".to_string();
     doc.page_mut().layers[0].objects.push(group);
     let core = fw_adapter::to_core_document(&doc).expect("conversion should succeed");
-    let back = fw_adapter::from_core_document(&core, Path::new("group.fw.png")).expect("conversion should succeed");
+    let back = fw_adapter::from_core_document(&core, Path::new("group.fw.png"))
+        .expect("conversion should succeed");
     let restored = &back.pages[0].layers[0].objects[0];
     match restored.kind {
         Shape::Group { ref children } => {
@@ -1774,7 +1783,8 @@ fn adapter_round_trip_line_and_ellipse() {
         None,
     ));
     let core = fw_adapter::to_core_document(&doc).expect("conversion should succeed");
-    let back = fw_adapter::from_core_document(&core, Path::new("line_ellipse.fw.png")).expect("conversion should succeed");
+    let back = fw_adapter::from_core_document(&core, Path::new("line_ellipse.fw.png"))
+        .expect("conversion should succeed");
     let objs = &back.pages[0].layers[0].objects;
     assert_eq!(objs.len(), 2);
     // Line: restored as Path (2-point open contour). KNOWN LOSSY: the
@@ -2101,7 +2111,8 @@ fn native_single_alpha_stop_is_imported_as_constant_opacity() {
         ..Default::default()
     });
     let core = core_with_object(::doc::ObjectData::Path(path));
-    let opened = super::fw_adapter::from_core_document(&core, Path::new("single-alpha.fw.png")).expect("conversion should succeed");
+    let opened = super::fw_adapter::from_core_document(&core, Path::new("single-alpha.fw.png"))
+        .expect("conversion should succeed");
     let gradient = app_path_object(&opened)
         .gradient
         .as_ref()
@@ -2182,7 +2193,8 @@ fn native_gradient_handles_normalize_to_rendered_bezier_bounds() {
         ..Default::default()
     });
     let core = core_with_object(::doc::ObjectData::Path(path));
-    let opened = super::fw_adapter::from_core_document(&core, Path::new("curve-gradient.fw.png")).expect("conversion should succeed");
+    let opened = super::fw_adapter::from_core_document(&core, Path::new("curve-gradient.fw.png"))
+        .expect("conversion should succeed");
     let gradient = app_path_object(&opened)
         .gradient
         .as_ref()
@@ -2774,8 +2786,8 @@ fn cm03_semantic_round_trip_preserves_document_state() {
     doc.page_mut().layers[0].objects.push(group);
 
     // Convert to core and back
-    let core = super::fw_adapter::to_core_document(&doc)
-        .expect("conversion to core should succeed");
+    let core =
+        super::fw_adapter::to_core_document(&doc).expect("conversion to core should succeed");
     let back = super::fw_adapter::from_core_document(&core, Path::new("semantic.fw.png"))
         .expect("conversion from core should succeed");
 
@@ -2952,7 +2964,9 @@ fn cm03_unsupported_gradient_shape_reports_error() {
         ..Default::default()
     });
 
-    let path_id = core.registry.insert(doc::ObjectData::Path(path_with_gradient));
+    let path_id = core
+        .registry
+        .insert(doc::ObjectData::Path(path_with_gradient));
     core.shared_layers.layers.push(doc::model::Layer {
         name: "Test".to_string(),
         cells: vec![doc::model::Cell {
@@ -2965,10 +2979,16 @@ fn cm03_unsupported_gradient_shape_reports_error() {
 
     // Conversion should fail with UnsupportedFeature error
     let result = super::fw_adapter::from_core_document(&core, Path::new("test.fw.png"));
-    assert!(result.is_err(), "pinched radial gradient should be rejected");
+    assert!(
+        result.is_err(),
+        "pinched radial gradient should be rejected"
+    );
 
     match result {
-        Err(ConversionError::UnsupportedFeature { feature, object_kind }) => {
+        Err(ConversionError::UnsupportedFeature {
+            feature,
+            object_kind,
+        }) => {
             assert!(feature.contains("pinched radial"));
             assert_eq!(object_kind.as_deref(), Some("gradient fill"));
         }

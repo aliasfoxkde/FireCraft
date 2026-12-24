@@ -23,16 +23,16 @@ pub enum ConversionError {
         object_kind: Option<String>,
     },
     /// Invalid data that cannot be converted.
-    InvalidData {
-        field: String,
-        value: String,
-    },
+    InvalidData { field: String, value: String },
 }
 
 impl std::fmt::Display for ConversionError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            ConversionError::UnsupportedFeature { feature, object_kind } => {
+            ConversionError::UnsupportedFeature {
+                feature,
+                object_kind,
+            } => {
                 write!(f, "Unsupported feature: {}", feature)?;
                 if let Some(kind) = object_kind {
                     write!(f, " on {}", kind)?;
@@ -398,17 +398,24 @@ fn convert_layer_list(
     Ok(out)
 }
 
-fn convert_object_by_id(core: &doc::Document, id: doc::ObjectId, depth: usize) -> Result<Obj, ConversionError> {
+fn convert_object_by_id(
+    core: &doc::Document,
+    id: doc::ObjectId,
+    depth: usize,
+) -> Result<Obj, ConversionError> {
     if depth > 64 {
         return Err(ConversionError::InvalidData {
             field: "object_depth".to_string(),
             value: format!("depth {} exceeds maximum 64", depth),
         });
     }
-    let data = core.registry.get(id).ok_or_else(|| ConversionError::InvalidData {
-        field: "object_id".to_string(),
-        value: format!("object ID {:?} not found in registry", id),
-    })?;
+    let data = core
+        .registry
+        .get(id)
+        .ok_or_else(|| ConversionError::InvalidData {
+            field: "object_id".to_string(),
+            value: format!("object ID {:?} not found in registry", id),
+        })?;
     match data {
         ObjectData::Path(p) => convert_path(p),
         ObjectData::Text(t) => Ok(convert_text(t)),
@@ -536,7 +543,9 @@ fn bounds_of_points(points: &[Vec2]) -> (Vec2, Vec2) {
 ///
 /// Returns `Err` for shapes that have no app counterpart and would lose
 /// information during conversion.
-fn gradient_kind_from_shape(shape: doc::model::FillShape) -> Result<crate::doc::GradientKind, ConversionError> {
+fn gradient_kind_from_shape(
+    shape: doc::model::FillShape,
+) -> Result<crate::doc::GradientKind, ConversionError> {
     use crate::doc::GradientKind as K;
     use doc::model::FillShape as S;
     match shape {
@@ -734,7 +743,11 @@ fn convert_text(t: &TextObject) -> Obj {
     obj
 }
 
-fn convert_group(core: &doc::Document, g: &GroupObject, depth: usize) -> Result<Obj, ConversionError> {
+fn convert_group(
+    core: &doc::Document,
+    g: &GroupObject,
+    depth: usize,
+) -> Result<Obj, ConversionError> {
     let mut children = Vec::with_capacity(g.children.len());
     for &cid in &g.children {
         children.push(convert_object_by_id(core, cid, depth)?);
@@ -1115,7 +1128,11 @@ pub fn to_core_document(src: &Document) -> Result<doc::Document, ConversionError
     Ok(core)
 }
 
-fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Result<doc::ObjectId, ConversionError> {
+fn insert_core_object(
+    core: &mut doc::Document,
+    obj: &Obj,
+    depth: usize,
+) -> Result<doc::ObjectId, ConversionError> {
     if depth > 32 {
         return Err(ConversionError::InvalidData {
             field: "object_depth".to_string(),
@@ -1465,10 +1482,12 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Resu
         Shape::Bitmap { at, pixels, .. } => {
             // The pixels ride the document's `mkBT` tile bank, row-major,
             // exactly the order the import reads them back in.
-            let dims = obj.bitmap_pixel_size().ok_or_else(|| ConversionError::InvalidData {
-                field: "bitmap_pixel_size".to_string(),
-                value: "bitmap has no valid pixel size".to_string(),
-            })?;
+            let dims = obj
+                .bitmap_pixel_size()
+                .ok_or_else(|| ConversionError::InvalidData {
+                    field: "bitmap_pixel_size".to_string(),
+                    value: "bitmap has no valid pixel size".to_string(),
+                })?;
             let w = (dims.x.max(1.0) as usize).min(i64::MAX as usize);
             let h = (dims.y.max(1.0) as usize).min(i64::MAX as usize);
             let src: &[u8] = pixels.as_slice();
@@ -1752,8 +1771,7 @@ pub fn native_chunks_for_save(doc: &Document) -> Result<Vec<fwpng::chunk::RawChu
         Some(source) => (&source.unknown, source.chunks.as_slice()),
         None => (&empty, &[][..]),
     };
-    let core = to_core_document(doc)
-        .map_err(|e| format!("Could not convert document: {e}"))?;
+    let core = to_core_document(doc).map_err(|e| format!("Could not convert document: {e}"))?;
     let fw_png = io::fireworks::save(&core, unknown, original)
         .map_err(|e| format!("Could not encode Fireworks mkTS chunks: {e}"))?;
     let chunks = fwpng::chunk::parse_chunks(&fw_png)
