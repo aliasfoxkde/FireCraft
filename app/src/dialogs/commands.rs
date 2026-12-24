@@ -90,6 +90,8 @@ pub fn command_palette_dialog(app: &mut FireCraft) {
     if !app.show_command_palette {
         return;
     }
+    app.active_menu = None;
+    app.context_menu_pos = None;
     enum PaletteAction {
         Catalog(&'static str),
         OpenPanel(crate::app::PanelId),
