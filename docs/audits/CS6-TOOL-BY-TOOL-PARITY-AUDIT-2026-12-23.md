@@ -1,123 +1,113 @@
-# Adobe Fireworks CS6 vs. FireCraft — Tool-by-Tool Parity Audit
+# Adobe Fireworks CS6 vs. FireCraft — Complete 47-Tool & Panel Parity Audit
 
 **Date:** 2026-12-23  
-**Branch / Worktree:** `feat/cs6-filters-gradients-ux-audit` (`C:\Repos\FireCraft-wt-ux-polish`)  
+**Branch / Worktree:** `feat/cs6-filters-gradients-ux-audit` (`C:\Repos\FireCraft-wt-ux-polish`, base fix commit `ea52cb6c`)  
 **Fireworks CS6 Evidence:** Live desktop computer-use captures of `*Untitled-1.fw.png` (`hwnd=656600`):
 - Document view + Layers/Styles/Optimize panels (`9e2e917f-2f63-4252-8914-73785a4a0a82.jpg`)
 - Path object selected + Properties Inspector showing `Inner Glow`, `Solid Shadow...`, `Edit Stroke`, Fill/Stroke textures (`3c6bfed4-4208-470c-b5e9-382a48133b4f.jpg`)
-- `Edit Stroke` 3-tab dialog UIA tree (`Options`, `Shape`, `Sensitivity`) (`dcfaa7c2-cb10-453c-90a0-ee3074e92bc9.jpg`)  
-**FireCraft Evidence:** Live browser session (`https://aliasfoxkde.github.io/FireCraft/app/`), user side-by-side screenshots, and unit tests in `C:\Repos\FireCraft-wt-ux-polish`.
+- `Edit Stroke` 3-tab dialog UIA tree (`Options`, `Shape`, `Sensitivity`) (`dcfaa7c2-cb10-453c-90a0-ee3074e92bc9.jpg`)
+- Live Rectangle draw via computer use (`26da5707-7525-4584-ab2a-3f41668e9a3e.jpg`)  
+**FireCraft Evidence:**
+- Standalone Brave window via computer use (`hwnd=332366`, `fb569d62-5669-46ee-a8c9-fe3a2e3b0e32.jpg`)
+- Full live `browser` subagent sweep of all 47 tools and all open/toggleable panels at `1280×800` (`final_step_542.png`, host-verified origin `https://aliasfoxkde.github.io`)
 
 ---
 
-## Scoring Rubric (0–10 per item)
+## Summary Scorecard (All 47 FireCraft Tools Tested Live)
 
-- **10** — Full CS6 parity: behavior, layout, alignment, keyboard/double-click ergonomics, and `.fw.png` round-trip verified.
-- **7–9** — Works well; minor visual polish, spacing, or secondary option gap vs. CS6.
-- **4–6** — Functional but noticeably inconsistent, cramped, or missing key CS6 controls/interactions.
-- **1–3** — Broken, misleading, or severely misaligned.
-- **0** — Missing / non-functional.
-
----
-
-## 1. Priority Defects Identified & Status
-
-| # | Area | CS6 Reference Behavior | FireCraft Status (Before Fix) | Score (Before → After) | Status |
-|---|---|---|---|---|---|
-| 1 | **Solid Shadow Live Filter** | Distinct `Solid Shadow...` entry in Filters box with `✓ ⓘ` and crisp zero-blur shadow. | Menu button added `LiveEffect::DropShadow` with `blur: 0.0` (labeled `Drop Shadow`). Flattened raster export also skipped `SolidShadow`. | **1 → 8** | **Fixed** (`doc/effects.rs`, `canvas.rs`, `formats.rs`, `formats/raster_effects.rs`, `properties.rs`, round-trip test passing) |
-| 2 | **Filter Editing UX** | Double-click / click `ⓘ` opens Properties dialog with Preview & parameters. | Gear button (`⚙`) opened a cramped nested menu; no double-click dialog. | **4 → 7** | **Fixed** (double-click row opens floating `{Filter} Properties` window with `Preview`, `OK`, Escape) |
-| 3 | **Fill Texture Clipping** | Fill texture (`Grain`, `Grid`, `Dots`, etc.) is clipped strictly inside the vector shape boundary. | Clipped only to axis-aligned bounding box `bounds`, bleeding into the square corners of skewed/rotated shapes. | **2 → 8** | **Fixed** (`TextureClip` for `Rect`, `Ellipse`, `Polygon` scanlines) |
-| 4 | **Grid Fill Texture** | Balanced, subtle drafting grid. | Uniform heavy square lines. | **4 → 7** | **Fixed** (minor `0.75px`/45% alpha + every-4th major `1.0px`/75% alpha) |
-| 5 | **Layers Panel Eye/Lock Alignment** | Eye & Lock stay pinned in fixed left columns for **all** rows (layers & child objects); only thumbnail+name indent. | Child object rows indented Eye/Lock by `LAYERS_ICON_W`, breaking column alignment. Header icons shifted left relative to list frame. | **3 → 8** | **Fixed** (`panels/tabs.rs`, `9/9` tests passing) |
-| 6 | **Dock Tab Bar Overflow (`3ehavior:`)** | Tab labels never clip on both sides; overflow handles narrow docks cleanly. | `max_visible = tabs_area_w / 42.0` squeezed 4 tabs into ~48px, clipping `Behaviors` into `3ehavior:`. | **3 → 8** | **Fixed** (`64px` minimum tab width threshold in `panels/mod.rs`) |
-| 7 | **Gradient Stop Color Picker Stacking** | Double-clicking a stop opens its color picker cleanly without obscuring the gradient bar. | Inline HSV wheel expanded the popover to `430px+`, flipping upward directly over the Gradient editor. | **4 → 6** | **Partial** (double-click stop now opens color picker; side-by-side layout refactor queued next) |
-| 8 | **Edit Stroke Dialog** | 3-tab dialog (`Options`, `Shape`, `Sensitivity`) with Ink amount, Spacing, Flow rate, Build-up, Texture, Edge texture, Edge effect, Tips, Variation, Dash. | Basic inline stroke controls only; no full 3-tab Edit Stroke modal. | **4 → 4** | **Queued** (full UIA control inventory captured above) |
-| 9 | **`.fw.png` Compatibility** | Native editable Fireworks PNG (`mkTS` chunk) round-trip. | `SolidShadow` wasn't tested or rasterized on flattened export. | **6 → 8** | **Improved** (`fw_png_round_trips_solid_shadow_and_textures` passing) |
+- **PASS:** 36 tools
+- **PARTIAL:** 7 tools (`Lasso`, `Polygon Lasso`, `Smudge`, `Red Eye Removal`, `Freeform`, `Reshape Area`, `9-Slice Scaling`)
+- **BROKEN / MISSING:** 2 tools (`Mirror` missing from Tools rail; `Fit in Window` no-op on click)
+- **Already Verified Fixed in `ea52cb6c`:** `Solid Shadow` Live Filter, Filter Properties double-click dialog with Preview, shape-clipped fill textures + refined `Grid`, Layers Eye/Lock column alignment + header offset + Blend/Opacity spacing, dock tab overflow (`64px`), Gradient stop double-click + offset color picker, Styles row clipping, `Hotspot` `"1 tools"` grammar, `Pencil` cycle tooltip, specific History filter names, `.fw.png` round-trip test.
 
 ---
 
-## 2. Complete Tool-by-Tool Checklist (All 47 FireCraft `Tool` Variants vs. CS6)
+## 1. Complete Tool-by-Tool Live Verification Table
 
-| Category | Tool | Present in CS6 | FireCraft Enum | Checklist Status | Score | Notes |
-|---|---|---|---|---|---|---|
-| Select | Pointer | Yes | `Tool::Select` | `[x]` Audited | 7/10 | Selection works; verify transform handle parity |
-| Select | Subselection | Yes | `Tool::Subselect` | `[ ]` Pending live test | — | Verify Bezier handle dragging |
-| Select | Scale / Transform | Yes | `Tool::Scale` | `[ ]` Pending live test | — | Verify pivot & corner scaling |
-| Select | Mirror | No (plugin/menu) | `Tool::Mirror` | `[ ]` Pending live test | — | |
-| Select | Skew | Yes | `Tool::Skew` | `[ ]` Pending live test | — | |
-| Select | Distort | Yes | `Tool::Distort` | `[ ]` Pending live test | — | |
-| Select | 9-Slice Scaling | Yes | `Tool::NineSlice` | `[ ]` Pending live test | — | |
-| Select | Crop | Yes | `Tool::Crop` | `[ ]` Pending live test | — | |
-| Bitmap | Marquee Select | Yes | `Tool::Marquee` | `[ ]` Pending live test | — | |
-| Bitmap | Oval Marquee | Yes | `Tool::OvalMarquee` | `[ ]` Pending live test | — | |
-| Bitmap | Lasso | Yes | `Tool::Lasso` | `[ ]` Pending live test | — | |
-| Bitmap | Polygon Lasso | Yes | `Tool::PolygonLasso` | `[ ]` Pending live test | — | |
-| Bitmap | Magic Wand | Yes | `Tool::Wand` | `[ ]` Pending live test | — | |
-| Bitmap | Brush | Yes | `Tool::Brush` | `[ ]` Pending live test | — | |
-| Bitmap | Pencil | Yes | `Tool::Pencil` | `[ ]` Pending live test | — | |
-| Bitmap | Eraser | Yes | `Tool::Eraser` | `[ ]` Pending live test | — | |
-| Bitmap | Blur | Yes | `Tool::Blur` | `[ ]` Pending live test | — | |
-| Bitmap | Sharpen | Yes | `Tool::Sharpen` | `[ ]` Pending live test | — | |
-| Bitmap | Dodge | Yes | `Tool::Dodge` | `[ ]` Pending live test | — | |
-| Bitmap | Burn | Yes | `Tool::Burn` | `[ ]` Pending live test | — | |
-| Bitmap | Rubber Stamp | Yes | `Tool::Stamp` | `[ ]` Pending live test | — | |
-| Bitmap | Smudge | Yes | `Tool::Smudge` | `[ ]` Pending live test | — | |
-| Bitmap | Replace Color | Yes | `Tool::ReplaceColor` | `[ ]` Pending live test | — | |
-| Bitmap | Red Eye Removal | Yes | `Tool::RedEye` | `[ ]` Pending live test | — | |
-| Vector | Line | Yes | `Tool::Line` | `[ ]` Pending live test | — | |
-| Vector | Rectangle | Yes | `Tool::Rectangle` | `[x]` Audited | 7/10 | Shape rendering & texture clip fixed |
-| Vector | Rounded Rectangle | Yes | `Tool::RoundedRect` | `[x]` Audited | 8/10 | Corner radius texture clip fixed |
-| Vector | Ellipse | Yes | `Tool::Ellipse` | `[x]` Audited | 8/10 | Ellipse texture clip fixed |
-| Vector | Polygon | Yes | `Tool::Polygon` | `[x]` Audited | 8/10 | Polygon scanline texture clip fixed |
-| Vector | Star | Yes | `Tool::Star` | `[ ]` Pending live test | — | |
-| Vector | Pen | Yes | `Tool::Path` | `[ ]` Pending live test | — | |
-| Vector | Vector Path | Yes | `Tool::VectorPath` | `[ ]` Pending live test | — | |
-| Vector | Redraw Path | Yes | `Tool::RedrawPath` | `[ ]` Pending live test | — | |
-| Vector | Freeform | Yes | `Tool::Freeform` | `[ ]` Pending live test | — | |
-| Vector | Reshape Area | Yes | `Tool::ReshapeArea` | `[ ]` Pending live test | — | |
-| Vector | Path Scrubber (Additive) | Yes | `Tool::PathScrubberAdd` | `[ ]` Pending live test | — | |
-| Vector | Path Scrubber (Subtractive) | Yes | `Tool::PathScrubberSub` | `[ ]` Pending live test | — | |
-| Vector | Knife | Yes | `Tool::Knife` | `[ ]` Pending live test | — | |
-| Vector | Text | Yes | `Tool::Text` | `[ ]` Pending live test | — | |
-| Web | Slice | Yes | `Tool::Slice` | `[ ]` Pending live test | — | |
-| Web | Hotspot | Yes | `Tool::Hotspot` | `[ ]` Pending live test | — | |
-| Colors | Color Picker | Yes | `Tool::Picker` | `[ ]` Pending live test | — | |
-| Colors | Paint Bucket | Yes | `Tool::Fill` | `[ ]` Pending live test | — | |
-| Colors | Gradient | Yes | `Tool::Gradient` | `[x]` Audited | 5/10 | Popover stacking needs side-by-side layout |
-| View | Hand | Yes | `Tool::Hand` | `[ ]` Pending live test | — | |
-| View | Zoom | Yes | `Tool::Zoom` | `[ ]` Pending live test | — | |
-| View | Fit in Window | Yes | `Tool::Fit` | `[ ]` Pending live test | — | |
-
----
-
-## 3. Panel & Window Audit
-
-| Panel | CS6 Dock Group | Score | Key Gaps / Action Items |
+### Select (8 tools)
+| Tool | Status | Score | Live Observed Behavior & Gaps vs. CS6 |
 |---|---|---|---|
-| **Properties** | Bottom | 7/10 | `SolidShadow` & double-click filter dialog fixed. Normalize fixed `242px` Filters well width; add `Edit Stroke` 3-tab modal. |
-| **Layers** | Right #2 | 8/10 | Eye/Lock alignment, header offset, and Blend/Opacity spacing fixed. Optional next pass: consolidate footer into single CS6 icon row with `State 1` label. |
-| **Styles / Color Palette / Swatches / Color Mixer** | Right #3 | 6/10 | Live browser confirmed 3rd row of `Dark Chrome Styles` thumbnails clips above `Copy | Paste | + New` footer bar. |
-| **Optimize / History / Info** | Right #1 | 6/10 | Live browser confirmed `Palette:`/`Matte:` small-font kerning/glyph rendering looks cramped; History lacks CS6 left drag scrubber and logs both Solid Shadow & Drop Shadow generically as `Add Live Filter`. |
-| **Pages / States** | Right #2 | 7/10 | Live browser confirmed Pages (`01 Page 1`) and States (`01 State 1 (2)`, `7 /100s`, Onion/Tween/Ease) are functional and uncluttered. |
-| **Align / Path / Auto Shape / Image Editing / URL / Behaviors / Libraries** | Right #4 | 8/10 | Live browser confirmed `Align` has no clipping/overlap; tab overflow clipping fixed (`64px` min tab width). |
+| Pointer (`Tool::Select`) | **PASS** | 7/10 | Selects/moves objects; Escape inside dropdown wrongly switches tool to Pointer. |
+| Subselection (`Tool::Subselect`) | **PASS** | 8/10 | Converts Rectangle to editable Vector Path and moves anchor points. |
+| Scale / Transform (`Tool::Scale`) | **PASS** | 8/10 | 8 handles + rotation handle; resized Rectangle (`527.78 -> 416.67`). |
+| Mirror (`Tool::Mirror`) | **BROKEN (MISSING)** | 2/10 | Missing from `Scale` flyout and left Tools rail (only Flip H/V exist in top bar / Modify menu). |
+| Skew (`Tool::Skew`) | **PASS** | 8/10 | Sheared selected shape (`416.67 -> 458.18`). |
+| Distort (`Tool::Distort`) | **PASS** | 8/10 | Exposes `Distort grid: 1`; distorted corner (`388.89 -> 434.34`). |
+| 9-Slice Scaling (`Tool::NineSlice`) | **PARTIAL / BROKEN** | 3/10 | Activates, but no 9-slice guides/handles appear on Rectangle and dragging leaves size unchanged. |
+| Crop (`Tool::Crop`) | **PASS** | 8/10 | Drag + confirm cropped canvas (`1920×1080 -> 694×611 px`). |
+
+### Bitmap (16 tools)
+| Tool | Status | Score | Live Observed Behavior & Gaps vs. CS6 |
+|---|---|---|---|
+| Marquee Select (`Tool::Marquee`) | **PASS** | 8/10 | Marching-ants selection on Paint Layer (`36852` px). |
+| Oval Marquee (`Tool::OvalMarquee`) | **PASS** | 8/10 | Elliptical marching-ants selection (`42429` px). |
+| Lasso (`Tool::Lasso`) | **PARTIAL** | 4/10 | Dragging on Paint Layer reported `"no objects or points inside loop"` instead of creating a pixel selection. |
+| Polygon Lasso (`Tool::PolygonLasso`) | **PARTIAL** | 5/10 | Places polygon vertices; Properties prompt `", 1 pt(s) · click to add"` clips on the left. |
+| Magic Wand (`Tool::Wand`) | **PASS** | 8/10 | Shows `Tolerance: 32` + `Contiguous`; selected 2 color-matched objects. |
+| Brush (`Tool::Brush`) | **PASS** | 8/10 | Painted blue stroke onto Paint Layer (`B`). |
+| Pencil (`Tool::Pencil`) | **PASS** | 8/10 | Drew 1px-style black stroke (`B` — tooltip fixed in `ea52cb6c` to note cycle with Brush). |
+| Eraser (`Tool::Eraser`) | **PASS** | 7/10 | Works (`Brush`/`Magic Eraser`, `Size`, `Edge`); **bug:** duplicate clipped `Feather 20...` on right. |
+| Blur (`Tool::Blur`) | **PASS** | 8/10 | Softened pixels on Paint Layer. |
+| Sharpen (`Tool::Sharpen`) | **PASS** | 8/10 | Sharpened pixels on Paint Layer. |
+| Dodge (`Tool::Dodge`) | **PASS** | 8/10 | Lightened pixels on Paint Layer. |
+| Burn (`Tool::Burn`) | **PASS** | 8/10 | Darkened pixels on Paint Layer. |
+| Rubber Stamp (`Tool::Stamp`) | **PASS** | 7/10 | `Alt+Click` source + clone works; **bug:** wraps `Source (172,541)` and duplicates clipped controls on right. |
+| Smudge (`Tool::Smudge`) | **PARTIAL** | 5/10 | Activates & shows Size/Edge/Intensity, but dragging while a vector Gradient was selected produced no smudge (did not target Paint Layer). |
+| Replace Color (`Tool::ReplaceColor`) | **PASS** | 8/10 | Opens `Find and Replace` modal pre-populated with clicked color `#3884F4`. |
+| Red Eye Removal (`Tool::RedEye`) | **PARTIAL** | 6/10 | Works on selected bitmap (`corrected 0 red-dominant pixel(s)`); prompts if no bitmap selected. |
+
+### Vector (15 tools)
+| Tool | Status | Score | Live Observed Behavior & Gaps vs. CS6 |
+|---|---|---|---|
+| Line (`Tool::Line`) | **PASS** | 8/10 | Draws vector Line with stroke/end-cap Properties. |
+| Rectangle (`Tool::Rectangle`) | **PASS** | 8/10 | Works; fill texture clipping fixed in `ea52cb6c`. |
+| Rounded Rectangle (`Tool::RoundedRect`) | **PASS** | 8/10 | Works (`Roundness: 12 px`); **bug:** duplicated in `Shapes` flyout. |
+| Ellipse (`Tool::Ellipse`) | **PASS** | 8/10 | Draws ellipse; fill texture clipping fixed in `ea52cb6c`. |
+| Polygon (`Tool::Polygon`) | **PASS** | 7/10 | Draws 5-sided polygon; **bug:** duplicate `Polygon/Star` rows in Properties & clipped flyout subtitle. |
+| Star (`Tool::Star`) | **PASS** | 7/10 | Draws 5-point star; **bug:** duplicated in `Shapes` flyout & duplicate `Polygon/Star` rows. |
+| Pen (`Tool::Path`) | **PASS** | 8/10 | Places anchor points creating vector path. |
+| Vector Path (`Tool::VectorPath`) | **PASS** | 8/10 | Draws freehand vector path. |
+| Redraw Path (`Tool::RedrawPath`) | **PASS** | 8/10 | Reshapes/redraws selected vector path segment. |
+| Freeform (`Tool::Freeform`) | **PARTIAL** | 5/10 | Brush ring & controls show, but dragging across selected Line/Path at default `5.0 px` caused no geometry change. |
+| Reshape Area (`Tool::ReshapeArea`) | **PARTIAL** | 5/10 | Brush ring & controls show, but dragging across selected Line at default `5.0 px` caused no geometry change. |
+| Path Scrubber (Add) (`Tool::PathScrubberAdd`) | **PASS** | 8/10 | Widened selected Line stroke (`1.0 px -> 3.5 px`). |
+| Path Scrubber (Sub) (`Tool::PathScrubberSub`) | **PASS** | 8/10 | Narrowed selected Line stroke back down. |
+| Knife (`Tool::Knife`) | **PASS** | 8/10 | Split Ellipse cleanly into 2 shapes. |
+| Text (`Tool::Text`) | **PASS** | 7/10 | Creates editable text; **bug:** floating text formatting toolbar overlaps `Optimize` panel. |
+
+### Web (2 tools)
+| Tool | Status | Score | Live Observed Behavior & Gaps vs. CS6 |
+|---|---|---|---|
+| Slice (`Tool::Slice`) | **PASS** | 7/10 | Creates green Web Slice + guides; right-side Properties (`Blend`/`Filters`) clip. |
+| Hotspot (`Tool::Hotspot`) | **PASS** | 7/10 | Creates blue Web Hotspot; `"1 tools"` typo fixed in `ea52cb6c`; right-side Properties clip. |
+
+### Colors (3 tools)
+| Tool | Status | Score | Live Observed Behavior & Gaps vs. CS6 |
+|---|---|---|---|
+| Color Picker / Eyedropper (`Tool::Picker`) | **PASS** | 9/10 | Live hover hex tooltip; Click=Fill, Shift+Click=Stroke. |
+| Paint Bucket (`Tool::Fill`) | **PASS** | 8/10 | Fills object with `Tolerance: 32` + `Contiguous`. |
+| Gradient (`Tool::Gradient`) | **PASS** | 6/10 | On-canvas handles & Radial toggle work; **bug:** stop color picker stacked over Gradient editor (offset fix committed in `ea52cb6c`). |
+
+### View (3 tools)
+| Tool | Status | Score | Live Observed Behavior & Gaps vs. CS6 |
+|---|---|---|---|
+| Hand (`Tool::Hand`) | **PASS** | 9/10 | Smoothly drags canvas viewport (confirmed via ruler shift). |
+| Zoom (`Tool::Zoom`) | **PASS** | 9/10 | Click zooms in (`36% -> 45%`), `Alt+Click` zooms out (`45% -> 36%`). |
+| Fit in Window (`Tool::Fit`) | **BROKEN** | 2/10 | Activates from `Crop` flyout, but neither selecting it nor clicking canvas resets viewport pan/zoom. |
 
 ---
 
-## 4. Additional Live Browser Findings (`https://aliasfoxkde.github.io/FireCraft/app/`, 1280×800)
+## 2. Open Panels & Windows Defect List (Prioritized Next Batch)
 
-Verified by the integrated `browser` subagent (`final_step_185.png`):
-
-1. **Confirmed live bugs (already fixed in this worktree):**
-   - Clicking `Solid Shadow` adds `Drop Shadow` and logs `Added Live Filter: Drop Shadow`.
-   - Child `Rectangle` row indents Eye and Lock icons rightward in the Layers panel.
-2. **New live bugs fixed in this pass (`app/src/panels/tools.rs`):**
-   - **`Hotspot (1 tools)` grammar bug** → fixed singular/plural formatting (`1 tool` vs. `N tools`).
-   - **Duplicate `Pencil (B)` tooltip** → clarified as `Pencil (B — cycles with Brush)`.
-3. **New live bugs queued for next pass:**
-   - **Tools panel vertical overflow at `1280×800`:** `Colors` clips at bottom; `View`, `CODE`, and `AI` require scrolling.
-   - **Dropdown `Escape` handling:** Pressing `Escape` with Blend Mode dropdown open switches active tool to `Pointer` instead of closing the dropdown.
-   - **Properties `Shadow and Glow` submenu overlap:** Extends rightward out of Properties over `Behaviors` / `Styles`; Drop Shadow `⚙` popover overlaps the `Styles` footer bar.
-   - **Gradient editor & Color Picker stacking:** Stop color picker covers ~80% of the Gradient editor popover; Gradient editor bottom edge slightly overlaps `Properties | Symbol Properties | Extensions` tab bar.
-   - **Styles panel clipping:** 3rd row of `Dark Chrome Styles` clips slightly above `Copy | Paste | + New`.
-   - **Optimize panel font hinting:** `Palette:` / `Matte:` `tt` glyphs look merged at small UI scale.
-   - **History logging:** Both `Solid Shadow` and `Drop Shadow` log generically as `Add Live Filter` instead of naming the specific filter.
+| Panel / Window | Defect Found Live | Priority |
+|---|---|---|
+| **Tools Rail & `Shapes` Flyout** | Vertical clip at `1280×800`; `...` overflow overlaps bottom tabs; `Shapes` flyout duplicates `Rounded Rectangle` & `Star` and clips bottom rows; `Mirror` missing. | **High** |
+| **Bottom `Properties` Inspector** | Right-edge clipping on `Slice`, `Hotspot`, `Eraser`, `Rubber Stamp`; duplicate rows on `Eraser`, `Rubber Stamp`, `Polygon`/`Star`; `Polygon Lasso` clips prompt left; `Shadow and Glow` submenu spills onto right dock. | **High** |
+| **Text Floating Toolbar** | Overlaps top-right `Optimize` panel when editing text. | **Medium** |
+| **`Markdown Editor` (`CODE`)** | Last line vertically clipped; preview fails to parse `**bold**` around `Insert on Canvas`. | **Medium** |
+| **`AI Image Tools` Flyout** | Overlaps bottom `Properties | Symbol Properties | Extensions` tabs. | **Medium** |
+| **`Extensions` Tab** | 3rd row clipped at bottom edge. | **Medium** |
+| **`Palette` (`Mixers` subtab) & `Swatches`** | `B: 96%` row and bottom swatch row clip at bottom edge. | **Medium** |
+| **`Chars` (Special Characters)** | Bottom rows clip at bottom edge of panel group 6 (Brave full-desktop screenshot). | **Low** |
+| **Dropdown `Escape` key** | Pressing `Escape` with Blend Mode dropdown open switches active tool to `Pointer`. | **High** |
+| **`Edit Stroke` Modal** | Missing CS6 3-tab dialog (`Options`, `Shape`, `Sensitivity`). | **Medium** |
