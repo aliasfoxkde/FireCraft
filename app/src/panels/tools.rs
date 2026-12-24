@@ -865,6 +865,26 @@ fn ai_tools_section(
                 "Closed Markdown editor".to_string()
             };
         }
+        // Diagram Studio is absent from the default Tools rail. Explicitly enabling
+        // the bundled extension adds its tool entry without auto-enabling on click.
+        if app.code_workspace.extension_enabled("core.diagram-studio") {
+            let diagram_open = app.code_workspace.diagram_studio.open;
+            let (diagram_resp, _) = draw_rail_btn(
+                ui,
+                icons::Icon::Group,
+                diagram_open,
+                false,
+                "Diagram Studio — flowcharts, org charts, mind maps, network diagrams, UML, floor plans and more",
+            );
+            if diagram_resp.clicked() {
+                app.code_workspace.diagram_studio.open = !diagram_open;
+                app.status = if app.code_workspace.diagram_studio.open {
+                    "Opened Diagram Studio".to_string()
+                } else {
+                    "Closed Diagram Studio".to_string()
+                };
+            }
+        }
     };
     if columns == 1 {
         ui.vertical(|ui| {

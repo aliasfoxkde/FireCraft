@@ -3262,6 +3262,12 @@ fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.bottom_collapsed = false;
         app.bottom_tab = 2;
     }
+    if app.code_workspace.extension_enabled("core.diagram-studio") {
+        let mut diagram_open = app.code_workspace.diagram_studio.open;
+        if nav.check_row(ui, p, &mut diagram_open, "Diagram Studio", "") {
+            app.code_workspace.diagram_studio.open = diagram_open;
+        }
+    }
     let mut main_tb = app.show_main_toolbar;
     if nav.check_row(ui, p, &mut main_tb, "Main Toolbar", "") {
         app.show_main_toolbar = main_tb;

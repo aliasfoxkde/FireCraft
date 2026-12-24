@@ -22,6 +22,7 @@ use bodies::{
 };
 pub use bodies::{intelligence_panel, start_panel};
 pub mod code_workspace;
+pub mod diagram_studio;
 mod color;
 mod properties;
 mod tools;
