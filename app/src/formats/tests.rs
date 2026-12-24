@@ -2704,3 +2704,327 @@ fn svg_import_percentages_inheritance_forward_refs_masks_and_compound_paths() {
         children[1].gradient.as_ref().map(|g| g.end_pos)
     );
 }
+
+/// CM-03: Semantic round trip compares document state, not just counts.
+/// This test verifies that a document with mixed object types survives
+/// conversion to core and back with semantic equivalence.
+#[test]
+fn cm03_semantic_round_trip_preserves_document_state() {
+    let mut doc = Document::new(400.0, 300.0);
+    doc.dpi = 96;
+    doc.name = "semantic-test".to_string();
+
+    // Add a rect with specific properties
+    let mut rect = Obj::new(
+        Shape::Rect {
+            min: Vec2::new(10.0, 10.0),
+            max: Vec2::new(50.0, 40.0),
+            corner_radius: 3.0,
+            filled: true,
+        },
+        Some(Color32::from_rgb(255, 0, 0)),
+        Some(Color32::from_rgb(0, 0, 0)),
+    );
+    rect.name = "test-rect".to_string();
+    rect.opacity = 0.8;
+    doc.page_mut().layers[0].objects.push(rect);
+
+    // Add a text object
+    let mut text = Obj::new(
+        Shape::Text {
+            at: Vec2::new(60.0, 20.0),
+            text: "Hello".to_string(),
+            size: 16.0,
+            bold: true,
+            italic: false,
+            font_family: "Arial".to_string(),
+        },
+        Some(Color32::from_rgb(0, 0, 255)),
+        None,
+    );
+    text.name = "test-text".to_string();
+    doc.page_mut().layers[0].objects.push(text);
+
+    // Add a group with children
+    let child1 = Obj::new(
+        Shape::Ellipse {
+            center: Vec2::new(100.0, 100.0),
+            radius: Vec2::new(20.0, 15.0),
+            filled: true,
+        },
+        Some(Color32::from_rgb(0, 255, 0)),
+        None,
+    );
+    let child2 = Obj::new(
+        Shape::Line {
+            a: Vec2::new(150.0, 50.0),
+            b: Vec2::new(200.0, 100.0),
+        },
+        None,
+        Some(Color32::from_rgb(128, 128, 128)),
+    );
+    let mut group = Obj::new(
+        Shape::Group {
+            children: vec![child1, child2],
+        },
+        None,
+        None,
+    );
+    group.name = "test-group".to_string();
+    doc.page_mut().layers[0].objects.push(group);
+
+    // Convert to core and back
+    let core = super::fw_adapter::to_core_document(&doc)
+        .expect("conversion to core should succeed");
+    let back = super::fw_adapter::from_core_document(&core, Path::new("semantic.fw.png"))
+        .expect("conversion from core should succeed");
+
+    // Verify semantic equivalence (name is not preserved through conversion)
+    assert_eq!(back.width, doc.width);
+    assert_eq!(back.height, doc.height);
+    assert_eq!(back.dpi, doc.dpi);
+    assert_eq!(back.pages.len(), doc.pages.len());
+
+    let back_page = &back.pages[0];
+    let orig_page = &doc.pages[0];
+    assert_eq!(back_page.layers.len(), orig_page.layers.len());
+
+    let back_layer = &back_page.layers[0];
+    let orig_layer = &orig_page.layers[0];
+    assert_eq!(back_layer.objects.len(), orig_layer.objects.len());
+
+    // Verify rect properties
+    match &back_layer.objects[0].kind {
+        Shape::Rect {
+            min,
+            max,
+            corner_radius,
+            filled,
+        } => {
+            assert_eq!((min.x, min.y), (10.0, 10.0));
+            assert_eq!((max.x, max.y), (50.0, 40.0));
+            assert_eq!(*corner_radius, 3.0);
+            assert!(*filled);
+        }
+        ref other => panic!("expected rect, got {other:?}"),
+    }
+    assert_eq!(back_layer.objects[0].name, "test-rect");
+    assert!((back_layer.objects[0].opacity - 0.8).abs() < 0.01);
+
+    // Verify text properties
+    match &back_layer.objects[1].kind {
+        Shape::Text {
+            at,
+            text,
+            size,
+            bold,
+            font_family,
+            ..
+        } => {
+            assert_eq!((at.x, at.y), (60.0, 20.0));
+            assert_eq!(text, "Hello");
+            assert_eq!(*size, 16.0);
+            assert!(*bold);
+            assert_eq!(font_family, "Arial");
+        }
+        ref other => panic!("expected text, got {other:?}"),
+    }
+    assert_eq!(back_layer.objects[1].name, "test-text");
+
+    // Verify group structure
+    match &back_layer.objects[2].kind {
+        Shape::Group { children } => {
+            assert_eq!(children.len(), 2);
+            // Ellipse converts to a path with bezier curves
+            match &children[0].kind {
+                Shape::Path { points, closed, .. } => {
+                    assert!(*closed);
+                    assert_eq!(points.len(), 4);
+                    // Verify the path bounds match the original ellipse
+                    let xs: Vec<f32> = points.iter().map(|p| p.x).collect();
+                    let ys: Vec<f32> = points.iter().map(|p| p.y).collect();
+                    let min_x = xs.iter().fold(f32::INFINITY, |a, &b| a.min(b));
+                    let max_x = xs.iter().fold(f32::NEG_INFINITY, |a, &b| a.max(b));
+                    let min_y = ys.iter().fold(f32::INFINITY, |a, &b| a.min(b));
+                    let max_y = ys.iter().fold(f32::NEG_INFINITY, |a, &b| a.max(b));
+                    assert!((min_x - 80.0).abs() < 1.0);
+                    assert!((max_x - 120.0).abs() < 1.0);
+                    assert!((min_y - 85.0).abs() < 1.0);
+                    assert!((max_y - 115.0).abs() < 1.0);
+                }
+                ref other => panic!("expected path child (from ellipse), got {other:?}"),
+            }
+            match &children[1].kind {
+                Shape::Path { points, closed, .. } => {
+                    assert!(!*closed);
+                    assert_eq!(points.len(), 2);
+                    assert_eq!((points[0].x, points[0].y), (150.0, 50.0));
+                    assert_eq!((points[1].x, points[1].y), (200.0, 100.0));
+                }
+                ref other => panic!("expected path child (from line), got {other:?}"),
+            }
+        }
+        ref other => panic!("expected group, got {other:?}"),
+    }
+    assert_eq!(back_layer.objects[2].name, "test-group");
+}
+
+/// CM-03: Unsupported gradient shapes are reported as errors, not silently dropped.
+#[test]
+fn cm03_unsupported_gradient_shape_reports_error() {
+    use super::fw_adapter::ConversionError;
+
+    // Create a core document with a pinched radial gradient (unsupported)
+    let mut core = doc::Document::default();
+    core.info.canvas.width = 100.0;
+    core.info.canvas.height = 100.0;
+
+    let gradient = doc::model::Gradient {
+        vertices: vec![
+            doc::model::GradientStop {
+                position: 0.0,
+                color_raw: 0xFFFF0000,
+            },
+            doc::model::GradientStop {
+                position: 1.0,
+                color_raw: 0xFF0000FF,
+            },
+        ],
+        rgb: vec![
+            doc::model::GradientStop {
+                position: 0.0,
+                color_raw: 0xFFFF0000,
+            },
+            doc::model::GradientStop {
+                position: 1.0,
+                color_raw: 0xFF0000FF,
+            },
+        ],
+        alpha: vec![],
+    };
+
+    let path = doc::model::PathObject::neutral(vec![doc::model::Contour {
+        closed: true,
+        point_count: 4,
+        points: vec![
+            doc::model::PathPoint {
+                anchor: geom::Point::new(0.0, 0.0),
+                primary: None,
+                secondary: None,
+                is_curve: false,
+            },
+            doc::model::PathPoint {
+                anchor: geom::Point::new(50.0, 0.0),
+                primary: None,
+                secondary: None,
+                is_curve: false,
+            },
+            doc::model::PathPoint {
+                anchor: geom::Point::new(50.0, 50.0),
+                primary: None,
+                secondary: None,
+                is_curve: false,
+            },
+            doc::model::PathPoint {
+                anchor: geom::Point::new(0.0, 50.0),
+                primary: None,
+                secondary: None,
+                is_curve: false,
+            },
+        ],
+    }]);
+
+    let mut path_with_gradient = path;
+    path_with_gradient.paint = Some(doc::model::PaintStyle {
+        fill_raw: 0,
+        stroke_raw: 0,
+        fill: Some(doc::model::Fill {
+            shape: doc::model::FillShape::Pinch,
+            shape_extended: true,
+            texture_blend: 0,
+            feather: 0,
+            stamping: None,
+            hard_edge: false,
+            gradient: Some(gradient),
+            dither: None,
+            pattern: None,
+        }),
+        ..Default::default()
+    });
+
+    let path_id = core.registry.insert(doc::ObjectData::Path(path_with_gradient));
+    core.shared_layers.layers.push(doc::model::Layer {
+        name: "Test".to_string(),
+        cells: vec![doc::model::Cell {
+            locked: false,
+            visible: true,
+            elements: vec![path_id],
+        }],
+        ..Default::default()
+    });
+
+    // Conversion should fail with UnsupportedFeature error
+    let result = super::fw_adapter::from_core_document(&core, Path::new("test.fw.png"));
+    assert!(result.is_err(), "pinched radial gradient should be rejected");
+
+    match result {
+        Err(ConversionError::UnsupportedFeature { feature, object_kind }) => {
+            assert!(feature.contains("pinched radial"));
+            assert_eq!(object_kind.as_deref(), Some("gradient fill"));
+        }
+        other => panic!("expected UnsupportedFeature error, got {other:?}"),
+    }
+}
+
+/// CM-03: Invalid object depth is reported as an error.
+#[test]
+fn cm03_excessive_object_depth_reports_error() {
+    use super::fw_adapter::ConversionError;
+
+    // Create a deeply nested group structure (depth > 64)
+    let mut core = doc::Document::default();
+    core.info.canvas.width = 100.0;
+    core.info.canvas.height = 100.0;
+
+    // Build a chain of nested groups
+    let mut current_id = None;
+    for i in 0..70 {
+        let group = doc::model::GroupObject {
+            group_type: 0,
+            name: Some(format!("group-{i}")),
+            children: current_id.into_iter().collect(),
+            opacity: 1000,
+            blend: 0,
+            visible: true,
+            locked: false,
+            mask_hidden: false,
+            mask_linked: None,
+            stack_mode: None,
+            effects: vec![],
+        };
+        let id = core.registry.insert(doc::ObjectData::Group(group));
+        current_id = Some(id);
+    }
+
+    core.shared_layers.layers.push(doc::model::Layer {
+        name: "Test".to_string(),
+        cells: vec![doc::model::Cell {
+            locked: false,
+            visible: true,
+            elements: current_id.into_iter().collect(),
+        }],
+        ..Default::default()
+    });
+
+    // Conversion should fail with InvalidData error about depth
+    let result = super::fw_adapter::from_core_document(&core, Path::new("deep.fw.png"));
+    assert!(result.is_err(), "excessive depth should be rejected");
+
+    match result {
+        Err(ConversionError::InvalidData { field, value }) => {
+            assert_eq!(field, "object_depth");
+            assert!(value.contains("exceeds maximum"));
+        }
+        other => panic!("expected InvalidData error, got {other:?}"),
+    }
+}

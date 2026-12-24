@@ -271,31 +271,37 @@ pub fn from_core_document(core: &doc::Document, path: &Path) -> Result<Document,
         .symbols
         .iter()
         .enumerate()
-        .map(|(idx, sym)| SymbolDef {
-            id: usize::try_from(sym.symbol_number).unwrap_or(idx + 1),
-            name: if sym.name.is_empty() {
-                format!("Symbol {}", idx + 1)
-            } else {
-                sym.name.clone()
-            },
-            kind: format!("{:?}", sym.symbol_type),
-            // The definition's artwork: the objects of state 0, in layer
-            // order. Without them an imported symbol instance draws
-            // nothing.
-            objects: sym
-                .layers
-                .layers
-                .iter()
-                .filter_map(|layer| layer.cells.first())
-                .flat_map(|cell| cell.elements.iter())
-                .filter_map(|id| convert_object_by_id(core, *id, 0))
-                .collect(),
+        .map(|(idx, sym)| {
+            let objects = {
+                let mut objects = Vec::new();
+                for layer in &sym.layers.layers {
+                    if let Some(cell) = layer.cells.first() {
+                        for &id in &cell.elements {
+                            objects.push(convert_object_by_id(core, id, 0)?);
+                        }
+                    }
+                }
+                objects
+            };
+            Ok(SymbolDef {
+                id: usize::try_from(sym.symbol_number).unwrap_or(idx + 1),
+                name: if sym.name.is_empty() {
+                    format!("Symbol {}", idx + 1)
+                } else {
+                    sym.name.clone()
+                },
+                kind: format!("{:?}", sym.symbol_type),
+                // The definition's artwork: the objects of state 0, in layer
+                // order. Without them an imported symbol instance draws
+                // nothing.
+                objects,
+            })
         })
-        .collect();
+        .collect::<Result<Vec<_>, ConversionError>>()?;
 
     if core.pages.is_empty() {
         let mut page = Page::new("Page 1", doc_w, doc_h);
-        page.layers = convert_layer_list(core, &core.shared_layers.layers, 0);
+        page.layers = convert_layer_list(core, &core.shared_layers.layers, 0)?;
         if page.layers.is_empty() {
             page.layers.push(Layer::new("Layer 1"));
         }
@@ -303,7 +309,7 @@ pub fn from_core_document(core: &doc::Document, path: &Path) -> Result<Document,
         page.guides_v = core.guides.vertical.iter().map(|&v| v as f32).collect();
         page.sync_state();
         out.pages = vec![page];
-        return out;
+        return Ok(out);
     }
 
     let mut pages = Vec::with_capacity(core.pages.len());
@@ -352,7 +358,7 @@ pub fn from_core_document(core: &doc::Document, path: &Path) -> Result<Document,
                 .copied()
                 .unwrap_or(doc::model::DEFAULT_FRAME_DURATION);
             st.delay_cs = u32::try_from(delay.max(1)).unwrap_or(10);
-            st.layers = convert_layer_list(core, &src_page.layers.layers, state_idx);
+            st.layers = convert_layer_list(core, &src_page.layers.layers, state_idx)?;
             if st.layers.is_empty() {
                 st.layers.push(Layer::new("Layer 1"));
             }
@@ -379,7 +385,7 @@ fn convert_layer_list(
     core: &doc::Document,
     layers: &[doc::model::Layer],
     state_idx: usize,
-) -> Vec<Layer> {
+) -> Result<Vec<Layer>, ConversionError> {
     let mut out = Vec::with_capacity(layers.len());
     for src_layer in layers {
         let mut layer = if src_layer.has_url {
@@ -392,32 +398,36 @@ fn convert_layer_list(
             layer.visible = cell.visible;
             layer.locked = cell.locked;
             for &id in &cell.elements {
-                if let Some(obj) = convert_object_by_id(core, id, 0) {
-                    layer.objects.push(obj);
-                }
+                layer.objects.push(convert_object_by_id(core, id, 0)?);
             }
         }
         out.push(layer);
     }
-    out
+    Ok(out)
 }
 
-fn convert_object_by_id(core: &doc::Document, id: doc::ObjectId, depth: usize) -> Option<Obj> {
+fn convert_object_by_id(core: &doc::Document, id: doc::ObjectId, depth: usize) -> Result<Obj, ConversionError> {
     if depth > 64 {
-        return None;
+        return Err(ConversionError::InvalidData {
+            field: "object_depth".to_string(),
+            value: format!("depth {} exceeds maximum 64", depth),
+        });
     }
-    let data = core.registry.get(id)?;
+    let data = core.registry.get(id).ok_or_else(|| ConversionError::InvalidData {
+        field: "object_id".to_string(),
+        value: format!("object ID {:?} not found in registry", id),
+    })?;
     match data {
-        ObjectData::Path(p) => Some(convert_path(p)),
-        ObjectData::Text(t) => Some(convert_text(t)),
-        ObjectData::Group(g) => Some(convert_group(core, g, depth + 1)),
-        ObjectData::Image(img) => Some(convert_image(core, img)),
-        ObjectData::Slice(s) => Some(convert_slice(s)),
-        ObjectData::SymbolInstance(sym) => Some(convert_symbol_instance(sym)),
+        ObjectData::Path(p) => convert_path(p),
+        ObjectData::Text(t) => Ok(convert_text(t)),
+        ObjectData::Group(g) => convert_group(core, g, depth + 1),
+        ObjectData::Image(img) => Ok(convert_image(core, img)),
+        ObjectData::Slice(s) => Ok(convert_slice(s)),
+        ObjectData::SymbolInstance(sym) => Ok(convert_symbol_instance(sym)),
     }
 }
 
-fn convert_path(p: &PathObject) -> Obj {
+fn convert_path(p: &PathObject) -> Result<Obj, ConversionError> {
     let mut points = Vec::new();
     let mut handles = Vec::new();
     let mut closed = false;
@@ -474,7 +484,7 @@ fn convert_path(p: &PathObject) -> Obj {
     if let Some(fill_def) = p.paint.as_ref().and_then(|paint| paint.fill.as_ref())
         && let Some(gradient) = fill_def.gradient.as_ref()
     {
-        let mut restored = app_gradient_from_native(gradient, fill_def.shape);
+        let mut restored = app_gradient_from_native(gradient, fill_def.shape)?;
         let size = hi - lo;
         if size.x.abs() > 1.0e-4 && size.y.abs() > 1.0e-4 {
             if let Some(start) = p.fill_start {
@@ -511,7 +521,7 @@ fn convert_path(p: &PathObject) -> Obj {
         p.opacity,
         p.blend,
     );
-    obj
+    Ok(obj)
 }
 
 /// Bounds of a point list, falling back to a unit box for empty input.
@@ -531,25 +541,34 @@ fn bounds_of_points(points: &[Vec2]) -> (Vec2, Vec2) {
 /// The app's gradient kind for one native fill shape. Shapes the app has no
 /// distinct counterpart for keep their nearest base so the ramp still renders;
 /// the native identity is not recoverable from the app model.
-fn gradient_kind_from_shape(shape: doc::model::FillShape) -> crate::doc::GradientKind {
+///
+/// Returns `Err` for shapes that have no app counterpart and would lose
+/// information during conversion.
+fn gradient_kind_from_shape(shape: doc::model::FillShape) -> Result<crate::doc::GradientKind, ConversionError> {
     use crate::doc::GradientKind as K;
     use doc::model::FillShape as S;
     match shape {
-        S::Linear => K::Linear,
-        S::Radial => K::Radial,
-        S::Conical => K::Cone,
-        S::Satin => K::Satin,
+        S::Linear => Ok(K::Linear),
+        S::Radial => Ok(K::Radial),
+        S::Conical => Ok(K::Cone),
+        S::Satin => Ok(K::Satin),
+        S::Folds => Ok(K::Folds),
+        S::Elliptical => Ok(K::Ellipse),
+        S::Rectangular => Ok(K::Rectangle),
+        S::Bars => Ok(K::Bars),
+        S::Ripple => Ok(K::Ripples),
+        S::Waves => Ok(K::Waves),
+        S::Contour => Ok(K::Contour),
         // "pinched radial" has no app counterpart.
-        S::Pinch => K::Radial,
-        S::Folds => K::Folds,
-        S::Elliptical => K::Ellipse,
-        S::Rectangular => K::Rectangle,
-        S::Bars => K::Bars,
-        S::Ripple => K::Ripples,
-        S::Waves => K::Waves,
-        S::Contour => K::Contour,
+        S::Pinch => Err(ConversionError::UnsupportedFeature {
+            feature: "pinched radial gradient".to_string(),
+            object_kind: Some("gradient fill".to_string()),
+        }),
         // Solid/pattern/web-dither fills carry no app gradient.
-        S::Solid | S::Pattern | S::WebDither => K::Linear,
+        S::Solid | S::Pattern | S::WebDither => Err(ConversionError::UnsupportedFeature {
+            feature: format!("{:?} fill", shape),
+            object_kind: Some("gradient fill".to_string()),
+        }),
     }
 }
 
@@ -585,10 +604,12 @@ fn alpha_of_raw(raw: i64) -> u8 {
 
 /// Converts a native `FGLv` gradient into the app model without dropping the
 /// RGB ramp, the independent alpha ramp, or the legacy vertex ramp.
+///
+/// Returns `Err` if the gradient shape has no app counterpart.
 fn app_gradient_from_native(
     gradient: &doc::model::Gradient,
     shape: doc::model::FillShape,
-) -> crate::doc::GradientFill {
+) -> Result<crate::doc::GradientFill, ConversionError> {
     let rgb = if gradient.rgb.is_empty() {
         &gradient.vertices
     } else {
@@ -601,7 +622,7 @@ fn app_gradient_from_native(
         .last()
         .map_or(Color32::WHITE, |s| abgr_to_color32(s.color_raw));
     let mut out = crate::doc::GradientFill::new(first, last);
-    out.kind = gradient_kind_from_shape(shape);
+    out.kind = gradient_kind_from_shape(shape)?;
 
     let count = rgb.len().min(crate::doc::MAX_GRADIENT_STOPS);
     for (slot, stop) in out.stops.iter_mut().zip(rgb.iter().take(count)) {
@@ -665,7 +686,7 @@ fn app_gradient_from_native(
             color_raw: stop.color_raw,
         })
         .collect();
-    out
+    Ok(out)
 }
 
 fn convert_text(t: &TextObject) -> Obj {
@@ -721,12 +742,11 @@ fn convert_text(t: &TextObject) -> Obj {
     obj
 }
 
-fn convert_group(core: &doc::Document, g: &GroupObject, depth: usize) -> Obj {
-    let children = g
-        .children
-        .iter()
-        .filter_map(|&cid| convert_object_by_id(core, cid, depth))
-        .collect();
+fn convert_group(core: &doc::Document, g: &GroupObject, depth: usize) -> Result<Obj, ConversionError> {
+    let mut children = Vec::with_capacity(g.children.len());
+    for &cid in &g.children {
+        children.push(convert_object_by_id(core, cid, depth)?);
+    }
     let mut obj = Obj::new(Shape::Group { children }, None, None);
     obj.native_effects = g.effects.clone();
     apply_common_meta(
@@ -737,7 +757,7 @@ fn convert_group(core: &doc::Document, g: &GroupObject, depth: usize) -> Obj {
         g.opacity,
         g.blend,
     );
-    obj
+    Ok(obj)
 }
 
 fn convert_image(core: &doc::Document, img: &ImageObject) -> Obj {
@@ -998,9 +1018,7 @@ pub fn to_core_document(src: &Document) -> Result<doc::Document, ConversionError
                     &st_layer.objects
                 };
                 for obj in source_objs {
-                    if let Some(id) = insert_core_object(&mut core, obj, 0) {
-                        elements.push(id);
-                    }
+                    elements.push(insert_core_object(&mut core, obj, 0)?);
                 }
                 cells.push(doc::model::Cell {
                     locked: st_layer.locked,
@@ -1066,9 +1084,7 @@ pub fn to_core_document(src: &Document) -> Result<doc::Document, ConversionError
     for symbol in &src.symbols {
         let mut elements: Vec<doc::ObjectId> = Vec::new();
         for obj in &symbol.objects {
-            if let Some(id) = insert_core_object(&mut core, obj, 1) {
-                elements.push(id);
-            }
+            elements.push(insert_core_object(&mut core, obj, 1)?);
         }
         let layer = doc::model::Layer {
             name: symbol.name.clone(),
@@ -1107,9 +1123,12 @@ pub fn to_core_document(src: &Document) -> Result<doc::Document, ConversionError
     Ok(core)
 }
 
-fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Option<doc::ObjectId> {
+fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Result<doc::ObjectId, ConversionError> {
     if depth > 32 {
-        return None;
+        return Err(ConversionError::InvalidData {
+            field: "object_depth".to_string(),
+            value: format!("depth {} exceeds maximum 32", depth),
+        });
     }
     let opacity = (obj.opacity * 1000.0).round().clamp(0.0, 1000.0) as i64;
     let blend = match obj.blend_mode {
@@ -1191,10 +1210,10 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
             doc::ObjectData::Text(t)
         }
         Shape::Group { children } => {
-            let child_ids = children
-                .iter()
-                .filter_map(|c| insert_core_object(core, c, depth + 1))
-                .collect();
+            let mut child_ids = Vec::with_capacity(children.len());
+            for c in children {
+                child_ids.push(insert_core_object(core, c, depth + 1)?);
+            }
             doc::ObjectData::Group(doc::model::GroupObject {
                 group_type: 0,
                 name: Some(obj.name.clone()),
@@ -1454,12 +1473,22 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
         Shape::Bitmap { at, pixels, .. } => {
             // The pixels ride the document's `mkBT` tile bank, row-major,
             // exactly the order the import reads them back in.
-            let dims = obj.bitmap_pixel_size()?;
+            let dims = obj.bitmap_pixel_size().ok_or_else(|| ConversionError::InvalidData {
+                field: "bitmap_pixel_size".to_string(),
+                value: "bitmap has no valid pixel size".to_string(),
+            })?;
             let w = (dims.x.max(1.0) as usize).min(i64::MAX as usize);
             let h = (dims.y.max(1.0) as usize).min(i64::MAX as usize);
             let src: &[u8] = pixels.as_slice();
             if src.len() < w.saturating_mul(h).saturating_mul(4) {
-                return None;
+                return Err(ConversionError::InvalidData {
+                    field: "bitmap_pixels".to_string(),
+                    value: format!(
+                        "pixel buffer too small: need {} bytes, have {}",
+                        w.saturating_mul(h).saturating_mul(4),
+                        src.len()
+                    ),
+                });
             }
             let side = raster::tile::TILE_SIDE;
             let cols = w.div_ceil(side);
@@ -1521,7 +1550,10 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
             custom_data: std::collections::BTreeMap::new(),
         }),
         Shape::Polygon { .. } => {
-            let (lo, hi) = obj.bounds()?;
+            let (lo, hi) = obj.bounds().ok_or_else(|| ConversionError::InvalidData {
+                field: "polygon_bounds".to_string(),
+                value: "polygon has no computable bounds".to_string(),
+            })?;
             let pts = [
                 Vec2::new(lo.x, lo.y),
                 Vec2::new(hi.x, lo.y),
@@ -1562,7 +1594,7 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
         write_fill_handles(path, obj.gradient.as_ref(), lo, hi);
         path.effects = obj.native_effects.clone();
     }
-    Some(core.registry.insert(data))
+    Ok(core.registry.insert(data))
 }
 
 /// Bounds of a native path's anchors.
