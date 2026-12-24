@@ -147,7 +147,6 @@ pub struct DiagramModel {
 pub enum ValidationSeverity {
     Error,
     Warning,
-    Info,
 }
 
 #[derive(Clone, Debug)]
@@ -1541,7 +1540,7 @@ pub fn show_window(ctx: &egui::Context, app: &mut FireCraft) {
     }
     let mut open = app.code_workspace.diagram_studio.open;
     egui::Window::new("Diagram Studio")
-        .id(egui::Id::new("firecraft-diagram-studio-window"))
+        .id(egui::Id::unique("firecraft-diagram-studio-window"))
         .open(&mut open)
         .default_size([980.0, 680.0])
         .resizable(true)
@@ -1725,7 +1724,6 @@ fn render_window(ui: &mut egui::Ui, app: &mut FireCraft) {
                         let color = match issue.severity {
                             ValidationSeverity::Error => Color32::from_rgb(190, 65, 65),
                             ValidationSeverity::Warning => Color32::from_rgb(178, 126, 42),
-                            ValidationSeverity::Info => palette.text_dim,
                         };
                         ui.colored_label(color, format!("{} · {}", issue.code, issue.message));
                     }
@@ -2133,7 +2131,7 @@ mod tests {
     #[test]
     fn flowchart_requires_a_reachable_end_and_decision_outcomes() {
         let mut model = starter_template(DiagramKind::Flowchart);
-        model.edges.retain(|item| !matches!(item.id, 3 | 4 | 5 | 6));
+        model.edges.retain(|item| !matches!(item.id, 3..=6));
         let issues = validate_diagram(&model);
         assert!(
             issues
@@ -2221,9 +2219,11 @@ mod tests {
 
     #[test]
     fn subprocess_drill_down_and_back_preserve_child_edits_in_session() {
-        let mut state = DiagramStudioState::default();
-        state.model = Some(starter_template(DiagramKind::Flowchart));
-        state.selected_node = Some(5);
+        let mut state = DiagramStudioState {
+            model: Some(starter_template(DiagramKind::Flowchart)),
+            selected_node: Some(5),
+            ..DiagramStudioState::default()
+        };
 
         assert!(open_selected_subprocess(&mut state));
         assert_eq!(state.parent_models.len(), 1);
@@ -2270,5 +2270,31 @@ mod tests {
             }
             _ => panic!("diagram export should be one grouped vector object"),
         }
+    }
+
+    #[test]
+    fn inserting_diagram_is_one_undoable_vector_group() {
+        let mut app = FireCraft::new(None);
+        app.code_workspace.set_extension_enabled(EXTENSION_ID, true);
+        app.code_workspace.diagram_studio.model = Some(starter_template(DiagramKind::Flowchart));
+        let before = app.doc().page().layers[0].objects.len();
+
+        insert_current_diagram(&mut app);
+        let objects = &app.doc().page().layers[0].objects;
+        assert_eq!(objects.len(), before + 1);
+        assert!(matches!(
+            objects.last().map(|object| &object.kind),
+            Some(Shape::Group { .. })
+        ));
+
+        app.undo_action();
+        assert_eq!(app.doc().page().layers[0].objects.len(), before);
+        app.redo_action();
+        let objects = &app.doc().page().layers[0].objects;
+        assert_eq!(objects.len(), before + 1);
+        assert!(matches!(
+            objects.last().map(|object| &object.kind),
+            Some(Shape::Group { .. })
+        ));
     }
 }

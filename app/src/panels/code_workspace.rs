@@ -355,6 +355,9 @@ impl CodeWorkspaceState {
         if let Some(ext) = self.extensions.iter_mut().find(|e| e.id == id) {
             ext.enabled = enabled;
         }
+        if id == "core.diagram-studio" && !enabled {
+            self.diagram_studio.open = false;
+        }
     }
 
     /// Validates a schema-v1 `firecraft-extension.json` manifest via `crates/extensions`
@@ -2650,6 +2653,31 @@ mod tests {
         assert!(!app.code_workspace.diagram_studio.open);
         assert_eq!(app.code_workspace.extensions[index].run_count, 0);
         assert!(app.status.contains("Enable"));
+    }
+
+    #[test]
+    fn diagram_studio_enable_disable_revokes_open_window_and_stale_run() {
+        let mut app = FireCraft::new(None);
+        let index = app
+            .code_workspace
+            .extensions
+            .iter()
+            .position(|extension| extension.id == "core.diagram-studio")
+            .expect("Diagram Studio is bundled");
+
+        app.code_workspace
+            .set_extension_enabled("core.diagram-studio", true);
+        assert!(app.code_workspace.extension_enabled("core.diagram-studio"));
+        app.code_workspace.diagram_studio.open = true;
+        app.code_workspace
+            .set_extension_enabled("core.diagram-studio", false);
+        assert!(!app.code_workspace.extension_enabled("core.diagram-studio"));
+        assert!(!app.code_workspace.diagram_studio.open);
+
+        run_extension(&mut app, index);
+        assert!(!app.code_workspace.extensions[index].enabled);
+        assert!(!app.code_workspace.diagram_studio.open);
+        assert_eq!(app.code_workspace.extensions[index].run_count, 0);
     }
 
     #[test]
