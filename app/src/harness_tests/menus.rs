@@ -94,6 +94,9 @@ fn alt_f_opens_the_file_menu_and_escape_closes_it() {
 fn diagram_studio_window_menu_and_window_follow_extension_lifecycle() {
     let mut harness = Harness::new();
     harness.app.show_welcome = false;
+    harness.frame(1360.0, 860.0, Vec::new());
+    assert!(harness.widget_rect_containing("Diagram Studio").is_none());
+
     harness.app.active_menu = Some(8);
     harness.frame(1360.0, 860.0, Vec::new());
     assert!(harness.widget_rect_containing("Diagram Studio").is_none());
