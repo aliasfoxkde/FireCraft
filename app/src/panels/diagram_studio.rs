@@ -1335,6 +1335,20 @@ fn render_window(ui: &mut egui::Ui, app: &mut FireCraft) {
                 studio.issues = validate_diagram(model);
                 studio.status = format!("Validation found {} issue(s).", studio.issues.len());
             }
+            if ui
+                .add_enabled(
+                    studio.model.as_ref().is_some_and(|model| !model.edges.is_empty()),
+                    egui::Button::new("Auto layout"),
+                )
+                .clicked()
+                && let Some(model) = studio.model.as_mut()
+            {
+                if apply_layered_layout(model) {
+                    studio.status = "Applied deterministic layered layout.".to_owned();
+                } else {
+                    studio.status = "Auto layout requires a connected acyclic graph with valid endpoints.".to_owned();
+                }
+            }
             let has_errors = studio
                 .issues
                 .iter()
@@ -1437,6 +1451,103 @@ fn render_window(ui: &mut egui::Ui, app: &mut FireCraft) {
     if insert_requested {
         insert_current_diagram(app);
     }
+}
+
+fn apply_layered_layout(model: &mut DiagramModel) -> bool {
+    if model.nodes.is_empty() || model.edges.is_empty() {
+        return false;
+    }
+
+    let known_ids: HashSet<u64> = model.nodes.iter().map(|node| node.id).collect();
+    let mut indegree: HashMap<u64, usize> = model
+        .nodes
+        .iter()
+        .map(|node| (node.id, 0))
+        .collect();
+    let mut outgoing: HashMap<u64, Vec<u64>> = HashMap::new();
+
+    for connector in &model.edges {
+        if !known_ids.contains(&connector.from) || !known_ids.contains(&connector.to) {
+            return false;
+        }
+        *indegree.entry(connector.to).or_insert(0) += 1;
+        outgoing.entry(connector.from).or_default().push(connector.to);
+    }
+
+    let mut roots: Vec<u64> = indegree
+        .iter()
+        .filter_map(|(id, degree)| (*degree == 0).then_some(*id))
+        .collect();
+    roots.sort_unstable();
+
+    let mut queue = VecDeque::from(roots);
+    let mut ranks: HashMap<u64, usize> = HashMap::new();
+    let mut visited = 0usize;
+
+    while let Some(current) = queue.pop_front() {
+        visited += 1;
+        let current_rank = ranks.get(&current).copied().unwrap_or(0);
+        if let Some(targets) = outgoing.get(&current) {
+            let mut targets = targets.clone();
+            targets.sort_unstable();
+            for target in targets {
+                let target_rank = ranks.entry(target).or_insert(0);
+                *target_rank = (*target_rank).max(current_rank.saturating_add(1));
+                if let Some(degree) = indegree.get_mut(&target) {
+                    *degree = degree.saturating_sub(1);
+                    if *degree == 0 {
+                        queue.push_back(target);
+                    }
+                }
+            }
+        }
+    }
+
+    if visited != model.nodes.len() {
+        return false;
+    }
+
+    let max_rank = ranks.values().copied().max().unwrap_or(0);
+    let mut layers: HashMap<usize, Vec<u64>> = HashMap::new();
+    for node in &model.nodes {
+        layers.entry(ranks.get(&node.id).copied().unwrap_or(0))
+            .or_default()
+            .push(node.id);
+    }
+    for ids in layers.values_mut() {
+        ids.sort_unstable();
+    }
+
+    let vertical_span = DESIGN_HEIGHT - 120.0;
+    let vertical_step = if max_rank == 0 {
+        0.0
+    } else {
+        vertical_span / max_rank as f32
+    };
+    let positions: HashMap<u64, Vec2> = layers
+        .iter()
+        .flat_map(|(rank, ids)| {
+            ids.iter().enumerate().filter_map(|(index, id)| {
+                let item = model.nodes.iter().find(|node| node.id == *id)?;
+                let x_center = DESIGN_WIDTH * (index + 1) as f32 / (ids.len() + 1) as f32;
+                let y_center = 60.0 + *rank as f32 * vertical_step + 30.0;
+                Some((
+                    *id,
+                    Vec2::new(
+                        (x_center - item.size.x * 0.5).clamp(0.0, DESIGN_WIDTH - item.size.x),
+                        (y_center - item.size.y * 0.5).clamp(0.0, DESIGN_HEIGHT - item.size.y),
+                    ),
+                ))
+            })
+        })
+        .collect();
+
+    for item in &mut model.nodes {
+        if let Some(position) = positions.get(&item.id) {
+            item.position = *position;
+        }
+    }
+    true
 }
 
 fn add_connector(model: &mut DiagramModel, source_id: u64, target_id: u64, label: &str) -> bool {
@@ -1773,6 +1884,28 @@ mod tests {
                 .iter()
                 .any(|issue| issue.code == "graph.dangling-edge")
         );
+    }
+
+    #[test]
+    fn layered_layout_is_deterministic_and_rejects_cycles() {
+        let mut model = starter_template(DiagramKind::Flowchart);
+        assert!(apply_layered_layout(&mut model));
+        let first_positions: Vec<(u64, Vec2)> = model
+            .nodes
+            .iter()
+            .map(|node| (node.id, node.position))
+            .collect();
+        assert!(apply_layered_layout(&mut model));
+        let second_positions: Vec<(u64, Vec2)> = model
+            .nodes
+            .iter()
+            .map(|node| (node.id, node.position))
+            .collect();
+        assert_eq!(first_positions, second_positions);
+
+        let mut cyclic = starter_template(DiagramKind::OrgChart);
+        cyclic.edges.push(edge(99, 4, 1, "cycle"));
+        assert!(!apply_layered_layout(&mut cyclic));
     }
 
     #[test]
