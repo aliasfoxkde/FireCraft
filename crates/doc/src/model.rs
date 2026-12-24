@@ -1664,7 +1664,7 @@ pub struct SymbolInstanceObject {
 
 #[cfg(test)]
 pub(crate) mod tests {
-    #![allow(clippy::unwrap_used, clippy::expect_used)]
+    #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
     use super::*;
     use crate::registry::ObjectData;
 
@@ -1767,5 +1767,170 @@ pub(crate) mod tests {
         assert_eq!(checked.fill_feather, 0.5);
         assert_eq!(checked.fill_texture_amount, 1.0);
         assert_eq!(checked.stroke_edge, 0.25);
+    }
+
+    #[test]
+    fn path_object_validate_clamps_opacity_and_blend() {
+        let ObjectData::Path(base) = sample_path() else {
+            panic!("sample_path must yield a path object");
+        };
+        let hostile = PathObject {
+            opacity: 5000,
+            blend: 99,
+            brush_placement: Some(99),
+            ..base
+        };
+        let clean = hostile.validate();
+        assert_eq!(clean.opacity, 1000);
+        assert_eq!(clean.blend, 29);
+        assert_eq!(clean.brush_placement, Some(2));
+    }
+
+    #[test]
+    fn path_object_validate_sanitizes_nan_coordinates() {
+        let ObjectData::Path(base) = sample_path() else {
+            panic!("sample_path must yield a path object");
+        };
+        let hostile = PathObject {
+            fill_start: Some(Point::new(f64::NAN, f64::INFINITY)),
+            fill_end: Some(Point::new(f64::NEG_INFINITY, 0.0)),
+            ..base
+        };
+        let clean = hostile.validate();
+        assert_eq!(clean.fill_start, Some(Point::new(0.0, 0.0)));
+        assert_eq!(clean.fill_end, Some(Point::new(0.0, 0.0)));
+    }
+
+    #[test]
+    fn text_object_validate_clamps_fields() {
+        let hostile = TextObject {
+            frame: Rect::new(f64::NAN, 0.0, f64::INFINITY, 100.0),
+            opacity: -100,
+            blend: 99,
+            flow: Some(99),
+            anti_alias: Some(99),
+            anti_alias_sharpness: Some(999),
+            anti_alias_strength: Some(-1),
+            anti_alias_oversample: Some(7),
+            ..TextObject::new(Rect::new(0.0, 0.0, 100.0, 100.0))
+        };
+        let clean = hostile.validate();
+        assert_eq!(clean.frame, Rect::new(0.0, 0.0, 0.0, 100.0));
+        assert_eq!(clean.opacity, 0);
+        assert_eq!(clean.blend, 29);
+        assert_eq!(clean.flow, Some(3));
+        assert_eq!(clean.anti_alias, Some(4));
+        assert_eq!(clean.anti_alias_sharpness, Some(255));
+        assert_eq!(clean.anti_alias_strength, Some(0));
+        assert_eq!(clean.anti_alias_oversample, Some(4));
+    }
+
+    #[test]
+    fn image_object_validate_clamps_fields() {
+        let hostile = ImageObject {
+            location: Point::new(f64::NAN, f64::INFINITY),
+            offset: Point::new(f64::NEG_INFINITY, 0.0),
+            pixels: (-100, -200),
+            tile_size: 0,
+            opacity: 5000,
+            blend: 99,
+            name: None,
+            tiles: Vec::new(),
+            visible: true,
+            locked: false,
+            effects: Vec::new(),
+        };
+        let clean = hostile.validate();
+        assert_eq!(clean.location, Point::new(0.0, 0.0));
+        assert_eq!(clean.offset, Point::new(0.0, 0.0));
+        assert_eq!(clean.pixels, (0, 0));
+        assert_eq!(clean.tile_size, 1);
+        assert_eq!(clean.opacity, 1000);
+        assert_eq!(clean.blend, 29);
+    }
+
+    #[test]
+    fn group_object_validate_clamps_fields() {
+        let hostile = GroupObject {
+            group_type: 99,
+            opacity: -100,
+            blend: 99,
+            name: None,
+            children: Vec::new(),
+            visible: true,
+            locked: false,
+            mask_hidden: false,
+            mask_linked: None,
+            stack_mode: None,
+            effects: Vec::new(),
+        };
+        let clean = hostile.validate();
+        assert_eq!(clean.group_type, 2);
+        assert_eq!(clean.opacity, 0);
+        assert_eq!(clean.blend, 29);
+    }
+
+    #[test]
+    fn slice_object_validate_clamps_fields() {
+        let hostile = SliceObject {
+            frame: Rect::new(f64::NAN, 0.0, f64::INFINITY, 100.0),
+            shape: 99,
+            slice_type: Some(99),
+            internal_name: None,
+            fill_raw: 0,
+            name: None,
+            link: None,
+            alt: None,
+            label: None,
+            td_text: None,
+            contours: Vec::new(),
+            symbol_number: None,
+            background: None,
+            behaviors: Vec::new(),
+            custom_data: std::collections::BTreeMap::new(),
+            export: None,
+        };
+        let clean = hostile.validate();
+        assert_eq!(clean.frame, Rect::new(0.0, 0.0, 0.0, 100.0));
+        assert_eq!(clean.shape, 2);
+        assert_eq!(clean.slice_type, Some(2));
+    }
+
+    #[test]
+    fn export_options_validate_clamps_fields() {
+        let hostile = ExportOptions {
+            format: Some(99),
+            jpeg_quality: Some(999),
+            jpeg_smoothing: Some(-1),
+            gif_loss: Some(999),
+            dither: Some(999),
+            ..Default::default()
+        };
+        let clean = hostile.validate();
+        assert_eq!(clean.format, Some(4));
+        assert_eq!(clean.jpeg_quality, Some(100));
+        assert_eq!(clean.jpeg_smoothing, Some(0));
+        assert_eq!(clean.gif_loss, Some(128));
+        assert_eq!(clean.dither, Some(100));
+    }
+
+    #[test]
+    fn text_style_validate_sanitizes_numeric_fields() {
+        let hostile = TextStyle {
+            size: Some(f64::NAN),
+            horizontal_scale: Some(f64::INFINITY),
+            leading: Some(-1.0),
+            leading_unit: Some(99),
+            justification: Some(99),
+            space_before: Some(f64::NEG_INFINITY),
+            ..Default::default()
+        };
+        let clean = hostile.validate();
+        assert_eq!(clean.size, None);
+        assert_eq!(clean.horizontal_scale, None); // INFINITY is not finite, so filtered out
+        assert_eq!(clean.leading, Some(0.0)); // -1.0 is finite, clamped to 0.0
+        assert_eq!(clean.leading_unit, Some(2));
+        assert_eq!(clean.justification, Some(3));
+        assert_eq!(clean.space_before, None);
     }
 }

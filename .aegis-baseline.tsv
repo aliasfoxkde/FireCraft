@@ -800,6 +800,7 @@ zip-code	./crates/app/tests/automation.rs	e27c72fe629f258a871404eed323c0cf57a7a2
 zip-code	./crates/color/src/convert.rs	73f0ef1da00cab5b267e1b642d46ae6b6bb6152c1d3c307049752271c5fe9683	1
 zip-code	./crates/compose/src/effects.rs	fd5f56b40a79a385708428e7b32ab996a681080a166a2206e750eb4819186145	2
 zip-code	./crates/doc/src/fwmap/writer.rs	f2f89ede8e7d4b3d2243dea1ca96b8ece56f793811d9708b4a0181bf81a50011	1
+zip-code	./crates/doc/src/model.rs	39e5b4830d4d9c14db7368a95b65d5463ea3d09520373723430c03a5a453b5df	2
 zip-code	./crates/engine/src/catalog/bitmap.rs	0f255ec16482c343fd099ba9668863778be40dc166a6856b1d470e0bc97cc6fd	1
 zip-code	./crates/engine/src/catalog/bitmap.rs	265f10e1bf87701b7aa597c197b6a25b0984777f3443a289d7a92aedd31fddcf	1
 zip-code	./crates/engine/src/catalog/bitmap.rs	f2f89ede8e7d4b3d2243dea1ca96b8ece56f793811d9708b4a0181bf81a50011	7
