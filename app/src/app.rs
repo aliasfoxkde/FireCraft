@@ -6296,6 +6296,20 @@ impl FireCraft {
                             )
                         };
                         self.with_selected_mut(|obj| {
+                            if let Shape::Line { a, b } = obj.kind {
+                                let segs = 8usize;
+                                let pts: Vec<Vec2> = (0..=segs)
+                                    .map(|i| a + (b - a) * (i as f32 / segs as f32))
+                                    .collect();
+                                let handles = vec![crate::doc::PathHandles::default(); pts.len()];
+                                obj.kind = Shape::Path {
+                                    points: pts,
+                                    closed: false,
+                                    handles,
+                                };
+                                obj.path_triangulation_cache =
+                                    crate::geometry::PathTriangulationCache::default();
+                            }
                             if let Shape::Path {
                                 points,
                                 closed,
