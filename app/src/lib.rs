@@ -5,6 +5,7 @@ mod ai_models;
 mod api_server;
 mod app;
 mod canvas;
+mod clipboard;
 mod colors;
 mod commands;
 mod component_catalog;
@@ -363,14 +364,33 @@ pub(crate) fn take_browser_pastes() -> Vec<String> {
 
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen::prelude::wasm_bindgen(inline_js = "
-export function fc_write_clipboard_png(bytes) {
+export function fc_write_clipboard_formats(privateBytes, svgText, pngBytes, onResult) {
   try {
     if (!navigator.clipboard || typeof ClipboardItem === 'undefined') return false;
-    const blob = new Blob([bytes], { type: 'image/png' });
-    navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).catch(() => {});
+    const privateBlob = new Blob([privateBytes], { type: 'application/x-firecraft-objects+json' });
+    const svgBlob = new Blob([svgText], { type: 'image/svg+xml' });
+    const pngBlob = new Blob([pngBytes], { type: 'image/png' });
+    const data = { 'image/png': pngBlob };
+    if (typeof ClipboardItem.supports === 'function') {
+      if (ClipboardItem.supports('image/svg+xml')) data['image/svg+xml'] = svgBlob;
+      const privateType = 'web application/x-firecraft-objects+json';
+      if (ClipboardItem.supports(privateType)) data[privateType] = privateBlob;
+    }
+    navigator.clipboard.write([new ClipboardItem(data)])
+      .then(() => onResult(true)).catch(() => onResult(false));
     return true;
   } catch (_) {
-    return false;
+    try {
+      if (!navigator.clipboard || typeof ClipboardItem === 'undefined') return false;
+      const pngBlob = new Blob([pngBytes], { type: 'image/png' });
+      const data = { 'image/png': pngBlob };
+      if (typeof ClipboardItem.supports === 'function' && ClipboardItem.supports('image/svg+xml')) {
+        data['image/svg+xml'] = new Blob([svgText], { type: 'image/svg+xml' });
+      }
+      navigator.clipboard.write([new ClipboardItem(data)])
+        .then(() => onResult(true)).catch(() => onResult(false));
+      return true;
+    } catch (_) { onResult(false); return true; }
   }
 }
 
@@ -391,24 +411,30 @@ export function fc_read_browser_clipboard(on_payload) {
     };
     if (typeof navigator.clipboard.read === 'function') {
       navigator.clipboard.read().then(async (items) => {
+        const encodeBlob = async (blob) => {
+          const buf = new Uint8Array(await blob.arrayBuffer());
+          let bin = '';
+          const chunk = 0x8000;
+          for (let i = 0; i < buf.length; i += chunk) {
+            bin += String.fromCharCode.apply(null, buf.subarray(i, i + chunk));
+          }
+          return btoa(bin);
+        };
+        let privateValue = null;
+        let svgValue = null;
+        let pngValue = null;
         for (const item of items) {
+          const privateType = item.types.find((t) => t === 'application/x-firecraft-objects+json' || t === 'web application/x-firecraft-objects+json');
+          if (privateType) privateValue = await encodeBlob(await item.getType(privateType));
+          if (item.types.includes('image/svg+xml')) svgValue = await (await item.getType('image/svg+xml')).text();
           const imgType = item.types.find((t) => t.startsWith('image/') && t !== 'image/svg+xml');
-          if (imgType) {
-            const blob = await item.getType(imgType);
-            const buf = new Uint8Array(await blob.arrayBuffer());
-            let bin = '';
-            const chunk = 0x8000;
-            for (let i = 0; i < buf.length; i += chunk) {
-              bin += String.fromCharCode.apply(null, buf.subarray(i, i + chunk));
-            }
-            finish('FIRECRAFT_IMAGE:' + btoa(bin));
-            return;
-          }
-          if (item.types.includes('image/svg+xml')) {
-            const blob = await item.getType('image/svg+xml');
-            finish(await blob.text());
-            return;
-          }
+          if (imgType) pngValue = await encodeBlob(await item.getType(imgType));
+        }
+        if (privateValue || svgValue || pngValue) {
+          finish('FIRECRAFT_BUNDLE:' + JSON.stringify({ private: privateValue, svg: svgValue, png: pngValue }));
+          return;
+        }
+        for (const item of items) {
           if (item.types.includes('text/plain')) {
             const blob = await item.getType('text/plain');
             const txt = await blob.text();
@@ -431,15 +457,34 @@ export function fc_read_browser_clipboard(on_payload) {
 }
 ")]
 extern "C" {
-    fn fc_write_clipboard_png(bytes: &[u8]) -> bool;
+    fn fc_write_clipboard_formats(
+        private_bytes: &[u8],
+        svg: &str,
+        png: &[u8],
+        on_result: &js_sys::Function,
+    ) -> bool;
     fn fc_read_browser_clipboard(on_payload: &js_sys::Function) -> bool;
 }
 
 /// Write an encoded PNG image to the browser's system clipboard so external apps (e.g. Fireworks)
 /// receive a real raster image instead of an internal text marker.
 #[cfg(target_arch = "wasm32")]
-pub(crate) fn copy_browser_png(png_bytes: &[u8]) -> bool {
-    fc_write_clipboard_png(png_bytes)
+pub(crate) fn copy_browser_formats(private_bytes: &[u8], svg: &str, png_bytes: &[u8]) -> bool {
+    use wasm_bindgen::{JsCast as _, closure::Closure};
+    let on_result = Closure::once_into_js(move |succeeded: bool| {
+        queue_browser_paste(format!(
+            "FIRECRAFT_COPY_RESULT:{}",
+            if succeeded { "OK" } else { "FAILED" }
+        ));
+        WEB_EGUI_CONTEXT.with(|slot| {
+            if let Some(ctx) = slot.borrow().as_ref() {
+                ctx.request_repaint();
+            }
+        });
+    });
+    on_result
+        .dyn_ref::<js_sys::Function>()
+        .is_some_and(|callback| fc_write_clipboard_formats(private_bytes, svg, png_bytes, callback))
 }
 
 /// Asynchronously read the browser clipboard (image, SVG, or text) when the user invokes

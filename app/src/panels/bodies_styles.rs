@@ -86,7 +86,7 @@ pub(in crate::panels) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
     let mut import_open = ui
         .ctx()
         .data(|d| d.get_temp::<bool>(import_id).unwrap_or(false));
-    let footer_reserve = if import_open { 124.0 } else { 46.0 };
+    let footer_reserve = if import_open { 134.0 } else { 56.0 };
     let well_max_h = (ui.available_height() - footer_reserve).clamp(58.0, 320.0);
     let well_w = ui.available_width().max(120.0);
 

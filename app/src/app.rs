@@ -960,6 +960,11 @@ pub struct FireCraft {
     /// clipboard by FireCraft, so pasting back into FireCraft preserves internal objects while
     /// external clipboard images still take precedence.
     pub clipboard_image_hash: Option<(u32, u32, u64)>,
+    /// Object identities captured while a browser clipboard write is pending for Cut.
+    #[cfg(target_arch = "wasm32")]
+    pub pending_browser_cut: Vec<(usize, usize, Obj)>,
+    #[cfg(target_arch = "wasm32")]
+    pub pending_browser_bitmap_cut: Option<(BitmapSelection, Obj)>,
     /// Active pixel-level marquee/lasso/wand selection targeting a `Shape::Bitmap`.
     pub bitmap_selection: Option<BitmapSelection>,
     /// Selected stop index in the Properties inspector gradient ramp editor.
@@ -1294,6 +1299,10 @@ impl FireCraft {
             clipboard: None,
             clipboard_set: Vec::new(),
             clipboard_image_hash: None,
+            #[cfg(target_arch = "wasm32")]
+            pending_browser_cut: Vec::new(),
+            #[cfg(target_arch = "wasm32")]
+            pending_browser_bitmap_cut: None,
             bitmap_selection: None,
             saved_selection: None,
             selective_jpeg_mask: None,
@@ -3198,8 +3207,8 @@ impl FireCraft {
             self.status = "Select an object first to attach a Live Filter".to_string();
             return;
         }
-        self.push_undo("Add Live Filter");
         let label = effect.label();
+        self.push_undo(&format!("Add {label}"));
         self.last_effect = Some(effect.clone());
         self.with_selection_mut(|obj| obj.effects.push(effect.clone()));
         self.status = format!("Added Live Filter: {label}");
@@ -6296,6 +6305,20 @@ impl FireCraft {
                             )
                         };
                         self.with_selected_mut(|obj| {
+                            if let Shape::Line { a, b } = obj.kind {
+                                let segs = 8usize;
+                                let pts: Vec<Vec2> = (0..=segs)
+                                    .map(|i| a + (b - a) * (i as f32 / segs as f32))
+                                    .collect();
+                                let handles = vec![crate::doc::PathHandles::default(); pts.len()];
+                                obj.kind = Shape::Path {
+                                    points: pts,
+                                    closed: false,
+                                    handles,
+                                };
+                                obj.path_triangulation_cache =
+                                    crate::geometry::PathTriangulationCache::default();
+                            }
                             if let Shape::Path {
                                 points,
                                 closed,
@@ -6867,9 +6890,21 @@ impl FireCraft {
         self.doc_tab_history.insert(0, idx);
     }
 
+    /// Allocates the lowest unused `Untitled-N.fw.png` filename across all open tabs.
+    pub fn next_untitled_document_name(&self) -> String {
+        let mut n = 1usize;
+        loop {
+            let candidate = format!("Untitled-{n}.fw.png");
+            if !self.sessions.iter().any(|s| s.doc.name == candidate) {
+                return candidate;
+            }
+            n += 1;
+        }
+    }
+
     pub fn new_document_tab(&mut self, width: f32, height: f32) {
         let mut d = Document::new(width, height);
-        d.name = format!("Untitled-{}.fw.png", self.sessions.len() + 1);
+        d.name = self.next_untitled_document_name();
         let id = self.allocate_session_id();
         self.sessions
             .push(crate::session::DocumentSession::new(id, d));
@@ -6975,7 +7010,7 @@ impl FireCraft {
         transparent: bool,
     ) {
         let mut doc = Document::new(width, height);
-        doc.name = format!("Untitled-{}.fw.png", self.sessions.len() + 1);
+        doc.name = self.next_untitled_document_name();
         doc.dpi = dpi;
         doc.page_mut().bg_color = bg_color;
         doc.page_mut().transparent_bg = transparent;

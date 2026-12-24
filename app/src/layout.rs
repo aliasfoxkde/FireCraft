@@ -37,6 +37,10 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     });
     #[cfg(target_arch = "wasm32")]
     for payload in crate::take_browser_pastes() {
+        if let Some(result) = payload.strip_prefix("FIRECRAFT_COPY_RESULT:") {
+            app.browser_clipboard_write_result(result == "OK");
+            continue;
+        }
         shortcuts::paste_once(ui, app, Some(&payload));
     }
     #[cfg(target_arch = "wasm32")]

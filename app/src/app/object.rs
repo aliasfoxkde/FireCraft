@@ -2373,11 +2373,12 @@ impl FireCraft {
     /// new tab (edits after this point are independent).
     pub fn duplicate_window(&mut self) {
         let id = self.allocate_session_id();
-        let doc = self.doc().clone();
+        let mut doc = self.doc().clone();
+        doc.name = self.next_untitled_document_name();
         self.sessions
             .push(crate::session::DocumentSession::new(id, doc));
         self.active_session = self.sessions.len() - 1;
-        self.status = "Duplicated window".to_string();
+        self.status = format!("Duplicated window: {}", self.doc().name);
     }
 
     /// Window > Cascade: staggers floating panel groups diagonally.
@@ -2419,14 +2420,15 @@ impl FireCraft {
 
     /// Opens a user template saved this session in a new tab.
     pub fn open_user_template(&mut self, idx: usize) {
-        let Some((name, doc)) = self.user_templates.get(idx).cloned() else {
+        let Some((name, mut doc)) = self.user_templates.get(idx).cloned() else {
             return;
         };
+        doc.name = self.next_untitled_document_name();
         let id = self.allocate_session_id();
         self.sessions
             .push(crate::session::DocumentSession::new(id, doc));
         self.active_session = self.sessions.len() - 1;
-        self.status = format!("Opened template '{name}'");
+        self.status = format!("Opened template '{name}' as {}", self.doc().name);
     }
 
     /// Text > Orientation submenu: 0 rotate around path, 1 vertical,
