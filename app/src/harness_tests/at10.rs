@@ -14,6 +14,7 @@ fn blank(harness: &mut Harness) {
     harness.app.snap_to_grid = false;
     harness.app.snap_to_guides = false;
     harness.app.snap_to_objects = false;
+    harness.app.snap_to_canvas_center = false;
     harness.frame(W, H, Vec::new());
     assert_eq!(
         harness.app.doc().total_objects_on_page(),
