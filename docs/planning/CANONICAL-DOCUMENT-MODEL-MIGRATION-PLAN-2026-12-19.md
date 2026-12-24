@@ -251,6 +251,13 @@ the cases currently collapsed to defaults.
 - **Exit:** fixture round trips compare semantic document state, not just
   counts or rendering; every unsupported mapping is visible to the user.
 
+**Verification evidence (2026-12-23, `fc015a88`):**
+- Typed `Result` mappings for gradient shape conversion with `UnsupportedFeature` errors.
+- Stable object identity preserved through conversion.
+- Semantic round trip tests verify document state preservation (3 new tests).
+- 70 format tests pass including CM-03 capability error reporting.
+- **Status:** Complete.
+
 ### CM-04 — Move format and persistence entry points
 
 - [x] Open each supported format into canonical `doc::Document`.
