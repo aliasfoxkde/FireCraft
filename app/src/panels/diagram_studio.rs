@@ -25,10 +25,17 @@ pub enum DiagramKind {
     EntityRelationship,
     Swimlane,
     DataFlow,
+    BpmnProcess,
+    UmlSequence,
+    StateMachine,
+    C4Architecture,
+    RackLayout,
+    GanttTimeline,
+    DataDashboard,
 }
 
 impl DiagramKind {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 16] = [
         Self::Flowchart,
         Self::OrgChart,
         Self::MindMap,
@@ -38,6 +45,13 @@ impl DiagramKind {
         Self::EntityRelationship,
         Self::Swimlane,
         Self::DataFlow,
+        Self::BpmnProcess,
+        Self::UmlSequence,
+        Self::StateMachine,
+        Self::C4Architecture,
+        Self::RackLayout,
+        Self::GanttTimeline,
+        Self::DataDashboard,
     ];
 
     pub fn label(self) -> &'static str {
@@ -51,6 +65,13 @@ impl DiagramKind {
             Self::EntityRelationship => "ER diagram",
             Self::Swimlane => "Swimlane",
             Self::DataFlow => "Data flow",
+            Self::BpmnProcess => "BPMN process",
+            Self::UmlSequence => "UML sequence",
+            Self::StateMachine => "State machine",
+            Self::C4Architecture => "C4 architecture",
+            Self::RackLayout => "Rack layout",
+            Self::GanttTimeline => "Gantt timeline",
+            Self::DataDashboard => "Data dashboard",
         }
     }
 
@@ -65,6 +86,13 @@ impl DiagramKind {
             Self::EntityRelationship => "Entities and relationships.",
             Self::Swimlane => "Process stages grouped by responsibility.",
             Self::DataFlow => "Sources, transformations and destinations.",
+            Self::BpmnProcess => "Start events, tasks, gateways and subprocesses.",
+            Self::UmlSequence => "Participants and message exchanges.",
+            Self::StateMachine => "States, transitions and terminal states.",
+            Self::C4Architecture => "People, software systems, containers and data stores.",
+            Self::RackLayout => "Rack elevations and equipment placement.",
+            Self::GanttTimeline => "Project tasks, milestones and dependencies.",
+            Self::DataDashboard => "Data sources, metrics and visualization panels.",
         }
     }
 }
@@ -135,6 +163,10 @@ pub struct DiagramStudioState {
     pub selected_kind: DiagramKind,
     pub model: Option<DiagramModel>,
     pub selected_node: Option<u64>,
+    /// Parent diagrams and the selected subprocess node used for in-memory drill-down.
+    pub parent_models: Vec<(DiagramModel, Option<u64>)>,
+    /// Child diagrams remain available while navigating within the current studio session.
+    pub child_diagrams: HashMap<String, DiagramModel>,
     pub issues: Vec<ValidationIssue>,
     pub status: String,
 }
@@ -146,6 +178,8 @@ impl Default for DiagramStudioState {
             selected_kind: DiagramKind::Flowchart,
             model: None,
             selected_node: None,
+            parent_models: Vec::new(),
+            child_diagrams: HashMap::new(),
             issues: Vec::new(),
             status: "Choose a diagram type and create a starter template.".to_owned(),
         }
@@ -650,6 +684,116 @@ pub fn starter_template(kind: DiagramKind) -> DiagramModel {
                 edge(3, 3, 4, "metrics"),
             ],
         ),
+        DiagramKind::BpmnProcess => (
+            vec![
+                node(1, DiagramNodeKind::Start, "Message received", 60.0, 270.0, 150.0, 60.0),
+                node(2, DiagramNodeKind::Process, "Validate request", 285.0, 270.0, 180.0, 70.0),
+                node(3, DiagramNodeKind::Decision, "Valid?", 550.0, 255.0, 150.0, 100.0),
+                node(4, DiagramNodeKind::Subprocess, "Fulfil order", 780.0, 120.0, 180.0, 75.0),
+                node(5, DiagramNodeKind::Process, "Send rejection", 780.0, 430.0, 180.0, 70.0),
+                node(6, DiagramNodeKind::End, "Complete", 780.0, 565.0, 160.0, 56.0),
+            ],
+            vec![
+                edge(1, 1, 2, ""),
+                edge(2, 2, 3, ""),
+                edge(3, 3, 4, "Yes"),
+                edge(4, 3, 5, "No"),
+                edge(5, 4, 6, ""),
+                edge(6, 5, 6, ""),
+            ],
+        ),
+        DiagramKind::UmlSequence => (
+            vec![
+                node(1, DiagramNodeKind::Person, "Customer", 120.0, 70.0, 150.0, 64.0),
+                node(2, DiagramNodeKind::Service, "Web app", 420.0, 70.0, 160.0, 64.0),
+                node(3, DiagramNodeKind::Service, "API", 720.0, 70.0, 160.0, 64.0),
+                node(4, DiagramNodeKind::DataStore, "Database", 720.0, 470.0, 160.0, 64.0),
+            ],
+            vec![
+                edge(1, 1, 2, "1. Submit"),
+                edge(2, 2, 3, "2. Request"),
+                edge(3, 3, 4, "3. Query"),
+                edge(4, 4, 3, "4. Result"),
+                edge(5, 3, 2, "5. Response"),
+            ],
+        ),
+        DiagramKind::StateMachine => (
+            vec![
+                node(1, DiagramNodeKind::Start, "Initial", 70.0, 290.0, 130.0, 56.0),
+                node(2, DiagramNodeKind::Process, "Draft", 285.0, 285.0, 150.0, 66.0),
+                node(3, DiagramNodeKind::Decision, "Validated?", 530.0, 265.0, 160.0, 100.0),
+                node(4, DiagramNodeKind::Process, "Published", 785.0, 155.0, 160.0, 66.0),
+                node(5, DiagramNodeKind::Process, "Rejected", 785.0, 420.0, 160.0, 66.0),
+                node(6, DiagramNodeKind::End, "Final", 785.0, 555.0, 130.0, 56.0),
+            ],
+            vec![
+                edge(1, 1, 2, "create"),
+                edge(2, 2, 3, "submit"),
+                edge(3, 3, 4, "yes"),
+                edge(4, 3, 5, "no"),
+                edge(5, 4, 6, "archive"),
+                edge(6, 5, 2, "revise"),
+            ],
+        ),
+        DiagramKind::C4Architecture => (
+            vec![
+                node(1, DiagramNodeKind::Person, "Customer", 70.0, 270.0, 160.0, 64.0),
+                node(2, DiagramNodeKind::Service, "Web application", 330.0, 255.0, 190.0, 76.0),
+                node(3, DiagramNodeKind::Service, "Order API", 620.0, 120.0, 180.0, 72.0),
+                node(4, DiagramNodeKind::Service, "Identity service", 620.0, 400.0, 180.0, 72.0),
+                node(5, DiagramNodeKind::DataStore, "Order database", 850.0, 255.0, 140.0, 76.0),
+            ],
+            vec![
+                edge(1, 1, 2, "uses"),
+                edge(2, 2, 3, "HTTPS"),
+                edge(3, 2, 4, "OIDC"),
+                edge(4, 3, 5, "SQL"),
+            ],
+        ),
+        DiagramKind::RackLayout => (
+            vec![
+                node(1, DiagramNodeKind::Device, "Core switch · U01–U02", 330.0, 40.0, 340.0, 70.0),
+                node(2, DiagramNodeKind::Device, "Patch panel · U03", 330.0, 125.0, 340.0, 55.0),
+                node(3, DiagramNodeKind::Device, "Firewall · U04–U05", 330.0, 195.0, 340.0, 70.0),
+                node(4, DiagramNodeKind::Device, "Compute · U06–U12", 330.0, 280.0, 340.0, 150.0),
+                node(5, DiagramNodeKind::Device, "UPS · U13–U16", 330.0, 445.0, 340.0, 110.0),
+            ],
+            vec![],
+        ),
+        DiagramKind::GanttTimeline => (
+            vec![
+                node(1, DiagramNodeKind::Process, "Discovery", 80.0, 90.0, 180.0, 64.0),
+                node(2, DiagramNodeKind::Process, "Design", 300.0, 190.0, 220.0, 64.0),
+                node(3, DiagramNodeKind::Process, "Implementation", 560.0, 290.0, 250.0, 64.0),
+                node(4, DiagramNodeKind::Process, "Testing", 650.0, 390.0, 180.0, 64.0),
+                node(5, DiagramNodeKind::End, "Release", 840.0, 500.0, 120.0, 56.0),
+            ],
+            vec![
+                edge(1, 1, 2, "FS"),
+                edge(2, 2, 3, "FS"),
+                edge(3, 3, 4, "FS"),
+                edge(4, 4, 5, "FS"),
+            ],
+        ),
+        DiagramKind::DataDashboard => (
+            vec![
+                node(1, DiagramNodeKind::DataStore, "Sales data", 60.0, 245.0, 170.0, 76.0),
+                node(2, DiagramNodeKind::Process, "Aggregate metrics", 300.0, 245.0, 190.0, 76.0),
+                node(3, DiagramNodeKind::Service, "Revenue by month", 560.0, 80.0, 190.0, 110.0),
+                node(4, DiagramNodeKind::Service, "Orders by region", 560.0, 250.0, 190.0, 110.0),
+                node(5, DiagramNodeKind::Service, "Conversion trend", 560.0, 420.0, 190.0, 110.0),
+                node(6, DiagramNodeKind::Service, "Executive summary", 800.0, 245.0, 170.0, 76.0),
+            ],
+            vec![
+                edge(1, 1, 2, "records"),
+                edge(2, 2, 3, "series"),
+                edge(3, 2, 4, "series"),
+                edge(4, 2, 5, "series"),
+                edge(5, 3, 6, "KPIs"),
+                edge(6, 4, 6, ""),
+                edge(7, 5, 6, ""),
+            ],
+        ),
     };
     DiagramModel {
         id: format!(
@@ -661,6 +805,61 @@ pub fn starter_template(kind: DiagramKind) -> DiagramModel {
         nodes,
         edges,
     }
+}
+
+fn open_selected_subprocess(studio: &mut DiagramStudioState) -> bool {
+    let Some(selected_id) = studio.selected_node else {
+        return false;
+    };
+    let (child_id, child_title) = {
+        let Some(parent) = studio.model.as_mut() else {
+            return false;
+        };
+        let parent_id = parent.id.clone();
+        let Some(node) = parent.nodes.iter_mut().find(|node| node.id == selected_id) else {
+            return false;
+        };
+        if node.kind != DiagramNodeKind::Subprocess {
+            return false;
+        }
+        let child_id = node
+            .child_diagram_id
+            .get_or_insert_with(|| format!("{}.subprocess.{}", parent_id, selected_id))
+            .clone();
+        (child_id, node.label.clone())
+    };
+    let Some(parent) = studio.model.take() else {
+        return false;
+    };
+    let child = studio.child_diagrams.remove(&child_id).unwrap_or_else(|| {
+        let mut child = starter_template(DiagramKind::Flowchart);
+        child.id = child_id;
+        child.title = format!("{child_title} — subprocess");
+        child
+    });
+    studio.parent_models.push((parent, Some(selected_id)));
+    studio.model = Some(child);
+    studio.selected_node = None;
+    studio.issues = studio.model.as_ref().map_or_else(Vec::new, validate_diagram);
+    studio.status = "Opened subprocess. Changes are retained for this Diagram Studio session.".to_owned();
+    true
+}
+
+fn return_to_parent(studio: &mut DiagramStudioState) -> bool {
+    if studio.parent_models.is_empty() {
+        return false;
+    }
+    if let Some(child) = studio.model.take() {
+        studio.child_diagrams.insert(child.id.clone(), child);
+    }
+    let Some((parent, selected_node)) = studio.parent_models.pop() else {
+        return false;
+    };
+    studio.model = Some(parent);
+    studio.selected_node = selected_node;
+    studio.issues = studio.model.as_ref().map_or_else(Vec::new, validate_diagram);
+    studio.status = "Returned to parent diagram.".to_owned();
+    true
 }
 
 fn node_center(node: &DiagramNode) -> Vec2 {
@@ -1077,6 +1276,8 @@ fn render_window(ui: &mut egui::Ui, app: &mut FireCraft) {
                 });
             if ui.button("Create template").clicked() {
                 studio.model = Some(starter_template(studio.selected_kind));
+                studio.parent_models.clear();
+                studio.child_diagrams.clear();
                 studio.selected_node = None;
                 studio.issues = studio
                     .model
@@ -1162,6 +1363,27 @@ fn render_window(ui: &mut egui::Ui, app: &mut FireCraft) {
             ui.label(format!("{} starter types", DiagramKind::ALL.len()));
         });
         draw_diagram_canvas(ui, studio);
+
+        ui.horizontal_wrapped(|ui| {
+            if !studio.parent_models.is_empty() {
+                ui.label(format!("Subprocess depth: {}", studio.parent_models.len()));
+                if ui.button("Back to parent").clicked() {
+                    return_to_parent(studio);
+                }
+            }
+            let selected_is_subprocess = studio
+                .model
+                .as_ref()
+                .and_then(|model| {
+                    studio
+                        .selected_node
+                        .and_then(|id| model.nodes.iter().find(|node| node.id == id))
+                })
+                .is_some_and(|node| node.kind == DiagramNodeKind::Subprocess);
+            if selected_is_subprocess && ui.button("Open / create subprocess").clicked() {
+                open_selected_subprocess(studio);
+            }
+        });
 
         if let Some(model) = studio.model.as_mut()
             && let Some(selected_id) = studio.selected_node
@@ -1453,6 +1675,34 @@ mod tests {
                 .iter()
                 .any(|issue| issue.code == "graph.dangling-edge")
         );
+    }
+
+    #[test]
+    fn subprocess_drill_down_and_back_preserve_child_edits_in_session() {
+        let mut state = DiagramStudioState::default();
+        state.model = Some(starter_template(DiagramKind::Flowchart));
+        state.selected_node = Some(5);
+
+        assert!(open_selected_subprocess(&mut state));
+        assert_eq!(state.parent_models.len(), 1);
+        let child_id = state.model.as_ref().unwrap().id.clone();
+        assert!(state
+            .model
+            .as_ref()
+            .unwrap()
+            .title
+            .contains("Provision access"));
+
+        state.model.as_mut().unwrap().title.push_str(" — edited");
+        assert!(return_to_parent(&mut state));
+        assert_eq!(state.selected_node, Some(5));
+        assert!(state.model.as_ref().unwrap().nodes[4]
+            .child_diagram_id
+            .is_some());
+        assert!(state.child_diagrams.contains_key(&child_id));
+
+        assert!(open_selected_subprocess(&mut state));
+        assert!(state.model.as_ref().unwrap().title.contains("edited"));
     }
 
     #[test]
