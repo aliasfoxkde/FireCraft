@@ -163,6 +163,8 @@ pub struct DiagramStudioState {
     pub selected_kind: DiagramKind,
     pub model: Option<DiagramModel>,
     pub selected_node: Option<u64>,
+    pub connector_target: Option<u64>,
+    pub connector_label: String,
     /// Parent diagrams and the selected subprocess node used for in-memory drill-down.
     pub parent_models: Vec<(DiagramModel, Option<u64>)>,
     /// Child diagrams remain available while navigating within the current studio session.
@@ -178,6 +180,8 @@ impl Default for DiagramStudioState {
             selected_kind: DiagramKind::Flowchart,
             model: None,
             selected_node: None,
+            connector_target: None,
+            connector_label: String::new(),
             parent_models: Vec::new(),
             child_diagrams: HashMap::new(),
             issues: Vec::new(),
@@ -1278,6 +1282,8 @@ fn render_window(ui: &mut egui::Ui, app: &mut FireCraft) {
                 studio.parent_models.clear();
                 studio.child_diagrams.clear();
                 studio.selected_node = None;
+                studio.connector_target = None;
+                studio.connector_label.clear();
                 studio.issues = studio
                     .model
                     .as_ref()
@@ -1395,6 +1401,8 @@ fn render_window(ui: &mut egui::Ui, app: &mut FireCraft) {
             });
         }
 
+        draw_connector_controls(ui, studio);
+
         if !studio.status.is_empty() {
             ui.label(
                 egui::RichText::new(&studio.status)
@@ -1429,6 +1437,85 @@ fn render_window(ui: &mut egui::Ui, app: &mut FireCraft) {
     if insert_requested {
         insert_current_diagram(app);
     }
+}
+
+fn draw_connector_controls(ui: &mut egui::Ui, studio: &mut DiagramStudioState) {
+    let Some(source_id) = studio.selected_node else {
+        return;
+    };
+    let Some(model) = studio.model.as_mut() else {
+        return;
+    };
+    if model.nodes.len() < 2 || !model.nodes.iter().any(|node| node.id == source_id) {
+        return;
+    }
+
+    let default_target = model
+        .nodes
+        .iter()
+        .find(|node| node.id != source_id)
+        .map(|node| node.id);
+    if studio.connector_target.is_none()
+        || studio.connector_target == Some(source_id)
+        || !model
+            .nodes
+            .iter()
+            .any(|node| Some(node.id) == studio.connector_target)
+    {
+        studio.connector_target = default_target;
+    }
+
+    ui.horizontal_wrapped(|ui| {
+        ui.label("Connect to");
+        egui::ComboBox::from_id_salt("diagram-studio-connector-target")
+            .selected_text(
+                studio
+                    .connector_target
+                    .and_then(|id| model.nodes.iter().find(|node| node.id == id))
+                    .map(|node| format!("{} · {}", node.id, node.label))
+                    .unwrap_or_else(|| "Choose target".to_owned()),
+            )
+            .show_ui(ui, |ui| {
+                for node in &model.nodes {
+                    if node.id != source_id {
+                        ui.selectable_value(
+                            &mut studio.connector_target,
+                            Some(node.id),
+                            format!("{} · {}", node.id, node.label),
+                        );
+                    }
+                }
+            });
+        ui.add(
+            egui::TextEdit::singleline(&mut studio.connector_label)
+                .hint_text("Connector label")
+                .desired_width(150.0),
+        );
+        let can_connect = studio
+            .connector_target
+            .is_some_and(|target| target != source_id);
+        if ui
+            .add_enabled(can_connect, egui::Button::new("Add connector"))
+            .clicked()
+            && let Some(target) = studio.connector_target
+            && !model
+                .edges
+                .iter()
+                .any(|edge| edge.from == source_id && edge.to == target)
+        {
+            let id = model
+                .edges
+                .iter()
+                .map(|edge| edge.id)
+                .max()
+                .unwrap_or(0)
+                .saturating_add(1);
+            model.edges.push(edge(id, source_id, target, &studio.connector_label));
+            studio.issues = validate_diagram(model);
+            studio.status = format!("Added connector {source_id} → {target}.");
+            studio.connector_label.clear();
+        }
+    });
 }
 
 fn edge_intersection(from: &DiagramNode, to: &DiagramNode) -> (Vec2, Vec2) {
@@ -1674,6 +1761,17 @@ mod tests {
                 .iter()
                 .any(|issue| issue.code == "graph.dangling-edge")
         );
+    }
+
+    #[test]
+    fn connector_controls_model_adds_a_labeled_edge_and_validation_updates() {
+        let mut model = starter_template(DiagramKind::MindMap);
+        let next_id = model.edges.iter().map(|item| item.id).max().unwrap_or(0) + 1;
+        model.edges.push(edge(next_id, 1, 2, "owns"));
+        assert!(model.edges.iter().any(|item| item.from == 1 && item.to == 2 && item.label == "owns"));
+        assert!(!validate_diagram(&model)
+            .iter()
+            .any(|issue| issue.code == "graph.dangling-edge"));
     }
 
     #[test]
