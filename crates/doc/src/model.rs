@@ -1950,7 +1950,7 @@ pub struct SymbolInstanceObject {
 
 #[cfg(test)]
 pub(crate) mod tests {
-    #![allow(clippy::unwrap_used, clippy::expect_used)]
+    #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
     use super::*;
     use crate::registry::ObjectData;
 
@@ -2057,9 +2057,8 @@ pub(crate) mod tests {
 
     #[test]
     fn path_object_validate_clamps_opacity_and_blend() {
-        let base = match sample_path() {
-            ObjectData::Path(p) => p,
-            _ => unreachable!(),
+        let ObjectData::Path(base) = sample_path() else {
+            panic!("sample_path must yield a path object");
         };
         let hostile = PathObject {
             opacity: 5000,
@@ -2075,9 +2074,8 @@ pub(crate) mod tests {
 
     #[test]
     fn path_object_validate_sanitizes_nan_coordinates() {
-        let base = match sample_path() {
-            ObjectData::Path(p) => p,
-            _ => unreachable!(),
+        let ObjectData::Path(base) = sample_path() else {
+            panic!("sample_path must yield a path object");
         };
         let hostile = PathObject {
             fill_start: Some(Point::new(f64::NAN, f64::INFINITY)),
