@@ -54,13 +54,13 @@ Status: [ ] not started, [~] in progress, [x] verified complete with exact-SHA e
 
 | ID | Status | Depends | Acceptance |
 |---|---|---|---|
-| DIA-040 | [ ] | DIA-020 | Flowchart, BPMN-lite, decision tree, state machine and subprocess types/templates. |
+| DIA-040 | [~] | DIA-020 | Starter templates now include flowchart, BPMN process and state machine; finish their semantic vocabularies, rules and template coverage. |
 | DIA-041 | [ ] | DIA-020 | Org/RACI/team types and root/manager/cycle rules. |
-| DIA-042 | [ ] | DIA-020 | UML/C4 class, sequence, activity, state, component and deployment schemas/rules. |
+| DIA-042 | [~] | DIA-020 | UML class/sequence and C4 starter templates exist; add semantic relationships, fields, rules and remaining UML types. |
 | DIA-043 | [ ] | DIA-020 | ERD/schema/data-flow/lineage/ETL types/rules. |
-| DIA-044 | [ ] | DIA-020 | Network/cloud/VLAN/subnet/rack/server-room types and checks. |
+| DIA-044 | [~] | DIA-020 | Network and rack-layout starter templates exist; add infrastructure schemas, IP/VLAN/interface rules and cloud/server-room types. |
 | DIA-045 | [ ] | DIA-020 | Floor-plan units, rooms, walls, doors/openings, occupancy and optional egress checks. |
-| DIA-046 | [ ] | DIA-020 | Gantt/timeline/roadmap/journey/concept map and visualization families. |
+| DIA-046 | [~] | DIA-020 | Gantt timeline and dashboard starter templates exist; add date/series schemas, editable chart objects and remaining planning/ideation families. |
 | DIA-047 | [ ] | DIA-040 | Generic validation: IDs, references, port constraints, cycles, reachability, orphan records. |
 | DIA-048 | [ ] | DIA-040 | Type rule registry, severity overrides, suppressions and issue navigation. |
 | DIA-049 | [ ] | DIA-048 | Previewable safe autofixes as individual undoable operations. |
@@ -69,8 +69,8 @@ Status: [ ] not started, [~] in progress, [x] verified complete with exact-SHA e
 
 | ID | Status | Depends | Acceptance |
 |---|---|---|---|
-| DIA-050 | [ ] | DIA-020 | Parent/child links and subprocess boundary ports. |
-| DIA-051 | [ ] | DIA-050 | Drill-down/up, breadcrumbs, cross references and cycle/depth limits. |
+| DIA-050 | [~] | DIA-020 | In-memory child IDs and parent/child model stack added; define durable references and port mapping. |
+| DIA-051 | [~] | DIA-050 | In-memory open/back navigation with child edits retained for the current studio session; complete breadcrumbs, cycle/depth limits and persistence. |
 | DIA-052 | [ ] | DIA-050 | Break selection into child diagram while preserving boundary edges/context. |
 | DIA-053 | [ ] | DIA-020 | CSV/TSV/JSON local connector, preview, schema snapshot and parser budgets. |
 | DIA-054 | [ ] | DIA-053 | Stable-key field binding to labels, style, dimensions, visibility and metadata. |

@@ -141,4 +141,4 @@ The extensions/template-diagram-widget package contains a standard manifest, dra
 
 ## 12. Current maturity
 
-The branch contains the default-disabled extension registration and an initial in-memory editor with nine starter families, draggable nodes, editable labels, basic graph checks and insertion as an editable FireCraft vector group. The semantic model is not saved with the FireCraft document. Full connector editing, subprocess drill-down, advanced layout, data sources/charts and Visio/SVG adapters remain future work.
+The branch contains the default-disabled extension registration and an initial in-memory editor with sixteen starter families, draggable nodes, editable labels, basic generic/flowchart/org-chart checks, insertion as an editable FireCraft vector group, and parent/child subprocess drill-down with back-navigation during the current studio session. The child graph and selected parent context remain in memory only; they are not saved with the FireCraft document. Typed connector editing, subprocess boundary ports and breakdown selection, advanced layout, data sources/charts and Visio/SVG adapters remain future work.
