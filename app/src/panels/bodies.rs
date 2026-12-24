@@ -1691,12 +1691,33 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                         .color(p.text_dim),
                 );
             } else {
-                let css = selected
+                let generated_css = selected
                     .iter()
                     .map(crate::formats::generate_css_for_object)
                     .collect::<Vec<_>>()
                     .join("\n");
-                ui.horizontal(|ui| {
+                let generated_html = selected
+                    .iter()
+                    .map(crate::formats::generate_html_for_object)
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                let draft_id = ui.make_persistent_id("css_props_edit_draft");
+                let src_id = ui.make_persistent_id("css_props_last_generated");
+                let last_gen: String = ui.ctx().data(|d| d.get_temp(src_id).unwrap_or_default());
+                let mut draft: String = ui
+                    .ctx()
+                    .data(|d| d.get_temp(draft_id))
+                    .unwrap_or_else(|| generated_css.clone());
+                // Refresh draft automatically when selection or live properties change.
+                if last_gen != generated_css {
+                    draft = generated_css.clone();
+                    ui.ctx().data_mut(|d| {
+                        d.insert_temp(src_id, generated_css.clone());
+                        d.insert_temp(draft_id, draft.clone());
+                    });
+                }
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = Vec2::new(4.0, 2.0);
                     let title = if selected.len() > 1 {
                         format!("CSS3 · {} objects", selected.len())
                     } else {
@@ -1704,17 +1725,44 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                     };
                     ui.label(RichText::new(title).small().strong().color(p.text_dim));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.small_button("Copy CSS to Clipboard").clicked() {
-                            app.ctx.copy_text(css.clone());
-                            app.status = "CSS properties copied to system clipboard".to_string();
+                        if ui.small_button("Copy HTML").clicked() {
+                            app.ctx.copy_text(generated_html.clone());
+                            app.status = "HTML + CSS snippet copied to clipboard".to_string();
+                        }
+                        if ui.small_button("Copy CSS").clicked() {
+                            app.ctx.copy_text(draft.clone());
+                            app.status = "CSS properties copied to clipboard".to_string();
+                        }
+                        if selected.len() == 1 && ui.small_button("Apply").clicked() {
+                            let css_to_apply = draft.clone();
+                            app.push_undo("Apply CSS Properties");
+                            let mut count = 0usize;
+                            app.with_selected_mut(|obj| {
+                                count = crate::formats::apply_css_declarations_to_object(
+                                    obj,
+                                    &css_to_apply,
+                                );
+                            });
+                            app.doc_mut().page_mut().sync_state();
+                            app.doc_mut().dirty = true;
+                            let noun = if count == 1 { "property" } else { "properties" };
+                            app.status = format!("Applied {count} CSS {noun}");
                         }
                     });
                 });
                 egui::ScrollArea::vertical()
                     .id_salt("library_panel_scroll")
-                    .max_height(84.0)
+                    .max_height((ui.available_height() - 4.0).max(88.0))
                     .show(ui, |ui| {
-                        ui.code(&css);
+                        let te = ui.add(
+                            egui::TextEdit::multiline(&mut draft)
+                                .font(egui::TextStyle::Monospace)
+                                .desired_width(f32::INFINITY)
+                                .desired_rows(5),
+                        );
+                        if te.changed() {
+                            ui.ctx().data_mut(|d| d.insert_temp(draft_id, draft));
+                        }
                     });
             }
         }

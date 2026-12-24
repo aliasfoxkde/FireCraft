@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "Validate this data against the adjacent widget.schema.json file.",
+  "schema_version": 0,
+  "package_id": "org.example.diagram-widget",
+  "contributions": [
+    {
+      "kind": "diagram-template",
+      "id": "org.example.diagram-widget.approval-flow",
+      "title": "Approval Flow",
+      "diagram_type": "flowchart",
+      "template": "templates/approval-flow.json"
+    },
+    {
+      "kind": "rule-pack",
+      "id": "org.example.diagram-widget.approval-rules",
+      "title": "Approval Workflow Checks",
+      "rules": "rules/approval-rules.json"
+    }
+  ],
+  "runtime": {
+    "status": "design-draft-only",
+    "entrypoint": null,
+    "executable_code": false
+  }
+}

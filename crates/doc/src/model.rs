@@ -53,6 +53,10 @@ pub enum EffectValue {
 #[derive(Clone, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Document {
+    /// Optional semantic diagram data owned by this canonical document.
+    /// Diagram edits share the document's engine history and save lifecycle.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub diagram_workspace: Option<diagram::DiagramWorkspace>,
     /// Scalars and canvas of the document node itself.
     pub info: DocumentInfo,
     /// The document-level layer list (`MKBv`'s own `LYLv` — the reduced
@@ -726,10 +730,27 @@ fn clamp_unit_or_zero(value: f64) -> f64 {
     }
 }
 
+/// Sanitize a point: replace non-finite coordinates with 0.0.
+fn sanitize_point(point: Point) -> Point {
+    Point::new(
+        if point.x.is_finite() { point.x } else { 0.0 },
+        if point.y.is_finite() { point.y } else { 0.0 },
+    )
+}
+
+/// Sanitize a rect: replace non-finite coordinates with 0.0, then
+/// normalize so that `x0 <= x1` and `y0 <= y1`.
+fn sanitize_rect(rect: Rect) -> Rect {
+    let x0 = if rect.x0.is_finite() { rect.x0 } else { 0.0 };
+    let y0 = if rect.y0.is_finite() { rect.y0 } else { 0.0 };
+    let x1 = if rect.x1.is_finite() { rect.x1 } else { 0.0 };
+    let y1 = if rect.y1.is_finite() { rect.y1 } else { 0.0 };
+    Rect::new(x0.min(x1), y0.min(y1), x0.max(x1), y0.max(y1))
+}
+
 impl PaintStyle {
     /// Validate paint values, clamping hostile or malformed persisted data.
     /// Returns a new `PaintStyle` with all values within safe bounds.
-    /// Non-finite `NaN` values map to `0.0`; infinities clamp to `[0.0, 1.0]`.
     #[must_use]
     pub fn validate(&self) -> Self {
         Self {
@@ -1138,6 +1159,30 @@ impl PathObject {
             effects: Vec::new(),
         }
     }
+
+    /// Validate path object values, clamping hostile or malformed persisted data.
+    /// Opacity is clamped to 0..=1000; blend mode to 0..=29.
+    /// Paint values are sanitized via [`PaintStyle::validate`].
+    #[must_use]
+    pub fn validate(&self) -> Self {
+        Self {
+            contours: self.contours.iter().map(|c| c.validate()).collect(),
+            primitive: self.primitive.as_ref().map(|p| p.validate()),
+            even_odd: self.even_odd,
+            paint: self.paint.as_ref().map(|p| p.validate()),
+            fill_start: self.fill_start.map(sanitize_point),
+            fill_end: self.fill_end.map(sanitize_point),
+            fill_third: self.fill_third.map(sanitize_point),
+            brush_placement: self.brush_placement.map(|v| v.clamp(0, 2)),
+            fill_on_top: self.fill_on_top,
+            locked: self.locked,
+            visible: self.visible,
+            opacity: self.opacity.clamp(0, 1000),
+            blend: self.blend.clamp(0, 29),
+            name: self.name.clone(),
+            effects: self.effects.clone(),
+        }
+    }
 }
 
 /// One contour (`PBPv`): a closed flag plus bezier points.
@@ -1150,6 +1195,18 @@ pub struct Contour {
     pub point_count: i64,
     /// `PBTv`* — points, in path order.
     pub points: Vec<PathPoint>,
+}
+
+impl Contour {
+    /// Validate contour values, sanitizing point coordinates.
+    #[must_use]
+    pub fn validate(&self) -> Self {
+        Self {
+            closed: self.closed,
+            point_count: self.points.len() as i64,
+            points: self.points.iter().map(|p| p.validate()).collect(),
+        }
+    }
 }
 
 /// One bezier point (`PBTv`): anchor plus optional control handles.
@@ -1166,6 +1223,19 @@ pub struct PathPoint {
     pub is_curve: bool,
 }
 
+impl PathPoint {
+    /// Validate path point values, sanitizing coordinates.
+    #[must_use]
+    pub fn validate(&self) -> Self {
+        Self {
+            anchor: sanitize_point(self.anchor),
+            primary: self.primary.map(sanitize_point),
+            secondary: self.secondary.map(sanitize_point),
+            is_curve: self.is_curve,
+        }
+    }
+}
+
 /// `PRIv` — the primitive a path was created from.
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -1179,6 +1249,23 @@ pub struct PrimitiveSource {
     pub transform: Affine,
     /// `RDMb` — maintain border radius on resize.
     pub maintain_radius: bool,
+}
+
+impl PrimitiveSource {
+    /// Validate primitive source values, sanitizing rect and radius.
+    #[must_use]
+    pub fn validate(&self) -> Self {
+        Self {
+            rect: sanitize_rect(self.rect),
+            radius: if self.radius.is_finite() {
+                self.radius.max(0.0)
+            } else {
+                0.0
+            },
+            transform: self.transform,
+            maintain_radius: self.maintain_radius,
+        }
+    }
 }
 
 /// `TFSv` — one style set shared by the [`TextRun`]s that follow it.
@@ -1222,6 +1309,42 @@ pub struct TextStyle {
     pub space_after: Option<f64>,
 }
 
+impl TextStyle {
+    /// Validate text style values, sanitizing numeric fields.
+    #[must_use]
+    pub fn validate(&self) -> Self {
+        Self {
+            font: self.font.clone(),
+            size: self.size.filter(|v| v.is_finite()).map(|v| v.max(0.0)),
+            bold: self.bold,
+            italic: self.italic,
+            underline: self.underline,
+            horizontal_scale: self
+                .horizontal_scale
+                .filter(|v| v.is_finite())
+                .map(|v| v.clamp(0.0, 1000.0)),
+            kerning: self.kerning.filter(|v| v.is_finite()),
+            baseline_shift: self.baseline_shift.filter(|v| v.is_finite()),
+            leading: self
+                .leading
+                .filter(|v| v.is_finite())
+                .map(|v| v.clamp(0.0, 1000.0)),
+            leading_unit: self.leading_unit.map(|v| v.clamp(0, 2)),
+            justification: self.justification.map(|v| v.clamp(0, 3)),
+            fill_raw: self.fill_raw,
+            paragraph_indent: self.paragraph_indent.filter(|v| v.is_finite()),
+            space_before: self
+                .space_before
+                .filter(|v| v.is_finite())
+                .map(|v| v.clamp(0.0, 10000.0)),
+            space_after: self
+                .space_after
+                .filter(|v| v.is_finite())
+                .map(|v| v.clamp(0.0, 10000.0)),
+        }
+    }
+}
+
 /// `TRNs` — one run of characters sharing the enclosing [`TextStyle`].
 /// The dictionary does not document the run payload's node shape and no
 /// corpus sample exists yet; `FireCraft` emits the characters as a string
@@ -1245,6 +1368,17 @@ pub struct TextRun {
     pub changes: TextStyle,
 }
 
+impl TextRun {
+    /// Validate text run values, sanitizing style changes.
+    #[must_use]
+    pub fn validate(&self) -> Self {
+        Self {
+            text: self.text.clone(),
+            changes: self.changes.validate(),
+        }
+    }
+}
+
 /// `TAPv` — text along a path (flow 2): the guide path is embedded in
 /// the text object, not a reference to another element. No corpus file
 /// with `TAPv` exists yet, so the child order the writer emits is
@@ -1263,6 +1397,22 @@ pub struct TextOnPath {
     /// children (paint and friends) stay bagged: the guide path renders
     /// as nothing itself.
     pub path: Vec<Contour>,
+}
+
+impl TextOnPath {
+    /// Validate text-on-path values, sanitizing offset and contours.
+    #[must_use]
+    pub fn validate(&self) -> Self {
+        Self {
+            alignment: self.alignment.map(|v| v.clamp(0, 3)),
+            offset: if self.offset.is_finite() {
+                self.offset
+            } else {
+                0.0
+            },
+            path: self.path.iter().map(|c| c.validate()).collect(),
+        }
+    }
 }
 
 /// `TXTv` — a text object: a frame, one formatted-string style set with
@@ -1335,6 +1485,35 @@ impl TextObject {
             locked: false,
             transform: None,
             effects: Vec::new(),
+        }
+    }
+
+    /// Validate text object values, clamping hostile or malformed persisted data.
+    /// Opacity is clamped to 0..=1000; blend mode to 0..=29.
+    /// Frame rect is sanitized for non-finite coordinates.
+    #[must_use]
+    pub fn validate(&self) -> Self {
+        Self {
+            frame: sanitize_rect(self.frame),
+            style: self.style.as_ref().map(|s| s.validate()),
+            runs: self.runs.iter().map(|r| r.validate()).collect(),
+            flow: self.flow.map(|v| v.clamp(0, 3)),
+            on_path: self.on_path.as_ref().map(|p| p.validate()),
+            anti_alias: self.anti_alias.map(|v| v.clamp(0, 4)),
+            anti_alias_sharpness: self.anti_alias_sharpness.map(|v| v.clamp(0, 255)),
+            anti_alias_strength: self.anti_alias_strength.map(|v| v.clamp(0, 255)),
+            anti_alias_oversample: self
+                .anti_alias_oversample
+                .map(|v| if v == 4 || v == 8 || v == 16 { v } else { 4 }),
+            auto_enlarge: self.auto_enlarge,
+            auto_kern: self.auto_kern,
+            name: self.name.clone(),
+            opacity: self.opacity.clamp(0, 1000),
+            blend: self.blend.clamp(0, 29),
+            visible: self.visible,
+            locked: self.locked,
+            transform: self.transform,
+            effects: self.effects.clone(),
         }
     }
 }
@@ -1427,6 +1606,27 @@ pub struct GroupObject {
     pub effects: Vec<Effect>,
 }
 
+impl GroupObject {
+    /// Validate group object values, clamping hostile or malformed persisted data.
+    /// Opacity is clamped to 0..=1000; blend mode to 0..=29.
+    #[must_use]
+    pub fn validate(&self) -> Self {
+        Self {
+            group_type: self.group_type.clamp(0, 2),
+            name: self.name.clone(),
+            children: self.children.clone(),
+            opacity: self.opacity.clamp(0, 1000),
+            blend: self.blend.clamp(0, 29),
+            visible: self.visible,
+            locked: self.locked,
+            mask_hidden: self.mask_hidden,
+            mask_linked: self.mask_linked,
+            stack_mode: self.stack_mode,
+            effects: self.effects.clone(),
+        }
+    }
+}
+
 /// `IMGv` — a raster image backed by `mkBT` tiles.
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -1453,6 +1653,29 @@ pub struct ImageObject {
     pub locked: bool,
     /// `EFLv`* — live effects, file order.
     pub effects: Vec<Effect>,
+}
+
+impl ImageObject {
+    /// Validate image object values, clamping hostile or malformed persisted data.
+    /// Opacity is clamped to 0..=1000; blend mode to 0..=29.
+    /// Location and offset points are sanitized for non-finite coordinates.
+    /// Pixel dimensions are clamped to non-negative values.
+    #[must_use]
+    pub fn validate(&self) -> Self {
+        Self {
+            location: sanitize_point(self.location),
+            offset: sanitize_point(self.offset),
+            pixels: (self.pixels.0.max(0), self.pixels.1.max(0)),
+            tile_size: self.tile_size.clamp(1, 4096),
+            tiles: self.tiles.clone(),
+            name: self.name.clone(),
+            opacity: self.opacity.clamp(0, 1000),
+            blend: self.blend.clamp(0, 29),
+            visible: self.visible,
+            locked: self.locked,
+            effects: self.effects.clone(),
+        }
+    }
 }
 
 /// One entry in a `TILv`: a tile is *either* an `mkBT` reference *or* a
@@ -1520,6 +1743,30 @@ pub struct ExportOptions {
     pub anim_diff: Option<bool>,
 }
 
+impl ExportOptions {
+    /// Validate export options, clamping numeric fields to safe bounds.
+    #[must_use]
+    pub fn validate(&self) -> Self {
+        Self {
+            format: self.format.map(|v| v.clamp(0, 4)),
+            matte_raw: self.matte_raw,
+            jpeg_quality: self.jpeg_quality.map(|v| v.clamp(0, 100)),
+            jpeg_smoothing: self.jpeg_smoothing.map(|v| v.clamp(0, 100)),
+            jpeg_colour: self.jpeg_colour,
+            jpeg_progressive: self.jpeg_progressive,
+            interlaced: self.interlaced,
+            gif_loss: self.gif_loss.map(|v| v.clamp(0, 128)),
+            palette_type: self.palette_type,
+            dither: self.dither.map(|v| v.clamp(0, 100)),
+            palette_pruning: self.palette_pruning,
+            transparency_type: self.transparency_type,
+            frame_loop: self.frame_loop,
+            anim_crop: self.anim_crop,
+            anim_diff: self.anim_diff,
+        }
+    }
+}
+
 /// `URLv` — a slice or hotspot.
 #[derive(Clone, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -1576,6 +1823,33 @@ pub struct SliceObject {
     pub export: Option<ExportOptions>,
 }
 
+impl SliceObject {
+    /// Validate slice object values, clamping hostile or malformed persisted data.
+    /// Frame rect is sanitized for non-finite coordinates.
+    /// Shape is clamped to 0..=2 (rectangle, ellipse, polygon).
+    #[must_use]
+    pub fn validate(&self) -> Self {
+        Self {
+            internal_name: self.internal_name.clone(),
+            frame: sanitize_rect(self.frame),
+            shape: self.shape.clamp(0, 2),
+            fill_raw: self.fill_raw,
+            name: self.name.clone(),
+            slice_type: self.slice_type.map(|v| v.clamp(0, 2)),
+            link: self.link.clone(),
+            alt: self.alt.clone(),
+            label: self.label.clone(),
+            td_text: self.td_text.clone(),
+            contours: self.contours.iter().map(|c| c.validate()).collect(),
+            symbol_number: self.symbol_number,
+            background: self.background.as_ref().map(|b| b.validate()),
+            behaviors: self.behaviors.clone(),
+            custom_data: self.custom_data.clone(),
+            export: self.export.as_ref().map(|e| e.validate()),
+        }
+    }
+}
+
 /// The background-slice export knobs (`CBTb` + family under `URLv`).
 /// Only present on the wire when recorded; every field is the raw
 /// dictionary value.
@@ -1601,6 +1875,22 @@ pub struct SliceBackground {
     pub v_position: Option<i64>,
     /// `CVVi` — vertical value for `CBVi` 3.
     pub v_value: Option<i64>,
+}
+
+impl SliceBackground {
+    /// Validate slice background values, clamping numeric fields.
+    #[must_use]
+    pub fn validate(&self) -> Self {
+        Self {
+            is_background: self.is_background,
+            repeat: self.repeat.map(|v| v.clamp(0, 3)),
+            attachment: self.attachment.map(|v| v.clamp(0, 1)),
+            h_position: self.h_position.map(|v| v.clamp(0, 3)),
+            h_value: self.h_value,
+            v_position: self.v_position.map(|v| v.clamp(0, 3)),
+            v_value: self.v_value,
+        }
+    }
 }
 
 /// One entry of a slice's `BEVv` behavior list. `BETi` is the only
@@ -1664,7 +1954,7 @@ pub struct SymbolInstanceObject {
 
 #[cfg(test)]
 pub(crate) mod tests {
-    #![allow(clippy::unwrap_used, clippy::expect_used)]
+    #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
     use super::*;
     use crate::registry::ObjectData;
 
@@ -1767,5 +2057,170 @@ pub(crate) mod tests {
         assert_eq!(checked.fill_feather, 0.5);
         assert_eq!(checked.fill_texture_amount, 1.0);
         assert_eq!(checked.stroke_edge, 0.25);
+    }
+
+    #[test]
+    fn path_object_validate_clamps_opacity_and_blend() {
+        let ObjectData::Path(base) = sample_path() else {
+            panic!("sample_path must yield a path object");
+        };
+        let hostile = PathObject {
+            opacity: 5000,
+            blend: 99,
+            brush_placement: Some(99),
+            ..base
+        };
+        let clean = hostile.validate();
+        assert_eq!(clean.opacity, 1000);
+        assert_eq!(clean.blend, 29);
+        assert_eq!(clean.brush_placement, Some(2));
+    }
+
+    #[test]
+    fn path_object_validate_sanitizes_nan_coordinates() {
+        let ObjectData::Path(base) = sample_path() else {
+            panic!("sample_path must yield a path object");
+        };
+        let hostile = PathObject {
+            fill_start: Some(Point::new(f64::NAN, f64::INFINITY)),
+            fill_end: Some(Point::new(f64::NEG_INFINITY, 0.0)),
+            ..base
+        };
+        let clean = hostile.validate();
+        assert_eq!(clean.fill_start, Some(Point::new(0.0, 0.0)));
+        assert_eq!(clean.fill_end, Some(Point::new(0.0, 0.0)));
+    }
+
+    #[test]
+    fn text_object_validate_clamps_fields() {
+        let hostile = TextObject {
+            frame: Rect::new(f64::NAN, 0.0, f64::INFINITY, 100.0),
+            opacity: -100,
+            blend: 99,
+            flow: Some(99),
+            anti_alias: Some(99),
+            anti_alias_sharpness: Some(999),
+            anti_alias_strength: Some(-1),
+            anti_alias_oversample: Some(7),
+            ..TextObject::new(Rect::new(0.0, 0.0, 100.0, 100.0))
+        };
+        let clean = hostile.validate();
+        assert_eq!(clean.frame, Rect::new(0.0, 0.0, 0.0, 100.0));
+        assert_eq!(clean.opacity, 0);
+        assert_eq!(clean.blend, 29);
+        assert_eq!(clean.flow, Some(3));
+        assert_eq!(clean.anti_alias, Some(4));
+        assert_eq!(clean.anti_alias_sharpness, Some(255));
+        assert_eq!(clean.anti_alias_strength, Some(0));
+        assert_eq!(clean.anti_alias_oversample, Some(4));
+    }
+
+    #[test]
+    fn image_object_validate_clamps_fields() {
+        let hostile = ImageObject {
+            location: Point::new(f64::NAN, f64::INFINITY),
+            offset: Point::new(f64::NEG_INFINITY, 0.0),
+            pixels: (-100, -200),
+            tile_size: 0,
+            opacity: 5000,
+            blend: 99,
+            name: None,
+            tiles: Vec::new(),
+            visible: true,
+            locked: false,
+            effects: Vec::new(),
+        };
+        let clean = hostile.validate();
+        assert_eq!(clean.location, Point::new(0.0, 0.0));
+        assert_eq!(clean.offset, Point::new(0.0, 0.0));
+        assert_eq!(clean.pixels, (0, 0));
+        assert_eq!(clean.tile_size, 1);
+        assert_eq!(clean.opacity, 1000);
+        assert_eq!(clean.blend, 29);
+    }
+
+    #[test]
+    fn group_object_validate_clamps_fields() {
+        let hostile = GroupObject {
+            group_type: 99,
+            opacity: -100,
+            blend: 99,
+            name: None,
+            children: Vec::new(),
+            visible: true,
+            locked: false,
+            mask_hidden: false,
+            mask_linked: None,
+            stack_mode: None,
+            effects: Vec::new(),
+        };
+        let clean = hostile.validate();
+        assert_eq!(clean.group_type, 2);
+        assert_eq!(clean.opacity, 0);
+        assert_eq!(clean.blend, 29);
+    }
+
+    #[test]
+    fn slice_object_validate_clamps_fields() {
+        let hostile = SliceObject {
+            frame: Rect::new(f64::NAN, 0.0, f64::INFINITY, 100.0),
+            shape: 99,
+            slice_type: Some(99),
+            internal_name: None,
+            fill_raw: 0,
+            name: None,
+            link: None,
+            alt: None,
+            label: None,
+            td_text: None,
+            contours: Vec::new(),
+            symbol_number: None,
+            background: None,
+            behaviors: Vec::new(),
+            custom_data: std::collections::BTreeMap::new(),
+            export: None,
+        };
+        let clean = hostile.validate();
+        assert_eq!(clean.frame, Rect::new(0.0, 0.0, 0.0, 100.0));
+        assert_eq!(clean.shape, 2);
+        assert_eq!(clean.slice_type, Some(2));
+    }
+
+    #[test]
+    fn export_options_validate_clamps_fields() {
+        let hostile = ExportOptions {
+            format: Some(99),
+            jpeg_quality: Some(999),
+            jpeg_smoothing: Some(-1),
+            gif_loss: Some(999),
+            dither: Some(999),
+            ..Default::default()
+        };
+        let clean = hostile.validate();
+        assert_eq!(clean.format, Some(4));
+        assert_eq!(clean.jpeg_quality, Some(100));
+        assert_eq!(clean.jpeg_smoothing, Some(0));
+        assert_eq!(clean.gif_loss, Some(128));
+        assert_eq!(clean.dither, Some(100));
+    }
+
+    #[test]
+    fn text_style_validate_sanitizes_numeric_fields() {
+        let hostile = TextStyle {
+            size: Some(f64::NAN),
+            horizontal_scale: Some(f64::INFINITY),
+            leading: Some(-1.0),
+            leading_unit: Some(99),
+            justification: Some(99),
+            space_before: Some(f64::NEG_INFINITY),
+            ..Default::default()
+        };
+        let clean = hostile.validate();
+        assert_eq!(clean.size, None);
+        assert_eq!(clean.horizontal_scale, None); // INFINITY is not finite, so filtered out
+        assert_eq!(clean.leading, Some(0.0)); // -1.0 is finite, clamped to 0.0
+        assert_eq!(clean.leading_unit, Some(2));
+        assert_eq!(clean.justification, Some(3));
+        assert_eq!(clean.space_before, None);
     }
 }

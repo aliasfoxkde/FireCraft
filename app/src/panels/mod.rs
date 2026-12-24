@@ -23,6 +23,7 @@ use bodies::{
 pub use bodies::{intelligence_panel, start_panel};
 pub mod code_workspace;
 mod color;
+pub mod diagram_studio;
 mod properties;
 mod tools;
 pub use code_workspace::{
@@ -37,6 +38,28 @@ use eframe::egui::{
     self, Align2, Color32, FontId, Frame, Grid, Label, Rect, RichText, Sense, Stroke, TextEdit, Ui,
     Vec2, pos2,
 };
+
+pub(super) fn bounded_popover_rect(
+    anchor: egui::Pos2,
+    desired_size: Vec2,
+    viewport: Rect,
+    place_above: bool,
+) -> Rect {
+    let size = Vec2::new(
+        desired_size.x.clamp(1.0, viewport.width().max(1.0)),
+        desired_size.y.clamp(1.0, viewport.height().max(1.0)),
+    );
+    let max_x = (viewport.right() - size.x).max(viewport.left());
+    let max_y = (viewport.bottom() - size.y).max(viewport.top());
+    let x = (anchor.x - size.x * 0.5).clamp(viewport.left(), max_x);
+    let requested_y = if place_above {
+        anchor.y - size.y
+    } else {
+        anchor.y
+    };
+    let y = requested_y.clamp(viewport.top(), max_y);
+    Rect::from_min_size(pos2(x, y), size)
+}
 
 /// A titled, tabbed panel container matching the Fireworks CS6 dock look
 /// (`screenshots/Fireworks_Layout_Design.jpg`). Includes a leading collapse chevron and shared
@@ -607,6 +630,18 @@ fn cs6_color_button(
     let hex_id = ui.make_persistent_id((id_salt, "hex"));
     let mut is_open: bool = ui.ctx().data(|d| d.get_temp(open_id).unwrap_or(false));
     let mut just_opened = false;
+    let force_open_id = egui::Id::unique("firecraft_force_gradient_stop_color_open");
+    let force_open = ui
+        .ctx()
+        .data(|data| data.get_temp::<bool>(force_open_id).unwrap_or(false));
+    if force_open && id_salt == "pop_grad_stop_col" {
+        is_open = true;
+        just_opened = true;
+        ui.ctx().data_mut(|data| {
+            data.remove::<bool>(force_open_id);
+            data.insert_temp(hex_id, colors::hex_of(*color));
+        });
+    }
     if well_resp
         .on_hover_text("Click to open CS6 Color Swatch & Transparency Picker")
         .clicked()
@@ -624,40 +659,41 @@ fn cs6_color_button(
         let mut show_wheel: bool = ui.ctx().data(|d| d.get_temp(wheel_id).unwrap_or(false));
         let screen = ui.ctx().content_rect();
         let cols = 21usize;
-        let cell = 11.0f32;
-        let grid_w = cols as f32 * cell; // 231px exact
-        let pop_w = if show_wheel { grid_w + 224.0 } else { grid_w };
-        let pop_h = 274.0;
-        let base_x = if id_salt == "pop_grad_stop_col" {
-            well_r.right() + 18.0
-        } else {
-            well_r.left()
-        };
-        let pop_pos = pos2(
-            base_x.clamp(
-                screen.left() + 4.0,
-                (screen.right() - pop_w - 16.0).max(4.0),
-            ),
-            if well_r.bottom() + pop_h + 6.0 <= screen.bottom() {
-                well_r.bottom() + 3.0
+        let max_popup_w = (screen.width() - 8.0).max(1.0);
+        let popup_margin = screen.width().min(screen.height()).clamp(0.0, 6.0) as i8;
+        let content_w = (max_popup_w - 2.0 * f32::from(popup_margin)).max(0.01);
+        let cell = (content_w / cols as f32).clamp(0.01, 11.0);
+        let grid_w = cols as f32 * cell;
+        let pop_w = grid_w + 2.0 * f32::from(popup_margin);
+        let max_popup_h = screen.height().max(1.0);
+        let pop_h = max_popup_h.min(380.0);
+        let place_above = well_r.bottom() + pop_h > screen.bottom();
+        let anchor = pos2(
+            well_r.left() + pop_w * 0.5,
+            if place_above {
+                well_r.top()
             } else {
-                (well_r.top() - pop_h - 4.0).max(screen.top() + 4.0)
+                well_r.bottom()
             },
         );
+        let pop_rect = bounded_popover_rect(anchor, Vec2::new(pop_w, pop_h), screen, place_above);
         let mut close_pop = ui.input(|i| i.key_pressed(egui::Key::Escape));
         let mut set_none = false;
         let area_resp = egui::Area::new(ui.make_persistent_id((id_salt, "cs6_swatch_popover")))
-            .fixed_pos(pop_pos)
+            .fixed_pos(pop_rect.min)
+            .constrain(true)
             .order(egui::Order::Foreground)
             .show(ui.ctx(), |ui| {
-                egui::Frame::menu(ui.style())
-                    .fill(p.panel)
-                    .stroke(Stroke::new(1.0, p.stroke))
-                    .inner_margin(egui::Margin::same(6))
+                egui::ScrollArea::vertical()
+                    .id_salt((id_salt, "picker_scroll"))
+                    .max_height((pop_h - 16.0).max(8.0))
+                    .auto_shrink([false, false])
                     .show(ui, |ui| {
-                        ui.set_width(pop_w);
-                        ui.horizontal_top(|ui| {
-                            ui.vertical(|ui| {
+                        egui::Frame::menu(ui.style())
+                            .fill(p.panel)
+                            .stroke(Stroke::new(1.0, p.stroke))
+                            .inner_margin(egui::Margin::same(popup_margin))
+                            .show(ui, |ui| {
                                 ui.set_width(grid_w);
                                 let mut hover_color: Option<Color32> = None;
 
@@ -1062,7 +1098,7 @@ fn cs6_color_button(
                                             if wh_resp
                                                 .on_hover_cursor(egui::CursorIcon::PointingHand)
                                                 .on_hover_text(
-                                                    "Toggle full inline HSV/RGBA Color Picker",
+                                                    "Show advanced HSV/RGBA color controls",
                                                 )
                                                 .clicked()
                                             {
@@ -1071,11 +1107,8 @@ fn cs6_color_button(
                                         },
                                     );
                                 });
-                            }); // close left column vertical
-                            if show_wheel {
-                                ui.separator();
-                                ui.vertical(|ui| {
-                                    ui.set_width(210.0);
+                                if show_wheel {
+                                    ui.add_space(4.0);
                                     if egui::color_picker::color_picker_color32(
                                         ui,
                                         color,
@@ -1086,9 +1119,8 @@ fn cs6_color_button(
                                         });
                                         changed = true;
                                     }
-                                });
-                            }
-                        }); // close horizontal_top
+                                }
+                            });
                     });
             });
         ui.ctx().data_mut(|d| d.insert_temp(wheel_id, show_wheel));
@@ -1110,6 +1142,11 @@ fn cs6_color_button(
         }
         if close_pop {
             is_open = false;
+        }
+        if id_salt == "pop_grad_stop_col" {
+            let picker_open_id = egui::Id::unique("firecraft_gradient_stop_picker_open");
+            ui.ctx()
+                .data_mut(|data| data.insert_temp(picker_open_id, is_open));
         }
     }
     ui.ctx().data_mut(|d| d.insert_temp(open_id, is_open));
@@ -2754,6 +2791,32 @@ mod registry_tests {
     fn registry_height_is_the_public_default() {
         assert_eq!(default_panel_height(PanelId::Layers), 188.0);
         assert_eq!(default_panel_height(PanelId::Info), 118.0);
+    }
+
+    #[test]
+    fn picker_overlay_rect_stays_inside_normal_and_small_viewports() {
+        for viewport in [
+            Rect::from_min_size(pos2(0.0, 0.0), Vec2::new(1280.0, 800.0)),
+            Rect::from_min_size(pos2(0.0, 0.0), Vec2::new(180.0, 120.0)),
+            Rect::from_min_size(pos2(0.0, 0.0), Vec2::new(80.0, 56.0)),
+        ] {
+            for anchor in [
+                viewport.left_top(),
+                viewport.right_top(),
+                viewport.left_bottom(),
+                viewport.right_bottom(),
+            ] {
+                for place_above in [false, true] {
+                    let rect = bounded_popover_rect(
+                        anchor,
+                        Vec2::new(276.0, 204.0),
+                        viewport,
+                        place_above,
+                    );
+                    assert!(viewport.contains_rect(rect));
+                }
+            }
+        }
     }
 
     #[test]

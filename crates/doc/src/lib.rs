@@ -19,6 +19,7 @@ pub mod library;
 pub mod model;
 pub mod registry;
 
+pub use diagram::DiagramWorkspace;
 pub use model::{
     Canvas, Cell, Clipboard, Contour, DEFAULT_FRAME_DURATION, Dither, Document, DocumentInfo,
     Effect, EffectProperty, EffectValue, ExportOptions, Fill, FillEdge, FillShape, FillTexture,

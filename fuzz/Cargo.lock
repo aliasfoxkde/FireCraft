@@ -376,6 +376,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9e9de72ce2ad1f90dc62fa25f0f430ef85eb4b0d8fa0be4f30373bc40a21d28e"
 
 [[package]]
+name = "diagram"
+version = "0.4.7"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "displaydoc"
 version = "0.2.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -390,6 +398,7 @@ dependencies = [
 name = "doc"
 version = "0.4.7"
 dependencies = [
+ "diagram",
  "fwpng",
  "geom",
  "raster",
@@ -408,6 +417,7 @@ version = "0.4.7"
 dependencies = [
  "base64",
  "compose",
+ "diagram",
  "doc",
  "geom",
  "raster",

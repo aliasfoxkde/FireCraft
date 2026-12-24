@@ -47,3 +47,17 @@ See [research/fireworks-png-nodes.md](research/fireworks-png-nodes.md) for Firew
 The target architecture is one typed application-operation interface shared by the UI, HTTP API/backend, SDK, CLI and MCP. These are adapters, not separate implementations of document or business behavior.
 
 The reusable policy is [APP-INTEGRATION-CONTRACT.md](standards/APP-INTEGRATION-CONTRACT.md). In local-first mode, the application remains usable in-process and network listeners are disabled by default; MCP should prefer stdio. An optional local HTTP endpoint must be authenticated and loopback-only. A future remote deployment requires TLS, standard OAuth/OIDC resource-server authorization, least-privilege scopes and per-resource authorization. SDK, CLI and MCP operations must pass through the same operation and permission checks as the UI.
+
+
+## 5. Diagram Studio extension (pilot)
+
+The opt-in Diagram Studio pilot lives in the standalone `app/` tree:
+- `app/src/panels/diagram_studio.rs` contains the prototype graph model, 16 starter layouts, basic node/connector interaction, limited validation, one layered layout and in-session subprocess navigation.
+- `app/src/panels/code_workspace.rs` registers `core.diagram-studio` as bundled and disabled by default. `app/src/panels/tools.rs`, `app/src/menus.rs` and `app/src/layout.rs` gate its Tools entry and floating window on the enabled state.
+- The initial insert path converts the graph into a normal editable `Shape::Group`. It does not persist graph semantics; starter models and subprocess state are transient.
+
+This is a pilot integration, not the target architecture. FireCraft still has two editor/document implementations. [ADR-0139](decisions/0139-diagram-semantic-core-ownership-and-persistence.md) assigns the versioned platform-neutral semantic model and pure algorithms to root `crates/diagram`; canonical `crates/doc::Document` owns its namespaced payload, and `crates/engine::Session` owns all mutations and undo. The current standalone UI remains transitional until CT-40/41/52 provide its canonical adapter. Do not create an app-only permanent graph store or a second undo stack.
+
+Prefer a versioned, namespaced semantic payload embedded in canonical document serialization. A companion sidecar is a fallback only after atomic save/recovery/copy/move/orphan behavior is specified. Extension enablement must become durable; executable community widgets remain blocked until a host dispatcher, capability broker and sandbox exist.
+
+See the [Diagram Studio plan](planning/DIAGRAM-STUDIO-PLAN-2026-12-23.md), [research](research/DIAGRAM-STUDIO-TECHNICAL-RESEARCH-2026-12-23.md), [audit](audits/DIAGRAM-STUDIO-IMPLEMENTATION-AUDIT-2026-12-23.md) and [task ledger](tasks/DIAGRAM-STUDIO-TASKS-2026-12-23.md).

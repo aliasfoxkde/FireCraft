@@ -16,6 +16,7 @@ path = "src/main.rs"
 app-cli = { version = "0.4.7", path = "../app-cli", optional = true }
 color = { version = "0.4.7", path = "../color" }
 compose = { version = "0.4.7", path = "../compose" }
+diagram = { version = "0.4.7", path = "../diagram" }
 doc = { version = "0.4.7", path = "../doc" }
 engine = { version = "0.4.7", path = "../engine" }
 fwpng = { version = "0.4.7", path = "../fwpng" }

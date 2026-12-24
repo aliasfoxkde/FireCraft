@@ -10,6 +10,7 @@ pub(crate) mod bake;
 pub(crate) mod bitmap;
 pub(crate) mod cell;
 pub(crate) mod clipboard;
+pub(crate) mod diagram;
 pub(crate) mod display;
 pub(crate) mod document;
 pub(crate) mod filter;
@@ -48,6 +49,7 @@ pub fn install(registry: &mut CommandRegistry) -> Result<(), EngineError> {
     page::install(registry)?;
     primitive::install(registry)?;
     document::install(registry)?;
+    diagram::install(registry)?;
     selection::install(registry)?;
     text::install(registry)?;
     symbol::install(registry)?;
