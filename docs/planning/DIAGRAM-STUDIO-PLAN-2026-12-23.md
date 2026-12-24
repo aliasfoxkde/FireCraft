@@ -184,6 +184,10 @@ The branch contains the default-disabled extension registration and an initial i
 6. Select codecs only after MSRV, licenses, native/WASM targets, hostile-input limits and fixture corpus pass review.
 7. Do not claim all 16 starter types are complete; do not claim SVG/Visio, live data or executable community widget support.
 
+### Shared-core ownership decision (2026-12-24)
+
+[ADR-0139](../decisions/0139-diagram-semantic-core-ownership-and-persistence.md) resolves DIA-087: the versioned semantic model and pure algorithms belong in root `crates/diagram`; the canonical `crates/doc::Document` owns the `core.diagram-studio` payload namespace; mutations use `crates/engine::Session`. The [design note](DIAGRAM-STUDIO-CORE-DESIGN-2026-12-24.md) compares the crate seam with placing all behavior in `crates/doc`. The accepted decision does not close DIA-020..025 or the two-tree CT-40/41/52 migration gates. The standalone app must not add permanent graph persistence or history before its canonical adapter is available.
+
 ## 14. Prioritized execution phases
 
 Execute in this order. The task ledger is the atomic status source.

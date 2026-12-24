@@ -1130,6 +1130,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "diagram"
+version = "0.4.7"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "digest"
 version = "0.10.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1179,6 +1187,7 @@ dependencies = [
 name = "doc"
 version = "0.4.7"
 dependencies = [
+ "diagram",
  "fwpng",
  "geom",
  "raster",
@@ -1375,6 +1384,7 @@ dependencies = [
  "base64",
  "compose",
  "criterion",
+ "diagram",
  "doc",
  "geom",
  "raster",

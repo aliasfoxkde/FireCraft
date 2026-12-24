@@ -31,6 +31,8 @@
 - [tasks/DESIGN-REFACTOR-FOLLOWUPS.md](tasks/DESIGN-REFACTOR-FOLLOWUPS.md) — User-requested editor and optional extension follow-ups.
 - [planning/EXTENSION_MARKETPLACE_PLAN.md](planning/EXTENSION_MARKETPLACE_PLAN.md) — Current manager state, security/capability contract and phased work for bundled and remote extensions.
 - [planning/DIAGRAM-STUDIO-PLAN-2026-12-23.md](planning/DIAGRAM-STUDIO-PLAN-2026-12-23.md) — Diagram Studio architecture, phased plan and acceptance gates.
+- [planning/DIAGRAM-STUDIO-CORE-DESIGN-2026-12-24.md](planning/DIAGRAM-STUDIO-CORE-DESIGN-2026-12-24.md) — shared semantic core interface options, selected seam and migration gates.
+- [decisions/0139-diagram-semantic-core-ownership-and-persistence.md](decisions/0139-diagram-semantic-core-ownership-and-persistence.md) — canonical payload, shared crate and engine/session ownership decision.
 - [research/DIAGRAM-STUDIO-TECHNICAL-RESEARCH-2026-12-23.md](research/DIAGRAM-STUDIO-TECHNICAL-RESEARCH-2026-12-23.md) — Visio, SVG, layout, data and dependency research.
 - [tasks/DIAGRAM-STUDIO-TASKS-2026-12-23.md](tasks/DIAGRAM-STUDIO-TASKS-2026-12-23.md) — atomic Diagram Studio implementation ledger.
 - [history/DIAGRAM-STUDIO-HANDOFF-2026-12-23.md](history/DIAGRAM-STUDIO-HANDOFF-2026-12-23.md) — concise copy/paste execution handoff.

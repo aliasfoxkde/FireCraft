@@ -768,6 +768,7 @@ pub const CALLS: &[&str] = &[
     "layer.shareToPages",
     "layer.detachShared",
     "document.setCanvasColor",
+    "diagram.setWorkspace",
     "document.setResolution",
     "document.rotate",
     "document.setImageSize",
@@ -2972,6 +2973,7 @@ pub fn payload_template(name: &str, rng: &mut FuzzRng, document: &Document) -> s
         "document.setCanvasColor" => serde_json::json!({
             "color_raw": rng.below(0x100_0000),
         }),
+        "diagram.setWorkspace" => serde_json::json!({ "workspace": null }),
         "document.setResolution" => serde_json::json!({
             "resolution": rng.below(2400) as f64 + 1.0,
             "unit": if rng.chance(2) { "inch" } else { "cm" },

@@ -4,6 +4,8 @@ Branch: feature/diagram-studio-extension
 Base: f8d9394ddcc6c9b860937d7a3961dbd69389302c  
 Plan: ../planning/DIAGRAM-STUDIO-PLAN-2026-12-23.md  
 Research: ../research/DIAGRAM-STUDIO-TECHNICAL-RESEARCH-2026-12-23.md
+Core design: ../planning/DIAGRAM-STUDIO-CORE-DESIGN-2026-12-24.md
+Architecture decision: ../decisions/0139-diagram-semantic-core-ownership-and-persistence.md
 
 Status: [ ] not started, [~] in progress, [x] verified complete with exact-SHA evidence, [!] blocked with dependency. Do not mark complete from source presence alone; record SHA, command, test, platform and result.
 
@@ -35,12 +37,12 @@ Status: [ ] not started, [~] in progress, [x] verified complete with exact-SHA e
 
 | ID | Status | Depends | Acceptance |
 |---|---|---|---|
-| DIA-020 | [ ] | DIA-001 | Freeze versioned document/page/layer/node/port/edge/container/style/master/rule/binding schema. |
-| DIA-021 | [ ] | DIA-020 | Stable IDs, validation, hostile-input limits, migrations and opaque unknown fields. |
+| DIA-020 | [~] | DIA-001 | Versioned shared schema and canonical `Document` field are implemented; migration policy and native persistence remain open. |
+| DIA-021 | [~] | DIA-020 | Stable IDs, generic reference/geometry validation, payload cap and unknown-field round trips exist; migration and broader hostile-input coverage remain open. |
 | DIA-022 | [ ] | DIA-020 | Implement approved semantic sidecar or native embedded document storage. |
 | DIA-023 | [ ] | DIA-022 | Save/reopen, duplicate, copy/paste and export preserve semantic relationships/unknown fields. |
-| DIA-024 | [!] | DIA-020 | Use canonical engine/session transactions; blocked on model convergence exposing required operations. No second history system. |
-| DIA-025 | [ ] | DIA-024 | Undo/redo, dirty/recovery and multi-document isolation tests. |
+| DIA-024 | [~] | DIA-020 | `diagram.setWorkspace` uses the canonical command registry and document delta; UI mutation migration remains gated on CT-40/41/52. |
+| DIA-025 | [~] | DIA-024 | Canonical session undo/redo, dirty tracking and independent session-history tests pass; recovery and full multi-document persistence coverage remain open. |
 
 ## Wave 3 — editor, layout and routing
 
@@ -133,13 +135,13 @@ Do not claim complete Visio/SVG support, semantic persistence, full connector ed
 | DIA-018 | [x] | DIA-012 | One insertion creates one editable vector group; one undo removes it and redo restores it. Verified in local app suite on `20f22971bee1425328e36bba06ea4e6e8e043bce`. |
 | DIA-019 | [x] | DIA-014 | Exact-head receipts on `616c777d3f80bbf3713287a8d650f0c3e21e5f8f`: fmt, full gate, WASM, Windows, CodeQL, Rust coverage/upload, and change classification all passed. macOS and docs-only jobs skipped by workflow. |
 | DIA-086 | [ ] | DIA-070 | Validate widget JSON Schema 2020-12 and every referenced file in CI; reject path traversal, missing resources and duplicate package-qualified IDs. |
-| DIA-087 | [ ] | DIA-020 | Decide shared semantic crate and canonical namespaced document payload with the two-tree consolidation owner before implementing persistence. |
+| DIA-087 | [x] | DIA-020 | ADR-0139 selects root `crates/diagram`, canonical `crates/doc::Document` namespace `core.diagram-studio`, and `crates/engine::Session`; design options and CT-40/41/52 binding gates recorded. |
 | DIA-088 | [ ] | DIA-022 | Prove backward compatibility, opaque-field round trips and atomic save/recovery/copy/duplicate behavior. |
 
 ## Mandatory execution order
 
 1. Finish DIA-014/DIA-019 and DIA-013/DIA-015 before calling the pilot verified.
-2. Complete DIA-016/DIA-017 and DIA-087 before building the durable editor.
+2. Complete DIA-020/DIA-021 and native semantic persistence before building out editor operations.
 3. Complete DIA-020..025 before expanding format writers or full type coverage.
 4. Complete editor/layout/rules/subprocess phases before advertising Visio-class authoring.
 5. Keep file codecs, live data and community executable widgets behind their security and compatibility gates.
