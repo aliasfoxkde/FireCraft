@@ -6867,9 +6867,21 @@ impl FireCraft {
         self.doc_tab_history.insert(0, idx);
     }
 
+    /// Allocates the lowest unused `Untitled-N.fw.png` filename across all open tabs.
+    pub fn next_untitled_document_name(&self) -> String {
+        let mut n = 1usize;
+        loop {
+            let candidate = format!("Untitled-{n}.fw.png");
+            if !self.sessions.iter().any(|s| s.doc.name == candidate) {
+                return candidate;
+            }
+            n += 1;
+        }
+    }
+
     pub fn new_document_tab(&mut self, width: f32, height: f32) {
         let mut d = Document::new(width, height);
-        d.name = format!("Untitled-{}.fw.png", self.sessions.len() + 1);
+        d.name = self.next_untitled_document_name();
         let id = self.allocate_session_id();
         self.sessions
             .push(crate::session::DocumentSession::new(id, d));
@@ -6975,7 +6987,7 @@ impl FireCraft {
         transparent: bool,
     ) {
         let mut doc = Document::new(width, height);
-        doc.name = format!("Untitled-{}.fw.png", self.sessions.len() + 1);
+        doc.name = self.next_untitled_document_name();
         doc.dpi = dpi;
         doc.page_mut().bg_color = bg_color;
         doc.page_mut().transparent_bg = transparent;
