@@ -1,0 +1,120 @@
+# Diagram Studio — atomic task ledger
+
+Branch: feature/diagram-studio-extension  
+Base: f8d9394ddcc6c9b860937d7a3961dbd69389302c  
+Plan: ../planning/DIAGRAM-STUDIO-PLAN-2026-12-23.md  
+Research: ../research/DIAGRAM-STUDIO-TECHNICAL-RESEARCH-2026-12-23.md
+
+Status: [ ] not started, [~] in progress, [x] verified complete with exact-SHA evidence, [!] blocked with dependency. Do not mark complete from source presence alone; record SHA, command, test, platform and result.
+
+## Wave 0 — research and architecture
+
+| ID | Status | Deliverable |
+|---|---|---|
+| DIA-000 | [x] | Create branch from main; record base SHA. |
+| DIA-001 | [x] | Inventory standalone extension manager, Tools rail, Window menu, manifest parser, SVG import and incomplete two-tree convergence. |
+| DIA-002 | [x] | Research VSDX/VSDM/VDX/VSD, SVG security, layout engines, candidate libraries, licenses and MSRV. |
+| DIA-003 | [x] | Define per-format read/write/round-trip/macro policy; do not make broad Visio claims. |
+
+## Wave 1 — opt-in working slice
+
+| ID | Status | Depends | Acceptance |
+|---|---|---|---|
+| DIA-010 | [~] | DIA-000 | Bundled core.diagram-studio manifest and disabled manager entry; strict schema test. |
+| DIA-011 | [~] | DIA-010 | Tools/Window gated on explicit enable; click does not enable; disabling closes window. |
+| DIA-012 | [~] | DIA-011 | Starter graph families, node dragging/labels, basic validation and grouped vector insertion. |
+| DIA-013 | [ ] | DIA-012 | Tests for default absence, enabled visibility, disable revocation and stale-action blocking. |
+| DIA-014 | [ ] | DIA-012 | App tests, fmt, strict Clippy, docs, WASM build and browser smoke; exact-SHA receipt. |
+| DIA-015 | [ ] | DIA-014 | Native/WASM screenshots, keyboard, accessibility and visual acceptance. |
+
+## Wave 2 — semantic persistence
+
+| ID | Status | Depends | Acceptance |
+|---|---|---|---|
+| DIA-020 | [ ] | DIA-001 | Freeze versioned document/page/layer/node/port/edge/container/style/master/rule/binding schema. |
+| DIA-021 | [ ] | DIA-020 | Stable IDs, validation, hostile-input limits, migrations and opaque unknown fields. |
+| DIA-022 | [ ] | DIA-020 | Implement approved semantic sidecar or native embedded document storage. |
+| DIA-023 | [ ] | DIA-022 | Save/reopen, duplicate, copy/paste and export preserve semantic relationships/unknown fields. |
+| DIA-024 | [!] | DIA-020 | Use canonical engine/session transactions; blocked on model convergence exposing required operations. No second history system. |
+| DIA-025 | [ ] | DIA-024 | Undo/redo, dirty/recovery and multi-document isolation tests. |
+
+## Wave 3 — editor, layout and routing
+
+| ID | Status | Depends | Acceptance |
+|---|---|---|---|
+| DIA-030 | [ ] | DIA-020 | Create/select/multi-select/move/resize/rotate/duplicate/delete/group/reorder. |
+| DIA-031 | [ ] | DIA-030 | Typed ports/connectors, endpoint attachment, labels, arrows, waypoints and routing. |
+| DIA-032 | [ ] | DIA-030 | Pages/layers/stencils, snap/guides, search, minimap, breadcrumbs, keyboard navigation. |
+| DIA-033 | [ ] | DIA-031 | Deterministic tree/org layout and golden tests. |
+| DIA-034 | [ ] | DIA-031 | Layered DAG/flow/data layout with branch routing and fixed geometry. |
+| DIA-035 | [ ] | DIA-031 | Radial, mind map, swimlane, grid, orthogonal and force-directed strategies. |
+| DIA-036 | [ ] | DIA-035 | Benchmark native Rust against Dagre/ELK including licensing and WASM bundle size. |
+
+## Wave 4 — families and rules
+
+| ID | Status | Depends | Acceptance |
+|---|---|---|---|
+| DIA-040 | [ ] | DIA-020 | Flowchart, BPMN-lite, decision tree, state machine and subprocess types/templates. |
+| DIA-041 | [ ] | DIA-020 | Org/RACI/team types and root/manager/cycle rules. |
+| DIA-042 | [ ] | DIA-020 | UML/C4 class, sequence, activity, state, component and deployment schemas/rules. |
+| DIA-043 | [ ] | DIA-020 | ERD/schema/data-flow/lineage/ETL types/rules. |
+| DIA-044 | [ ] | DIA-020 | Network/cloud/VLAN/subnet/rack/server-room types and checks. |
+| DIA-045 | [ ] | DIA-020 | Floor-plan units, rooms, walls, doors/openings, occupancy and optional egress checks. |
+| DIA-046 | [ ] | DIA-020 | Gantt/timeline/roadmap/journey/concept map and visualization families. |
+| DIA-047 | [ ] | DIA-040 | Generic validation: IDs, references, port constraints, cycles, reachability, orphan records. |
+| DIA-048 | [ ] | DIA-040 | Type rule registry, severity overrides, suppressions and issue navigation. |
+| DIA-049 | [ ] | DIA-048 | Previewable safe autofixes as individual undoable operations. |
+
+## Wave 5 — subprocess and data
+
+| ID | Status | Depends | Acceptance |
+|---|---|---|---|
+| DIA-050 | [ ] | DIA-020 | Parent/child links and subprocess boundary ports. |
+| DIA-051 | [ ] | DIA-050 | Drill-down/up, breadcrumbs, cross references and cycle/depth limits. |
+| DIA-052 | [ ] | DIA-050 | Break selection into child diagram while preserving boundary edges/context. |
+| DIA-053 | [ ] | DIA-020 | CSV/TSV/JSON local connector, preview, schema snapshot and parser budgets. |
+| DIA-054 | [ ] | DIA-053 | Stable-key field binding to labels, style, dimensions, visibility and metadata. |
+| DIA-055 | [ ] | DIA-053 | Editable vector charts with axes, labels, aggregation and null semantics. |
+| DIA-056 | [ ] | DIA-053 | XLSX and read-only SQLite with query budgets and formula/cache policy. |
+| DIA-057 | [ ] | DIA-053 | HTTP/REST with origin allowlist, explicit network grant, budget and cancellation. |
+| DIA-058 | [ ] | DIA-057 | Secret broker/OAuth; credentials never embedded in diagram, exports or logs. |
+
+## Wave 6 — interchange
+
+| ID | Status | Depends | Acceptance |
+|---|---|---|---|
+| DIA-060 | [ ] | DIA-020 | Native fcdiagram persistence, migrations, opaque fields and recovery. |
+| DIA-061 | [ ] | DIA-060 | SVG sanitizer/fidelity for defs, gradients, patterns, masks, clips, filters, text and transforms. |
+| DIA-062 | [ ] | DIA-020 | VSDX OPC reader, relationship validation, budgets and unknown-part preservation. |
+| DIA-063 | [ ] | DIA-062 | VSDX writer and unchanged/edit round-trip fixtures for pages, masters, styles, shapes, media. |
+| DIA-064 | [ ] | DIA-062 | VSDM macro warning; never execute VBA; preserve or warn/refuse destructive save. |
+| DIA-065 | [ ] | DIA-020 | VDX XML reader and fixture loss report; writer only when mapping proven. |
+| DIA-066 | [ ] | DIA-002 | Audit binary VSD parser/converter for license, security, maintenance and targets. |
+| DIA-067 | [ ] | DIA-066 | Read-only VSD adapter if reviewed; otherwise mark unsupported and document safe conversion. |
+| DIA-068 | [ ] | DIA-062 | VSSX/VSSM stencil and VSTX/VSTM template imports; macros inert. |
+| DIA-069 | [ ] | DIA-061 | Mermaid/PlantUML/DOT/GraphML adapters with syntax subset and loss reports. |
+
+## Wave 7 — community widget SDK
+
+| ID | Status | Depends | Acceptance |
+|---|---|---|---|
+| DIA-070 | [~] | DIA-010 | Data-only community template with valid manifest, widget draft, sample template/rules, README/AGENTS. |
+| DIA-071 | [ ] | DIA-024 | Typed host operation SDK shared by GUI/API/MCP/CLI. |
+| DIA-072 | [ ] | DIA-071 | Dispatch-time permission broker, origin/file scope, cancellation and audit log. |
+| DIA-073 | [ ] | DIA-072 | WASM-first sandbox with memory/fuel/time/host-call budgets. |
+| DIA-074 | [ ] | DIA-073 | Package hash/signature/provenance, API compatibility, rollback and update trust. |
+| DIA-075 | [ ] | DIA-074 | Developer CLI, author test harness, schema lint and migration verifier. |
+| DIA-076 | [ ] | DIA-075 | Threat model and hostile extension tests prove least authority and revocation. |
+
+## Wave 8 — certification
+
+| ID | Status | Depends | Acceptance |
+|---|---|---|---|
+| DIA-080 | [ ] | DIA-060 | Public format fixture corpus with per-feature capability/loss annotations. |
+| DIA-081 | [ ] | DIA-080 | Fuzz ZIP/XML/SVG/CSV/JSON for panic, hangs, traversal and allocation exhaustion. |
+| DIA-082 | [ ] | DIA-030 | Benchmark 1K/10K/50K nodes, validation/layout/rendering on native/WASM. |
+| DIA-083 | [ ] | DIA-061 | Native/WASM golden render and output parity. |
+| DIA-084 | [ ] | DIA-071 | License, accessibility, privacy, security and platform matrix review. |
+| DIA-085 | [ ] | DIA-084 | Exact-SHA acceptance report; advertise only reproduced support. |
+
+Do not claim complete Visio/SVG support, semantic persistence, full connector editing, subprocess drill-down or live data adapters until the corresponding rows have evidence.

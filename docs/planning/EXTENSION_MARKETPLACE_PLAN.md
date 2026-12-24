@@ -177,3 +177,10 @@ This phase is a separate go/no-go decision, not an automatic consequence of havi
 The current branch changes the six existing utility entries to disabled by default, blocks execution until enabled, improves their card hierarchy, and adds the Welcome link. This is an interim opt-in step only: it does not extract the requested core feature panels or implement the manifest, capability, persistence, signature, screenshot or remote marketplace requirements.
 
 Sculta and Blender Connect remain feasibility work. No install buttons, integrations, sizes, screenshots or interoperability claims should be published until their current sources and behavior are verified.
+
+
+## Diagram Studio pilot — 2026-12-23
+
+The standalone app now contains the first-party core.diagram-studio pilot. It is bundled and disabled by default. Its Tools rail item and Window command are gated on explicit enablement; its window closes when disabled. The first slice has starter graph templates, basic graph checks and insertion as a normal editable FireCraft vector group.
+
+This pilot does not make the extension host executable. The community Diagram Widget template is declarative-only and is not loaded by the current host. Semantic graph data is still in-memory and is not persisted with the parent FireCraft project. Do not claim Visio/full-SVG compatibility or active data connectors based on the roadmap. See the dedicated plan, research, task ledger and handoff in docs/README.md.

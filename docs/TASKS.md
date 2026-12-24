@@ -33,6 +33,8 @@ See the dated audit for phase dependencies and exit criteria.
 
 Use [TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md](tasks/TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md) for architecture implementation details, [AUDIT-AND-ATOMIC-TASKS.md](AUDIT-AND-ATOMIC-TASKS.md) for feature-parity tasks, and [REPOSITORY-QUALITY-TASKS.md](tasks/REPOSITORY-QUALITY-TASKS.md) for quality receipts. Do not mark any item complete without its defined evidence.
 
+| DIA-01 | IN PROGRESS | Diagram Studio opt-in editor pilot, Visio/SVG research, semantic model, data connectors and community widget. Execute docs/tasks/DIAGRAM-STUDIO-TASKS-2026-12-23.md; do not advertise planned codecs or connectors as implemented. |
+
 ## Active Waves
 
 ### Wave A — P0 Shell, Fonts, Dialogs, Menus & Shortcuts (`fix/p0-fonts-dialogs-menus-shortcuts` — merged PR #237)
