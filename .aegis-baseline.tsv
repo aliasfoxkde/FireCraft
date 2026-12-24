@@ -507,7 +507,10 @@ xml-external-entity	./packaging/build-macos-dmg.sh	7b16906a7de9206c7488979eb86e8
 # geometry bounds, not postal data. The Windows OS build, SDK and Visual
 # Studio version numbers quoted by the Windows arm64 assessment and by
 # the decision and ticket that record the Aegis scan defect (19041,
-# 22621, 26100, 37710) are build identifiers, not postal data. This
+# 22621, 26100, 37710) are build identifiers, not postal data. The
+# paragraph-spacing clamp bound (10000.0) in the document model's
+# `TextStyle` sanitization is the same UI geometry bound as the setup
+# dialog's print-size ranges, not postal data. This
 # repository holds no postal data.
 zip-code	./.agents/skills/extract-taste/canvas/canvas.js	876c9b16254e157d1eb645390dcfae6f29b9d3cd394e73a91de8ee5d0e67ee43	1
 zip-code	./.agents/skills/extract-taste/measure.mjs	876c9b16254e157d1eb645390dcfae6f29b9d3cd394e73a91de8ee5d0e67ee43	2
@@ -800,6 +803,7 @@ zip-code	./crates/app/tests/automation.rs	e27c72fe629f258a871404eed323c0cf57a7a2
 zip-code	./crates/color/src/convert.rs	73f0ef1da00cab5b267e1b642d46ae6b6bb6152c1d3c307049752271c5fe9683	1
 zip-code	./crates/compose/src/effects.rs	fd5f56b40a79a385708428e7b32ab996a681080a166a2206e750eb4819186145	2
 zip-code	./crates/doc/src/fwmap/writer.rs	f2f89ede8e7d4b3d2243dea1ca96b8ece56f793811d9708b4a0181bf81a50011	1
+zip-code	./crates/doc/src/model.rs	39e5b4830d4d9c14db7368a95b65d5463ea3d09520373723430c03a5a453b5df	2
 zip-code	./crates/engine/src/catalog/bitmap.rs	0f255ec16482c343fd099ba9668863778be40dc166a6856b1d470e0bc97cc6fd	1
 zip-code	./crates/engine/src/catalog/bitmap.rs	265f10e1bf87701b7aa597c197b6a25b0984777f3443a289d7a92aedd31fddcf	1
 zip-code	./crates/engine/src/catalog/bitmap.rs	f2f89ede8e7d4b3d2243dea1ca96b8ece56f793811d9708b4a0181bf81a50011	7

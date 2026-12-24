@@ -1,0 +1,21 @@
+{
+  "schema_version": 0,
+  "id": "org.example.diagram-widget.approval-rules",
+  "rules": [
+    {
+      "id": "approval-flow.decision-branches",
+      "severity": "error",
+      "applies_to": "flowchart",
+      "assertion": "every_decision_has_at_least_two_outgoing_edges",
+      "message": "Every decision must define at least two outcomes."
+    },
+    {
+      "id": "approval-flow.terminal-reachability",
+      "severity": "warning",
+      "applies_to": "flowchart",
+      "assertion": "every_terminal_is_reachable_from_start",
+      "message": "A terminal step is unreachable from the start."
+    }
+  ],
+  "runtime": "draft-only; assertions are identifiers, not executable expressions"
+}

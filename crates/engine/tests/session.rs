@@ -10,6 +10,7 @@ use support::{DocumentBytes, sample_document};
 use engine::platform::FileSystem as _;
 use engine::{Session, TransactionGuard};
 use serde_json::json;
+use std::collections::BTreeMap;
 
 fn session() -> (Session, Vec<doc::ObjectId>) {
     let (document, ids) = sample_document();
@@ -44,6 +45,79 @@ fn apply_undo_redo_through_the_one_door() {
         matches!(error, engine::EngineError::UnknownCommand { .. }),
         "{error}"
     );
+}
+
+#[test]
+fn diagram_workspace_uses_canonical_session_undo_and_redo() {
+    let (mut session, _) = session();
+    let workspace = diagram::DiagramWorkspace {
+        schema_version: diagram::SCHEMA_VERSION,
+        active_diagram_id: "diagram-1".to_owned(),
+        diagrams: vec![diagram::DiagramDocument {
+            id: "diagram-1".to_owned(),
+            title: "Session-owned diagram".to_owned(),
+            kind: "flowchart".to_owned(),
+            unit: diagram::DiagramUnit::Pixel,
+            pages: vec![diagram::DiagramPage {
+                id: "page-1".to_owned(),
+                title: "Page 1".to_owned(),
+                width: 800.0,
+                height: 600.0,
+                background: None,
+                extra: BTreeMap::new(),
+            }],
+            layers: vec![diagram::DiagramLayer {
+                id: "layer-1".to_owned(),
+                page_id: "page-1".to_owned(),
+                name: "Content".to_owned(),
+                visible: true,
+                locked: false,
+                extra: BTreeMap::new(),
+            }],
+            nodes: Vec::new(),
+            edges: Vec::new(),
+            containers: Vec::new(),
+            styles: Vec::new(),
+            masters: Vec::new(),
+            rule_profile: None,
+            data_sources: Vec::new(),
+            bindings: Vec::new(),
+            metadata: BTreeMap::new(),
+            extra: BTreeMap::new(),
+        }],
+        extra: BTreeMap::new(),
+    };
+    let payload = serde_json::to_value(&workspace).unwrap_or_default();
+
+    session
+        .apply("diagram.setWorkspace", json!({ "workspace": payload }))
+        .expect("diagram workspace command");
+    assert_eq!(
+        session.document().diagram_workspace,
+        Some(workspace.clone())
+    );
+    assert!(session.is_dirty());
+    assert_eq!(session.undo_len(), 1);
+
+    session.undo().expect("undo diagram workspace");
+    assert!(session.document().diagram_workspace.is_none());
+    session.redo().expect("redo diagram workspace");
+    assert_eq!(session.document().diagram_workspace, Some(workspace));
+}
+
+#[test]
+fn diagram_workspace_changes_are_isolated_by_session() {
+    let (mut first, _) = session();
+    let (second, _) = session();
+    first
+        .apply("diagram.setWorkspace", json!({ "workspace": null }))
+        .expect("clear first workspace");
+    assert!(first.document().diagram_workspace.is_none());
+    assert!(second.document().diagram_workspace.is_none());
+    assert_eq!(first.undo_len(), 1);
+    assert_eq!(second.undo_len(), 0);
+    first.undo().expect("undo first session command");
+    assert_eq!(second.undo_len(), 0);
 }
 
 #[test]

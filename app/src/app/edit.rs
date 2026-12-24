@@ -2,6 +2,16 @@
 
 use super::*;
 
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+fn should_report_invalid_native_private_payload(
+    invalid_private_payload: bool,
+    has_native_image: bool,
+    has_event_text: bool,
+    has_native_text: bool,
+) -> bool {
+    invalid_private_payload && !has_native_image && !has_event_text && !has_native_text
+}
+
 impl FireCraft {
     pub fn push_undo(&mut self, label: &str) {
         // One undo step per call. Coalescing drag frames by label alone merged
@@ -534,6 +544,7 @@ impl FireCraft {
     }
 
     fn copy_selected_with_result(&mut self) -> bool {
+        use image::ImageEncoder as _;
         let copied: Vec<Obj> = if let Some(sel) = &self.bitmap_selection {
             self.extract_bitmap_selection_obj(sel).into_iter().collect()
         } else {
@@ -575,32 +586,27 @@ impl FireCraft {
             Self::copied_objects_to_rgba(&self.clipboard_set, &self.doc().symbols)
         {
             self.clipboard_image_hash = Some((w, h, Self::fnv1a_rgba_hash(w, h, &rgba)));
+            let mut png_bytes = Vec::new();
+            let png_ok = image::codecs::png::PngEncoder::new(&mut png_bytes)
+                .write_image(&rgba, w, h, image::ExtendedColorType::Rgba8)
+                .is_ok();
+            let structured = crate::clipboard::encode(&self.clipboard_set, &self.doc().symbols);
+            let svg =
+                crate::formats::export_selection_svg(&self.clipboard_set, &self.doc().symbols);
+            #[cfg(test)]
+            let _ = (&png_ok, &structured, &svg);
             // Tests and headless CI must not open an OS clipboard connection (X11 clipboard
             // ownership can block indefinitely without a display server).
             #[cfg(all(not(target_arch = "wasm32"), not(test)))]
-            let external_bitmap_published = if let Ok(mut cb) = arboard::Clipboard::new() {
-                cb.set_image(arboard::ImageData {
-                    width: w as usize,
-                    height: h as usize,
-                    bytes: std::borrow::Cow::Owned(rgba),
-                })
-                .is_ok()
-            } else {
-                false
-            };
+            let external_bitmap_published = png_ok
+                && structured.as_ref().is_some_and(|payload| {
+                    crate::clipboard::publish_native(payload, &svg, &png_bytes)
+                });
             #[cfg(target_arch = "wasm32")]
-            let external_bitmap_published = {
-                use image::ImageEncoder as _;
-                let mut png_bytes = Vec::new();
-                if image::codecs::png::PngEncoder::new(&mut png_bytes)
-                    .write_image(&rgba, w, h, image::ExtendedColorType::Rgba8)
-                    .is_ok()
-                {
-                    crate::copy_browser_png(&png_bytes)
-                } else {
-                    false
-                }
-            };
+            let external_bitmap_published = png_ok
+                && structured
+                    .as_ref()
+                    .is_some_and(|payload| crate::copy_browser_formats(payload, &svg, &png_bytes));
             #[cfg(all(not(target_arch = "wasm32"), test))]
             let external_bitmap_published = false;
             external_bitmap_published
@@ -614,9 +620,7 @@ impl FireCraft {
 
     fn clipboard_copy_status(object_count: usize, external_bitmap_published: bool) -> String {
         if external_bitmap_published {
-            format!(
-                "Copied {object_count} object(s) for FireCraft; external clipboard receives a flattened bitmap"
-            )
+            format!("Copied {object_count} object(s) as editable FireCraft data, SVG and PNG")
         } else {
             format!("Copied {object_count} object(s) to FireCraft clipboard")
         }
@@ -624,6 +628,57 @@ impl FireCraft {
 
     pub fn cut_selected(&mut self) {
         let external_bitmap_published = self.copy_selected_with_result();
+        #[cfg(target_arch = "wasm32")]
+        if external_bitmap_published {
+            if let Some(selection) = self.bitmap_selection.clone()
+                && let Some(object) = self
+                    .doc()
+                    .page()
+                    .layers
+                    .get(selection.layer)
+                    .and_then(|layer| layer.objects.get(selection.object))
+                    .cloned()
+            {
+                self.pending_browser_bitmap_cut = Some((selection, object));
+                self.status =
+                    "Waiting for browser clipboard before cutting selected pixels".to_string();
+                return;
+            }
+            let mut indices = self.selected_set.clone();
+            if let Some(selected) = self.selected
+                && !indices.contains(&selected)
+            {
+                indices.push(selected);
+            }
+            let mut locations = indices
+                .into_iter()
+                .map(|index| (self.selected_layer, index))
+                .collect::<Vec<_>>();
+            locations.extend(self.selected_extra_layers.iter().copied());
+            locations.sort_unstable();
+            locations.dedup();
+            self.pending_browser_cut = locations
+                .into_iter()
+                .filter_map(|(layer_index, index)| {
+                    self.doc()
+                        .page()
+                        .layers
+                        .get(layer_index)
+                        .and_then(|layer| layer.objects.get(index))
+                        .cloned()
+                        .map(|object| (layer_index, index, object))
+                })
+                .collect();
+            self.status =
+                "Waiting for browser clipboard before cutting selected objects".to_string();
+            return;
+        }
+        #[cfg(not(test))]
+        if !external_bitmap_published {
+            self.status = "Cut cancelled: could not publish the selection to the system clipboard"
+                .to_string();
+            return;
+        }
         if !self.clipboard_set.is_empty() {
             if self.bitmap_selection.is_some() && self.clear_bitmap_selection_pixels("Cut Pixels") {
                 self.status = "Cut selected pixels to clipboard".to_string();
@@ -637,12 +692,72 @@ impl FireCraft {
 
     fn clipboard_cut_status(object_count: usize, external_bitmap_published: bool) -> String {
         if external_bitmap_published {
-            format!(
-                "Cut {object_count} object(s) for FireCraft; external clipboard receives a flattened bitmap"
-            )
+            format!("Cut {object_count} object(s) as editable FireCraft data with SVG/PNG fallback")
         } else {
             format!("Cut {object_count} object(s) to FireCraft clipboard")
         }
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn browser_clipboard_write_result(&mut self, succeeded: bool) {
+        let pending = std::mem::take(&mut self.pending_browser_cut);
+        let pending_bitmap = self.pending_browser_bitmap_cut.take();
+        if pending.is_empty() && pending_bitmap.is_none() {
+            return;
+        }
+        if !succeeded {
+            self.status = "Cut cancelled: browser clipboard write failed".to_string();
+            return;
+        }
+        if let Some((selection, expected_object)) = pending_bitmap {
+            let current_object = self
+                .doc()
+                .page()
+                .layers
+                .get(selection.layer)
+                .and_then(|layer| layer.objects.get(selection.object));
+            if current_object != Some(&expected_object) {
+                self.status =
+                    "Cut cancelled: the bitmap changed while clipboard access was pending"
+                        .to_string();
+                return;
+            }
+            self.bitmap_selection = Some(selection);
+            let _ = self.clear_bitmap_selection_pixels("Cut Pixels");
+            return;
+        }
+        let matches = pending.iter().all(|(layer, index, object)| {
+            self.doc()
+                .page()
+                .layers
+                .get(*layer)
+                .and_then(|layer| layer.objects.get(*index))
+                == Some(object)
+        });
+        if !matches {
+            self.status = "Cut cancelled: the selection changed while clipboard access was pending"
+                .to_string();
+            return;
+        }
+        let count = pending.len();
+        self.push_undo("Cut");
+        let page = self.doc_mut().page_mut();
+        let mut locations = pending
+            .into_iter()
+            .map(|(layer, index, _)| (layer, index))
+            .collect::<Vec<_>>();
+        locations.sort_unstable_by(|left, right| right.cmp(left));
+        for (layer, index) in locations {
+            if let Some(layer) = page.layers.get_mut(layer)
+                && index < layer.objects.len()
+            {
+                layer.objects.remove(index);
+            }
+        }
+        self.selected = None;
+        self.selected_set.clear();
+        self.selected_extra_layers.clear();
+        self.status = format!("Cut {count} object(s) to system clipboard");
     }
 
     pub fn is_internal_clipboard_image(&self, payload: &str) -> bool {
@@ -666,7 +781,68 @@ impl FireCraft {
     }
 
     pub fn paste_with_text(&mut self, event_text: Option<&str>) {
+        #[cfg(all(not(target_arch = "wasm32"), not(test)))]
+        let (native_private, native_svg) = crate::clipboard::read_native_structured();
+        #[cfg(any(target_arch = "wasm32", test))]
+        let (native_private, native_svg) = (None, None);
+        self.paste_with_sources(event_text, native_private, native_svg);
+    }
+
+    fn paste_with_sources(
+        &mut self,
+        event_text: Option<&str>,
+        native_private: Option<Vec<u8>>,
+        native_svg: Option<String>,
+    ) {
         let event_non_empty = event_text.filter(|s| !s.is_empty());
+
+        if let Some((objects, symbols)) =
+            native_private.as_deref().and_then(crate::clipboard::decode)
+        {
+            self.paste_structured_objects(objects, symbols);
+            return;
+        }
+        if let Some(svg) = native_svg.as_deref()
+            && self.paste_svg_text(svg)
+        {
+            return;
+        }
+        #[cfg(all(not(target_arch = "wasm32"), not(test)))]
+        let invalid_native_private = native_private.is_some();
+
+        if let Some(event) = event_non_empty
+            && event.starts_with("FIRECRAFT_BUNDLE:")
+        {
+            let Some((private_payload, svg, png)) = crate::clipboard::decode_browser_bundle(event)
+            else {
+                self.status = "Could not paste clipboard data: invalid FireCraft clipboard bundle"
+                    .to_string();
+                return;
+            };
+            if let Some((objects, symbols)) = private_payload
+                .as_deref()
+                .and_then(crate::clipboard::decode)
+            {
+                self.paste_structured_objects(objects, symbols);
+                return;
+            }
+            if let Some(svg) = svg.as_deref()
+                && self.paste_svg_text(svg)
+            {
+                return;
+            }
+            if let Some(png) = png
+                && let Ok(image) = image::load_from_memory(&png)
+            {
+                let rgba = image.to_rgba8();
+                let (width, height) = rgba.dimensions();
+                self.paste_bitmap(width as f32, height as f32, rgba.into_raw());
+                return;
+            }
+            self.status =
+                "Could not paste clipboard data: no supported representation was valid".to_string();
+            return;
+        }
 
         // The WASM clipboard API reports pasted images as binary files. The browser
         // bridge encodes those bytes into a private event payload for this shared path.
@@ -723,6 +899,18 @@ impl FireCraft {
         #[cfg(any(target_arch = "wasm32", test))]
         let native_text: Option<String> = None;
 
+        #[cfg(all(not(target_arch = "wasm32"), not(test)))]
+        if should_report_invalid_native_private_payload(
+            invalid_native_private,
+            native_image.is_some(),
+            event_non_empty.is_some(),
+            native_text.is_some(),
+        ) {
+            self.status =
+                "Could not paste clipboard data: FireCraft payload is invalid".to_string();
+            return;
+        }
+
         self.paste_from_clipboard_sources(event_non_empty, native_image, native_text);
     }
 
@@ -766,17 +954,7 @@ impl FireCraft {
             let trimmed = raw_text.trim();
             if !trimmed.is_empty() && !trimmed.starts_with("FIRECRAFT_CLIPBOARD") {
                 // Import pasted SVG markup as real vector objects instead of raw text.
-                if (trimmed.starts_with("<svg")
-                    || (trimmed.starts_with("<?xml") && trimmed.contains("<svg")))
-                    && self
-                        .open_browser_file(
-                            crate::app::FileMode::Import,
-                            "clipboard.svg",
-                            trimmed.as_bytes(),
-                        )
-                        .is_ok()
-                {
-                    self.status = "Pasted SVG vector graphics from clipboard".to_string();
+                if self.paste_svg_text(trimmed) {
                     return;
                 }
                 // Check if it's a file path on disk
@@ -839,6 +1017,76 @@ impl FireCraft {
         self.status =
             "Clipboard is empty — select an object and press Ctrl+C (or copy an image/text) first"
                 .to_string();
+    }
+
+    fn paste_svg_text(&mut self, text: &str) -> bool {
+        let trimmed = text.trim();
+        if !(trimmed.starts_with("<svg")
+            || (trimmed.starts_with("<?xml") && trimmed.contains("<svg")))
+        {
+            return false;
+        }
+        let before = self
+            .doc()
+            .page()
+            .layers
+            .iter()
+            .map(|layer| layer.objects.len())
+            .sum::<usize>();
+        if self
+            .open_browser_file(
+                crate::app::FileMode::Import,
+                "clipboard.svg",
+                trimmed.as_bytes(),
+            )
+            .is_ok()
+        {
+            let after = self
+                .doc()
+                .page()
+                .layers
+                .iter()
+                .map(|layer| layer.objects.len())
+                .sum::<usize>();
+            if after <= before {
+                return false;
+            }
+            self.status = if trimmed.contains("FireCraft gradient fallback:") {
+                "Pasted SVG vectors; unsupported FireCraft gradient kinds use flat-color fallbacks"
+                    .to_string()
+            } else {
+                "Pasted SVG vector graphics from clipboard".to_string()
+            };
+            true
+        } else {
+            false
+        }
+    }
+
+    fn paste_structured_objects(
+        &mut self,
+        mut objects: Vec<Obj>,
+        symbols: Vec<crate::doc::SymbolDef>,
+    ) {
+        if objects.is_empty() {
+            return;
+        }
+        crate::clipboard::merge_symbols(&mut self.doc_mut().symbols, &mut objects, symbols);
+        self.push_undo("Paste");
+        let mut indices = Vec::with_capacity(objects.len());
+        for mut object in objects {
+            object.translate(Vec2::new(16.0, 16.0));
+            indices.push(self.push_object(object));
+        }
+        self.selected = indices.last().copied();
+        self.selected_set = indices;
+        self.selected_extra_layers.clear();
+        self.bitmap_selection = None;
+        self.textures.clear();
+        self.status = format!(
+            "Pasted {} editable FireCraft object(s)",
+            self.selected_set.len()
+        );
     }
 
     fn paste_bitmap(&mut self, width: f32, height: f32, pixels: Vec<u8>) {
@@ -1553,6 +1801,111 @@ mod tests {
     }
 
     #[test]
+    fn browser_clipboard_prefers_structured_objects_over_svg_fallback() {
+        let mut app = app_with_rects(0);
+        let mut object = rect(30.0);
+        let mut gradient = GradientFill::new(Color32::RED, Color32::BLUE);
+        gradient.kind = crate::doc::GradientKind::Radial;
+        gradient.third_pos = Some(Vec2::new(0.25, 0.75));
+        object.gradient = Some(gradient.clone());
+        let payload = crate::clipboard::encode(&[object], &[]).expect("structured payload");
+        let private = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, payload);
+        let bundle = serde_json::json!({
+            "private": private,
+            "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"1\" y=\"1\" width=\"4\" height=\"4\"/></svg>",
+            "png": null
+        });
+        app.paste_with_text(Some(&format!("FIRECRAFT_BUNDLE:{bundle}")));
+        let objects = &app.doc().page().layers[0].objects;
+        assert_eq!(objects.len(), 1);
+        assert_eq!(objects[0].gradient, Some(gradient));
+        assert_eq!(app.status, "Pasted 1 editable FireCraft object(s)");
+    }
+
+    #[test]
+    fn native_structured_clipboard_precedes_nonempty_paste_event_text() {
+        let mut app = app_with_rects(0);
+        let mut object = rect(30.0);
+        let mut gradient = GradientFill::new(Color32::RED, Color32::BLUE);
+        gradient.kind = crate::doc::GradientKind::Radial;
+        gradient.opacity_stops[1].opacity = 0.37;
+        object.gradient = Some(gradient.clone());
+        let private = crate::clipboard::encode(&[object], &[]).expect("structured payload");
+
+        app.paste_with_sources(
+            Some("ordinary text emitted by the platform"),
+            Some(private),
+            Some("<svg><rect x=\"1\" y=\"1\" width=\"2\" height=\"2\"/></svg>".to_string()),
+        );
+
+        let objects = &app.doc().page().layers[0].objects;
+        assert_eq!(objects.len(), 1);
+        assert_eq!(objects[0].gradient, Some(gradient));
+        assert_eq!(app.status, "Pasted 1 editable FireCraft object(s)");
+    }
+
+    #[test]
+    fn invalid_native_private_data_falls_through_to_event_text() {
+        assert!(should_report_invalid_native_private_payload(
+            true, false, false, false
+        ));
+        assert!(!should_report_invalid_native_private_payload(
+            true, false, true, false
+        ));
+        let mut app = app_with_rects(0);
+        app.paste_with_sources(
+            Some("fallback text"),
+            Some(b"not a FireCraft payload".to_vec()),
+            Some("<svg invalid".to_string()),
+        );
+
+        let object = &app.doc().page().layers[0].objects[0];
+        let Shape::Text { text, .. } = &object.kind else {
+            panic!("invalid private data falls through to pasted text");
+        };
+        assert_eq!(text, "fallback text");
+        assert_eq!(
+            app.status,
+            "Pasted text from system clipboard as Text object"
+        );
+    }
+
+    #[test]
+    fn browser_clipboard_falls_through_invalid_private_data_to_svg() {
+        let mut app = app_with_rects(0);
+        let bundle = serde_json::json!({
+            "private": "not valid base64!",
+            "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\"><rect x=\"1\" y=\"1\" width=\"4\" height=\"4\" fill=\"#ff0000\"/></svg>",
+            "png": null
+        });
+        app.paste_with_text(Some(&format!("FIRECRAFT_BUNDLE:{bundle}")));
+        assert_eq!(app.doc().page().layers[0].objects.len(), 1);
+        assert_eq!(app.status, "Pasted SVG vector graphics from clipboard");
+    }
+
+    #[test]
+    fn browser_clipboard_falls_through_invalid_private_and_svg_data_to_png() {
+        use image::ImageEncoder as _;
+        let mut png = Vec::new();
+        image::codecs::png::PngEncoder::new(&mut png)
+            .write_image(&[32, 64, 128, 255], 1, 1, image::ExtendedColorType::Rgba8)
+            .expect("valid test PNG");
+        let encoded = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, png);
+        let bundle = serde_json::json!({
+            "private": "bm90LWpzb24=",
+            "svg": "<svg invalid",
+            "png": encoded
+        });
+        let mut app = app_with_rects(0);
+        app.paste_with_text(Some(&format!("FIRECRAFT_BUNDLE:{bundle}")));
+        assert!(matches!(
+            app.doc().page().layers[0].objects[0].kind,
+            Shape::Bitmap { .. }
+        ));
+        assert_eq!(app.status, "Pasted bitmap image (1×1 px) from clipboard");
+    }
+
+    #[test]
     fn empty_paste_event_prefers_external_os_text_over_stale_internal_objects() {
         let mut app = app_with_rects(1);
         app.select_all();
@@ -1883,10 +2236,10 @@ mod tests {
     }
 
     #[test]
-    fn clipboard_copy_status_discloses_when_other_apps_receive_a_flattened_bitmap() {
+    fn clipboard_copy_status_discloses_published_representations() {
         assert_eq!(
             FireCraft::clipboard_copy_status(2, true),
-            "Copied 2 object(s) for FireCraft; external clipboard receives a flattened bitmap"
+            "Copied 2 object(s) as editable FireCraft data, SVG and PNG"
         );
         assert_eq!(
             FireCraft::clipboard_copy_status(2, false),
@@ -1894,7 +2247,7 @@ mod tests {
         );
         assert_eq!(
             FireCraft::clipboard_cut_status(1, true),
-            "Cut 1 object(s) for FireCraft; external clipboard receives a flattened bitmap"
+            "Cut 1 object(s) as editable FireCraft data with SVG/PNG fallback"
         );
         assert_eq!(
             FireCraft::clipboard_cut_status(1, false),

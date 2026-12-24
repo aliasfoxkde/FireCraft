@@ -210,9 +210,13 @@ struct SvgRawGradientDef {
     cx: Option<f32>,
     cy: Option<f32>,
     r: Option<f32>,
+    fx: Option<f32>,
+    fy: Option<f32>,
     user_space: Option<bool>,
     href: Option<String>,
     stops: Vec<(f32, Color32)>,
+    firecraft_color_stops: Option<Vec<(f32, Color32)>>,
+    firecraft_opacity_stops: Option<Vec<(f32, f32)>>,
 }
 
 #[derive(Clone)]
@@ -222,13 +226,60 @@ struct SvgGradientDef {
     y1: f32,
     x2: f32,
     y2: f32,
+    fx: Option<f32>,
+    fy: Option<f32>,
     user_space: bool,
     stops: Vec<(f32, Color32)>,
+    firecraft_color_stops: Option<Vec<(f32, Color32)>>,
+    firecraft_opacity_stops: Option<Vec<(f32, f32)>>,
+}
+
+fn parse_firecraft_color_stops(value: &str) -> Option<Vec<(f32, Color32)>> {
+    let mut stops = Vec::new();
+    for record in value.split(';') {
+        let mut values = record.split(',');
+        let offset = values.next()?.parse::<f32>().ok()?;
+        let red = values.next()?.parse::<u8>().ok()?;
+        let green = values.next()?.parse::<u8>().ok()?;
+        let blue = values.next()?.parse::<u8>().ok()?;
+        let alpha = values.next()?.parse::<u8>().ok()?;
+        if values.next().is_some() || !offset.is_finite() {
+            return None;
+        }
+        stops.push((
+            offset.clamp(0.0, 1.0),
+            Color32::from_rgba_unmultiplied(red, green, blue, alpha),
+        ));
+        if stops.len() > crate::doc::MAX_GRADIENT_STOPS {
+            return None;
+        }
+    }
+    (stops.len() >= 2).then_some(stops)
+}
+
+fn parse_firecraft_opacity_stops(value: &str) -> Option<Vec<(f32, f32)>> {
+    let mut stops = Vec::new();
+    for record in value.split(';') {
+        let mut values = record.split(',');
+        let offset = values.next()?.parse::<f32>().ok()?;
+        let opacity = values.next()?.parse::<f32>().ok()?;
+        if values.next().is_some() || !offset.is_finite() || !opacity.is_finite() {
+            return None;
+        }
+        stops.push((offset.clamp(0.0, 1.0), opacity.clamp(0.0, 1.0)));
+        if stops.len() > crate::doc::MAX_OPACITY_STOPS {
+            return None;
+        }
+    }
+    (stops.len() >= 2).then_some(stops)
 }
 
 impl SvgGradientDef {
     fn to_gradient_fill(&self, obj_bounds: Option<(Vec2, Vec2)>, xf: SvgAffine) -> GradientFill {
-        let mut list = self.stops.clone();
+        let mut list = self
+            .firecraft_color_stops
+            .clone()
+            .unwrap_or_else(|| self.stops.clone());
         if list.is_empty() {
             list.push((0.0, Color32::BLACK));
             list.push((1.0, Color32::WHITE));
@@ -236,6 +287,9 @@ impl SvgGradientDef {
             list.push((1.0, list[0].1));
         }
         let mut g = GradientFill::with_stops(self.kind, &list);
+        if let Some(opacity_stops) = &self.firecraft_opacity_stops {
+            g = g.with_opacity_stops(opacity_stops);
+        }
         if self.user_space
             && let Some((lo, hi)) = obj_bounds
         {
@@ -244,9 +298,23 @@ impl SvgGradientDef {
             let p2 = xf.apply(Vec2::new(self.x2, self.y2));
             g.start_pos = Vec2::new((p1.x - lo.x) / size.x, (p1.y - lo.y) / size.y);
             g.end_pos = Vec2::new((p2.x - lo.x) / size.x, (p2.y - lo.y) / size.y);
+            if self.kind == GradientKind::Radial
+                && let (Some(fx), Some(fy)) = (self.fx, self.fy)
+            {
+                let focal = xf.apply(Vec2::new(fx, fy));
+                g.third_pos = Some(Vec2::new(
+                    (focal.x - lo.x) / size.x,
+                    (focal.y - lo.y) / size.y,
+                ));
+            }
         } else {
             g.start_pos = Vec2::new(self.x1, self.y1);
             g.end_pos = Vec2::new(self.x2, self.y2);
+            if self.kind == GradientKind::Radial
+                && let (Some(fx), Some(fy)) = (self.fx, self.fy)
+            {
+                g.third_pos = Some(Vec2::new(fx, fy));
+            }
         }
         g
     }
@@ -282,8 +350,12 @@ fn resolve_gradient_defs(
             cx: cur.cx.or(p.cx),
             cy: cur.cy.or(p.cy),
             r: cur.r.or(p.r),
+            fx: cur.fx.or(p.fx),
+            fy: cur.fy.or(p.fy),
             user_space: cur.user_space.or(p.user_space),
             href: None,
+            firecraft_color_stops: cur.firecraft_color_stops.or(p.firecraft_color_stops),
+            firecraft_opacity_stops: cur.firecraft_opacity_stops.or(p.firecraft_opacity_stops),
             stops: if cur.stops.is_empty() {
                 p.stops
             } else {
@@ -318,8 +390,12 @@ fn resolve_gradient_defs(
                     y1,
                     x2,
                     y2,
+                    fx: r.fx,
+                    fy: r.fy,
                     user_space,
                     stops: r.stops,
+                    firecraft_color_stops: r.firecraft_color_stops,
+                    firecraft_opacity_stops: r.firecraft_opacity_stops,
                 },
             );
         }
@@ -441,9 +517,17 @@ pub fn parse_svg_str(text: &str) -> Document {
                                 cx: opt_grad_coord(&attrs, "cx", us),
                                 cy: opt_grad_coord(&attrs, "cy", us),
                                 r: opt_grad_coord(&attrs, "r", us),
+                                fx: opt_grad_coord(&attrs, "fx", us),
+                                fy: opt_grad_coord(&attrs, "fy", us),
                                 user_space,
                                 href: extract_href_id(&attrs),
                                 stops: Vec::new(),
+                                firecraft_color_stops: attrs
+                                    .get("data-firecraft-color-stops")
+                                    .and_then(|value| parse_firecraft_color_stops(value)),
+                                firecraft_opacity_stops: attrs
+                                    .get("data-firecraft-opacity-stops")
+                                    .and_then(|value| parse_firecraft_opacity_stops(value)),
                             },
                         );
                         if !*self_closing {
@@ -1084,4 +1168,41 @@ fn parse_points(text: &str) -> Vec<Vec2> {
         .iter()
         .map(|c| Vec2::new(c[0], c[1]))
         .collect()
+}
+
+#[cfg(test)]
+mod firecraft_gradient_metadata_tests {
+    use super::*;
+
+    #[test]
+    fn svg_tokenizer_preserves_firecraft_ramp_attributes() {
+        let tokens = svg_tokens(
+            r#"<linearGradient id="r" data-firecraft-color-stops="0.000000,1,2,3,4;1.000000,5,6,7,8" data-firecraft-opacity-stops="0.000000,0.250000;1.000000,0.750000"></linearGradient>"#,
+        );
+        let attrs = tokens
+            .iter()
+            .find_map(|token| match token {
+                SvgToken::Open { tag, attrs, .. } if tag == "lineargradient" => Some(attrs),
+                _ => None,
+            })
+            .expect("gradient token");
+        assert_eq!(
+            parse_firecraft_color_stops(
+                attrs
+                    .get("data-firecraft-color-stops")
+                    .expect("private color ramp attribute")
+            )
+            .expect("valid private color ramp")[0],
+            (0.0, Color32::from_rgba_unmultiplied(1, 2, 3, 4))
+        );
+        assert_eq!(
+            parse_firecraft_opacity_stops(
+                attrs
+                    .get("data-firecraft-opacity-stops")
+                    .expect("private opacity ramp attribute")
+            )
+            .expect("valid private opacity ramp")[1],
+            (1.0, 0.75)
+        );
+    }
 }

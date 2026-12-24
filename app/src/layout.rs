@@ -37,6 +37,10 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     });
     #[cfg(target_arch = "wasm32")]
     for payload in crate::take_browser_pastes() {
+        if let Some(result) = payload.strip_prefix("FIRECRAFT_COPY_RESULT:") {
+            app.browser_clipboard_write_result(result == "OK");
+            continue;
+        }
         shortcuts::paste_once(ui, app, Some(&payload));
     }
     #[cfg(target_arch = "wasm32")]
@@ -1263,6 +1267,9 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     dialogs::file_dialog(app);
     dialogs::welcome_overlay(app);
     app.handle_dropped_files(ui.ctx());
+
+    // The window is registered in the editor shell but is gated by explicit enablement.
+    panels::diagram_studio::show_window(&ctx, app);
 
     screenshot(ui, app);
 }

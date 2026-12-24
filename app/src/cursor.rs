@@ -6,7 +6,6 @@ use crate::app::Tool;
 use eframe::egui::CustomCursorImage;
 #[cfg(any(target_arch = "wasm32", test))]
 use eframe::egui::{Color32, Painter, Pos2, Shape as EguiShape, Stroke, Vec2};
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::{Arc, OnceLock};
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -72,6 +71,32 @@ pub fn paint_overlay(painter: &Painter, position: Pos2, cursor: CursorOverlay) {
 
 #[cfg(any(target_arch = "wasm32", test))]
 fn paint_pointer(painter: &Painter, position: Pos2, is_subselect: bool) {
+    let context = painter.ctx();
+    let layer = eframe::egui::LayerId::new(
+        eframe::egui::Order::Tooltip,
+        eframe::egui::Id::unique("firecraft_pointer_cursor"),
+    );
+    context.set_transform_layer(
+        layer,
+        eframe::egui::emath::TSTransform::from_translation(position.to_vec2()),
+    );
+    context
+        .layer_painter(layer)
+        .with_clip_rect(painter.clip_rect())
+        .add(EguiShape::mesh(cursor_mesh(is_subselect)));
+}
+
+#[cfg(any(target_arch = "wasm32", test))]
+fn cursor_mesh(is_subselect: bool) -> Arc<egui::Mesh> {
+    static POINTER: OnceLock<Arc<egui::Mesh>> = OnceLock::new();
+    static SUBSELECT: OnceLock<Arc<egui::Mesh>> = OnceLock::new();
+    let slot = if is_subselect { &SUBSELECT } else { &POINTER };
+    slot.get_or_init(|| build_pointer_mesh(is_subselect))
+        .clone()
+}
+
+#[cfg(any(target_arch = "wasm32", test))]
+fn build_pointer_mesh(is_subselect: bool) -> Arc<egui::Mesh> {
     let (outline, fill) = if is_subselect {
         (
             Color32::from_rgb(20, 20, 22),
@@ -83,43 +108,27 @@ fn paint_pointer(painter: &Painter, position: Pos2, is_subselect: bool) {
             Color32::from_rgb(20, 20, 22),
         )
     };
-    fill_polygon(painter, position, &OUTLINE, outline);
-    stroke_polygon(painter, position, &OUTLINE, fill, 1.0);
-    fill_polygon(painter, position, &INNER, fill);
+    let mut mesh = egui::Mesh::default();
+    append_polygon_mesh(&mut mesh, &OUTLINE, outline);
+    append_polygon_mesh(&mut mesh, &INNER, fill);
+    Arc::new(mesh)
 }
 
 #[cfg(any(target_arch = "wasm32", test))]
-fn fill_polygon(painter: &Painter, origin: Pos2, polygon: &[(f32, f32)], color: Color32) {
-    let local_points: Vec<_> = polygon.iter().map(|&(x, y)| Vec2::new(x, y)).collect();
-    let screen_points: Vec<_> = polygon
-        .iter()
-        .map(|&(x, y)| origin + Vec2::new(x, y))
-        .collect();
-    let Some(triangles) = crate::geometry::triangulate_simple_polygon(&local_points) else {
-        return;
-    };
-    for triangle in triangles {
-        painter.add(EguiShape::convex_polygon(
-            triangle.map(|index| screen_points[index]).to_vec(),
-            color,
-            Stroke::NONE,
-        ));
-    }
-}
-
-#[cfg(any(target_arch = "wasm32", test))]
-fn stroke_polygon(
-    painter: &Painter,
-    origin: Pos2,
-    polygon: &[(f32, f32)],
-    color: Color32,
-    width: f32,
-) {
+fn append_polygon_mesh(mesh: &mut egui::Mesh, polygon: &[(f32, f32)], color: Color32) {
     let points = polygon
         .iter()
-        .map(|&(x, y)| origin + Vec2::new(x, y))
-        .collect();
-    painter.add(EguiShape::closed_line(points, Stroke::new(width, color)));
+        .map(|&(x, y)| Vec2::new(x, y))
+        .collect::<Vec<_>>();
+    if let Some(triangles) = crate::geometry::triangulate_simple_polygon(&points) {
+        for [a, b, c] in triangles {
+            let base = mesh.vertices.len() as u32;
+            for index in [a, b, c] {
+                mesh.colored_vertex(points[index].to_pos2(), color);
+            }
+            mesh.add_triangle(base, base + 1, base + 2);
+        }
+    }
 }
 
 #[cfg(any(target_arch = "wasm32", test))]
@@ -229,7 +238,7 @@ fn create(is_subselect: bool) -> CustomCursorImage {
             let point = (x as f32 + 0.5, y as f32 + 0.5);
             let color = if inside(point, &INNER) {
                 Some(fill)
-            } else if inside(point, &OUTLINE) {
+            } else if inside(point, &OUTLINE) || near_polygon_edge(point, &OUTLINE, 0.75) {
                 Some(outline)
             } else {
                 None
@@ -260,6 +269,25 @@ fn inside(point: (f32, f32), polygon: &[(f32, f32)]) -> bool {
         previous = current;
     }
     contained
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn near_polygon_edge(point: (f32, f32), polygon: &[(f32, f32)], radius: f32) -> bool {
+    let radius_sq = radius * radius;
+    (0..polygon.len()).any(|index| {
+        let start = polygon[index];
+        let end = polygon[(index + 1) % polygon.len()];
+        let edge = (end.0 - start.0, end.1 - start.1);
+        let length_sq = edge.0 * edge.0 + edge.1 * edge.1;
+        let relative = (point.0 - start.0, point.1 - start.1);
+        let t = ((relative.0 * edge.0 + relative.1 * edge.1) / length_sq.max(f32::EPSILON))
+            .clamp(0.0, 1.0);
+        let delta = (
+            point.0 - (start.0 + edge.0 * t),
+            point.1 - (start.1 + edge.1 * t),
+        );
+        delta.0 * delta.0 + delta.1 * delta.1 <= radius_sq
+    })
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -341,5 +369,44 @@ mod tests {
         assert!(!rotate.is_empty());
         assert_ne!(pointer, subselect);
         assert_ne!(resize, rotate);
+    }
+
+    #[test]
+    fn wasm_cursor_tip_tracks_the_pointer_at_the_same_hotspot_as_native() {
+        let pointer = image(Tool::Select).expect("native pointer cursor");
+        let subselect = image(Tool::Subselect).expect("native Subselection cursor");
+        assert_eq!(pointer.hotspot, [0, 0]);
+        assert_eq!(subselect.hotspot, [0, 0]);
+        assert!(pointer.rgba[3] > 0);
+        assert!(subselect.rgba[3] > 0);
+
+        let ctx = egui::Context::default();
+        let position = pos2(37.25, 61.5);
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    Pos2::ZERO,
+                    Vec2::new(120.0, 100.0),
+                )),
+                ..Default::default()
+            },
+            |ui| paint_overlay(ui.painter(), position, CursorOverlay::Subselect),
+        );
+        output.textures_delta.clear();
+        let layer = eframe::egui::LayerId::new(
+            eframe::egui::Order::Tooltip,
+            eframe::egui::Id::unique("firecraft_pointer_cursor"),
+        );
+        let transform = ctx
+            .layer_transform_to_global(layer)
+            .expect("cursor layer transform is registered");
+        assert_eq!(
+            transform,
+            egui::emath::TSTransform::from_translation(position.to_vec2())
+        );
+
+        let mesh = cursor_mesh(true);
+        let bounds = mesh.calc_bounds();
+        assert_eq!(bounds.min, Pos2::new(0.5, 0.5));
     }
 }

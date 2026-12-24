@@ -10,6 +10,7 @@ description = "FireCraft editor engine: command registry, inverse deltas, transa
 
 [dependencies]
 base64 = "0.22"
+diagram = { version = "0.4.7", path = "../diagram" }
 compose = { version = "0.4.7", path = "../compose" }
 doc = { version = "0.4.7", path = "../doc", features = ["serde"] }
 geom = { version = "0.4.7", path = "../geom" }
