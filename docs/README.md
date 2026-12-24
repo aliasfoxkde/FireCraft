@@ -19,6 +19,10 @@
 - [planning/EDITOR-CORRECTNESS-STABILIZATION-PLAN-2026-12-21.md](planning/EDITOR-CORRECTNESS-STABILIZATION-PLAN-2026-12-21.md) — Dependency-ordered stabilization plan with Fireworks side-by-side verification.
 - [tasks/EDITOR-CORRECTNESS-STABILIZATION-TASKS.md](tasks/EDITOR-CORRECTNESS-STABILIZATION-TASKS.md) — Atomic task ledger and exact acceptance criteria.
 - [history/EDITOR-CORRECTNESS-STABILIZATION-ANTIGRAVITY-HANDOFF-2026-12-21.md](history/EDITOR-CORRECTNESS-STABILIZATION-ANTIGRAVITY-HANDOFF-2026-12-21.md) — Helium/Antigravity execution contract for browser, computer-use and side-by-side validation.
+- [audits/CLIPBOARD-GRADIENT-CURSOR-AUDIT-2026-12-23.md](audits/CLIPBOARD-GRADIENT-CURSOR-AUDIT-2026-12-23.md) — Source-backed audit of cross-instance editable clipboard, SVG gradient loss, Subselection cursor precision, gradient stop double-click and nested color-picker layout.
+- [planning/CLIPBOARD-GRADIENT-CURSOR-PLAN-2026-12-23.md](planning/CLIPBOARD-GRADIENT-CURSOR-PLAN-2026-12-23.md) — Phased native/WASM plan for multi-format clipboard, SVG gradient fidelity, cursor correction and Gradient Editor UX.
+- [tasks/CLIPBOARD-GRADIENT-CURSOR-TASKS-2026-12-23.md](tasks/CLIPBOARD-GRADIENT-CURSOR-TASKS-2026-12-23.md) — Atomic CGC tasks with reproduction, platform matrix and exact-SHA acceptance.
+- [history/CLIPBOARD-GRADIENT-CURSOR-HANDOFF-2026-12-23.md](history/CLIPBOARD-GRADIENT-CURSOR-HANDOFF-2026-12-23.md) — Copy/paste implementation handoff and validation contract.
 - [audits/CONSOLIDATION-RECHECK-2026-12-19.md](audits/CONSOLIDATION-RECHECK-2026-12-19.md) — Updated PR #290 baseline, branch ancestry/divergence, check snapshot and safe consolidation sequence.
 - [audits/BRANCH-INVENTORY-2026-12-20.md](audits/BRANCH-INVENTORY-2026-12-20.md) — Current GitHub/GitForge ref and local worktree inventory with preservation decisions.
 - [audits/GITFORGE-BRANCH-REF-CLEANUP-2026-12-18.md](audits/GITFORGE-BRANCH-REF-CLEANUP-2026-12-18.md) — Exact-commit receipts for safely removed GitForge refs and preserved unmerged work.

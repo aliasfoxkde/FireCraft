@@ -960,6 +960,11 @@ pub struct FireCraft {
     /// clipboard by FireCraft, so pasting back into FireCraft preserves internal objects while
     /// external clipboard images still take precedence.
     pub clipboard_image_hash: Option<(u32, u32, u64)>,
+    /// Object identities captured while a browser clipboard write is pending for Cut.
+    #[cfg(target_arch = "wasm32")]
+    pub pending_browser_cut: Vec<(usize, usize, Obj)>,
+    #[cfg(target_arch = "wasm32")]
+    pub pending_browser_bitmap_cut: Option<(BitmapSelection, Obj)>,
     /// Active pixel-level marquee/lasso/wand selection targeting a `Shape::Bitmap`.
     pub bitmap_selection: Option<BitmapSelection>,
     /// Selected stop index in the Properties inspector gradient ramp editor.
@@ -1294,6 +1299,10 @@ impl FireCraft {
             clipboard: None,
             clipboard_set: Vec::new(),
             clipboard_image_hash: None,
+            #[cfg(target_arch = "wasm32")]
+            pending_browser_cut: Vec::new(),
+            #[cfg(target_arch = "wasm32")]
+            pending_browser_bitmap_cut: None,
             bitmap_selection: None,
             saved_selection: None,
             selective_jpeg_mask: None,

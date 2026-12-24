@@ -77,8 +77,10 @@ Shared controls, menus and windows use a restrained 2 px radius and 1 px borders
 
 - Menus use compact rows, aligned shortcuts and clear submenu affordances; preserve native keyboard navigation.
 - Tool targets share alignment and selected/hover treatment. Pointer selects and transforms whole objects; Subselection edits path anchors and handles. Their native canvas cursor images use opposing dark/light fills with contrasting outlines; backends without bitmap cursor support use the standard system cursor.
+- Native cursor images and painted cursor overlays share one geometry and hotspot. The visible pointer tip must align with the canvas hit-test position at every supported zoom and display scale.
+- Color and gradient editors use one consistent color-picker component. Advanced picker content opens as a bounded, anchored overlay/subview; it must not unexpectedly resize or reflow its parent panel/popover.
 - Panels use recessed headers, thin dividers and consistent tabs while retaining scroll and resize behavior.
-- Properties controls align labels and numeric values and distinguish disabled values from editable ones.
+- Properties controls align labels and numeric values and distinguish disabled values from editable ones. Gradient stop tracks distinguish single-click selection, double-click editing, click-to-add and drag operations with clear focus/selected feedback.
 - Dialogs use consistent title, content and action spacing and retain keyboard focus and dismissal.
 - Pair color with shape, labels or icons when a state has meaning. Keep accessible names and tooltips on icon-only controls.
 - Avoid decorative motion. Any motion should explain a direct state change and respect reduced-motion behavior when the platform exposes it.

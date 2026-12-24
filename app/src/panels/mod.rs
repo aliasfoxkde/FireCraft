@@ -38,6 +38,28 @@ use eframe::egui::{
     Vec2, pos2,
 };
 
+pub(super) fn bounded_popover_rect(
+    anchor: egui::Pos2,
+    desired_size: Vec2,
+    viewport: Rect,
+    place_above: bool,
+) -> Rect {
+    let size = Vec2::new(
+        desired_size.x.clamp(1.0, viewport.width().max(1.0)),
+        desired_size.y.clamp(1.0, viewport.height().max(1.0)),
+    );
+    let max_x = (viewport.right() - size.x).max(viewport.left());
+    let max_y = (viewport.bottom() - size.y).max(viewport.top());
+    let x = (anchor.x - size.x * 0.5).clamp(viewport.left(), max_x);
+    let requested_y = if place_above {
+        anchor.y - size.y
+    } else {
+        anchor.y
+    };
+    let y = requested_y.clamp(viewport.top(), max_y);
+    Rect::from_min_size(pos2(x, y), size)
+}
+
 /// A titled, tabbed panel container matching the Fireworks CS6 dock look
 /// (`screenshots/Fireworks_Layout_Design.jpg`). Includes a leading collapse chevron and shared
 /// double-click-to-collapse
@@ -607,6 +629,18 @@ fn cs6_color_button(
     let hex_id = ui.make_persistent_id((id_salt, "hex"));
     let mut is_open: bool = ui.ctx().data(|d| d.get_temp(open_id).unwrap_or(false));
     let mut just_opened = false;
+    let force_open_id = egui::Id::unique("firecraft_force_gradient_stop_color_open");
+    let force_open = ui
+        .ctx()
+        .data(|data| data.get_temp::<bool>(force_open_id).unwrap_or(false));
+    if force_open && id_salt == "pop_grad_stop_col" {
+        is_open = true;
+        just_opened = true;
+        ui.ctx().data_mut(|data| {
+            data.remove::<bool>(force_open_id);
+            data.insert_temp(hex_id, colors::hex_of(*color));
+        });
+    }
     if well_resp
         .on_hover_text("Click to open CS6 Color Swatch & Transparency Picker")
         .clicked()
@@ -624,419 +658,468 @@ fn cs6_color_button(
         let mut show_wheel: bool = ui.ctx().data(|d| d.get_temp(wheel_id).unwrap_or(false));
         let screen = ui.ctx().content_rect();
         let cols = 21usize;
-        let cell = 11.0f32;
-        let grid_w = cols as f32 * cell; // 231px exact
-        let pop_w = grid_w;
-        let pop_h = if show_wheel { 430.0 } else { 274.0 };
-        let base_x = if id_salt == "pop_grad_stop_col" {
-            well_r.right() + 18.0
-        } else {
-            well_r.left()
-        };
-        let pop_pos = pos2(
-            base_x.clamp(
-                screen.left() + 4.0,
-                (screen.right() - pop_w - 16.0).max(4.0),
-            ),
-            if well_r.bottom() + pop_h + 6.0 <= screen.bottom() {
-                well_r.bottom() + 3.0
+        let max_popup_w = (screen.width() - 8.0).max(1.0);
+        let popup_margin = screen.width().min(screen.height()).clamp(0.0, 6.0) as i8;
+        let content_w = (max_popup_w - 2.0 * f32::from(popup_margin)).max(0.01);
+        let cell = (content_w / cols as f32).clamp(0.01, 11.0);
+        let grid_w = cols as f32 * cell;
+        let pop_w = grid_w + 2.0 * f32::from(popup_margin);
+        let max_popup_h = screen.height().max(1.0);
+        let pop_h = max_popup_h.min(380.0);
+        let place_above = well_r.bottom() + pop_h > screen.bottom();
+        let anchor = pos2(
+            well_r.left() + pop_w * 0.5,
+            if place_above {
+                well_r.top()
             } else {
-                (well_r.top() - pop_h - 4.0).max(screen.top() + 4.0)
+                well_r.bottom()
             },
         );
+        let pop_rect = bounded_popover_rect(anchor, Vec2::new(pop_w, pop_h), screen, place_above);
         let mut close_pop = ui.input(|i| i.key_pressed(egui::Key::Escape));
         let mut set_none = false;
         let area_resp = egui::Area::new(ui.make_persistent_id((id_salt, "cs6_swatch_popover")))
-            .fixed_pos(pop_pos)
+            .fixed_pos(pop_rect.min)
+            .constrain(true)
             .order(egui::Order::Foreground)
             .show(ui.ctx(), |ui| {
-                egui::Frame::menu(ui.style())
-                    .fill(p.panel)
-                    .stroke(Stroke::new(1.0, p.stroke))
-                    .inner_margin(egui::Margin::same(6))
+                egui::ScrollArea::vertical()
+                    .id_salt((id_salt, "picker_scroll"))
+                    .max_height((pop_h - 16.0).max(8.0))
+                    .auto_shrink([false, false])
                     .show(ui, |ui| {
-                        ui.set_width(pop_w);
-                        let mut hover_color: Option<Color32> = None;
+                        egui::Frame::menu(ui.style())
+                            .fill(p.panel)
+                            .stroke(Stroke::new(1.0, p.stroke))
+                            .inner_margin(egui::Margin::same(popup_margin))
+                            .show(ui, |ui| {
+                                ui.set_width(grid_w);
+                                let mut hover_color: Option<Color32> = None;
 
-                        // 1. Fireworks CS6 21×11 Hue × Lightness Spectrum Matrix
-                        let spec_rows = 11usize;
-                        let (grid_r, grid_resp) = ui.allocate_exact_size(
-                            Vec2::new(grid_w, spec_rows as f32 * cell),
-                            Sense::click(),
-                        );
-                        grid_resp.widget_info(|| {
-                            egui::WidgetInfo::labeled(egui::Role::Button, true, "Color swatches")
-                        });
-                        let gp = ui.painter();
-                        gp.rect_filled(grid_r, 0.0, Color32::BLACK);
-                        let spec_color = |gx: usize, gy: usize| -> Color32 {
-                            let h = (gx as f32 / cols as f32) * 360.0;
-                            // Top rows: pale tints (l = 0.88 down to 0.50); bottom rows: deep shades (0.43 down to 0.14)
-                            let l = 0.88 - (gy as f32 / (spec_rows - 1) as f32) * 0.74;
-                            let s = if gy <= 1 { 0.88 } else { 1.0 };
-                            colors::hls_to_rgb(colors::Hls { h, l, s })
-                        };
-                        let hovered_spec = grid_resp.hover_pos().and_then(|pos| {
-                            if grid_r.contains(pos) {
-                                let gx = ((pos.x - grid_r.left()) / cell).floor() as usize;
-                                let gy = ((pos.y - grid_r.top()) / cell).floor() as usize;
-                                if gx < cols && gy < spec_rows {
-                                    return Some((gx, gy));
-                                }
-                            }
-                            None
-                        });
-                        for gy in 0..spec_rows {
-                            for gx in 0..cols {
-                                let sc = spec_color(gx, gy);
-                                let cr = Rect::from_min_size(
-                                    pos2(
-                                        grid_r.left() + gx as f32 * cell + 0.5,
-                                        grid_r.top() + gy as f32 * cell + 0.5,
-                                    ),
-                                    Vec2::splat(cell - 1.0),
+                                // 1. Fireworks CS6 21×11 Hue × Lightness Spectrum Matrix
+                                let spec_rows = 11usize;
+                                let (grid_r, grid_resp) = ui.allocate_exact_size(
+                                    Vec2::new(grid_w, spec_rows as f32 * cell),
+                                    Sense::click(),
                                 );
-                                gp.rect_filled(cr, 0.0, sc);
-                            }
-                        }
-                        if let Some((gx, gy)) = hovered_spec {
-                            hover_color = Some(spec_color(gx, gy));
-                            let cr = Rect::from_min_size(
-                                pos2(
-                                    grid_r.left() + gx as f32 * cell,
-                                    grid_r.top() + gy as f32 * cell,
-                                ),
-                                Vec2::splat(cell),
-                            );
-                            gp.rect_stroke(
-                                cr,
-                                0.0,
-                                Stroke::new(1.2, Color32::WHITE),
-                                egui::StrokeKind::Inside,
-                            );
-                        }
-                        if grid_resp.clicked()
-                            && let Some((gx, gy)) = hovered_spec
-                        {
-                            let picked = spec_color(gx, gy);
-                            *color = Color32::from_rgba_unmultiplied(
-                                picked.r(),
-                                picked.g(),
-                                picked.b(),
-                                color.a().max(if is_none { 255 } else { color.a() }),
-                            );
-                            ui.ctx()
-                                .data_mut(|d| d.insert_temp(hex_id, colors::hex_of(*color)));
-                            changed = true;
-                            close_pop = true;
-                        }
-
-                        // 2. Neutral / Warm / Cool Grayscale Ramp (left) + 4×3 Quick Primaries (right)
-                        ui.add_space(4.0);
-                        let sub_rows = 3usize;
-                        let (sub_r, sub_resp) = ui.allocate_exact_size(
-                            Vec2::new(grid_w, sub_rows as f32 * cell),
-                            Sense::click(),
-                        );
-                        let sp = ui.painter();
-                        sp.rect_filled(sub_r, 0.0, Color32::BLACK);
-                        const PRIMARIES: [[Color32; 4]; 3] = [
-                            [
-                                Color32::from_rgb(255, 0, 0),
-                                Color32::from_rgb(255, 128, 0),
-                                Color32::from_rgb(255, 255, 0),
-                                Color32::from_rgb(128, 255, 0),
-                            ],
-                            [
-                                Color32::from_rgb(0, 176, 255),
-                                Color32::from_rgb(0, 255, 255),
-                                Color32::from_rgb(0, 255, 128),
-                                Color32::from_rgb(0, 255, 0),
-                            ],
-                            [
-                                Color32::from_rgb(0, 0, 255),
-                                Color32::from_rgb(128, 0, 255),
-                                Color32::from_rgb(255, 0, 255),
-                                Color32::from_rgb(255, 0, 128),
-                            ],
-                        ];
-                        let sub_color = |gx: usize, gy: usize| -> Option<Color32> {
-                            if gx < 15 {
-                                let t = 1.0 - gx as f32 / 14.0;
-                                let v = (t * 255.0).round() as u8;
-                                Some(match gy {
-                                    0 => Color32::from_rgb(v, v, v),
-                                    1 => Color32::from_rgb(
-                                        v,
-                                        (v as f32 * 0.98) as u8,
-                                        (v as f32 * 0.93) as u8,
-                                    ),
-                                    _ => Color32::from_rgb(
-                                        (v as f32 * 0.94) as u8,
-                                        (v as f32 * 0.96) as u8,
-                                        v,
-                                    ),
-                                })
-                            } else if (17..21).contains(&gx) {
-                                Some(PRIMARIES[gy][gx - 17])
-                            } else {
-                                None
-                            }
-                        };
-                        let hovered_sub = sub_resp.hover_pos().and_then(|pos| {
-                            if sub_r.contains(pos) {
-                                let gx = ((pos.x - sub_r.left()) / cell).floor() as usize;
-                                let gy = ((pos.y - sub_r.top()) / cell).floor() as usize;
-                                if gx < cols && gy < sub_rows {
-                                    return sub_color(gx, gy).map(|c| (gx, gy, c));
+                                grid_resp.widget_info(|| {
+                                    egui::WidgetInfo::labeled(
+                                        egui::Role::Button,
+                                        true,
+                                        "Color swatches",
+                                    )
+                                });
+                                let gp = ui.painter();
+                                gp.rect_filled(grid_r, 0.0, Color32::BLACK);
+                                let spec_color = |gx: usize, gy: usize| -> Color32 {
+                                    let h = (gx as f32 / cols as f32) * 360.0;
+                                    // Top rows: pale tints (l = 0.88 down to 0.50); bottom rows: deep shades (0.43 down to 0.14)
+                                    let l = 0.88 - (gy as f32 / (spec_rows - 1) as f32) * 0.74;
+                                    let s = if gy <= 1 { 0.88 } else { 1.0 };
+                                    colors::hls_to_rgb(colors::Hls { h, l, s })
+                                };
+                                let hovered_spec = grid_resp.hover_pos().and_then(|pos| {
+                                    if grid_r.contains(pos) {
+                                        let gx = ((pos.x - grid_r.left()) / cell).floor() as usize;
+                                        let gy = ((pos.y - grid_r.top()) / cell).floor() as usize;
+                                        if gx < cols && gy < spec_rows {
+                                            return Some((gx, gy));
+                                        }
+                                    }
+                                    None
+                                });
+                                for gy in 0..spec_rows {
+                                    for gx in 0..cols {
+                                        let sc = spec_color(gx, gy);
+                                        let cr = Rect::from_min_size(
+                                            pos2(
+                                                grid_r.left() + gx as f32 * cell + 0.5,
+                                                grid_r.top() + gy as f32 * cell + 0.5,
+                                            ),
+                                            Vec2::splat(cell - 1.0),
+                                        );
+                                        gp.rect_filled(cr, 0.0, sc);
+                                    }
                                 }
-                            }
-                            None
-                        });
-                        for gy in 0..sub_rows {
-                            for gx in 0..cols {
-                                if let Some(sc) = sub_color(gx, gy) {
+                                if let Some((gx, gy)) = hovered_spec {
+                                    hover_color = Some(spec_color(gx, gy));
                                     let cr = Rect::from_min_size(
                                         pos2(
-                                            sub_r.left() + gx as f32 * cell + 0.5,
-                                            sub_r.top() + gy as f32 * cell + 0.5,
+                                            grid_r.left() + gx as f32 * cell,
+                                            grid_r.top() + gy as f32 * cell,
                                         ),
-                                        Vec2::splat(cell - 1.0),
+                                        Vec2::splat(cell),
                                     );
-                                    sp.rect_filled(cr, 0.0, sc);
+                                    gp.rect_stroke(
+                                        cr,
+                                        0.0,
+                                        Stroke::new(1.2, Color32::WHITE),
+                                        egui::StrokeKind::Inside,
+                                    );
                                 }
-                            }
-                        }
-                        if let Some((gx, gy, sc)) = hovered_sub {
-                            hover_color = Some(sc);
-                            let cr = Rect::from_min_size(
-                                pos2(
-                                    sub_r.left() + gx as f32 * cell,
-                                    sub_r.top() + gy as f32 * cell,
-                                ),
-                                Vec2::splat(cell),
-                            );
-                            sp.rect_stroke(
-                                cr,
-                                0.0,
-                                Stroke::new(1.2, Color32::WHITE),
-                                egui::StrokeKind::Inside,
-                            );
-                        }
-                        if sub_resp.clicked()
-                            && let Some((_, _, picked)) = hovered_sub
-                        {
-                            *color = Color32::from_rgba_unmultiplied(
-                                picked.r(),
-                                picked.g(),
-                                picked.b(),
-                                color.a().max(if is_none { 255 } else { color.a() }),
-                            );
-                            ui.ctx()
-                                .data_mut(|d| d.insert_temp(hex_id, colors::hex_of(*color)));
-                            changed = true;
-                            close_pop = true;
-                        }
-
-                        ui.add_space(6.0);
-                        // 3. Large Preview Swatch + HEX + RGB with Copy buttons
-                        let display_col = hover_color.unwrap_or(*color);
-                        ui.horizontal(|ui| {
-                            let (prev_r, _) =
-                                ui.allocate_exact_size(Vec2::new(38.0, 24.0), Sense::hover());
-                            ui.painter().rect_filled(prev_r, 0.0, display_col);
-                            ui.painter().rect_stroke(
-                                prev_r,
-                                0.0,
-                                Stroke::new(1.0, p.stroke),
-                                egui::StrokeKind::Middle,
-                            );
-                            ui.vertical(|ui| {
-                                ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
-                                ui.horizontal(|ui| {
-                                    ui.label(RichText::new("HEX:").small().color(p.text_dim));
-                                    let mut hex_str: String = ui.ctx().data(|d| {
-                                        d.get_temp(hex_id).unwrap_or_else(|| colors::hex_of(*color))
-                                    });
-                                    let te = ui.add(
-                                        egui::TextEdit::singleline(&mut hex_str)
-                                            .desired_width(68.0)
-                                            .font(FontId::monospace(11.0)),
+                                if grid_resp.clicked()
+                                    && let Some((gx, gy)) = hovered_spec
+                                {
+                                    let picked = spec_color(gx, gy);
+                                    *color = Color32::from_rgba_unmultiplied(
+                                        picked.r(),
+                                        picked.g(),
+                                        picked.b(),
+                                        color.a().max(if is_none { 255 } else { color.a() }),
                                     );
-                                    if te.changed()
-                                        && let Some(parsed) = colors::from_hex(&hex_str)
+                                    ui.ctx().data_mut(|d| {
+                                        d.insert_temp(hex_id, colors::hex_of(*color))
+                                    });
+                                    changed = true;
+                                    close_pop = true;
+                                }
+
+                                // 2. Neutral / Warm / Cool Grayscale Ramp (left) + 4×3 Quick Primaries (right)
+                                ui.add_space(4.0);
+                                let sub_rows = 3usize;
+                                let (sub_r, sub_resp) = ui.allocate_exact_size(
+                                    Vec2::new(grid_w, sub_rows as f32 * cell),
+                                    Sense::click(),
+                                );
+                                let sp = ui.painter();
+                                sp.rect_filled(sub_r, 0.0, Color32::BLACK);
+                                const PRIMARIES: [[Color32; 4]; 3] = [
+                                    [
+                                        Color32::from_rgb(255, 0, 0),
+                                        Color32::from_rgb(255, 128, 0),
+                                        Color32::from_rgb(255, 255, 0),
+                                        Color32::from_rgb(128, 255, 0),
+                                    ],
+                                    [
+                                        Color32::from_rgb(0, 176, 255),
+                                        Color32::from_rgb(0, 255, 255),
+                                        Color32::from_rgb(0, 255, 128),
+                                        Color32::from_rgb(0, 255, 0),
+                                    ],
+                                    [
+                                        Color32::from_rgb(0, 0, 255),
+                                        Color32::from_rgb(128, 0, 255),
+                                        Color32::from_rgb(255, 0, 255),
+                                        Color32::from_rgb(255, 0, 128),
+                                    ],
+                                ];
+                                let sub_color = |gx: usize, gy: usize| -> Option<Color32> {
+                                    if gx < 15 {
+                                        let t = 1.0 - gx as f32 / 14.0;
+                                        let v = (t * 255.0).round() as u8;
+                                        Some(match gy {
+                                            0 => Color32::from_rgb(v, v, v),
+                                            1 => Color32::from_rgb(
+                                                v,
+                                                (v as f32 * 0.98) as u8,
+                                                (v as f32 * 0.93) as u8,
+                                            ),
+                                            _ => Color32::from_rgb(
+                                                (v as f32 * 0.94) as u8,
+                                                (v as f32 * 0.96) as u8,
+                                                v,
+                                            ),
+                                        })
+                                    } else if (17..21).contains(&gx) {
+                                        Some(PRIMARIES[gy][gx - 17])
+                                    } else {
+                                        None
+                                    }
+                                };
+                                let hovered_sub = sub_resp.hover_pos().and_then(|pos| {
+                                    if sub_r.contains(pos) {
+                                        let gx = ((pos.x - sub_r.left()) / cell).floor() as usize;
+                                        let gy = ((pos.y - sub_r.top()) / cell).floor() as usize;
+                                        if gx < cols && gy < sub_rows {
+                                            return sub_color(gx, gy).map(|c| (gx, gy, c));
+                                        }
+                                    }
+                                    None
+                                });
+                                for gy in 0..sub_rows {
+                                    for gx in 0..cols {
+                                        if let Some(sc) = sub_color(gx, gy) {
+                                            let cr = Rect::from_min_size(
+                                                pos2(
+                                                    sub_r.left() + gx as f32 * cell + 0.5,
+                                                    sub_r.top() + gy as f32 * cell + 0.5,
+                                                ),
+                                                Vec2::splat(cell - 1.0),
+                                            );
+                                            sp.rect_filled(cr, 0.0, sc);
+                                        }
+                                    }
+                                }
+                                if let Some((gx, gy, sc)) = hovered_sub {
+                                    hover_color = Some(sc);
+                                    let cr = Rect::from_min_size(
+                                        pos2(
+                                            sub_r.left() + gx as f32 * cell,
+                                            sub_r.top() + gy as f32 * cell,
+                                        ),
+                                        Vec2::splat(cell),
+                                    );
+                                    sp.rect_stroke(
+                                        cr,
+                                        0.0,
+                                        Stroke::new(1.2, Color32::WHITE),
+                                        egui::StrokeKind::Inside,
+                                    );
+                                }
+                                if sub_resp.clicked()
+                                    && let Some((_, _, picked)) = hovered_sub
+                                {
+                                    *color = Color32::from_rgba_unmultiplied(
+                                        picked.r(),
+                                        picked.g(),
+                                        picked.b(),
+                                        color.a().max(if is_none { 255 } else { color.a() }),
+                                    );
+                                    ui.ctx().data_mut(|d| {
+                                        d.insert_temp(hex_id, colors::hex_of(*color))
+                                    });
+                                    changed = true;
+                                    close_pop = true;
+                                }
+
+                                ui.add_space(6.0);
+                                // 3. Large Preview Swatch + HEX + RGB with Copy buttons
+                                let display_col = hover_color.unwrap_or(*color);
+                                ui.horizontal(|ui| {
+                                    let (prev_r, _) = ui
+                                        .allocate_exact_size(Vec2::new(38.0, 24.0), Sense::hover());
+                                    ui.painter().rect_filled(prev_r, 0.0, display_col);
+                                    ui.painter().rect_stroke(
+                                        prev_r,
+                                        0.0,
+                                        Stroke::new(1.0, p.stroke),
+                                        egui::StrokeKind::Middle,
+                                    );
+                                    ui.vertical(|ui| {
+                                        ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
+                                        ui.horizontal(|ui| {
+                                            ui.label(
+                                                RichText::new("HEX:").small().color(p.text_dim),
+                                            );
+                                            let mut hex_str: String = ui.ctx().data(|d| {
+                                                d.get_temp(hex_id)
+                                                    .unwrap_or_else(|| colors::hex_of(*color))
+                                            });
+                                            let te = ui.add(
+                                                egui::TextEdit::singleline(&mut hex_str)
+                                                    .desired_width(68.0)
+                                                    .font(FontId::monospace(11.0)),
+                                            );
+                                            if te.changed()
+                                                && let Some(parsed) = colors::from_hex(&hex_str)
+                                            {
+                                                *color = Color32::from_rgba_unmultiplied(
+                                                    parsed.r(),
+                                                    parsed.g(),
+                                                    parsed.b(),
+                                                    color.a(),
+                                                );
+                                                changed = true;
+                                            }
+                                            ui.ctx().data_mut(|d| d.insert_temp(hex_id, hex_str));
+                                            if ui
+                                                .small_button("Copy")
+                                                .on_hover_text("Copy HEX color")
+                                                .clicked()
+                                            {
+                                                ui.ctx().copy_text(colors::hex_of(*color));
+                                            }
+                                        });
+                                        ui.horizontal(|ui| {
+                                            let (mut r, mut g, mut b) = (
+                                                color.r() as i32,
+                                                color.g() as i32,
+                                                color.b() as i32,
+                                            );
+                                            ui.label(
+                                                RichText::new("RGB:").small().color(p.text_dim),
+                                            );
+                                            let rc = ui
+                                                .add(
+                                                    egui::DragValue::new(&mut r)
+                                                        .range(0..=255)
+                                                        .speed(1.0),
+                                                )
+                                                .changed();
+                                            let gc = ui
+                                                .add(
+                                                    egui::DragValue::new(&mut g)
+                                                        .range(0..=255)
+                                                        .speed(1.0),
+                                                )
+                                                .changed();
+                                            let bc = ui
+                                                .add(
+                                                    egui::DragValue::new(&mut b)
+                                                        .range(0..=255)
+                                                        .speed(1.0),
+                                                )
+                                                .changed();
+                                            if rc || gc || bc {
+                                                *color = Color32::from_rgba_unmultiplied(
+                                                    r as u8,
+                                                    g as u8,
+                                                    b as u8,
+                                                    color.a(),
+                                                );
+                                                ui.ctx().data_mut(|d| {
+                                                    d.insert_temp(hex_id, colors::hex_of(*color))
+                                                });
+                                                changed = true;
+                                            }
+                                            if ui
+                                                .small_button("Copy")
+                                                .on_hover_text("Copy rgb(r, g, b)")
+                                                .clicked()
+                                            {
+                                                ui.ctx().copy_text(format!(
+                                                    "rgb({}, {}, {})",
+                                                    color.r(),
+                                                    color.g(),
+                                                    color.b()
+                                                ));
+                                            }
+                                        });
+                                    });
+                                });
+
+                                ui.horizontal(|ui| {
+                                    ui.label(RichText::new("Opacity:").small().color(p.text_dim));
+                                    let mut pct = (color.a() as f32 / 255.0 * 100.0).round();
+                                    if ui
+                                        .add(egui::Slider::new(&mut pct, 0.0..=100.0).suffix("%"))
+                                        .changed()
                                     {
+                                        let a =
+                                            (pct / 100.0 * 255.0).round().clamp(0.0, 255.0) as u8;
                                         *color = Color32::from_rgba_unmultiplied(
-                                            parsed.r(),
-                                            parsed.g(),
-                                            parsed.b(),
-                                            color.a(),
+                                            color.r(),
+                                            color.g(),
+                                            color.b(),
+                                            a,
                                         );
                                         changed = true;
                                     }
-                                    ui.ctx().data_mut(|d| d.insert_temp(hex_id, hex_str));
-                                    if ui
-                                        .small_button("Copy")
-                                        .on_hover_text("Copy HEX color")
-                                        .clicked()
-                                    {
-                                        ui.ctx().copy_text(colors::hex_of(*color));
-                                    }
                                 });
+
+                                ui.separator();
+                                // 4. CS6 Footer: Transparent slash box (left) + Inline HSV Wheel toggle (right)
                                 ui.horizontal(|ui| {
-                                    let (mut r, mut g, mut b) =
-                                        (color.r() as i32, color.g() as i32, color.b() as i32);
-                                    ui.label(RichText::new("RGB:").small().color(p.text_dim));
-                                    let rc = ui
-                                        .add(egui::DragValue::new(&mut r).range(0..=255).speed(1.0))
-                                        .changed();
-                                    let gc = ui
-                                        .add(egui::DragValue::new(&mut g).range(0..=255).speed(1.0))
-                                        .changed();
-                                    let bc = ui
-                                        .add(egui::DragValue::new(&mut b).range(0..=255).speed(1.0))
-                                        .changed();
-                                    if rc || gc || bc {
-                                        *color = Color32::from_rgba_unmultiplied(
-                                            r as u8,
-                                            g as u8,
-                                            b as u8,
-                                            color.a(),
+                                    if has_color.is_some() {
+                                        let (tr_r, tr_resp) = ui
+                                            .allocate_exact_size(Vec2::splat(16.0), Sense::click());
+                                        let tp = ui.painter();
+                                        tp.rect_filled(tr_r, 0.0, Color32::WHITE);
+                                        tp.line_segment(
+                                            [
+                                                pos2(tr_r.left() + 2.0, tr_r.bottom() - 2.0),
+                                                pos2(tr_r.right() - 2.0, tr_r.top() + 2.0),
+                                            ],
+                                            Stroke::new(1.6, Color32::from_rgb(220, 38, 38)),
                                         );
+                                        tp.rect_stroke(
+                                            tr_r,
+                                            0.0,
+                                            Stroke::new(
+                                                1.0,
+                                                if tr_resp.hovered() {
+                                                    p.accent
+                                                } else {
+                                                    p.stroke
+                                                },
+                                            ),
+                                            egui::StrokeKind::Middle,
+                                        );
+                                        if tr_resp
+                                            .on_hover_cursor(egui::CursorIcon::PointingHand)
+                                            .on_hover_text("Transparent / No Color")
+                                            .clicked()
+                                        {
+                                            set_none = true;
+                                            close_pop = true;
+                                        }
+                                    }
+                                    ui.with_layout(
+                                        egui::Layout::right_to_left(egui::Align::Center),
+                                        |ui| {
+                                            let (wh_r, wh_resp) = ui.allocate_exact_size(
+                                                Vec2::splat(18.0),
+                                                Sense::click(),
+                                            );
+                                            let wp = ui.painter();
+                                            let c = wh_r.center();
+                                            if show_wheel || wh_resp.hovered() {
+                                                wp.circle_filled(c, 8.5, p.well);
+                                            }
+                                            for seg in 0..12 {
+                                                let a0 =
+                                                    (seg as f32 / 12.0) * std::f32::consts::TAU;
+                                                let a1 = ((seg + 1) as f32 / 12.0)
+                                                    * std::f32::consts::TAU;
+                                                let col = colors::hsv_to_rgb(colors::Hsv {
+                                                    h: (seg as f32 / 12.0) * 360.0,
+                                                    s: 1.0,
+                                                    v: 1.0,
+                                                });
+                                                wp.add(egui::Shape::convex_polygon(
+                                                    vec![
+                                                        c,
+                                                        pos2(
+                                                            c.x + a0.cos() * 6.5,
+                                                            c.y + a0.sin() * 6.5,
+                                                        ),
+                                                        pos2(
+                                                            c.x + a1.cos() * 6.5,
+                                                            c.y + a1.sin() * 6.5,
+                                                        ),
+                                                    ],
+                                                    col,
+                                                    Stroke::NONE,
+                                                ));
+                                            }
+                                            wp.circle_stroke(
+                                                c,
+                                                6.5,
+                                                Stroke::new(
+                                                    1.0,
+                                                    if show_wheel {
+                                                        p.accent
+                                                    } else {
+                                                        Color32::BLACK
+                                                    },
+                                                ),
+                                            );
+                                            if wh_resp
+                                                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                                                .on_hover_text(
+                                                    "Show advanced HSV/RGBA color controls",
+                                                )
+                                                .clicked()
+                                            {
+                                                show_wheel = !show_wheel;
+                                            }
+                                        },
+                                    );
+                                });
+                                if show_wheel {
+                                    ui.add_space(4.0);
+                                    if egui::color_picker::color_picker_color32(
+                                        ui,
+                                        color,
+                                        egui::color_picker::Alpha::OnlyBlend,
+                                    ) {
                                         ui.ctx().data_mut(|d| {
                                             d.insert_temp(hex_id, colors::hex_of(*color))
                                         });
                                         changed = true;
                                     }
-                                    if ui
-                                        .small_button("Copy")
-                                        .on_hover_text("Copy rgb(r, g, b)")
-                                        .clicked()
-                                    {
-                                        ui.ctx().copy_text(format!(
-                                            "rgb({}, {}, {})",
-                                            color.r(),
-                                            color.g(),
-                                            color.b()
-                                        ));
-                                    }
-                                });
-                            });
-                        });
-
-                        ui.horizontal(|ui| {
-                            ui.label(RichText::new("Opacity:").small().color(p.text_dim));
-                            let mut pct = (color.a() as f32 / 255.0 * 100.0).round();
-                            if ui
-                                .add(egui::Slider::new(&mut pct, 0.0..=100.0).suffix("%"))
-                                .changed()
-                            {
-                                let a = (pct / 100.0 * 255.0).round().clamp(0.0, 255.0) as u8;
-                                *color = Color32::from_rgba_unmultiplied(
-                                    color.r(),
-                                    color.g(),
-                                    color.b(),
-                                    a,
-                                );
-                                changed = true;
-                            }
-                        });
-
-                        ui.separator();
-                        // 4. CS6 Footer: Transparent slash box (left) + Inline HSV Wheel toggle (right)
-                        ui.horizontal(|ui| {
-                            if has_color.is_some() {
-                                let (tr_r, tr_resp) =
-                                    ui.allocate_exact_size(Vec2::splat(16.0), Sense::click());
-                                let tp = ui.painter();
-                                tp.rect_filled(tr_r, 0.0, Color32::WHITE);
-                                tp.line_segment(
-                                    [
-                                        pos2(tr_r.left() + 2.0, tr_r.bottom() - 2.0),
-                                        pos2(tr_r.right() - 2.0, tr_r.top() + 2.0),
-                                    ],
-                                    Stroke::new(1.6, Color32::from_rgb(220, 38, 38)),
-                                );
-                                tp.rect_stroke(
-                                    tr_r,
-                                    0.0,
-                                    Stroke::new(
-                                        1.0,
-                                        if tr_resp.hovered() {
-                                            p.accent
-                                        } else {
-                                            p.stroke
-                                        },
-                                    ),
-                                    egui::StrokeKind::Middle,
-                                );
-                                if tr_resp
-                                    .on_hover_cursor(egui::CursorIcon::PointingHand)
-                                    .on_hover_text("Transparent / No Color")
-                                    .clicked()
-                                {
-                                    set_none = true;
-                                    close_pop = true;
                                 }
-                            }
-                            ui.with_layout(
-                                egui::Layout::right_to_left(egui::Align::Center),
-                                |ui| {
-                                    let (wh_r, wh_resp) =
-                                        ui.allocate_exact_size(Vec2::splat(18.0), Sense::click());
-                                    let wp = ui.painter();
-                                    let c = wh_r.center();
-                                    if show_wheel || wh_resp.hovered() {
-                                        wp.circle_filled(c, 8.5, p.well);
-                                    }
-                                    for seg in 0..12 {
-                                        let a0 = (seg as f32 / 12.0) * std::f32::consts::TAU;
-                                        let a1 = ((seg + 1) as f32 / 12.0) * std::f32::consts::TAU;
-                                        let col = colors::hsv_to_rgb(colors::Hsv {
-                                            h: (seg as f32 / 12.0) * 360.0,
-                                            s: 1.0,
-                                            v: 1.0,
-                                        });
-                                        wp.add(egui::Shape::convex_polygon(
-                                            vec![
-                                                c,
-                                                pos2(c.x + a0.cos() * 6.5, c.y + a0.sin() * 6.5),
-                                                pos2(c.x + a1.cos() * 6.5, c.y + a1.sin() * 6.5),
-                                            ],
-                                            col,
-                                            Stroke::NONE,
-                                        ));
-                                    }
-                                    wp.circle_stroke(
-                                        c,
-                                        6.5,
-                                        Stroke::new(
-                                            1.0,
-                                            if show_wheel { p.accent } else { Color32::BLACK },
-                                        ),
-                                    );
-                                    if wh_resp
-                                        .on_hover_cursor(egui::CursorIcon::PointingHand)
-                                        .on_hover_text("Toggle full inline HSV/RGBA Color Picker")
-                                        .clicked()
-                                    {
-                                        show_wheel = !show_wheel;
-                                    }
-                                },
-                            );
-                        });
-                        if show_wheel {
-                            ui.add_space(4.0);
-                            if egui::color_picker::color_picker_color32(
-                                ui,
-                                color,
-                                egui::color_picker::Alpha::OnlyBlend,
-                            ) {
-                                ui.ctx()
-                                    .data_mut(|d| d.insert_temp(hex_id, colors::hex_of(*color)));
-                                changed = true;
-                            }
-                        }
+                            });
                     });
             });
         ui.ctx().data_mut(|d| d.insert_temp(wheel_id, show_wheel));
@@ -1058,6 +1141,11 @@ fn cs6_color_button(
         }
         if close_pop {
             is_open = false;
+        }
+        if id_salt == "pop_grad_stop_col" {
+            let picker_open_id = egui::Id::unique("firecraft_gradient_stop_picker_open");
+            ui.ctx()
+                .data_mut(|data| data.insert_temp(picker_open_id, is_open));
         }
     }
     ui.ctx().data_mut(|d| d.insert_temp(open_id, is_open));
@@ -2702,6 +2790,32 @@ mod registry_tests {
     fn registry_height_is_the_public_default() {
         assert_eq!(default_panel_height(PanelId::Layers), 188.0);
         assert_eq!(default_panel_height(PanelId::Info), 118.0);
+    }
+
+    #[test]
+    fn picker_overlay_rect_stays_inside_normal_and_small_viewports() {
+        for viewport in [
+            Rect::from_min_size(pos2(0.0, 0.0), Vec2::new(1280.0, 800.0)),
+            Rect::from_min_size(pos2(0.0, 0.0), Vec2::new(180.0, 120.0)),
+            Rect::from_min_size(pos2(0.0, 0.0), Vec2::new(80.0, 56.0)),
+        ] {
+            for anchor in [
+                viewport.left_top(),
+                viewport.right_top(),
+                viewport.left_bottom(),
+                viewport.right_bottom(),
+            ] {
+                for place_above in [false, true] {
+                    let rect = bounded_popover_rect(
+                        anchor,
+                        Vec2::new(276.0, 204.0),
+                        viewport,
+                        place_above,
+                    );
+                    assert!(viewport.contains_rect(rect));
+                }
+            }
+        }
     }
 
     #[test]
