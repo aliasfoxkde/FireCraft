@@ -1439,6 +1439,29 @@ fn render_window(ui: &mut egui::Ui, app: &mut FireCraft) {
     }
 }
 
+fn add_connector(model: &mut DiagramModel, source_id: u64, target_id: u64, label: &str) -> bool {
+    if source_id == target_id
+        || !model.nodes.iter().any(|node| node.id == source_id)
+        || !model.nodes.iter().any(|node| node.id == target_id)
+        || model
+            .edges
+            .iter()
+            .any(|edge| edge.from == source_id && edge.to == target_id)
+    {
+        return false;
+    }
+
+    let id = model
+        .edges
+        .iter()
+        .map(|edge| edge.id)
+        .max()
+        .unwrap_or(0)
+        .saturating_add(1);
+    model.edges.push(edge(id, source_id, target_id, label));
+    true
+}
+
 fn draw_connector_controls(ui: &mut egui::Ui, studio: &mut DiagramStudioState) {
     let Some(source_id) = studio.selected_node else {
         return;
@@ -1498,19 +1521,8 @@ fn draw_connector_controls(ui: &mut egui::Ui, studio: &mut DiagramStudioState) {
             .add_enabled(can_connect, egui::Button::new("Add connector"))
             .clicked()
             && let Some(target) = studio.connector_target
-            && !model
-                .edges
-                .iter()
-                .any(|edge| edge.from == source_id && edge.to == target)
+            && add_connector(model, source_id, target, &studio.connector_label)
         {
-            let id = model
-                .edges
-                .iter()
-                .map(|edge| edge.id)
-                .max()
-                .unwrap_or(0)
-                .saturating_add(1);
-            model.edges.push(edge(id, source_id, target, &studio.connector_label));
             studio.issues = validate_diagram(model);
             studio.status = format!("Added connector {source_id} → {target}.");
             studio.connector_label.clear();
@@ -1766,9 +1778,11 @@ mod tests {
     #[test]
     fn connector_controls_model_adds_a_labeled_edge_and_validation_updates() {
         let mut model = starter_template(DiagramKind::MindMap);
-        let next_id = model.edges.iter().map(|item| item.id).max().unwrap_or(0) + 1;
-        model.edges.push(edge(next_id, 1, 2, "owns"));
+        assert!(add_connector(&mut model, 1, 2, "owns"));
         assert!(model.edges.iter().any(|item| item.from == 1 && item.to == 2 && item.label == "owns"));
+        assert!(!add_connector(&mut model, 1, 2, "duplicate"));
+        assert!(!add_connector(&mut model, 1, 1, "self"));
+        assert!(!add_connector(&mut model, 1, 9999, "missing"));
         assert!(!validate_diagram(&model)
             .iter()
             .any(|issue| issue.code == "graph.dangling-edge"));
