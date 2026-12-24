@@ -3406,3 +3406,99 @@ fn shared_layers_round_trip_losslessly() {
     find_nodes(&tree, b"LSMv", &mut lsmvs);
     assert!(lsmvs.is_empty());
 }
+
+/// Regression (issue #289): real Adobe Fireworks files omit a control-point
+/// coordinate when it equals the anchor's corresponding coordinate (a
+/// vertical or horizontal bezier handle). The reader must reconstruct the
+/// missing half from the anchor instead of rejecting the file. This test
+/// feeds a raw tree with only `YPCf` (no `XPCf`) through `read` directly,
+/// then cycles the decoded document back through the writer to prove the
+/// reconstructed control point survives a save.
+#[test]
+fn raw_tree_half_stated_control_point_is_reconstructed() {
+    // PDCv > LYLv > LAYv > CLLv > CELv > ELMv > PTHv > PBLv > PBPv > PBTv
+    let tree = vec![n_k(
+        b"PDCv",
+        vec![n_k(
+            b"LYLv",
+            vec![n_k(
+                b"LAYv",
+                vec![n_k(
+                    b"CLLv",
+                    vec![n_k(
+                        b"CELv",
+                        vec![n_k(
+                            b"ELMv",
+                            vec![n_k(
+                                b"PTHv",
+                                vec![n_k(
+                                    b"PBLv",
+                                    vec![n_k(
+                                        b"PBPv",
+                                        vec![
+                                            n_b(b"ISCb", true),
+                                            n_i(b"PPCi", 1),
+                                            // Anchor (65, 145); primary control stated
+                                            // only in Y (vertical handle): Fireworks
+                                            // omits XPCf when it equals the anchor's X.
+                                            n_k(
+                                                b"PBTv",
+                                                vec![
+                                                    n_f(b"XLCf", 65.0),
+                                                    n_f(b"YLCf", 145.0),
+                                                    n_f(b"YPCf", 107.0),
+                                                    n_b(b"CRVb", true),
+                                                ],
+                                            ),
+                                        ],
+                                    )],
+                                )],
+                            )],
+                        )],
+                    )],
+                )],
+            )],
+        )],
+    )];
+
+    let (doc, _bag) = read(&tree).expect("half-stated control point must decode");
+    let path = doc
+        .pages
+        .first()
+        .and_then(|p| p.layers.layers.first())
+        .and_then(|l| l.cells.first())
+        .and_then(|c| c.elements.first())
+        .and_then(|id| doc.registry.get(*id))
+        .expect("path object must be registered");
+    let ObjectData::Path(p) = path else {
+        panic!("expected a path object");
+    };
+    let point = &p.contours[0].points[0];
+    assert_eq!(point.anchor, Point::new(65.0, 145.0));
+    // The missing XPCf is reconstructed from the anchor's X.
+    assert_eq!(point.primary, Some(Point::new(65.0, 107.0)));
+    assert!(point.is_curve);
+
+    // Stability: re-encoding the decoded document and reading it back must
+    // preserve the reconstructed control point (the writer states both
+    // halves, so the second read is exact).
+    let (tree2, stats) = write(&doc, &_bag).expect("write decoded document");
+    assert_eq!(stats.unconsumed_unknown, 0);
+    let parsed2 = parse(&serialize(&tree2)).expect("reparse");
+    let (doc2, _bag2) = read(&parsed2).expect("read re-encoded document");
+    let path2 = doc2
+        .pages
+        .first()
+        .and_then(|p| p.layers.layers.first())
+        .and_then(|l| l.cells.first())
+        .and_then(|c| c.elements.first())
+        .and_then(|id| doc2.registry.get(*id))
+        .expect("path object must survive the cycle");
+    let ObjectData::Path(p2) = path2 else {
+        panic!("expected a path object after the cycle");
+    };
+    let point2 = &p2.contours[0].points[0];
+    assert_eq!(point2.anchor, Point::new(65.0, 145.0));
+    assert_eq!(point2.primary, Some(Point::new(65.0, 107.0)));
+    assert!(point2.is_curve);
+}

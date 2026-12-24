@@ -1690,18 +1690,28 @@ impl Reader {
                 _ => self.bag_node(path, i, child),
             }
         }
-        if xp.is_some() != yp.is_some() || xs.is_some() != ys.is_some() {
-            return Err(MapError::BadShape {
-                path: path.to_owned(),
-                node: *b"PBTv",
-                expected: "paired x/y control points",
-                found: "unpaired control scalar",
-            });
-        }
+        // Fireworks omits a control-point coordinate when it equals the
+        // anchor's corresponding coordinate (a vertical or horizontal
+        // handle). Default the missing half to the anchor rather than
+        // rejecting the file: a half-stated control point is still a
+        // faithful reconstruction, not a shape we cannot represent.
+        let anchor = Point::new(xl.unwrap_or(0.0), yl.unwrap_or(0.0));
+        let primary = match (xp, yp) {
+            (Some(x), Some(y)) => Some(Point::new(x, y)),
+            (Some(x), None) => Some(Point::new(x, anchor.y)),
+            (None, Some(y)) => Some(Point::new(anchor.x, y)),
+            (None, None) => None,
+        };
+        let secondary = match (xs, ys) {
+            (Some(x), Some(y)) => Some(Point::new(x, y)),
+            (Some(x), None) => Some(Point::new(x, anchor.y)),
+            (None, Some(y)) => Some(Point::new(anchor.x, y)),
+            (None, None) => None,
+        };
         Ok(PathPoint {
-            anchor: Point::new(xl.unwrap_or(0.0), yl.unwrap_or(0.0)),
-            primary: xp.zip(yp).map(|(x, y)| Point::new(x, y)),
-            secondary: xs.zip(ys).map(|(x, y)| Point::new(x, y)),
+            anchor,
+            primary,
+            secondary,
             is_curve: curve.unwrap_or(false),
         })
     }
