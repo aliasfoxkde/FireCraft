@@ -1173,8 +1173,7 @@ fn draw_diagram_canvas(ui: &mut egui::Ui, studio: &mut DiagramStudioState) {
     let scale = (canvas.width() / DESIGN_WIDTH).min(canvas.height() / DESIGN_HEIGHT);
     let offset =
         canvas.center() - Vec2::new(DESIGN_WIDTH * scale * 0.5, DESIGN_HEIGHT * scale * 0.5);
-    for index in 0..model.nodes.len() {
-        let item = &mut model.nodes[index];
+    for item in &mut model.nodes {
         let rect = design_rect(item.position, item.size, canvas);
         let response = ui.interact(
             rect,
