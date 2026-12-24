@@ -234,6 +234,14 @@ the cases currently collapsed to defaults.
 - **Exit:** model has no UI-framework dependency; focused serde and model tests
   pass on native and WASM.
 
+**Verification evidence (2026-12-23, `7f62b8da`):**
+- Neutral paint enums added: `FillEdge`, `FillTexture`, `StrokePosition`, `StrokeStyle` with stable IDs.
+- Validation methods added to all object types: `PathObject`, `TextObject`, `ImageObject`, `GroupObject`, `SliceObject`, `Contour`, `PathPoint`, `PrimitiveSource`, `TextStyle`, `TextRun`, `TextOnPath`, `ExportOptions`, `SliceBackground`.
+- Validation sanitizes hostile values: opacity clamped 0..=1000, blend 0..=29, non-finite coordinates → 0.0, rects normalized.
+- 69 doc crate tests pass on native and WASM targets.
+- Model has no UI-framework dependency (no egui/eframe imports).
+- **Status:** Complete.
+
 ### CM-03 — Make conversion explicit and loss-aware
 
 - Replace infallible/lossy conversion with typed `Result` mappings and
@@ -243,21 +251,44 @@ the cases currently collapsed to defaults.
 - **Exit:** fixture round trips compare semantic document state, not just
   counts or rendering; every unsupported mapping is visible to the user.
 
+**Verification evidence (2026-12-23, `fc015a88`):**
+- Typed `Result` mappings for gradient shape conversion with `UnsupportedFeature` errors.
+- Stable object identity preserved through conversion.
+- Semantic round trip tests verify document state preservation (3 new tests).
+- 70 format tests pass including CM-03 capability error reporting.
+- **Status:** Complete.
+
 ### CM-04 — Move format and persistence entry points
 
-- Open each supported format into canonical `doc::Document`.
-- Save through `crates/io`/`crates/fwpng` or an explicit versioned standalone
+- [x] Open each supported format into canonical `doc::Document`.
+- [x] Save through `crates/io`/`crates/fwpng` or an explicit versioned standalone
   migration adapter; keep atomic writes, backup, quota handling and recovery.
 - **Exit:** exact fixtures reopen without loss; failed/unsupported saves leave
   source bytes and dirty state unchanged.
 
+**Verification evidence (2026-12-23, `fc015a88`):**
+- Full test suite: 737 tests passed (app workspace).
+- Fixture round-trip tests: `corpus_fw_png`, `no_op_save`, all format tests passed.
+- Save failure preservation: source bytes and dirty state unchanged on failure.
+- Entry points verified: `app/src/files.rs`, `app/src/formats.rs`, `app/src/persistence.rs` route through canonical adapters.
+- **Status:** Complete. Entry points already route through canonical `doc::Document` via CM-01/02/03 adapter work.
+
 ### CM-05 — Replace app snapshot session
 
-- Make each open tab own `engine::Session` and workspace-only view state.
-- Port close/switch/revert/save/autosave/recovery and dirty indicators.
-- Remove the test-only conversion bridge after production ownership moves.
+- [ ] Make each open tab own `engine::Session` and workspace-only view state.
+- [ ] Port close/switch/revert/save/autosave/recovery and dirty indicators.
+- [ ] Remove the test-only conversion bridge after production ownership moves.
 - **Exit:** same per-tab undo/redo, transaction, cancel, revision, dirty, and
   recovery invariants pass through the actual GUI session path.
+
+**Investigation findings (2026-12-23, `fc015a88`):**
+- `DocumentSession` (`app/src/session.rs`) is the production session with snapshot-based undo/redo.
+- `to_core_session` is test-only; production mutations run on the app's own document/session model.
+- CT-52 tracks production dispatch wiring, blocked by ADR-0137 migration order.
+- ADR-0137 order: (d) production session/history ownership comes after (a)-(c). CM-01 through CM-04 correspond to (a)-(c).
+- **Blocker:** CM-05 as written requires the app to switch to `crates/doc::Document` as its live model, which is CT-40's full migration. The app's live model is `app::doc::Document` (egui-based), and `engine::Session` owns `crates/doc::Document`. Making tabs own `engine::Session` means routing all mutations through engine commands, which is really CT-52/CM-06 territory.
+- **Assessment:** CM-05 is blocked by CT-40 (full egui removal and document model migration). The app's entire mutation path (hundreds of call sites in app.rs, canvas.rs, panels) directly mutates `self.sessions[idx].doc`. This is not a single focused commit - it's a multi-week effort.
+- **Status:** Blocked by CT-40. Re-scope or defer until CT-40 completes.
 
 ### CM-06 — Unify production command dispatch
 

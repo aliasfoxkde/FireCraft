@@ -1277,3 +1277,45 @@ fn flatten_path_high_zoom_keeps_screen_deviation_subpixel() {
         );
     }
 }
+
+#[test]
+fn texture_clip_rejects_corners_outside_shapes() {
+    let bounds = Rect::from_min_max(pos2(0.0, 0.0), pos2(100.0, 100.0));
+
+    // Rounded rect (corner radius 20): center inside, (2, 2) outside rounded corner.
+    let rr = TextureClip::Rect(bounds, egui::CornerRadius::same(20));
+    assert!(rr.contains(pos2(50.0, 50.0)));
+    assert!(!rr.contains(pos2(2.0, 2.0)));
+    let spans = rr.horizontal_spans(2.0, bounds);
+    assert_eq!(spans.len(), 1);
+    assert!(spans[0].0 > 10.0 && spans[0].1 < 90.0);
+
+    // Ellipse centered at (50,50) radius (50,50): center inside, corner (5,5) outside.
+    let el = TextureClip::Ellipse(pos2(50.0, 50.0), Vec2::splat(50.0));
+    assert!(el.contains(pos2(50.0, 50.0)));
+    assert!(!el.contains(pos2(5.0, 5.0)));
+
+    // Diamond polygon: center inside, all 4 bounding-box corners strictly outside.
+    let diamond = [
+        pos2(50.0, 0.0),
+        pos2(100.0, 50.0),
+        pos2(50.0, 100.0),
+        pos2(0.0, 50.0),
+    ];
+    let poly = TextureClip::Polygon(&diamond);
+    assert!(poly.contains(pos2(50.0, 50.0)));
+    for corner in [
+        pos2(5.0, 5.0),
+        pos2(95.0, 5.0),
+        pos2(95.0, 95.0),
+        pos2(5.0, 95.0),
+    ] {
+        assert!(
+            !poly.contains(corner),
+            "corner {corner:?} must be outside diamond"
+        );
+    }
+    let mid_spans = poly.horizontal_spans(25.0, bounds);
+    assert_eq!(mid_spans.len(), 1);
+    assert!((mid_spans[0].0 - 25.0).abs() < 0.5 && (mid_spans[0].1 - 75.0).abs() < 0.5);
+}

@@ -1447,6 +1447,22 @@ impl Editor {
         self.session.apply_delta(name, payload)
     }
 
+    /// Replaces the canonical semantic diagram workspace through the
+    /// shared engine session. Extension adapters use this method instead
+    /// of retaining an independent graph document or undo history.
+    ///
+    /// # Errors
+    /// Returns a validation or session error without changing the document.
+    pub fn set_diagram_workspace(
+        &mut self,
+        workspace: Option<&doc::DiagramWorkspace>,
+    ) -> Result<(), EngineError> {
+        self.apply(
+            "diagram.setWorkspace",
+            serde_json::json!({ "workspace": workspace }),
+        )
+    }
+
     /// The session journal as a steps-file body: the same JSON-lines
     /// text [`Session::reopen`] consumes, so "Save Steps As Command"
     /// and replay are exact inverses by construction (M9 task 6).
@@ -4286,6 +4302,41 @@ mod tests {
         editor.drag_to(geom::Point::new(5.2, 5.1));
         editor.end_drag().unwrap();
         assert_eq!(editor.current_cell().unwrap().elements.len(), 0);
+    }
+
+    #[test]
+    fn diagram_workspace_adapter_uses_editor_history() {
+        let mut editor = Editor::untitled();
+        let workspace = doc::DiagramWorkspace {
+            schema_version: diagram::SCHEMA_VERSION,
+            active_diagram_id: "diagram-1".to_owned(),
+            diagrams: vec![diagram::DiagramDocument {
+                id: "diagram-1".to_owned(),
+                title: "Workspace".to_owned(),
+                kind: "flowchart".to_owned(),
+                unit: diagram::DiagramUnit::Pixel,
+                pages: Vec::new(),
+                layers: Vec::new(),
+                nodes: Vec::new(),
+                edges: Vec::new(),
+                containers: Vec::new(),
+                styles: Vec::new(),
+                masters: Vec::new(),
+                rule_profile: None,
+                data_sources: Vec::new(),
+                bindings: Vec::new(),
+                metadata: std::collections::BTreeMap::new(),
+                extra: std::collections::BTreeMap::new(),
+            }],
+            extra: std::collections::BTreeMap::new(),
+        };
+
+        editor.set_diagram_workspace(Some(&workspace)).unwrap();
+        assert_eq!(editor.document().diagram_workspace, Some(workspace));
+        editor.undo().unwrap();
+        assert!(editor.document().diagram_workspace.is_none());
+        editor.redo().unwrap();
+        assert!(editor.document().diagram_workspace.is_some());
     }
 
     fn rect_at(editor: &mut Editor, x: f64, y: f64) -> doc::ObjectId {

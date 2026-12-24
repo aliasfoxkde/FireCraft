@@ -98,8 +98,9 @@ The first extension cohort is planned to ship with FireCraft but remain disabled
 - **Rich Text / Document Editor** — Markdown-capable authoring with a later path to advanced image editing in FireCraft.
 - **Sculta** — Evaluate the headless Rust polyhedral engine and its CLI/WASM/MCP surfaces.
 - **Blender Connect** — Evaluate a two-way bridge for characters, sprite sheets and map exports.
+- **Diagram Studio** — Optional Visio-style semantic vector diagrams: flowcharts, BPMN, org charts, mind maps, UML, ERD, network/cloud architecture, rack/floor plans, timelines and data visualizations. The pilot is on PR #344; planned Visio/SVG codecs, persistent diagrams, live data sources and community runtime are not shipped capabilities.
 
-The marketplace, lifecycle, security model and compatibility rules are design work, not completed features; see the [repository audit](audits/REPO-STATE-AND-EXECUTION-AUDIT-2026-12-18.md) under EXT-01.
+The marketplace, lifecycle, security model and compatibility rules are design work, not completed features; see the [repository audit](audits/REPO-STATE-AND-EXECUTION-AUDIT-2026-12-18.md) under EXT-01. Diagram Studio's current pilot and remaining gates are tracked under [DIA-01](tasks/DIAGRAM-STUDIO-TASKS-2026-12-23.md) and its [implementation audit](audits/DIAGRAM-STUDIO-IMPLEMENTATION-AUDIT-2026-12-23.md).
 
 EXT-01 also includes a checked-in `extensions/template/` package for developers and AI agents. It will include a validated manifest, capability declarations, a small working example, `README.md` and `AGENTS.md` authoring instructions, and local packaging/verification commands. Build the template against the stable extension contract, then use it for a first-party optional extension and maintain it as the SDK evolves. Third-party packages must not add default UI or weaken the core editing workflow.
 

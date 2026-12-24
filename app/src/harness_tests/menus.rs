@@ -90,6 +90,50 @@ fn alt_f_opens_the_file_menu_and_escape_closes_it() {
     );
 }
 
+#[test]
+fn diagram_studio_window_menu_and_window_follow_extension_lifecycle() {
+    let mut harness = Harness::new();
+    harness.app.show_welcome = false;
+    harness.frame(1360.0, 860.0, Vec::new());
+    assert!(harness.widget_rect_containing("Diagram Studio").is_none());
+
+    harness.app.active_menu = Some(8);
+    harness.frame(1360.0, 860.0, Vec::new());
+    assert!(harness.widget_rect_containing("Diagram Studio").is_none());
+
+    harness
+        .app
+        .code_workspace
+        .set_extension_enabled("core.diagram-studio", true);
+    harness.app.active_menu = None;
+    harness.frame(1360.0, 860.0, Vec::new());
+    assert!(harness.widget_rect_containing("Diagram Studio").is_some());
+
+    harness.app.active_menu = Some(8);
+    harness.frame(1360.0, 860.0, Vec::new());
+    assert!(harness.widget_rect_containing("Diagram Studio").is_some());
+
+    harness.app.active_menu = None;
+    harness.app.code_workspace.diagram_studio.open = true;
+    harness.frame(1360.0, 860.0, Vec::new());
+    assert!(harness.app.code_workspace.diagram_studio.open);
+
+    harness
+        .app
+        .code_workspace
+        .set_extension_enabled("core.diagram-studio", false);
+    harness.frame(1360.0, 860.0, Vec::new());
+    assert!(!harness.app.code_workspace.diagram_studio.open);
+
+    harness
+        .app
+        .code_workspace
+        .set_extension_enabled("core.diagram-studio", true);
+    harness.app.active_menu = Some(8);
+    harness.frame(1360.0, 860.0, Vec::new());
+    assert!(harness.widget_rect_containing("Diagram Studio").is_some());
+}
+
 /// 16.6 menu matrix: every menu, every row. Down moves the highlight,
 /// Enter triggers it, and a triggered row closes the menu — so walking
 /// Down/Enter until the menu closes proves each enabled row is wired to

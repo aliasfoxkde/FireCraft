@@ -77,6 +77,7 @@ pub enum ExtensionCategory {
     Color,
     Export,
     Vector,
+    Diagram,
     Automation,
 }
 
@@ -87,6 +88,7 @@ impl ExtensionCategory {
         Self::Color,
         Self::Export,
         Self::Vector,
+        Self::Diagram,
         Self::Automation,
     ];
 
@@ -97,6 +99,7 @@ impl ExtensionCategory {
             Self::Color => "Color",
             Self::Export => "Export",
             Self::Vector => "Vector",
+            Self::Diagram => "Diagram",
             Self::Automation => "Automation",
         }
     }
@@ -133,6 +136,8 @@ pub struct CodeWorkspaceState {
     pub ext_install_status: String,
     pub debug_input: String,
     pub debug_lines: Vec<TerminalLine>,
+    /// State owned by the optional Diagram Studio extension.
+    pub diagram_studio: super::diagram_studio::DiagramStudioState,
 }
 
 impl Default for CodeWorkspaceState {
@@ -305,6 +310,17 @@ impl Default for CodeWorkspaceState {
                     run_count: 0,
                     manifest_only: false,
                 },
+                ExtensionEntry {
+                    id: "core.diagram-studio".to_string(),
+                    name: "Diagram Studio".to_string(),
+                    version: "0.1.0".to_string(),
+                    author: "FireCraft Core".to_string(),
+                    category: ExtensionCategory::Diagram,
+                    description: "Opt-in structured diagram templates, rule checks, and editable vector-group output.".to_string(),
+                    enabled: false,
+                    run_count: 0,
+                    manifest_only: false,
+                },
             ],
             ext_filter: ExtensionCategory::All,
             ext_search: String::new(),
@@ -312,6 +328,7 @@ impl Default for CodeWorkspaceState {
             ext_manifest_draft: String::new(),
             ext_install_status: String::new(),
             debug_input: String::new(),
+            diagram_studio: super::diagram_studio::DiagramStudioState::default(),
             debug_lines: vec![TerminalLine {
                 text: format!(
                     "FireCraft Debug Terminal v{} ({}) — click Dump State, Inspect Selection, Validate Doc, or type `help`.",
@@ -337,6 +354,9 @@ impl CodeWorkspaceState {
     pub fn set_extension_enabled(&mut self, id: &str, enabled: bool) {
         if let Some(ext) = self.extensions.iter_mut().find(|e| e.id == id) {
             ext.enabled = enabled;
+        }
+        if id == "core.diagram-studio" && !enabled {
+            self.diagram_studio.open = false;
         }
     }
 
@@ -1227,6 +1247,10 @@ pub fn run_extension(app: &mut FireCraft, ext_idx: usize) {
             app.show_bottom_inspector = true;
             app.bottom_collapsed = false;
             app.status = "Opened Debug extension tab".to_string();
+        }
+        "core.diagram-studio" => {
+            app.code_workspace.diagram_studio.open = true;
+            app.status = "Opened Diagram Studio".to_string();
         }
         _ => {
             if ext.manifest_only {
@@ -2278,6 +2302,7 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                     });
                 ui.add_space(2.0);
             }
+            ui.add_space(10.0);
         });
 
     if let Some(idx) = run_idx {
@@ -2603,6 +2628,71 @@ mod tests {
     }
 
     #[test]
+    fn diagram_studio_manifest_is_valid_and_disabled_by_default() {
+        let manifest =
+            include_str!("../../../extensions/bundled/diagram-studio/firecraft-extension.json");
+        let parsed = ::extensions::Manifest::parse_json(manifest)
+            .expect("bundled Diagram Studio manifest must satisfy the extension schema");
+        assert_eq!(parsed.id, "core.diagram-studio");
+        assert!(parsed.bundled);
+        assert!(!parsed.default_enabled);
+        let app = FireCraft::new(None);
+        assert!(!app.code_workspace.extension_enabled("core.diagram-studio"));
+    }
+
+    #[test]
+    fn diagram_studio_disabled_run_does_not_open_or_enable_it() {
+        let mut app = FireCraft::new(None);
+        let index = app
+            .code_workspace
+            .extensions
+            .iter()
+            .position(|extension| extension.id == "core.diagram-studio")
+            .expect("Diagram Studio is bundled");
+        run_extension(&mut app, index);
+        assert!(!app.code_workspace.extensions[index].enabled);
+        assert!(!app.code_workspace.diagram_studio.open);
+        assert_eq!(app.code_workspace.extensions[index].run_count, 0);
+        assert!(app.status.contains("Enable"));
+    }
+
+    #[test]
+    fn diagram_studio_enable_disable_revokes_open_window_and_stale_run() {
+        let mut app = FireCraft::new(None);
+        let index = app
+            .code_workspace
+            .extensions
+            .iter()
+            .position(|extension| extension.id == "core.diagram-studio")
+            .expect("Diagram Studio is bundled");
+
+        app.code_workspace
+            .set_extension_enabled("core.diagram-studio", true);
+        assert!(app.code_workspace.extension_enabled("core.diagram-studio"));
+        app.code_workspace.diagram_studio.open = true;
+        app.code_workspace
+            .set_extension_enabled("core.diagram-studio", false);
+        assert!(!app.code_workspace.extension_enabled("core.diagram-studio"));
+        assert!(!app.code_workspace.diagram_studio.open);
+
+        run_extension(&mut app, index);
+        assert!(!app.code_workspace.extensions[index].enabled);
+        assert!(!app.code_workspace.diagram_studio.open);
+        assert_eq!(app.code_workspace.extensions[index].run_count, 0);
+    }
+
+    #[test]
+    fn diagram_widget_template_manifest_validates_as_disabled_community_package() {
+        let manifest =
+            include_str!("../../../extensions/template-diagram-widget/firecraft-extension.json");
+        let parsed = ::extensions::Manifest::parse_json(manifest)
+            .expect("community widget metadata must satisfy the schema");
+        assert_eq!(parsed.id, "org.example.diagram-widget");
+        assert!(!parsed.bundled);
+        assert!(!parsed.default_enabled);
+    }
+
+    #[test]
     fn reference_extension_manifest_installs_disabled_by_default() {
         let manifest =
             include_str!("../../../extensions/template-hello-firecraft/firecraft-extension.json");
@@ -2632,6 +2722,7 @@ mod tests {
             "core.notebook",
             "core.terminal",
             "core.debug",
+            "core.diagram-studio",
         ] {
             assert!(!app.code_workspace.extension_enabled(id));
         }
