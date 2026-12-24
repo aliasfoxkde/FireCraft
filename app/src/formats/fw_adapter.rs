@@ -22,11 +22,6 @@ pub enum ConversionError {
         feature: String,
         object_kind: Option<String>,
     },
-    /// Data would be lost during conversion.
-    LossyConversion {
-        field: String,
-        reason: String,
-    },
     /// Invalid data that cannot be converted.
     InvalidData {
         field: String,
@@ -43,9 +38,6 @@ impl std::fmt::Display for ConversionError {
                     write!(f, " on {}", kind)?;
                 }
                 Ok(())
-            }
-            ConversionError::LossyConversion { field, reason } => {
-                write!(f, "Lossy conversion for {}: {}", field, reason)
             }
             ConversionError::InvalidData { field, value } => {
                 write!(f, "Invalid data for {}: {}", field, value)
