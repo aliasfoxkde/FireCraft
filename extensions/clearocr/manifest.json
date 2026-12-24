@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "org.firecraft.clearocr",
+  "version": "1.0.0",
+  "api_major": 1,
+  "name": "ClearOCR Integration",
+  "author": "FireCraft Team",
+  "description": "Optical character recognition for extracting text from bitmaps. Integrates with the ClearOCR companion app for high-accuracy text detection and editable text layer creation.",
+  "bundled": true,
+  "default_enabled": false,
+  "targets": ["native", "wasm"],
+  "capabilities": ["document-read-visible", "document-write-active-layer"]
+}

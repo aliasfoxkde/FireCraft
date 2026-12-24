@@ -121,6 +121,20 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         &mut app.wand_contiguous,
                         RichText::new("Contiguous").small(),
                     );
+                    ui.checkbox(
+                        &mut app.magic_eraser_preview,
+                        RichText::new("Preview").small(),
+                    );
+                    ui.label(RichText::new("Feather:").small().color(p.text_dim));
+                    let mut feather = app.magic_eraser_feather as u32;
+                    if ui.add(egui::Slider::new(&mut feather, 0..=10)).changed() {
+                        app.magic_eraser_feather = feather as u8;
+                    }
+                    ui.label(RichText::new("Filter:").small().color(p.text_dim));
+                    let mut filter = app.magic_eraser_filter as u32;
+                    if ui.add(egui::Slider::new(&mut filter, 0..=5)).changed() {
+                        app.magic_eraser_filter = filter as u8;
+                    }
                 } else {
                     ui.label(RichText::new("Size:").small().color(p.text_dim));
                     ui.add(egui::Slider::new(&mut app.brush_size, 1.0..=128.0).suffix(" px"));
