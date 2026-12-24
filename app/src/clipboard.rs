@@ -409,6 +409,11 @@ fn valid_live_effect(effect: &crate::doc::LiveEffect) -> bool {
             blur,
             ..
         } => [distance, angle_deg, blur].iter().all(|v| v.is_finite()),
+        LiveEffect::SolidShadow {
+            distance,
+            angle_deg,
+            ..
+        } => [distance, angle_deg].iter().all(|v| v.is_finite()),
         LiveEffect::InnerShadow { distance, blur, .. } => {
             [distance, blur].iter().all(|v| v.is_finite())
         }

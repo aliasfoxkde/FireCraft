@@ -504,7 +504,10 @@ xml-external-entity	./packaging/build-macos-dmg.sh	7b16906a7de9206c7488979eb86e8
 # geometry bounds, not postal data. The Windows OS build, SDK and Visual
 # Studio version numbers quoted by the Windows arm64 assessment and by
 # the decision and ticket that record the Aegis scan defect (19041,
-# 22621, 26100, 37710) are build identifiers, not postal data. This
+# 22621, 26100, 37710) are build identifiers, not postal data. The
+# paragraph-spacing clamp bound (10000.0) in the document model's
+# `TextStyle` sanitization is the same UI geometry bound as the setup
+# dialog's print-size ranges, not postal data. This
 # repository holds no postal data.
 zip-code	./.agents/skills/extract-taste/canvas/canvas.js	876c9b16254e157d1eb645390dcfae6f29b9d3cd394e73a91de8ee5d0e67ee43	1
 zip-code	./.agents/skills/extract-taste/measure.mjs	876c9b16254e157d1eb645390dcfae6f29b9d3cd394e73a91de8ee5d0e67ee43	2

@@ -4408,6 +4408,133 @@ mod tests {
     }
 
     #[test]
+=======
+    fn multi_selection_shows_align_and_appearance_controls() {
+        let mut app = app_with_object(rectangle());
+        app.doc_mut().page_mut().layers[0].objects.push(Obj::new(
+            rectangle(),
+            Some(Color32::LIGHT_BLUE),
+            None,
+        ));
+        app.selected = Some(1);
+        app.selected_set = vec![0, 1];
+        let ctx = egui::Context::default();
+        crate::icons::install_phosphor_font(&ctx);
+
+        let shapes = frame(&ctx, &mut app, Vec::new());
+        // Verify multi-selection header appears
+        assert!(
+            shapes
+                .iter()
+                .any(|s| shape_contains_text(&s.shape, "2 Objects Selected"))
+        );
+        // Verify align buttons appear
+        assert!(shapes.iter().any(|s| shape_contains_text(&s.shape, "Left")));
+        assert!(
+            shapes
+                .iter()
+                .any(|s| shape_contains_text(&s.shape, "Center H"))
+        );
+        // Verify appearance controls appear
+        assert!(
+            shapes
+                .iter()
+                .any(|s| shape_contains_text(&s.shape, "Selection Appearance:"))
+        );
+    }
+
+    #[test]
+    fn multi_selection_align_left_moves_objects_to_same_x() {
+        let mut app = app_with_object(rectangle());
+        // Add second object offset 50px to the right so the two differ in x.
+        let mut obj2 = Obj::new(rectangle(), Some(Color32::LIGHT_BLUE), None);
+        if let Shape::Rect {
+            ref mut min,
+            ref mut max,
+            ..
+        } = obj2.kind
+        {
+            min.x += 50.0;
+            max.x += 50.0;
+        }
+        app.doc_mut().page_mut().layers[0].objects.push(obj2);
+        app.selected = Some(1);
+        app.selected_set = vec![0, 1];
+        let ctx = egui::Context::default();
+        crate::icons::install_phosphor_font(&ctx);
+
+        frame(&ctx, &mut app, Vec::new());
+        click_text(&ctx, &mut app, "Left");
+
+        // Verify both objects now share the same left edge (the selection minimum x).
+        // With align_to_canvas off and two objects, "left" aligns to the selection
+        // bounds (min x = 20.0), NOT the canvas edge (0.0). Asserting the exact
+        // selection-minimum value pins the reference-frame contract: a regression
+        // that aligned to the canvas would move both objects to x=0.0 instead.
+        let objects = &app.doc().page().layers[0].objects;
+        let mut xs: Vec<f32> = objects
+            .iter()
+            .filter_map(|o| {
+                if let Shape::Rect { min, .. } = o.kind {
+                    Some(min.x)
+                } else {
+                    None
+                }
+            })
+            .collect();
+        xs.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        assert_eq!(
+            xs[0], xs[1],
+            "Both objects should align to the same x position"
+        );
+        assert_eq!(
+            xs[0], 20.0,
+            "Align-left should use the selection bounds (min x = 20.0), not the canvas edge"
+        );
+    }
+
+    #[test]
+    fn multi_selection_to_single_selection_transition() {
+        let mut app = app_with_object(rectangle());
+        app.doc_mut().page_mut().layers[0].objects.push(Obj::new(
+            rectangle(),
+            Some(Color32::LIGHT_BLUE),
+            None,
+        ));
+        app.selected = Some(1);
+        app.selected_set = vec![0, 1];
+        let ctx = egui::Context::default();
+        crate::icons::install_phosphor_font(&ctx);
+
+        // Verify multi-selection mode
+        let multi_shapes = frame(&ctx, &mut app, Vec::new());
+        assert!(
+            multi_shapes
+                .iter()
+                .any(|s| shape_contains_text(&s.shape, "2 Objects Selected"))
+        );
+
+        // Deselect one object (simulate clicking on single object)
+        app.selected = Some(0);
+        app.selected_set = vec![0];
+
+        // Verify transition to single-object mode
+        let single_shapes = frame(&ctx, &mut app, Vec::new());
+        assert!(
+            !single_shapes
+                .iter()
+                .any(|s| shape_contains_text(&s.shape, "Objects Selected"))
+        );
+        // Single-object mode shows the object type label instead. `rectangle()` uses a
+        // non-zero corner radius, so `Obj::type_label()` reports "Rounded Rect".
+        assert!(
+            single_shapes
+                .iter()
+                .any(|s| shape_contains_text(&s.shape, "Rounded Rect"))
+        );
+    }
+
+    #[test]
     fn double_clicking_a_color_stop_selects_it_and_opens_its_color_editor() {
         let gradient = GradientFill::with_stops(
             crate::doc::GradientKind::Linear,
