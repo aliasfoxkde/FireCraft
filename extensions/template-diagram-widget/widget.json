@@ -1,0 +1,25 @@
+{
+  "$schema": "https://firecraft.app/schemas/diagram-widget-draft-v0.json",
+  "schema_version": 0,
+  "package_id": "org.example.diagram-widget",
+  "contributions": [
+    {
+      "kind": "diagram-template",
+      "id": "org.example.diagram-widget.approval-flow",
+      "title": "Approval Flow",
+      "diagram_type": "flowchart",
+      "template": "templates/approval-flow.json"
+    },
+    {
+      "kind": "rule-pack",
+      "id": "org.example.diagram-widget.approval-rules",
+      "title": "Approval Workflow Checks",
+      "rules": "rules/approval-rules.json"
+    }
+  ],
+  "runtime": {
+    "status": "design-draft-only",
+    "entrypoint": null,
+    "executable_code": false
+  }
+}
