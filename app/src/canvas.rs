@@ -5970,16 +5970,28 @@ fn paint_fill_texture(
             let mut y = bounds.top() + step * 0.5;
             let mut idx = 0usize;
             while y < bounds.bottom() {
-                let segs = 12usize;
-                let mut pts = Vec::with_capacity(segs + 1);
+                let segs = 24usize;
+                let mut run: Vec<Pos2> = Vec::new();
                 for i in 0..=segs {
                     let t = i as f32 / segs as f32;
                     let px = bounds.left() + bounds.width() * t;
                     let wave =
                         (t * std::f32::consts::TAU * 1.5 + idx as f32 * 0.7).sin() * (step * 0.22);
-                    pts.push(pos2(px, y + wave));
+                    let pt = pos2(px, y + wave);
+                    if clip.contains(pt) {
+                        run.push(pt);
+                    } else if run.len() >= 2 {
+                        clipped.add(egui::Shape::line(
+                            std::mem::take(&mut run),
+                            Stroke::new(1.1, dark),
+                        ));
+                    } else {
+                        run.clear();
+                    }
                 }
-                clipped.add(egui::Shape::line(pts, Stroke::new(1.1, dark)));
+                if run.len() >= 2 {
+                    clipped.add(egui::Shape::line(run, Stroke::new(1.1, dark)));
+                }
                 y += step * 0.85;
                 idx += 1;
             }
@@ -5988,22 +6000,22 @@ fn paint_fill_texture(
             let s = (step * 0.75).max(4.0);
             let mut y = bounds.top();
             while y < bounds.bottom() {
-                clipped.line_segment(
-                    [pos2(bounds.left(), y), pos2(bounds.right(), y)],
-                    Stroke::new(1.0, dark),
-                );
-                clipped.line_segment(
-                    [pos2(bounds.left(), y + 1.0), pos2(bounds.right(), y + 1.0)],
-                    Stroke::new(0.8, light),
-                );
+                for (l, r) in clip.horizontal_spans(y, bounds) {
+                    clipped.line_segment([pos2(l, y), pos2(r, y)], Stroke::new(1.0, dark));
+                }
+                for (l, r) in clip.horizontal_spans(y + 1.0, bounds) {
+                    clipped.line_segment(
+                        [pos2(l, y + 1.0), pos2(r, y + 1.0)],
+                        Stroke::new(0.8, light),
+                    );
+                }
                 y += s;
             }
             let mut x = bounds.left();
             while x < bounds.right() {
-                clipped.line_segment(
-                    [pos2(x, bounds.top()), pos2(x, bounds.bottom())],
-                    Stroke::new(1.0, dark),
-                );
+                for (t, b) in clip.vertical_spans(x, bounds) {
+                    clipped.line_segment([pos2(x, t), pos2(x, b)], Stroke::new(1.0, dark));
+                }
                 x += s;
             }
         }
