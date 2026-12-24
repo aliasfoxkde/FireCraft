@@ -65,6 +65,19 @@ Local receipts on that exact code SHA:
 - `cargo clippy --offline --manifest-path app/Cargo.toml --all-targets -- -D warnings` — passed.
 - `cargo test --offline --manifest-path app/Cargo.toml` — passed: 734 library tests, 1 ignored; CLI 12, hygiene 5, MCP 10.
 
-The preceding GitHub run on `a1f10f226645ed22a877b3e95a917858f0141be3` passed Windows, WASM, CodeQL, Rust coverage, coverage upload and formatting, but its full gate failed on strict Clippy findings. Those findings are fixed locally in the commit above. Exact-head GitHub checks for `cec24e1` have not yet run; pilot verification remains open until they finish.
+The preceding GitHub run on `a1f10f226645ed22a877b3e95a917858f0141be3` passed Windows, WASM, CodeQL, Rust coverage, coverage upload and formatting, but its full gate failed on strict Clippy findings. Those findings are fixed in the commit above. Exact-head receipts for the final PR head are recorded below.
 
-The follow-up UI lifecycle commits are [`20f22971bee1425328e36bba06ea4e6e8e043bce`](https://github.com/aliasfoxkde/FireCraft/commit/20f22971bee1425328e36bba06ea4e6e8e043bce) and [`a94ba09e1eeea9a0181facf50905f034770bc5d8`](https://github.com/aliasfoxkde/FireCraft/commit/a94ba09e1eeea9a0181facf50905f034770bc5d8). They give the Tools rail entry an explicit accessible name and check default absence, enable visibility in both Tools and Window, disable closure, and re-enable availability. The focused rendered UI test passed locally on exact SHA `a94ba09`; full app tests, fmt, and strict Clippy passed on the preceding `20f2297` code (735 library tests / 1 ignored, CLI 12, hygiene 5, MCP 10). GitHub checks for the current head are still running; record their final receipts before closing the pilot gate.
+The follow-up UI lifecycle commits are [`20f22971bee1425328e36bba06ea4e6e8e043bce`](https://github.com/aliasfoxkde/FireCraft/commit/20f22971bee1425328e36bba06ea4e6e8e043bce) and [`a94ba09e1eeea9a0181facf50905f034770bc5d8`](https://github.com/aliasfoxkde/FireCraft/commit/a94ba09e1eeea9a0181facf50905f034770bc5d8). They give the Tools rail entry an explicit accessible name and check default absence, enable visibility in both Tools and Window, disable closure, and re-enable availability. The focused rendered UI test passed locally on exact SHA `a94ba09`; full app tests, fmt, and strict Clippy passed on the preceding `20f2297` code (735 library tests / 1 ignored, CLI 12, hygiene 5, MCP 10). At the time of this note, CI for the current head was still running; final receipts are recorded below.
+
+## Exact-head pilot receipts — 2026-12-24
+
+Final PR head: [`616c777d3f80bbf3713287a8d650f0c3e21e5f8f`](https://github.com/aliasfoxkde/FireCraft/commit/616c777d3f80bbf3713287a8d650f0c3e21e5f8f). Current required checks completed with **9 passed, 0 failed**. The native macOS matrix and docs-only check were skipped by workflow policy.
+
+- [Full gate (`xtask ci-no-fmt`)](https://github.com/aliasfoxkde/FireCraft/actions/runs/51529854168/job/159255510819) — passed.
+- [WASM check](https://github.com/aliasfoxkde/FireCraft/actions/runs/51529854168/job/159255510848) — passed.
+- [Windows build and tests](https://github.com/aliasfoxkde/FireCraft/actions/runs/51529854096/job/159253340301) — passed.
+- [CodeQL](https://github.com/aliasfoxkde/FireCraft/runs/159259017108) — passed.
+- [Rust coverage](https://github.com/aliasfoxkde/FireCraft/actions/runs/51529854088/job/159253340395) and [coverage upload](https://github.com/aliasfoxkde/FireCraft/actions/runs/51529854088/job/159256271082) — passed.
+- [Formatting](https://github.com/aliasfoxkde/FireCraft/actions/runs/51529854168/job/159253588415) and [change classification](https://github.com/aliasfoxkde/FireCraft/actions/runs/51529854168/job/159253341057) — passed.
+
+This closes exact-head pilot CI and lifecycle/undo acceptance for the current slice. It does not close screenshot/visual acceptance (DIA-015) or semantic persistence (DIA-020 onward).
