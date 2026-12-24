@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "org.example.diagram-widget",
+  "version": "0.1.0",
+  "api_major": 1,
+  "name": "Example Diagram Widget",
+  "author": "Your Name or Organization",
+  "description": "Declarative sample diagram template and rule-pack contribution draft.",
+  "bundled": false,
+  "default_enabled": false,
+  "targets": ["native", "wasm"],
+  "capabilities": ["document-read-summary"]
+}

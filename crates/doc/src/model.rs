@@ -53,6 +53,10 @@ pub enum EffectValue {
 #[derive(Clone, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Document {
+    /// Optional semantic diagram data owned by this canonical document.
+    /// Diagram edits share the document's engine history and save lifecycle.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub diagram_workspace: Option<diagram::DiagramWorkspace>,
     /// Scalars and canvas of the document node itself.
     pub info: DocumentInfo,
     /// The document-level layer list (`MKBv`'s own `LYLv` — the reduced
