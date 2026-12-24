@@ -19,6 +19,9 @@ pub(super) fn open_raster_bytes(path: &Path, bytes: &[u8]) -> Result<Document, S
             .to_string();
         return Ok(doc);
     }
+    // Captured when a `.fw.png`'s native tree fails to decode, so the flat
+    // raster fallback can tell the user why the document is not editable.
+    let mut native_decode_error: Option<String> = None;
     match fw_adapter::detect_format(path, bytes) {
         fw_adapter::DetectedFormat::FireCraftJsonPng => {
             // A malformed payload falls back to the flattened raster (the
@@ -70,8 +73,11 @@ pub(super) fn open_raster_bytes(path: &Path, bytes: &[u8]) -> Result<Document, S
             // IDAT is still a valid composite image); a hard error would
             // leave the user unable to open the file at all. This mirrors
             // the documented behaviour of the FireCraft JSON path above.
-            if let Ok(doc) = fw_adapter::open_fireworks_bytes(path, bytes) {
-                return Ok(doc);
+            // The reason is kept so the shell can tell the user the file
+            // opened as a flat bitmap instead of an editable document.
+            match fw_adapter::open_fireworks_bytes(path, bytes) {
+                Ok(doc) => return Ok(doc),
+                Err(reason) => native_decode_error = Some(reason),
             }
         }
         fw_adapter::DetectedFormat::Svg => {
@@ -89,10 +95,13 @@ pub(super) fn open_raster_bytes(path: &Path, bytes: &[u8]) -> Result<Document, S
     }
     // A malformed layered payload or an undecodable native tree falls back to
     // the flattened raster, but a valid native tree is tried before that.
-    if fw_adapter::is_fireworks_bytes(bytes)
-        && let Ok(doc) = fw_adapter::open_fireworks_bytes(path, bytes)
-    {
-        return Ok(doc);
+    if fw_adapter::is_fireworks_bytes(bytes) {
+        match fw_adapter::open_fireworks_bytes(path, bytes) {
+            Ok(doc) => return Ok(doc),
+            Err(reason) => {
+                native_decode_error.get_or_insert(reason);
+            }
+        }
     }
     let img =
         image::load_from_memory(bytes).map_err(|e| format!("Could not read the image: {e}"))?;
@@ -105,6 +114,12 @@ pub(super) fn open_raster_bytes(path: &Path, bytes: &[u8]) -> Result<Document, S
         .unwrap_or("Imported")
         .to_string();
     doc.name = name;
+    if let Some(reason) = native_decode_error {
+        doc.import_warning = Some(format!(
+            "Opened as a flat bitmap: the editable Fireworks layers could not be decoded ({reason}). \
+             Re-save from Adobe Fireworks, or import the flattened image as-is."
+        ));
+    }
     let mut obj = Obj::new(
         Shape::Bitmap {
             at: Vec2::new(0.0, 0.0),

@@ -1137,6 +1137,13 @@ pub struct Document {
     /// from the PNG's own chunks.
     #[serde(skip)]
     pub native_source: Option<NativeFireworksSource>,
+
+    /// A non-fatal notice raised while opening this document (for example a
+    /// `.fw.png` whose native tree could not be decoded, so it fell back to
+    /// the flattened raster). Transient: never serialized, cleared once the
+    /// shell has shown it.
+    #[serde(skip)]
+    pub import_warning: Option<String>,
 }
 
 impl Document {
@@ -1162,6 +1169,7 @@ impl Document {
             file_path: None,
             unknown_fields: std::collections::BTreeMap::new(),
             native_source: None,
+            import_warning: None,
         }
     }
 
