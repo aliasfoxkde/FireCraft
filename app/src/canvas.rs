@@ -6007,6 +6007,175 @@ fn paint_fill_texture(
                 x += s;
             }
         }
+        crate::doc::FillTexture::DiagonalLines => {
+            let s = step.max(5.0);
+            let span = bounds.width() + bounds.height();
+            let mut offset = 0.0;
+            while offset <= span {
+                let segs = ((bounds.height() / 3.0).clamp(6.0, 64.0)) as usize;
+                let mut run: Vec<Pos2> = Vec::new();
+                for i in 0..=segs {
+                    let t = i as f32 / segs as f32;
+                    let py = bounds.top() + bounds.height() * t;
+                    let px = bounds.left() + offset - (py - bounds.top());
+                    let pt = pos2(px, py);
+                    if clip.contains(pt) {
+                        run.push(pt);
+                    } else if run.len() >= 2 {
+                        clipped.add(egui::Shape::line(
+                            std::mem::take(&mut run),
+                            Stroke::new(1.0, dark),
+                        ));
+                    } else {
+                        run.clear();
+                    }
+                }
+                if run.len() >= 2 {
+                    clipped.add(egui::Shape::line(run, Stroke::new(1.0, dark)));
+                }
+                offset += s;
+            }
+        }
+        crate::doc::FillTexture::Crosshatch => {
+            let s = (step * 1.1).max(6.0);
+            let span = bounds.width() + bounds.height();
+            for dir in [-1.0_f32, 1.0_f32] {
+                let mut offset = 0.0;
+                while offset <= span {
+                    let segs = ((bounds.height() / 3.5).clamp(6.0, 56.0)) as usize;
+                    let mut run: Vec<Pos2> = Vec::new();
+                    for i in 0..=segs {
+                        let t = i as f32 / segs as f32;
+                        let py = bounds.top() + bounds.height() * t;
+                        let px = if dir < 0.0 {
+                            bounds.left() + offset - (py - bounds.top())
+                        } else {
+                            bounds.left() + offset - (bounds.bottom() - py)
+                        };
+                        let pt = pos2(px, py);
+                        if clip.contains(pt) {
+                            run.push(pt);
+                        } else if run.len() >= 2 {
+                            clipped.add(egui::Shape::line(
+                                std::mem::take(&mut run),
+                                Stroke::new(0.85, dark),
+                            ));
+                        } else {
+                            run.clear();
+                        }
+                    }
+                    if run.len() >= 2 {
+                        clipped.add(egui::Shape::line(run, Stroke::new(0.85, dark)));
+                    }
+                    offset += s;
+                }
+            }
+        }
+        crate::doc::FillTexture::Brick => {
+            let bh = (step * 1.1).clamp(6.0, 22.0);
+            let bw = bh * 2.0;
+            let mut row = 0usize;
+            let mut y = bounds.top();
+            while y < bounds.bottom() {
+                for (l, r) in clip.horizontal_spans(y, bounds) {
+                    clipped.line_segment([pos2(l, y), pos2(r, y)], Stroke::new(0.9, dark));
+                }
+                let x_off = if row.is_multiple_of(2) { 0.0 } else { bw * 0.5 };
+                let mut x = bounds.left() + x_off;
+                while x < bounds.right() {
+                    for (t, b) in clip.vertical_spans(x, bounds) {
+                        let ct = t.max(y);
+                        let cb = b.min(y + bh);
+                        if cb > ct {
+                            clipped
+                                .line_segment([pos2(x, ct), pos2(x, cb)], Stroke::new(0.9, dark));
+                        }
+                    }
+                    x += bw;
+                }
+                y += bh;
+                row += 1;
+            }
+        }
+        crate::doc::FillTexture::Hexagon => {
+            let r = (step * 1.15).clamp(6.0, 20.0);
+            let dx = r * 1.5;
+            let dy = r * 3.0_f32.sqrt();
+            let mut col = 0usize;
+            let mut cx = bounds.left();
+            while cx <= bounds.right() + r {
+                let y_off = if col.is_multiple_of(2) { 0.0 } else { dy * 0.5 };
+                let mut cy = bounds.top() + y_off;
+                while cy <= bounds.bottom() + r {
+                    let center = pos2(cx, cy);
+                    if clip.contains(center) {
+                        let verts: Vec<Pos2> = (0..=6)
+                            .map(|i| {
+                                let ang = (i as f32) * std::f32::consts::FRAC_PI_3;
+                                pos2(cx + ang.cos() * r, cy + ang.sin() * r)
+                            })
+                            .collect();
+                        clipped.add(egui::Shape::line(verts, Stroke::new(0.85, dark)));
+                    }
+                    cy += dy;
+                }
+                cx += dx;
+                col += 1;
+            }
+        }
+        crate::doc::FillTexture::Marble => {
+            let s = (step * 1.25).clamp(7.0, 26.0);
+            let mut row = 0usize;
+            let mut y = bounds.top() + s * 0.5;
+            while y < bounds.bottom() {
+                let segs = 28usize;
+                let mut run: Vec<Pos2> = Vec::new();
+                for i in 0..=segs {
+                    let t = i as f32 / segs as f32;
+                    let px = bounds.left() + bounds.width() * t;
+                    let vein = (t * std::f32::consts::TAU * 2.0 + row as f32 * 0.9).sin()
+                        * (s * 0.35)
+                        + (t * std::f32::consts::TAU * 5.0 + row as f32 * 1.7).cos() * (s * 0.14);
+                    let pt = pos2(px, y + vein);
+                    if clip.contains(pt) {
+                        run.push(pt);
+                    } else if run.len() >= 2 {
+                        clipped.add(egui::Shape::line(
+                            std::mem::take(&mut run),
+                            Stroke::new(1.0, light),
+                        ));
+                    } else {
+                        run.clear();
+                    }
+                }
+                if run.len() >= 2 {
+                    clipped.add(egui::Shape::line(run, Stroke::new(1.0, light)));
+                }
+                y += s;
+                row += 1;
+            }
+        }
+        crate::doc::FillTexture::Checker => {
+            let s = (step * 0.85).clamp(4.0, 18.0);
+            let mut row = 0usize;
+            let mut y = bounds.top();
+            while y < bounds.bottom() {
+                let mut col = 0usize;
+                let mut x = bounds.left();
+                while x < bounds.right() {
+                    if (row + col).is_multiple_of(2) {
+                        let cell = Rect::from_min_size(pos2(x, y), Vec2::splat(s));
+                        if clip.contains(cell.center()) {
+                            clipped.rect_filled(cell, 0.0, dark);
+                        }
+                    }
+                    x += s;
+                    col += 1;
+                }
+                y += s;
+                row += 1;
+            }
+        }
     }
 }
 

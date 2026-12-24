@@ -641,6 +641,18 @@ pub enum FillTexture {
     Canvas,
     /// Dots texture.
     Dots,
+    /// Diagonal 45° / -45° crosshatch texture.
+    Crosshatch,
+    /// Parallel 45° diagonal lines texture.
+    DiagonalLines,
+    /// Staggered running-bond brick texture.
+    Brick,
+    /// Geometric hexagon/honeycomb texture.
+    Hexagon,
+    /// Organic veined marble texture.
+    Marble,
+    /// Micro-checkerboard texture.
+    Checker,
 }
 
 /// Stroke position relative to the path.
