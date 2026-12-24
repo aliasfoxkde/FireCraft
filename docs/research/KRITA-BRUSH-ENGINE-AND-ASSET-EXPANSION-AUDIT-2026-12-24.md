@@ -18,7 +18,7 @@
 | **Pressure & Tilt Sensors** | `Pressure`, `X-Tilt`, `Y-Tilt`, `Tilt Direction`, `Barrel Rotation` with sensitivity curves. | Not wired yet. | Documented contract for `egui` / `winit` / PointerEvent `pressure` & `tilt`. | Phase 2: `PointerEvent` + curve editor |
 | **Airbrush Mode** | Continuous spray accumulation while holding stationary. | None. | Preset `Airbrush Mist` (low flow + wide feather + scatter). | Phase 2: timer-driven stationary spray |
 | **Bristle & Color Smudge** | Individual bristle trails; `Color Rate` + `Smudge Length`. | Basic `smudge_at`. | Verified bitmap targeting. | Phase 3: multi-bristle & color-rate mix |
-| **Touch Controls** | Two-finger pan/zoom/rotate, palm rejection, tap undo/redo. | Wheel/Space pan & zoom. | Documented UX spec. | Phase 3: multi-touch gesture layer |
+| **Touch Controls** | Two-finger viewport drag/zoom/rotate, palm rejection, tap undo/redo. | Wheel/Space viewport drag & zoom. | Documented UX spec. | Phase 3: multi-touch gesture layer |
 
 ---
 
