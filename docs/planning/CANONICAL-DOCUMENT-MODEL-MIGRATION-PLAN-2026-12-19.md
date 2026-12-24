@@ -234,6 +234,14 @@ the cases currently collapsed to defaults.
 - **Exit:** model has no UI-framework dependency; focused serde and model tests
   pass on native and WASM.
 
+**Verification evidence (2026-12-23, `7f62b8da`):**
+- Neutral paint enums added: `FillEdge`, `FillTexture`, `StrokePosition`, `StrokeStyle` with stable IDs.
+- Validation methods added to all object types: `PathObject`, `TextObject`, `ImageObject`, `GroupObject`, `SliceObject`, `Contour`, `PathPoint`, `PrimitiveSource`, `TextStyle`, `TextRun`, `TextOnPath`, `ExportOptions`, `SliceBackground`.
+- Validation sanitizes hostile values: opacity clamped 0..=1000, blend 0..=29, non-finite coordinates → 0.0, rects normalized.
+- 69 doc crate tests pass on native and WASM targets.
+- Model has no UI-framework dependency (no egui/eframe imports).
+- **Status:** Complete.
+
 ### CM-03 — Make conversion explicit and loss-aware
 
 - Replace infallible/lossy conversion with typed `Result` mappings and
