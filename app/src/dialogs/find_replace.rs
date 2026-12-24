@@ -226,6 +226,7 @@ fn collect_selection_colors(app: &FireCraft) -> Vec<(&'static str, egui::Color32
     for eff in &obj.effects {
         match *eff {
             crate::doc::LiveEffect::DropShadow { color, .. }
+            | crate::doc::LiveEffect::SolidShadow { color, .. }
             | crate::doc::LiveEffect::InnerShadow { color, .. }
             | crate::doc::LiveEffect::Glow { color, .. } => push_unique("Effect", color),
             crate::doc::LiveEffect::Bevel {

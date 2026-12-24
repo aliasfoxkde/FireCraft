@@ -658,6 +658,13 @@ fn obj_to_svg(obj: &Obj, symbols: &[SymbolDef], next_id: &mut usize, depth: usiz
             color,
             ..
         } => Some((*distance, *angle_deg, *blur, *color)),
+        LiveEffect::SolidShadow {
+            enabled: true,
+            distance,
+            angle_deg,
+            color,
+            ..
+        } => Some((*distance, *angle_deg, 0.0, *color)),
         _ => None,
     });
     if let Some((distance, angle_deg, blur, color)) = shadow {
@@ -887,6 +894,25 @@ pub fn generate_css_for_object(obj: &Obj) -> String {
                     dx,
                     dy,
                     blur,
+                    color.r(),
+                    color.g(),
+                    color.b(),
+                    color.a() as f32 / 255.0
+                ));
+            }
+            LiveEffect::SolidShadow {
+                distance,
+                angle_deg,
+                color,
+                ..
+            } => {
+                let rad = angle_deg.to_radians();
+                let dx = distance * rad.cos();
+                let dy = distance * rad.sin();
+                css.push_str(&format!(
+                    "  box-shadow: {:.0}px {:.0}px 0px rgba({},{},{},{:.2});\n",
+                    dx,
+                    dy,
                     color.r(),
                     color.g(),
                     color.b(),

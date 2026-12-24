@@ -2135,6 +2135,64 @@ fn malformed_or_unknown_paint_style_fields_behave_safely() {
 }
 
 #[test]
+fn fw_png_round_trips_solid_shadow_and_textures() {
+    let mut doc = Document::new(320.0, 240.0);
+    let mut rect = Obj::new(
+        Shape::Rect {
+            min: Vec2::new(40.0, 30.0),
+            max: Vec2::new(180.0, 140.0),
+            corner_radius: 10.0,
+            filled: true,
+        },
+        Some(Color32::from_rgb(54, 125, 230)),
+        None,
+    );
+    rect.fill_texture = crate::doc::FillTexture::Grid;
+    rect.fill_texture_amount = 55.0;
+    rect.fill_texture_transparent = true;
+    rect.effects.push(LiveEffect::SolidShadow {
+        distance: 8.0,
+        angle_deg: 135.0,
+        color: Color32::from_rgba_unmultiplied(15, 23, 42, 220),
+        enabled: true,
+    });
+    let css = generate_css_for_object(&rect);
+    assert!(
+        css.contains("box-shadow:") && css.contains("0px rgba("),
+        "SolidShadow CSS must emit 0px blur: {css}"
+    );
+    doc.page_mut().layers[0].objects.push(rect);
+
+    let png_bytes = save_bytes(&doc, Path::new("compat.fw.png")).expect("export .fw.png");
+    let svg = export_svg(&doc);
+    assert!(
+        svg.contains("feDropShadow"),
+        "SolidShadow SVG export must emit feDropShadow"
+    );
+
+    let loaded = open_bytes(Path::new("compat.fw.png"), &png_bytes).expect("reopen .fw.png");
+    let loaded_obj = &loaded.page().layers[0].objects[0];
+    assert_eq!(loaded_obj.fill_texture, crate::doc::FillTexture::Grid);
+    assert!((loaded_obj.fill_texture_amount - 55.0).abs() < 1e-3);
+    assert!(loaded_obj.fill_texture_transparent);
+    assert_eq!(loaded_obj.effects.len(), 1);
+    match loaded_obj.effects[0] {
+        LiveEffect::SolidShadow {
+            distance,
+            angle_deg,
+            color,
+            enabled,
+        } => {
+            assert!((distance - 8.0).abs() < 1e-3);
+            assert!((angle_deg - 135.0).abs() < 1e-3);
+            assert_eq!(color, Color32::from_rgba_unmultiplied(15, 23, 42, 220));
+            assert!(enabled);
+        }
+        ref other => panic!("expected SolidShadow after .fw.png round-trip, got {other:?}"),
+    }
+}
+
+#[test]
 fn native_mkts_edit_wins_over_stale_layered_payload() {
     use super::fw_adapter::{DetectedFormat, detect_format};
 

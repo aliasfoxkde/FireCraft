@@ -570,7 +570,9 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 }
                             }
                         });
-                    ui.label(RichText::new("Opacity:").small().color(p.text_dim));
+                    ui.add_space(6.0);
+                    ui.label(RichText::new("Opacity").small().color(p.text_dim));
+                    ui.add_space(2.0);
                     let mut opacity_pct = cur_opacity_pct;
                     let op_resp = ui
                         .add(
@@ -593,23 +595,24 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                 });
             });
 
-            // CS6 column header: Eye / Lock / Name (exact allocated slots prevent icon overlap)
+            // CS6 column header: Eye / Lock / Name (offset matches list frame stroke + margins)
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(3.0, 1.0);
+                ui.add_space(5.0);
                 let (eye_r, _) =
-                    ui.allocate_exact_size(Vec2::new(LAYERS_EYE_W, 14.0), Sense::hover());
+                    ui.allocate_exact_size(Vec2::new(LAYERS_EYE_W, 16.0), Sense::hover());
                 icons::draw(
                     ui.painter(),
-                    eye_r.shrink(1.0),
+                    eye_r.shrink(2.0),
                     icons::Icon::Eye,
                     p.text_dim,
                     1.0,
                 );
                 let (lock_r, _) =
-                    ui.allocate_exact_size(Vec2::new(LAYERS_LOCK_W, 14.0), Sense::hover());
+                    ui.allocate_exact_size(Vec2::new(LAYERS_LOCK_W, 16.0), Sense::hover());
                 icons::draw(
                     ui.painter(),
-                    lock_r.shrink(1.0),
+                    lock_r.shrink(2.0),
                     icons::Icon::Lock,
                     p.text_dim,
                     1.0,
@@ -977,7 +980,6 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                                 ui.horizontal(|ui| {
                                                     ui.spacing_mut().item_spacing =
                                                         Vec2::new(3.0, 1.0);
-                                                    ui.add_space(LAYERS_ICON_W);
                                                     let o_eye = if obj.visible {
                                                         icons::Icon::Eye
                                                     } else {
@@ -1052,6 +1054,8 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                                         app.doc_mut().page_mut().sync_state();
                                                         app.doc_mut().dirty = true;
                                                     }
+                                                    // Indent only the thumbnail + name (CS6 keeps Eye/Lock pinned left).
+                                                    ui.add_space(LAYERS_ICON_W);
                                                     let (sw_r, _) = ui.allocate_exact_size(
                                                         Vec2::new(LAYERS_ICON_W, LAYERS_ICON_W),
                                                         Sense::hover(),

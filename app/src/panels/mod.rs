@@ -628,8 +628,13 @@ fn cs6_color_button(
         let grid_w = cols as f32 * cell; // 231px exact
         let pop_w = grid_w;
         let pop_h = if show_wheel { 430.0 } else { 274.0 };
+        let base_x = if id_salt == "pop_grad_stop_col" {
+            well_r.right() + 18.0
+        } else {
+            well_r.left()
+        };
         let pop_pos = pos2(
-            well_r.left().clamp(
+            base_x.clamp(
                 screen.left() + 4.0,
                 (screen.right() - pop_w - 16.0).max(4.0),
             ),
@@ -2326,7 +2331,7 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
             // of each other. Fit as many as the minimum width allows, keep the active tab
             // visible, and expose every tab through an overflow menu.
             let tabs_area_w = (header_rect.width() - 18.0 - ctrl_w).max(40.0);
-            let max_visible = ((tabs_area_w / 42.0).floor() as usize).max(1);
+            let max_visible = ((tabs_area_w / 64.0).floor() as usize).max(1);
             let needs_overflow = group.tabs.len() > max_visible;
             let overflow_w = if needs_overflow { 20.0 } else { 0.0 };
             let visible_count = if needs_overflow {

@@ -130,7 +130,11 @@ static SECTIONS: &[ToolSection] = &[
             },
             ToolGroup {
                 name: "Pencil",
-                members: &[spec(icons::Icon::Pencil, Tool::Pencil, "Pencil (B)")],
+                members: &[spec(
+                    icons::Icon::Pencil,
+                    Tool::Pencil,
+                    "Pencil (B — cycles with Brush)",
+                )],
             },
             ToolGroup {
                 name: "Eraser",
@@ -604,10 +608,11 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                     let (response, rect) =
                         palette_tool_button(ui, shown, active, flyout, compact);
                     let tip = if flyout {
+                        let n = group.members.len();
+                        let noun = if n == 1 { "tool" } else { "tools" };
                         format!(
-                            "{} — {} tools. Click the corner triangle, right-click, or press and hold for the group.",
-                            group.name,
-                            group.members.len()
+                            "{} — {n} {noun}. Click the corner triangle, right-click, or press and hold for the group.",
+                            group.name
                         )
                     } else {
                         format!("{} · {}", shown.tip, group.name)

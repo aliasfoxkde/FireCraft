@@ -3915,6 +3915,40 @@ fn draw_obj(
                         }
                     }
                 }
+                LiveEffect::SolidShadow {
+                    distance,
+                    angle_deg,
+                    color,
+                    ..
+                } => {
+                    let rad = angle_deg.to_radians();
+                    let offset = Vec2::new(distance * rad.cos(), distance * rad.sin()) * zoom;
+                    if let Shape::Bitmap {
+                        at,
+                        pixels,
+                        size,
+                        pixel_size,
+                    } = &obj.kind
+                    {
+                        paint_bitmap_alpha_shadow(
+                            painter,
+                            app,
+                            *at,
+                            pixels.as_slice(),
+                            *size,
+                            *pixel_size,
+                            origin,
+                            zoom,
+                            0.0,
+                            *color,
+                            alpha,
+                            offset,
+                        );
+                    } else {
+                        let c = color.gamma_multiply(alpha);
+                        paint_silhouette(painter, app, obj, origin, zoom, c, 0.0, offset);
+                    }
+                }
                 LiveEffect::Glow {
                     radius,
                     color,
@@ -4021,7 +4055,14 @@ fn draw_obj(
             } else if let Some(f) = fill {
                 painter.rect_filled(r, cr, f);
             }
-            paint_fill_texture(painter, r, obj, zoom, alpha);
+            paint_fill_texture(
+                painter,
+                r,
+                obj,
+                zoom,
+                alpha,
+                TextureClip::Rect(r, cr.into()),
+            );
             if obj.stroke.is_some() && obj.width > 0.0 {
                 if matches!(
                     obj.stroke_style,
@@ -4097,7 +4138,14 @@ fn draw_obj(
             } else if let Some(f) = fill {
                 painter.add(egui::Shape::ellipse_filled(c, rr, f));
             }
-            paint_fill_texture(painter, bounds, obj, zoom, alpha);
+            paint_fill_texture(
+                painter,
+                bounds,
+                obj,
+                zoom,
+                alpha,
+                TextureClip::Ellipse(c, rr),
+            );
             if obj.stroke.is_some() && obj.width > 0.0 {
                 let delta = match obj.stroke_position {
                     crate::doc::StrokePosition::Inside => -sw * 0.5,
@@ -4183,7 +4231,14 @@ fn draw_obj(
             } else if let Some(f) = fill {
                 fill_polygon(painter, &pts, *star_inner, center_screen, f);
             }
-            paint_fill_texture(painter, bounds, obj, zoom, alpha);
+            paint_fill_texture(
+                painter,
+                bounds,
+                obj,
+                zoom,
+                alpha,
+                TextureClip::Polygon(&pts),
+            );
             if obj.stroke.is_some() && obj.width > 0.0 {
                 paint_styled_polyline(
                     painter,
@@ -4238,7 +4293,25 @@ fn draw_obj(
                             paint_solid_mesh(painter, &mpts, &triangles, f);
                         }
                     }
-                    paint_fill_texture(painter, bounds, obj, zoom, alpha);
+                    paint_fill_texture(
+                        painter,
+                        bounds,
+                        obj,
+                        zoom,
+                        alpha,
+                        TextureClip::Polygon(&pts),
+                    );
+                    if obj.stroke.is_some() && obj.width > 0.0 {
+                        paint_styled_polyline(
+                            painter,
+                            &pts,
+                            true,
+                            sw,
+                            stroke,
+                            obj.stroke_style,
+                            obj.stroke_edge,
+                        );
+                    }
                     if obj.stroke.is_some() && obj.width > 0.0 {
                         paint_styled_polyline(
                             painter,
@@ -4745,6 +4818,9 @@ fn draw_obj(
                                 | LiveEffect::InnerShadow { distance, blur, .. } => {
                                     *distance *= scale;
                                     *blur *= scale;
+                                }
+                                LiveEffect::SolidShadow { distance, .. } => {
+                                    *distance *= scale;
                                 }
                                 LiveEffect::Glow { radius, .. }
                                 | LiveEffect::GaussianBlur { radius, .. } => *radius *= scale,
@@ -5580,7 +5656,217 @@ pub fn auto_handle_for(obj: &Obj) -> Option<(usize, Vec2)> {
     }
 }
 
-fn paint_fill_texture(painter: &Painter, bounds: Rect, obj: &Obj, zoom: f32, alpha: f32) {
+enum TextureClip<'a> {
+    Rect(Rect, egui::CornerRadius),
+    Ellipse(Pos2, Vec2),
+    Polygon(&'a [Pos2]),
+}
+
+impl TextureClip<'_> {
+    fn contains(&self, p: Pos2) -> bool {
+        match *self {
+            TextureClip::Rect(r, cr) => {
+                if !r.contains(p) {
+                    return false;
+                }
+                let tl = f32::from(cr.nw);
+                let tr = f32::from(cr.ne);
+                let bl = f32::from(cr.sw);
+                let br = f32::from(cr.se);
+                if tl > 0.0 && p.x < r.left() + tl && p.y < r.top() + tl {
+                    return (p - pos2(r.left() + tl, r.top() + tl)).length_sq() <= tl * tl;
+                }
+                if tr > 0.0 && p.x > r.right() - tr && p.y < r.top() + tr {
+                    return (p - pos2(r.right() - tr, r.top() + tr)).length_sq() <= tr * tr;
+                }
+                if bl > 0.0 && p.x < r.left() + bl && p.y > r.bottom() - bl {
+                    return (p - pos2(r.left() + bl, r.bottom() - bl)).length_sq() <= bl * bl;
+                }
+                if br > 0.0 && p.x > r.right() - br && p.y > r.bottom() - br {
+                    return (p - pos2(r.right() - br, r.bottom() - br)).length_sq() <= br * br;
+                }
+                true
+            }
+            TextureClip::Ellipse(c, rr) => {
+                if rr.x <= 0.0 || rr.y <= 0.0 {
+                    return false;
+                }
+                let dx = (p.x - c.x) / rr.x;
+                let dy = (p.y - c.y) / rr.y;
+                dx * dx + dy * dy <= 1.0
+            }
+            TextureClip::Polygon(pts) => point_in_screen_polygon(p, pts),
+        }
+    }
+
+    fn horizontal_spans(&self, y: f32, bounds: Rect) -> Vec<(f32, f32)> {
+        match *self {
+            TextureClip::Rect(r, cr) => {
+                if y < r.top() || y > r.bottom() {
+                    return Vec::new();
+                }
+                let mut left = r.left();
+                let mut right = r.right();
+                let tl = f32::from(cr.nw);
+                let tr = f32::from(cr.ne);
+                let bl = f32::from(cr.sw);
+                let br = f32::from(cr.se);
+                if tl > 0.0 && y < r.top() + tl {
+                    let dy = (r.top() + tl) - y;
+                    left = left.max(r.left() + tl - (tl * tl - dy * dy).max(0.0).sqrt());
+                }
+                if bl > 0.0 && y > r.bottom() - bl {
+                    let dy = y - (r.bottom() - bl);
+                    left = left.max(r.left() + bl - (bl * bl - dy * dy).max(0.0).sqrt());
+                }
+                if tr > 0.0 && y < r.top() + tr {
+                    let dy = (r.top() + tr) - y;
+                    right = right.min(r.right() - tr + (tr * tr - dy * dy).max(0.0).sqrt());
+                }
+                if br > 0.0 && y > r.bottom() - br {
+                    let dy = y - (r.bottom() - br);
+                    right = right.min(r.right() - br + (br * br - dy * dy).max(0.0).sqrt());
+                }
+                if right > left {
+                    vec![(left, right)]
+                } else {
+                    Vec::new()
+                }
+            }
+            TextureClip::Ellipse(c, rr) => {
+                if rr.y <= 0.0 || rr.x <= 0.0 {
+                    return Vec::new();
+                }
+                let dy = (y - c.y) / rr.y;
+                if dy.abs() > 1.0 {
+                    return Vec::new();
+                }
+                let hw = rr.x * (1.0 - dy * dy).max(0.0).sqrt();
+                vec![(c.x - hw, c.x + hw)]
+            }
+            TextureClip::Polygon(pts) => {
+                if pts.len() < 3 {
+                    return Vec::new();
+                }
+                let mut xs = Vec::new();
+                let mut j = pts.len() - 1;
+                for i in 0..pts.len() {
+                    let (a, b) = (pts[i], pts[j]);
+                    if (a.y <= y && b.y > y) || (b.y <= y && a.y > y) {
+                        let t = (y - a.y) / (b.y - a.y);
+                        xs.push(a.x + t * (b.x - a.x));
+                    }
+                    j = i;
+                }
+                xs.sort_by(|a, b| a.total_cmp(b));
+                let mut spans = Vec::new();
+                for pair in xs.chunks_exact(2) {
+                    let l = pair[0].max(bounds.left());
+                    let r = pair[1].min(bounds.right());
+                    if r > l {
+                        spans.push((l, r));
+                    }
+                }
+                spans
+            }
+        }
+    }
+
+    fn vertical_spans(&self, x: f32, bounds: Rect) -> Vec<(f32, f32)> {
+        match *self {
+            TextureClip::Rect(r, cr) => {
+                if x < r.left() || x > r.right() {
+                    return Vec::new();
+                }
+                let mut top = r.top();
+                let mut bottom = r.bottom();
+                let tl = f32::from(cr.nw);
+                let tr = f32::from(cr.ne);
+                let bl = f32::from(cr.sw);
+                let br = f32::from(cr.se);
+                if tl > 0.0 && x < r.left() + tl {
+                    let dx = (r.left() + tl) - x;
+                    top = top.max(r.top() + tl - (tl * tl - dx * dx).max(0.0).sqrt());
+                }
+                if tr > 0.0 && x > r.right() - tr {
+                    let dx = x - (r.right() - tr);
+                    top = top.max(r.top() + tr - (tr * tr - dx * dx).max(0.0).sqrt());
+                }
+                if bl > 0.0 && x < r.left() + bl {
+                    let dx = (r.left() + bl) - x;
+                    bottom = bottom.min(r.bottom() - bl + (bl * bl - dx * dx).max(0.0).sqrt());
+                }
+                if br > 0.0 && x > r.right() - br {
+                    let dx = x - (r.right() - br);
+                    bottom = bottom.min(r.bottom() - br + (br * br - dx * dx).max(0.0).sqrt());
+                }
+                if bottom > top {
+                    vec![(top, bottom)]
+                } else {
+                    Vec::new()
+                }
+            }
+            TextureClip::Ellipse(c, rr) => {
+                if rr.x <= 0.0 || rr.y <= 0.0 {
+                    return Vec::new();
+                }
+                let dx = (x - c.x) / rr.x;
+                if dx.abs() > 1.0 {
+                    return Vec::new();
+                }
+                let hh = rr.y * (1.0 - dx * dx).max(0.0).sqrt();
+                vec![(c.y - hh, c.y + hh)]
+            }
+            TextureClip::Polygon(pts) => {
+                if pts.len() < 3 {
+                    return Vec::new();
+                }
+                let mut ys = Vec::new();
+                let mut j = pts.len() - 1;
+                for i in 0..pts.len() {
+                    let (a, b) = (pts[i], pts[j]);
+                    if (a.x <= x && b.x > x) || (b.x <= x && a.x > x) {
+                        let t = (x - a.x) / (b.x - a.x);
+                        ys.push(a.y + t * (b.y - a.y));
+                    }
+                    j = i;
+                }
+                ys.sort_by(|a, b| a.total_cmp(b));
+                let mut spans = Vec::new();
+                for pair in ys.chunks_exact(2) {
+                    let t = pair[0].max(bounds.top());
+                    let b = pair[1].min(bounds.bottom());
+                    if b > t {
+                        spans.push((t, b));
+                    }
+                }
+                spans
+            }
+        }
+    }
+}
+
+fn point_in_screen_polygon(p: Pos2, pts: &[Pos2]) -> bool {
+    let mut inside = false;
+    let mut j = pts.len().saturating_sub(1);
+    for i in 0..pts.len() {
+        let (a, b) = (pts[i], pts[j]);
+        if (a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x {
+            inside = !inside;
+        }
+        j = i;
+    }
+    inside
+}
+
+fn paint_fill_texture(
+    painter: &Painter,
+    bounds: Rect,
+    obj: &Obj,
+    zoom: f32,
+    alpha: f32,
+    clip: TextureClip<'_>,
+) {
     if obj.fill_texture == crate::doc::FillTexture::None || obj.fill_texture_amount <= 0.0 {
         return;
     }
@@ -5606,29 +5892,36 @@ fn paint_fill_texture(painter: &Painter, bounds: Rect, obj: &Obj, zoom: f32, alp
         crate::doc::FillTexture::Lines => {
             let mut y = bounds.top() + step * 0.5;
             while y < bounds.bottom() {
-                clipped.line_segment(
-                    [pos2(bounds.left(), y), pos2(bounds.right(), y)],
-                    Stroke::new(1.0, dark),
-                );
+                for (l, r) in clip.horizontal_spans(y, bounds) {
+                    clipped.line_segment([pos2(l, y), pos2(r, y)], Stroke::new(1.0, dark));
+                }
                 y += step;
             }
         }
         crate::doc::FillTexture::Grid => {
+            let minor = Color32::from_rgba_unmultiplied(24, 24, 24, (a as f32 * 0.45) as u8);
+            let major = Color32::from_rgba_unmultiplied(24, 24, 24, (a as f32 * 0.75) as u8);
+            let mut xi = 1usize;
             let mut x = bounds.left() + step;
             while x < bounds.right() {
-                clipped.line_segment(
-                    [pos2(x, bounds.top()), pos2(x, bounds.bottom())],
-                    Stroke::new(1.0, dark),
-                );
+                let col = if xi.is_multiple_of(4) { major } else { minor };
+                let w = if xi.is_multiple_of(4) { 1.0 } else { 0.75 };
+                for (t, b) in clip.vertical_spans(x, bounds) {
+                    clipped.line_segment([pos2(x, t), pos2(x, b)], Stroke::new(w, col));
+                }
                 x += step;
+                xi += 1;
             }
+            let mut yi = 1usize;
             let mut y = bounds.top() + step;
             while y < bounds.bottom() {
-                clipped.line_segment(
-                    [pos2(bounds.left(), y), pos2(bounds.right(), y)],
-                    Stroke::new(1.0, dark),
-                );
+                let col = if yi.is_multiple_of(4) { major } else { minor };
+                let w = if yi.is_multiple_of(4) { 1.0 } else { 0.75 };
+                for (l, r) in clip.horizontal_spans(y, bounds) {
+                    clipped.line_segment([pos2(l, y), pos2(r, y)], Stroke::new(w, col));
+                }
                 y += step;
+                yi += 1;
             }
         }
         crate::doc::FillTexture::Dots => {
@@ -5637,7 +5930,10 @@ fn paint_fill_texture(painter: &Painter, bounds: Rect, obj: &Obj, zoom: f32, alp
             while y < bounds.bottom() {
                 let mut x = bounds.left() + step * 0.5;
                 while x < bounds.right() {
-                    clipped.circle_filled(pos2(x, y), r, dark);
+                    let pt = pos2(x, y);
+                    if clip.contains(pt) {
+                        clipped.circle_filled(pt, r, dark);
+                    }
                     x += step;
                 }
                 y += step;
@@ -5651,16 +5947,19 @@ fn paint_fill_texture(painter: &Painter, bounds: Rect, obj: &Obj, zoom: f32, alp
                 let offset = if row.is_multiple_of(2) { 0.0 } else { s * 0.5 };
                 let mut x = bounds.left() + offset;
                 while x < bounds.right() {
-                    let col = if (row + (x as usize)).is_multiple_of(3) {
-                        light
-                    } else {
-                        dark
-                    };
-                    clipped.rect_filled(
-                        Rect::from_center_size(pos2(x, y), Vec2::splat((s * 0.28).max(1.2))),
-                        0.0,
-                        col,
-                    );
+                    let pt = pos2(x, y);
+                    if clip.contains(pt) {
+                        let col = if (row + (x as usize)).is_multiple_of(3) {
+                            light
+                        } else {
+                            dark
+                        };
+                        clipped.rect_filled(
+                            Rect::from_center_size(pt, Vec2::splat((s * 0.28).max(1.2))),
+                            0.0,
+                            col,
+                        );
+                    }
                     x += s;
                 }
                 y += s;

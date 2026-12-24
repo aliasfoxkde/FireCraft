@@ -3198,8 +3198,8 @@ impl FireCraft {
             self.status = "Select an object first to attach a Live Filter".to_string();
             return;
         }
-        self.push_undo("Add Live Filter");
         let label = effect.label();
+        self.push_undo(&format!("Add {label}"));
         self.last_effect = Some(effect.clone());
         self.with_selection_mut(|obj| obj.effects.push(effect.clone()));
         self.status = format!("Added Live Filter: {label}");

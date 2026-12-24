@@ -11,6 +11,12 @@ pub enum LiveEffect {
         color: Color32,
         enabled: bool,
     },
+    SolidShadow {
+        distance: f32,
+        angle_deg: f32,
+        color: Color32,
+        enabled: bool,
+    },
     InnerShadow {
         distance: f32,
         blur: f32,
@@ -102,6 +108,7 @@ impl LiveEffect {
     pub fn label(&self) -> &'static str {
         match self {
             LiveEffect::DropShadow { .. } => "Drop Shadow",
+            LiveEffect::SolidShadow { .. } => "Solid Shadow",
             LiveEffect::InnerShadow { .. } => "Inner Shadow",
             LiveEffect::Glow { inner: false, .. } => "Outer Glow",
             LiveEffect::Glow { inner: true, .. } => "Inner Glow",
@@ -124,6 +131,7 @@ impl LiveEffect {
     pub fn is_enabled(&self) -> bool {
         match self {
             LiveEffect::DropShadow { enabled, .. }
+            | LiveEffect::SolidShadow { enabled, .. }
             | LiveEffect::InnerShadow { enabled, .. }
             | LiveEffect::Glow { enabled, .. }
             | LiveEffect::Bevel { enabled, .. }
@@ -145,6 +153,7 @@ impl LiveEffect {
     pub fn set_enabled(&mut self, val: bool) {
         match self {
             LiveEffect::DropShadow { enabled, .. }
+            | LiveEffect::SolidShadow { enabled, .. }
             | LiveEffect::InnerShadow { enabled, .. }
             | LiveEffect::Glow { enabled, .. }
             | LiveEffect::Bevel { enabled, .. }
@@ -510,6 +519,11 @@ impl LiveEffect {
                 blur,
                 ..
             } => format!("{distance:.0}px · {angle_deg:.0}° · blur {blur:.0}"),
+            LiveEffect::SolidShadow {
+                distance,
+                angle_deg,
+                ..
+            } => format!("{distance:.0}px · {angle_deg:.0}° · solid"),
             LiveEffect::InnerShadow { distance, blur, .. } => {
                 format!("{distance:.0}px · blur {blur:.0}")
             }
