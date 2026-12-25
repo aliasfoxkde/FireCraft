@@ -1,0 +1,64 @@
+# CS6 Parity & User Request Master Ledger (2026-12-25)
+
+**Live web build verified:** `7b7575f1` (`https://aliasfoxkde.github.io/FireCraft/app/?v=7b7575f1`)
+**Source-of-truth rubric:** [CS6-1TO1-PARITY-RUBRIC-2026-12-24.md](../audits/CS6-1TO1-PARITY-RUBRIC-2026-12-24.md)
+**GitHub issue:** [#359 — img2svg integration and full SVG import/edit/save audit](https://github.com/aliasfoxkde/FireCraft/issues/359) · [#289 — Fireworks PNG decoding / real-world compatibility](https://github.com/aliasfoxkde/FireCraft/issues/289)
+
+This document records every user request, bug report, enhancement demand, shipped PR, live verification receipt, and remaining open item so nothing is dropped across sessions.
+
+---
+
+## 1. Shipped & Live-Verified Requests (PRs #356–#364)
+
+| # | User Request / Defect | Status | PR / Commit | Live Verification |
+|---|---|---|---|---|
+| 1 | Filter double-click did not open Filter Properties | **DONE** | #356 (`3fae8ec1`) | Live verified |
+| 2 | Solid Shadow added Drop Shadow / was not a real 3D extruded shadow | **DONE** | #356 (`3fae8ec1`) | Live verified + unit test |
+| 3 | Filter list had redundant per-row `×` buttons despite top `−` button | **DONE** | #356 (`3fae8ec1`) | Live verified |
+| 4 | Gradient rainbow hex stop icon did nothing; color wheel clipped | **DONE** | #356 (`3fae8ec1`) | Live verified |
+| 5 | Knife was grouped inside Text tool group | **DONE** | #356 (`3fae8ec1`) | Ungrouped & expanded (4 Text, 4 Knife) |
+| 6 | Check for Updates hung / broken in web build | **DONE** | #356 (`3fae8ec1`) | Live `BUILD-INFO.txt` SHA check |
+| 7 | Textures applied to bounding box, broke on dark fills, lacked variety | **DONE** | #357 (`99509dd0`), #358 (`22f01edb`) | 40 categorized textures (`+ None = 41`), GPU-clipped mesh, live verified (`Brick`) |
+| 8 | Right-click context menus on History, Document Library, CSS Properties | **DONE** | #357 (`99509dd0`) | Merged & deployed |
+| 9 | Image Preview dialog live preview upgrade | **DONE** | #357 (`99509dd0`) | 2-column CS6 dialog with live raster preview |
+| 10 | Pages served 10-min stale WASM after deploy | **DONE** | #358 (`22f01edb`) | Commit-SHA `?v=<sha>` cache-busting on `firecraft.js`, `firecraft_bg.wasm`, `sw.js` |
+| 11 | `Edit Stroke` missing on some vectors / narrow Properties clipping | **DONE** | #358 (`22f01edb`) | Live verified (`Edit Stroke` visible) |
+| 12 | Floating panel `≡ -> Close Panel` froze the app | **DONE** | #358 (`22f01edb`) | Fixed popup/drag cleanup + live `gid` lookup |
+| 13 | Subselect cursor invisible on canvas | **DONE** | #358 (`22f01edb`) | Mesh translated directly against `content_rect()` |
+| 14 | `Alt+F` -> `Edit -> Insert` keyboard trap | **DONE** | #358 (`22f01edb`), #360 (`77389024`) | `ArrowDown` explicitly enters dropdown |
+| 15 | Filter color picker collapsed parent menu; list had no bottom border; dialog overlapped poorly | **DONE** | #358 (`22f01edb`) | Inline popup-free picker + closed bottom border live verified |
+| 16 | Color pickers need an Eyedropper button | **DONE** | #358 (`22f01edb`) | Live verified inside Fill color picker |
+| 17 | Textured & 3D Solid Shadow Style presets | **DONE** | #358 (`22f01edb`) | Unit tested + merged |
+| 18 | Web/WASM Version Selector dropdown | **DONE** | #358 (`22f01edb`) | Live verified (`v0.4.7.1 ▾` top-right) |
+| 19 | Condensed `Extensions` tab + full-screen responsive Store Marketplace | **DONE** | #358 (`22f01edb`), #362 (`cf7cc87c`), #363 (`b63b138f`) | Live verified centered, category filter chips, readable wrapped cards |
+| 20 | Hide left-rail `CODE` & `AI` sections when extensions are disabled | **DONE** | #360 (`77389024`) | `CODE` hidden by default; see open item `EXT-DEF-01` for `AI` |
+| 21 | `Symbol Properties` tab must match CS6 `Name | Value` 2-col grid | **DONE** | #360 (`77389024`) | Live verified |
+| 22 | Gradient direction must rotate with rotated object | **DONE** | #360 (`77389024`) | World-space rotation + unit test |
+| 23 | Duplicate `*Untitled-1.fw.png` tabs on restore | **DONE** | #360 (`77389024`) | Deduplicated in `persistence.rs` + unit test |
+| 24 | Floating popped-out `Properties` window grew infinitely | **DONE** | #360 (`77389024`), #363 (`b63b138f`) | Live verified stable at ~980px, Col 4 unclipped |
+| 25 | Polish FireCraft showcase demo & templates | **DONE** | #360 (`77389024`) | Categorized textures, gradients, 3D Solid Shadow |
+| 26 | Right-dock `Align` & `Styles` spacing polish | **DONE** | #360 (`77389024`) | Updated spacing & 6-column swatch grid |
+| 27 | WASM startup panic (`parking_lot_core: Parking not supported`) | **DONE** | #361 (`d7b6dc85`) | Decoupled `ctx.load_texture` from `ctx.data_mut`, live verified 0 errors |
+| 28 | Overhaul Markdown Editor (larger edit area, better Edit menu, rich preview) | **DONE** | #362 (`cf7cc87c`) | Live verified (full-height edit/preview, `Edit ▾`/`Insert ▾`, status footer) |
+| 29 | Audit & revamp Notebook Editor | **DONE** | #362 (`cf7cc87c`) | Live verified (status rails, `Snippets ▾`, `Run All`, `Clear Out`, Output `Copy`) |
+| 30 | Interactive ruler guides (click/drag from ruler, snap, move, right-click remove) | **DONE** | #364 (`7b7575f1`) | Live verified 7/7 pass |
+| 31 | GitHub issue for `img2svg` + full SVG import/edit/save audit | **DONE** | Issue #359 | Filed and tracked |
+| 32 | Audit old branches for lost/overwritten work | **DONE** | Verified via `git branch -r --no-merged origin/main` | Zero unmerged features lost |
+
+---
+
+## 2. Open Requests, Known Minor Defects & Roadmap
+
+| ID | Priority | Item | Status | Next Concrete Action |
+|---|---|---|---|---|
+| **CS6-LIVE-01** | P0 | Side-by-side live `Fireworks.exe` verification & `>= 9/10` sign-off on all rubric rows | **BLOCKED (host)** | Host Computer Use lock (`update_in_progress`, incident `4c71dfde445e13c156ad30b5`). Resume immediately once cleared; update [rubric](../audits/CS6-1TO1-PARITY-RUBRIC-2026-12-24.md). |
+| **RLS-048** | P0 | Publish `v0.4.8` release (binaries, DEB, web bundle, SBOM, checksums) | **OPEN** | Bump versions across root workspace & `app/Cargo.toml`, regenerate changelog via `xtask changelog`, tag & push `v0.4.8`, verify `.github/workflows/release.yml`. |
+| **EXT-DEF-01** | P1 | Confirm whether `Intelligence` extension should start **disabled** by default so the `AI` rail is hidden out of the box | **OPEN** | Decide default state; currently `Intelligence` starts active (`1/13 active`), keeping the `AI` section visible. |
+| **UI-PROP-05** | P2 | Floating `Properties` Col 5 (`No Style`) slightly clips at default ~980px width on 1280px viewport | **OPEN** | Tighten horizontal padding across Col 1–5 or bump floating width to fit Col 5 unclipped at 1280px. |
+| **MD-01** | P2 | Inline formatting inside `# Heading` lines + verify `Edit -> Clear Document` clears active buffer reliably | **OPEN** | Route heading text through `render_markdown_inline` and verify `Clear Document` state update in `code_workspace.rs`. |
+| **SVG-359** | P1 | `img2svg` integration & full SVG import/edit/save vector compatibility audit | **OPEN** | Tracked in [#359](https://github.com/aliasfoxkde/FireCraft/issues/359) and `SVG-01`. |
+| **FW-289** | P1 | Full `.fw.png` two-way Adobe Fireworks CS6 round-trip verification (encoding, filters, textures, gradients) | **OPEN** | Tracked in [#289](https://github.com/aliasfoxkde/FireCraft/issues/289). Requires CS6 reference open/edit/save/reopen evidence. |
+| **BRUSH-KRITA** | P2 | Deeper Krita-inspired paintbrush dynamics (tilt, velocity/pressure curves, custom brush tip library, touch support) | **OPEN** | Audit current Krita dynamics preset options in `panels/properties.rs` & `app/brush` and expand with tests. |
+| **CSS-GRAD** | P2 | Expand editable CSS Properties panel with full multi-stop gradient CSS/HTML copy & live round-trip | **OPEN** | Verify and expand `panels/bodies.rs` CSS panel for multi-stop linear/radial gradients and HTML snippet output. |
+| **EXT-MKT-ESC** | P3 | Pressing `Escape` inside Store Marketplace does not always dismiss it when a widget holds focus | **OPEN** | Check `Escape` handling priority in `extensions_marketplace_window` vs `layout/shortcuts.rs`. |
+| **AT-10** | P1 | Build-matched functional + visual receipt audit for all 99 features in `docs/planning/v1-quality-program/` | **OPEN** | Tracked in [TASKS.md](../TASKS.md). |

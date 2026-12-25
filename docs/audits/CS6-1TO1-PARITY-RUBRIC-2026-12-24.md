@@ -24,7 +24,7 @@
 |---|---:|---:|---:|---:|---:|---:|---|---|
 | **Properties: Col 1 (Identity, W/H/X/Y, Lock)** | 2 | 2 | 2 | 2 | 0 | **8/10** | NEEDS CS6 VERIFY | Tightened `W/H/X/Y` grid (`min_col_width(14.0)`). |
 | **Properties: Col 2 (Fill, Edge, Gradient Bar)** | 2 | 2 | 2 | 2 | 0 | **8/10** | NEEDS CS6 VERIFY | Aligned `Edge:`/`Texture:` (`46px`/`82px`), fixed rainbow hex stop icon and side-by-side color wheel. |
-| **Properties: Fill Textures (20 Patterns)** | 2 | 2 | 2 | 2 | 0 | **8/10** | NEEDS CS6 VERIFY | GPU-textured UV mesh clipped to exact shape triangulation, adaptive dark/light luminance relief, true Transparent knockout, and matching PNG / `.fw.png` raster export. |
+| **Properties: Fill Textures (40 Categorized + None)** | 2 | 2 | 2 | 2 | 0 | **8/10** | LIVE WEB VERIFIED | 40 procedural textures across 6 categories, GPU-textured UV mesh clipped to exact shape triangulation, adaptive dark/light luminance relief, true Transparent knockout, and matching PNG / `.fw.png` raster export (#357, #358, live verified on `d7b6dc85`). |
 | **Properties: Col 3 (Stroke & Edit Stroke)** | 2 | 2 | 2 | 2 | 0 | **8/10** | NEEDS CS6 VERIFY | Added `Edit Stroke` popover (Tip Size, Edge Softness, Position, Remove Stroke). |
 | **Properties: Col 4 (Opacity, Blend, Filters)** | 2 | 2 | 2 | 2 | 0 | **8/10** | NEEDS CS6 VERIFY | Moved `[+]` flyout and `[-]` to top row, removed per-row `x`, separated checkbox/label, fixed double-click Filter Properties, extruded `SolidShadow` 3D, expanded right-click context menu. |
 | **Properties: Col 5 (Combine, Style, Transform)** | 2 | 2 | 2 | 1 | 0 | **7/10** | IN PROGRESS | Verify all 5 Combine ops and spacing side-by-side vs CS6. |
@@ -59,3 +59,9 @@
 | **Styles / Swatches / Color Mixer** | 2 | 2 | 2 | 2 | 0 | **8/10** | NEEDS CS6 VERIFY | Side-by-side color picker + Swatches left/right fill/stroke. |
 | **Align / Path / Optimize / Auto Shapes / Info / Chars / Image Editing / Behaviors / URL** | 2 | 2 | 2 | 1 | 0 | **7/10** | NEEDS CS6 VERIFY | Verify side-by-side layout and controls against CS6. |
 | **Check for Updates & Export Dialogs** | 2 | 2 | 2 | 2 | 0 | **8/10** | NEEDS CS6 VERIFY | Fixed web `BUILD-INFO.txt` SHA update detection and exact HTTP error reporting. |
+| **Symbol Properties (`Name \| Value` Grid)** | 2 | 2 | 2 | 2 | 0 | **8/10** | LIVE WEB VERIFIED | CS6 2-column striped table with editable `Instance Name` (#360, live verified on `d7b6dc85`). |
+| **Extensions Tab & Store Marketplace** | 2 | 2 | 2 | 2 | 0 | **8/10** | LIVE WEB VERIFIED | Condensed bottom tab with category filter chips + centered responsive Store Marketplace (#358, #362, #363, live verified on `b63b138f`). Minor open: `Escape` focus priority (`EXT-MKT-ESC`). |
+| **Markdown Editor (Split Pane)** | 2 | 2 | 2 | 2 | 0 | **8/10** | LIVE WEB VERIFIED | Full-height edit/preview, `Edit ▾` / `Insert ▾` menus, rich inline/block preview, status footer (#362, live verified on `cf7cc87c`). Minor open: `MD-01`. |
+| **Notebook Editor (Split Pane)** | 2 | 2 | 2 | 2 | 0 | **8/10** | LIVE WEB VERIFIED | Color-coded status rails, `Snippets ▾`, `Run All`, `Clear Out`, per-cell controls, Output `Copy` (#362, live verified on `cf7cc87c`). |
+| **Interactive Ruler Guides & Snapping** | 2 | 2 | 2 | 2 | 0 | **8/10** | LIVE WEB VERIFIED | Click/drag from top & left rulers, hover highlight & drag, drag-to-ruler delete, right-click menu (`X`/`Y`, `Center`, `Lock`, `Snap`, `Remove`, `Clear All`) (#364, live verified 7/7 on `7b7575f1`). |
+| **Web Version Selector** | 2 | 2 | 2 | 2 | 0 | **8/10** | LIVE WEB VERIFIED | `v0.4.7.1 ▾` top-right selector (#358, live verified on `d7b6dc85`). |
