@@ -1866,61 +1866,195 @@ pub fn image_preview_dialog(app: &mut FireCraft) {
     let mut open = app.show_image_preview_dialog;
     let mut close_now = false;
     let p = app.palette;
+    let ctx = app.ctx.clone();
     egui::Window::new("Image Preview")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
         .movable(true)
-        .default_width(500.0)
+        .default_width(640.0)
         .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
-        .show(&app.ctx.clone(), |ui| {
+        .show(&ctx, |ui| {
             dialog_header(
                 ui,
                 p,
                 "Image Preview & Export Settings",
-                "Configure optimization format, quality, and export scale.",
+                "Configure optimization format, quality, and export scale with live visual preview.",
             );
-            egui::Grid::new("image_preview_grid")
-                .num_columns(2)
-                .spacing([12.0, 8.0])
-                .show(ui, |ui| {
-                    ui.label("Format:");
-                    egui::ComboBox::from_id_salt("img_preview_format_combo")
-                        .width(150.0)
-                        .selected_text(&app.preview_draft_format)
-                        .show_ui(ui, |ui| {
-                            for fmt in ["PNG32", "PNG24", "PNG8", "JPEG", "GIF", "WebP", "SVG"] {
-                                if ui
-                                    .selectable_label(app.preview_draft_format == fmt, fmt)
-                                    .clicked()
-                                {
-                                    app.preview_draft_format = fmt.to_string();
+            let doc_w = app.doc().width.max(1.0);
+            let doc_h = app.doc().height.max(1.0);
+            let out_w = (doc_w * app.preview_draft_scale / 100.0).round().max(1.0) as u32;
+            let out_h = (doc_h * app.preview_draft_scale / 100.0).round().max(1.0) as u32;
+
+            // Build or reuse cached live raster preview texture for this dialog.
+            let cache_key = (
+                app.active_session,
+                app.session().undo.len(),
+                app.doc().page().layers.len(),
+                app.doc()
+                    .page()
+                    .layers
+                    .iter()
+                    .map(|l| l.objects.len())
+                    .sum::<usize>(),
+                app.preview_draft_format.clone(),
+                app.preview_draft_quality,
+            );
+            let key_id = egui::Id::unique("firecraft_img_preview_key");
+            let tex_id = egui::Id::unique("firecraft_img_preview_tex");
+            let needs_rebuild = ctx.data(|d| {
+                d.get_temp::<(usize, usize, usize, usize, String, u8)>(key_id)
+                    .as_ref()
+                    != Some(&cache_key)
+                    || d.get_temp::<egui::TextureHandle>(tex_id).is_none()
+            });
+            if needs_rebuild {
+                let rgba = crate::formats::rasterize(app.doc());
+                let (rw, rh) = rgba.dimensions();
+                let color_img = egui::ColorImage::from_rgba_unmultiplied(
+                    [rw as usize, rh as usize],
+                    rgba.as_raw(),
+                );
+                let handle = ctx.load_texture(
+                    "firecraft_image_preview_live",
+                    color_img,
+                    egui::TextureOptions::LINEAR,
+                );
+                ctx.data_mut(|d| {
+                    d.insert_temp(key_id, cache_key);
+                    d.insert_temp(tex_id, handle);
+                });
+            }
+            let preview_handle = ctx.data(|d| d.get_temp::<egui::TextureHandle>(tex_id));
+
+            ui.horizontal_top(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(14.0, 6.0);
+                // Left column: Export controls & metrics
+                ui.vertical(|ui| {
+                    ui.set_min_width(245.0);
+                    ui.set_max_width(245.0);
+                    egui::Grid::new("image_preview_grid")
+                        .num_columns(2)
+                        .spacing([10.0, 8.0])
+                        .show(ui, |ui| {
+                            ui.label("Format:");
+                            egui::ComboBox::from_id_salt("img_preview_format_combo")
+                                .width(142.0)
+                                .selected_text(&app.preview_draft_format)
+                                .show_ui(ui, |ui| {
+                                    for fmt in
+                                        ["PNG32", "PNG24", "PNG8", "JPEG", "GIF", "WebP", "SVG"]
+                                    {
+                                        if ui
+                                            .selectable_label(app.preview_draft_format == fmt, fmt)
+                                            .clicked()
+                                        {
+                                            app.preview_draft_format = fmt.to_string();
+                                        }
+                                    }
+                                });
+                            ui.end_row();
+                            ui.label("Quality:");
+                            ui.add(
+                                egui::Slider::new(&mut app.preview_draft_quality, 1..=100)
+                                    .suffix("%"),
+                            );
+                            ui.end_row();
+                            ui.label("Export Scale:");
+                            ui.add(
+                                egui::DragValue::new(&mut app.preview_draft_scale)
+                                    .speed(1.0)
+                                    .range(10.0..=400.0)
+                                    .suffix("%"),
+                            );
+                            ui.end_row();
+                        });
+                    let est_kb = app.estimated_export_kb();
+                    ui.add_space(10.0);
+                    egui::Frame::new()
+                        .fill(p.well)
+                        .stroke(egui::Stroke::new(1.0, p.stroke))
+                        .corner_radius(3.0)
+                        .inner_margin(egui::Margin::symmetric(8, 6))
+                        .show(ui, |ui| {
+                            ui.set_min_width(226.0);
+                            ui.label(
+                                RichText::new(format!("Output: {out_w} × {out_h} px"))
+                                    .small()
+                                    .strong()
+                                    .color(p.text),
+                            );
+                            ui.label(
+                                RichText::new(format!(
+                                    "Estimated Size ({}, {}%): ~{} KB",
+                                    app.preview_draft_format, app.preview_draft_quality, est_kb
+                                ))
+                                .small()
+                                .color(p.text_dim),
+                            );
+                        });
+                });
+
+                // Right column: Live CS6 visual preview pane over checkerboard
+                ui.vertical(|ui| {
+                    let preview_box = Vec2::new(340.0, 220.0);
+                    egui::Frame::new()
+                        .fill(p.well)
+                        .stroke(egui::Stroke::new(1.0, p.stroke))
+                        .corner_radius(3.0)
+                        .inner_margin(egui::Margin::same(6))
+                        .show(ui, |ui| {
+                            let (rect, _resp) =
+                                ui.allocate_exact_size(preview_box, egui::Sense::hover());
+                            // Draw transparency checkerboard behind preview
+                            let tile = 8.0_f32;
+                            let painter = ui.painter().with_clip_rect(rect);
+                            let cols = (rect.width() / tile).ceil() as usize;
+                            let rows = (rect.height() / tile).ceil() as usize;
+                            for r in 0..rows {
+                                for c in 0..cols {
+                                    let col = if (r + c).is_multiple_of(2) {
+                                        Color32::from_gray(58)
+                                    } else {
+                                        Color32::from_gray(44)
+                                    };
+                                    let cell = egui::Rect::from_min_size(
+                                        egui::pos2(
+                                            rect.left() + c as f32 * tile,
+                                            rect.top() + r as f32 * tile,
+                                        ),
+                                        Vec2::splat(tile),
+                                    );
+                                    painter.rect_filled(cell, 0.0, col);
                                 }
                             }
+                            if let Some(handle) = &preview_handle {
+                                let scale = (rect.width() / doc_w)
+                                    .min(rect.height() / doc_h)
+                                    .min(1.0);
+                                let disp = Vec2::new(doc_w * scale, doc_h * scale);
+                                let img_rect = egui::Rect::from_center_size(rect.center(), disp);
+                                painter.image(
+                                    handle.id(),
+                                    img_rect,
+                                    egui::Rect::from_min_max(
+                                        egui::pos2(0.0, 0.0),
+                                        egui::pos2(1.0, 1.0),
+                                    ),
+                                    Color32::WHITE,
+                                );
+                            }
                         });
-                    ui.end_row();
-                    ui.label("Quality:");
-                    ui.add(egui::Slider::new(&mut app.preview_draft_quality, 1..=100).suffix("%"));
-                    ui.end_row();
-                    ui.label("Export Scale:");
-                    ui.add(
-                        egui::DragValue::new(&mut app.preview_draft_scale)
-                            .speed(1.0)
-                            .range(10.0..=400.0)
-                            .suffix("%"),
+                    ui.label(
+                        RichText::new(format!(
+                            "Live Preview · {} ({}%)",
+                            app.preview_draft_format, app.preview_draft_quality
+                        ))
+                        .small()
+                        .color(p.text_dim),
                     );
-                    ui.end_row();
                 });
-            let est_kb = app.estimated_export_kb();
-            ui.add_space(6.0);
-            ui.label(
-                RichText::new(format!(
-                    "Estimated Size ({}, {}%): ~{} KB",
-                    app.preview_draft_format, app.preview_draft_quality, est_kb
-                ))
-                .small()
-                .color(p.text_dim),
-            );
+            });
             dialog_footer_rule(ui, p);
             ui.horizontal(|ui| {
                 if ui.button("Cancel").clicked() {
