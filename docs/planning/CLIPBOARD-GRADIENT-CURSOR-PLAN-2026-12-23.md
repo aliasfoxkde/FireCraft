@@ -120,3 +120,7 @@ Exit: no P0/P1 issue remains open without a named blocker; all claims have exact
 4. Fix double-click and advanced picker containment.
 5. Fix cursor hotspot/artifact and screen-space hit precision.
 6. Run cross-platform clipboard, visual and performance validation.
+# Current execution status — 2026-12-24
+
+Implementation has advanced through the code and focused regression work, but Waves 0–5 are not accepted. Source `3dbe74db88269feb67109a092b6e2743c56ee6a0` is the latest known pre-documentation source; exact-head test/build/CI receipts must be added after rerunning them. Antigravity is responsible for the remaining computer-use workflows and visual receipts. The task ledger is authoritative for per-task status and evidence; do not mark GUI-dependent tasks verified from unit tests or Clipboard API smoke tests.
+

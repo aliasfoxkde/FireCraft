@@ -230,3 +230,7 @@ Each receipt records source SHA, build, OS/browser, viewport, display scale/DPR,
 - Subselection cursor is crisp on native and WASM; hotspot and hit testing are accurate across zoom/scale.
 - WASM cursor has no avoidable per-frame triangulation/allocation.
 - P0/P1 findings have focused tests and independent exact-SHA workflow receipts.
+# Current implementation and validation note — 2026-12-24
+
+The original findings remain valid as reproduction context; implementation now exists for private structured clipboard data and format precedence, SVG standard gradients, gradient-stop editing, picker bounds and cursor geometry. These code changes do not close the audit by themselves. At source `3dbe74db88269feb67109a092b6e2743c56ee6a0`, the complete UI-to-UI workflows, cursor target evidence across zoom/scale, save/reopen, non-Linux clipboard backends and production release gates remain unverified. See the [atomic ledger](../tasks/CLIPBOARD-GRADIENT-CURSOR-TASKS-2026-12-23.md) and [current handoff](../history/CLIPBOARD-GRADIENT-CURSOR-HANDOFF-2026-12-23.md).
+

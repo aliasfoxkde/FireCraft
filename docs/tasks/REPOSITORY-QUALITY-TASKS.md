@@ -102,6 +102,8 @@ The same full gate passed again on the source tree committed as `979921abb048fbf
 
 ## QP-10 — Release and closeout (P1)
 
+Current CGC branch `work/clipboard-gradient-cursor-polish-2026-12-23` is not a protected release commit. Its latest known source `3dbe74db` still needs exact-head automated checks and Antigravity UI acceptance; GitForge fetch was unavailable during the 2026-12-24 closeout, and no exact protected-tag, SBOM, package-install or published-target smoke receipt is recorded. Keep QP-10 open.
+
 - [ ] QP-10.1 Reconcile release ledger, changelog, feature evidence, source/tag SHA, SBOM, artifacts and install verification.
 - [ ] QP-10.2 Run GitForge full and GitHub required checks on the exact protected release commit; preserve receipts.
 - [ ] QP-10.3 Create a GitHub release and deploy only from the protected verified tag when release criteria apply; smoke-test both published web targets and native packages.

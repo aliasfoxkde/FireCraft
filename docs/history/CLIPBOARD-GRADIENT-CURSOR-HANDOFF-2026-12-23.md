@@ -4,6 +4,16 @@
 **Branch:** work/clipboard-gradient-cursor-polish-2026-12-23  
 **Base:** main at da53f8bdd55369df5aa0d36f6ea8ac87e203c8ba.
 
+## Current continuation state — 2026-12-24
+
+- Use the dedicated worktree `/nas/Temp/worktrees/firecraft-clipboard-pr` and branch `work/clipboard-gradient-cursor-polish-2026-12-23`. Do not work from the separate main checkout.
+- Current source before this closeout documentation: `3dbe74db88269feb67109a092b6e2743c56ee6a0` (includes `cd54d80d`, adapter/test/editor conversion fixes). Re-run automated checks at the final documentation/code SHA; older receipts in the ledger are historical and not exact-head proof.
+- Origin points at `3dbe74db`. GitForge fetch was unavailable at `the local GitForge service port`; its known branch tip remains `4445529511e9097af0c0f603c08a6f02cf32a549`. No GitForge push is recorded.
+- The previous source/worktree interruption is resolved: `/nas` is writable and this dedicated branch worktree is clean before current documentation changes. The main checkout is separate and clean.
+- Automated work to finish here: current-head app tests, strict Clippy, fmt, docs links, root CI/coverage, native/WASM build or an explicit named platform block; fix failures without suppressing thresholds. Record command, exact SHA and output in the atomic ledger.
+- Antigravity owns real UI evidence: two independent app instances/tabs; editable multi-object 3+ stop gradient and complete gradient fields; SVG export/import render and edit; stop single/double click (no duplicate), drag/add/delete; advanced HSV/RGBA overlay at viewport edges; cursor target identity at 25/50/100/200/400% and elevated scale; undo/redo and save/reopen; native/WASM screenshots and runtime console evidence. Enter each result and limitation in the ledger, do not mark an item verified from a unit or API-only test.
+- Do not open a PR or claim production readiness until GUI acceptance, independent review, exact-head required checks and release artifact/install/deployment gates pass.
+
 ## Read first
 
 1. AGENTS.md

@@ -30,12 +30,12 @@ A same-process harness test does not prove clipboard behavior between independen
 |---|---|---|---|
 | CGC-010 | [x] | CGC-002 | Define a versioned FireCraft-private clipboard DTO/schema. Preserve selected object order, object model, all GradientFill fields, groups, paths, effects and required symbols/resources. Document compatibility. |
 | CGC-011 | [x] | CGC-010 | Add serializer/deserializer and fail-closed validation for version, bytes, object count, nesting, finite geometry, image dimensions/pixels, IDs and symbol references. Invalid data must fall through safely. |
-| CGC-012 | [x] | CGC-011 | Evaluate simultaneous multi-format native clipboard support on Windows/macOS/Linux. Prove custom FireCraft + SVG + PNG publication/readback. Select maintained backend or narrow platform adapters and document evidence. |
+| CGC-012 | [~] | CGC-011 | Evaluate simultaneous multi-format native clipboard support on Windows/macOS/Linux. Prove custom FireCraft + SVG + PNG publication/readback. Select maintained backend or narrow platform adapters and document evidence. |
 | CGC-013 | [~] | CGC-011, CGC-012 | Publish structured FireCraft data, image/svg+xml and image/png together on supported native platforms. Cut must not delete source data when safe publication fails. |
 | CGC-014 | [x] | CGC-011 | Publish multiple ClipboardItem representations in WASM where supported. Verify custom MIME restrictions/permissions; keep SVG/PNG fallback and avoid raw private JSON as visible plain text. |
 | CGC-015 | [x] | CGC-013, CGC-014 | Change native and WASM Paste negotiation to prefer valid FireCraft data, then SVG, then raster, then text. Read all available formats before choosing; do not return early on PNG when structured/vector data exists. |
 | CGC-016 | [x] | CGC-015 | Preserve screenshot/browser-image paste, SVG paste, plain text/path paste and same-process paste. Invalid private payload falls through to SVG/PNG. |
-| CGC-017 | [x] | CGC-015 | Verify separate native FireCraft processes and browser tabs paste editable multi-object selections with exact supported gradient state, symbol closure and relative placement. |
+| CGC-017 | [~] | CGC-015 | Verify separate native FireCraft processes and browser tabs paste editable multi-object selections with exact supported gradient state, symbol closure and relative placement. |
 | CGC-018 | [~] | CGC-017 | Verify Cut/Paste, undo/redo, dirty state, selection order and stale local clipboard handling. Record actual clipboard types, object kinds and gradient values. |
 
 ## Wave 2 — SVG gradient serialization and interchange (P0/P1)
@@ -85,6 +85,14 @@ A same-process harness test does not prove clipboard behavior between independen
 | CGC-055 | [~] | CGC-054 | Fix new P0/P1 findings and rerun affected flows. Publish exact-SHA evidence. Open PR only after gates pass; merge only after review/CI. |
 
 ## Evidence log
+
+## Current session closeout — 2026-12-24
+
+- The active implementation worktree is `/nas/Temp/worktrees/firecraft-clipboard-pr` on `work/clipboard-gradient-cursor-polish-2026-12-23`, exact HEAD `3dbe74db88269feb67109a092b6e2743c56ee6a0`. It is clean before this documentation update. The main checkout is a separate clean worktree and must not be used for this task.
+- `origin/work/clipboard-gradient-cursor-polish-2026-12-23` points at the same HEAD. `gitforge/work/clipboard-gradient-cursor-polish-2026-12-23` remains at `4445529511e9097af0c0f603c08a6f02cf32a549`; a fetch attempt reached `origin` but GitForge's local service at `the local GitForge service port` was unavailable. Do not claim a GitForge push or exact-head remote receipt.
+- Commits after the prior validation receipts are `cd54d80d` (adapter/test/editor conversion fixes) and `3dbe74db` (Aegis baseline and test lint cleanup). Existing test/build receipts at `9ba2dae1`, `2c77e206` and earlier SHAs do not validate this exact HEAD. Record fresh automated results in the evidence log below before changing automated task status.
+- GUI acceptance remains assigned to the Antigravity computer-use session: independent FireCraft UI A→B paste, SVG interaction/render comparison, stop double-click and picker flows, cursor hit targeting, save/reopen, and native/WASM interaction screenshots. Follow the evidence fields in the acceptance gaps and handoff. Keep CGC-001–005 and all incomplete GUI-dependent tasks open until evidence is attached.
+- Root release acceptance also remains open: the recorded root CI coverage failure is historical and must be rerun at the chosen integration/release SHA; exact protected checks, package/SBOM/install evidence and published-target smoke checks are not present.
 
 | Task | Source SHA | Platform/runtime | Command/workflow | Result | Evidence |
 |---|---|---|---|---|---|
