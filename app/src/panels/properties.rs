@@ -739,6 +739,10 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                 ui.separator();
             }
             let is_bitmap_or_slice = matches!(obj.kind, Shape::Bitmap { .. } | Shape::Slice { .. });
+            egui::ScrollArea::horizontal()
+                .id_salt("prop_inspector_hscroll")
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
             ui.horizontal_top(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(6.0, 3.0);
 
@@ -2113,58 +2117,6 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 }
                             }
                             _ => {
-                                ui.menu_button("Edit Stroke", |ui| {
-                                    ui.set_min_width(210.0);
-                                    ui.label(
-                                        RichText::new("Stroke Options")
-                                            .small()
-                                            .strong()
-                                            .color(p.text),
-                                    );
-                                    ui.separator();
-                                    let mut sw = obj.width;
-                                    if ui
-                                        .add(
-                                            egui::Slider::new(&mut sw, 0.0..=64.0)
-                                                .text("Tip Size")
-                                                .suffix(" px"),
-                                        )
-                                        .changed()
-                                    {
-                                        app.set_selected_width(sw);
-                                    }
-                                    let mut se = obj.stroke_edge;
-                                    if ui
-                                        .add(
-                                            egui::Slider::new(&mut se, 0.0..=100.0)
-                                                .text("Edge Softness")
-                                                .suffix("%"),
-                                        )
-                                        .changed()
-                                    {
-                                        app.set_selected_stroke_edge(se);
-                                    }
-                                    ui.horizontal(|ui| {
-                                        ui.label(RichText::new("Position:").small().color(p.text_dim));
-                                        for (pos, lbl) in [
-                                            (crate::doc::StrokePosition::Inside, "Inside"),
-                                            (crate::doc::StrokePosition::Center, "Center"),
-                                            (crate::doc::StrokePosition::Outside, "Outside"),
-                                        ] {
-                                            if ui
-                                                .selectable_label(obj.stroke_position == pos, lbl)
-                                                .clicked()
-                                            {
-                                                app.set_selected_stroke_position(pos);
-                                            }
-                                        }
-                                    });
-                                    ui.separator();
-                                    if ui.button("Remove Stroke").clicked() {
-                                        app.set_selected_stroke(None);
-                                        ui.close();
-                                    }
-                                });
                                 ui.label(
                                     RichText::new(format!("Layer {}", app.selected_layer + 1))
                                         .small()
@@ -2173,6 +2125,63 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             }
                         };
                     });
+                    if !is_bitmap_or_slice && !matches!(obj.kind, Shape::Group { .. }) {
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+                            ui.menu_button("Edit Stroke", |ui| {
+                                ui.set_min_width(210.0);
+                                ui.label(
+                                    RichText::new("Stroke Options")
+                                        .small()
+                                        .strong()
+                                        .color(p.text),
+                                );
+                                ui.separator();
+                                let mut sw = obj.width;
+                                if ui
+                                    .add(
+                                        egui::Slider::new(&mut sw, 0.0..=64.0)
+                                            .text("Tip Size")
+                                            .suffix(" px"),
+                                    )
+                                    .changed()
+                                {
+                                    app.set_selected_width(sw);
+                                }
+                                let mut se = obj.stroke_edge;
+                                if ui
+                                    .add(
+                                        egui::Slider::new(&mut se, 0.0..=100.0)
+                                            .text("Edge Softness")
+                                            .suffix("%"),
+                                    )
+                                    .changed()
+                                {
+                                    app.set_selected_stroke_edge(se);
+                                }
+                                ui.horizontal(|ui| {
+                                    ui.label(RichText::new("Position:").small().color(p.text_dim));
+                                    for (pos, lbl) in [
+                                        (crate::doc::StrokePosition::Inside, "Inside"),
+                                        (crate::doc::StrokePosition::Center, "Center"),
+                                        (crate::doc::StrokePosition::Outside, "Outside"),
+                                    ] {
+                                        if ui
+                                            .selectable_label(obj.stroke_position == pos, lbl)
+                                            .clicked()
+                                        {
+                                            app.set_selected_stroke_position(pos);
+                                        }
+                                    }
+                                });
+                                ui.separator();
+                                if ui.button("Remove Stroke").clicked() {
+                                    app.set_selected_stroke(None);
+                                    ui.close();
+                                }
+                            });
+                        });
+                    }
 
                     if matches!(obj.kind, Shape::Bitmap { .. }) {
                         let mut insets = obj.nine_slice.unwrap_or([0.0; 4]);
@@ -3097,6 +3106,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         }
                     });
                 });
+            });
             });
         }
         None => {
