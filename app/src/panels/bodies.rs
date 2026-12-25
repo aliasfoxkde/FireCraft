@@ -488,10 +488,11 @@ pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
         });
     });
 
+    ui.add_space(2.0);
     // Align row: [Left, Center H, Right]   [Top, Center V, Bottom]
     ui.label(RichText::new("Align:").small().color(p.text_dim));
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
+        ui.spacing_mut().item_spacing = Vec2::new(6.0, 4.0);
         for (icon, mode, tip) in [
             (icons::AlignIcon::AlignLeft, "left", "Align Left Edge"),
             (
@@ -505,7 +506,7 @@ pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
                 app.align_selected_to_canvas(mode);
             }
         }
-        ui.add_space(10.0);
+        ui.add_space(16.0);
         for (icon, mode, tip) in [
             (icons::AlignIcon::AlignTop, "top", "Align Top Edge"),
             (
@@ -521,10 +522,11 @@ pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
         }
     });
 
+    ui.add_space(3.0);
     // Distribute row: [Top, Center V, Bottom]   [Left, Center H, Right]
     ui.label(RichText::new("Distribute:").small().color(p.text_dim));
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
+        ui.spacing_mut().item_spacing = Vec2::new(6.0, 4.0);
         for (icon, mode, tip) in [
             (
                 icons::AlignIcon::DistributeTop,
@@ -546,7 +548,7 @@ pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
                 app.distribute_selected(mode);
             }
         }
-        ui.add_space(10.0);
+        ui.add_space(16.0);
         for (icon, mode, tip) in [
             (
                 icons::AlignIcon::DistributeLeft,
@@ -570,12 +572,14 @@ pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
         }
     });
 
+    ui.add_space(3.0);
     // Match Size & Space 2-column row
     ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(14.0, 4.0);
         ui.vertical(|ui| {
             ui.label(RichText::new("Match Size:").small().color(p.text_dim));
             ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
+                ui.spacing_mut().item_spacing = Vec2::new(6.0, 4.0);
                 if align_icon_btn(
                     ui,
                     p,
