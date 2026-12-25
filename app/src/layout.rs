@@ -287,7 +287,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
             let default_w = (screen.width() - 32.0).clamp(360.0, 980.0);
             let mut open = true;
             egui::Window::new("Properties")
-                .id(egui::Id::unique("properties_floating_window"))
+                .id(egui::Id::unique("properties_floating_window_v2"))
                 .open(&mut open)
                 .resizable(true)
                 .movable(true)
