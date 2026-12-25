@@ -97,20 +97,38 @@
         }
     };
     window.__firecraftUpdateResult = null;
+    window.__firecraftInitialBuildInfo = null;
+    fetch('./BUILD-INFO.txt', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.text() : null))
+        .then((t) => { if (t) window.__firecraftInitialBuildInfo = t.trim(); })
+        .catch(() => {});
     window.__firecraftCheckForUpdate = async (currentVersion) => {
+        window.__firecraftUpdateResult = null;
         const parseSemver = (v) => {
             const clean = String(v || '').replace(/^v/, '').split(/[-+]/)[0];
             const p = clean.split('.').map((n) => parseInt(n, 10) || 0);
             return [p[0] || 0, p[1] || 0, p[2] || 0];
         };
-        const isNewer = (a, b) => {
+        const cmpSemver = (a, b) => {
             const pa = parseSemver(a), pb = parseSemver(b);
             for (let i = 0; i < 3; i++) {
-                if (pa[i] !== pb[i]) return pa[i] > pb[i];
+                if (pa[i] !== pb[i]) return pa[i] - pb[i];
             }
-            return false;
+            return 0;
         };
         let swUpdated = false;
+        let deployedSha = '';
+        try {
+            const biResp = await fetch(`./BUILD-INFO.txt?t=${Date.now()}`, { cache: 'no-store' });
+            if (biResp.ok) {
+                const text = (await biResp.text()).trim();
+                const m = text.match(/^source:\s*([0-9a-f]+)/m);
+                if (m) deployedSha = m[1].slice(0, 8);
+                if (window.__firecraftInitialBuildInfo && text && text !== window.__firecraftInitialBuildInfo) {
+                    swUpdated = true;
+                }
+            }
+        } catch (_) {}
         try {
             if ('serviceWorker' in navigator) {
                 const regs = await navigator.serviceWorker.getRegistrations();
@@ -120,6 +138,7 @@
                 }
             }
         } catch (_) {}
+        let apiError = '';
         try {
             const resp = await fetch('https://api.github.com/repos/aliasfoxkde/FireCraft/releases/latest', {
                 cache: 'no-store',
@@ -129,30 +148,39 @@
                 const data = await resp.json();
                 const tag = data.tag_name || '';
                 const url = data.html_url || 'https://github.com/aliasfoxkde/FireCraft/releases/latest';
-                if (tag && isNewer(tag, currentVersion)) {
-                    window.__firecraftUpdateResult = JSON.stringify({
-                        status: `Update available: ${tag} (installed: v${currentVersion}) — click "Update & Reload PWA" to refresh.`,
-                        latestTag: tag,
-                        releaseUrl: url,
-                    });
-                    return;
-                }
                 if (tag) {
+                    const cmp = cmpSemver(tag, currentVersion);
+                    if (cmp > 0) {
+                        window.__firecraftUpdateResult = JSON.stringify({
+                            status: `Update available: ${tag} (installed: v${currentVersion}) — click "Update & Reload PWA" to refresh.`,
+                            latestTag: tag,
+                            releaseUrl: url,
+                        });
+                        return;
+                    }
+                    const shaNote = deployedSha ? ` · build ${deployedSha}` : '';
                     window.__firecraftUpdateResult = JSON.stringify({
                         status: swUpdated
-                            ? `New PWA bundle ready (${tag}) — click "Update & Reload PWA" to apply.`
-                            : `You are up to date (${tag}).`,
+                            ? `New web build ready (${tag}${shaNote}) — click "Update & Reload PWA" to apply.`
+                            : cmp < 0
+                                ? `You are ahead of latest release ${tag} (v${currentVersion}${shaNote}).`
+                                : `You are up to date (${tag}${shaNote}).`,
                         latestTag: tag,
                         releaseUrl: url,
                     });
                     return;
                 }
+            } else {
+                apiError = `GitHub API HTTP ${resp.status}`;
             }
-        } catch (_) {}
+        } catch (err) {
+            apiError = err && err.message ? err.message : 'network error';
+        }
+        const shaNote = deployedSha ? ` · build ${deployedSha}` : '';
         window.__firecraftUpdateResult = JSON.stringify({
             status: swUpdated
-                ? `New PWA bundle ready — click "Update & Reload PWA" to apply.`
-                : `Current web build: v${currentVersion} (offline or API rate-limited).`,
+                ? `New web build ready (v${currentVersion}${shaNote}) — click "Update & Reload PWA" to apply.`
+                : `Current web build: v${currentVersion}${shaNote} (${apiError || 'offline or API rate-limited'}).`,
             latestTag: '',
             releaseUrl: 'https://github.com/aliasfoxkde/FireCraft/releases/latest',
         });
