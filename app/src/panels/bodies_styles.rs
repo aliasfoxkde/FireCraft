@@ -57,6 +57,9 @@ pub(in crate::panels) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
                     stroke: obj.stroke,
                     stroke_width: obj.width,
                     effects: obj.effects.clone(),
+                    fill_texture: obj.fill_texture,
+                    fill_texture_amount: obj.fill_texture_amount,
+                    fill_texture_transparent: obj.fill_texture_transparent,
                 };
                 let dup = combined.iter().any(|s| {
                     s.fill == preset.fill

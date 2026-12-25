@@ -13,6 +13,9 @@ fn style_gradient_applies_to_every_selected_object() {
         stroke: Some(Color32::BLACK),
         stroke_width: 2.0,
         effects: Vec::new(),
+        fill_texture: crate::doc::FillTexture::Wood,
+        fill_texture_amount: 60.0,
+        fill_texture_transparent: false,
     };
     app.apply_style_preset_value(&preset);
     let objects = &app.doc().page().layers[0].objects;
@@ -20,6 +23,8 @@ fn style_gradient_applies_to_every_selected_object() {
     for obj in objects {
         let gradient = obj.gradient.as_ref().expect("gradient applied");
         assert_eq!(gradient.end, Color32::from_rgb(0, 0, 255));
+        assert_eq!(obj.fill_texture, crate::doc::FillTexture::Wood);
+        assert!((obj.fill_texture_amount - 60.0).abs() < 1e-3);
     }
 }
 

@@ -87,12 +87,12 @@ fn live_filter_context_menu(
 fn filter_color_picker_ui(
     ui: &mut Ui,
     p: crate::theme::Palette,
-    salt: &str,
+    widget_key: &str,
     label: &str,
     color: &mut Color32,
 ) -> bool {
     let mut changed = false;
-    let open_id = egui::Id::unique(("fc_filter_color_open", salt));
+    let open_id = egui::Id::unique(("fc_filter_color_open", widget_key));
     let mut expanded = ui
         .ctx()
         .data(|d| d.get_temp::<bool>(open_id).unwrap_or(false));
