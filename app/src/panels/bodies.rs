@@ -1831,7 +1831,47 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 .desired_width(f32::INFINITY)
                                 .desired_rows(5),
                         );
-                        if te.changed() {
+                        let css_snapshot = draft.clone();
+                        let html_snapshot = generated_html.clone();
+                        let gen_snapshot = generated_css.clone();
+                        let single_sel = selected.len() == 1;
+                        let mut reset_draft = false;
+                        te.context_menu(|ui| {
+                            if ui.button("Copy CSS").clicked() {
+                                app.ctx.copy_text(css_snapshot.clone());
+                                app.status = "CSS properties copied to clipboard".to_string();
+                                ui.close();
+                            }
+                            if ui.button("Copy HTML").clicked() {
+                                app.ctx.copy_text(html_snapshot.clone());
+                                app.status = "HTML + CSS snippet copied to clipboard".to_string();
+                                ui.close();
+                            }
+                            if single_sel && ui.button("Apply CSS to Object").clicked() {
+                                app.push_undo("Apply CSS Properties");
+                                let mut count = 0usize;
+                                app.with_selected_mut(|obj| {
+                                    count = crate::formats::apply_css_declarations_to_object(
+                                        obj,
+                                        &css_snapshot,
+                                    );
+                                });
+                                app.doc_mut().page_mut().sync_state();
+                                app.doc_mut().dirty = true;
+                                let noun = if count == 1 { "property" } else { "properties" };
+                                app.status = format!("Applied {count} CSS {noun}");
+                                ui.close();
+                            }
+                            ui.separator();
+                            if ui.button("Reset to Object CSS").clicked() {
+                                reset_draft = true;
+                                ui.close();
+                            }
+                        });
+                        if reset_draft {
+                            draft = gen_snapshot;
+                            ui.ctx().data_mut(|d| d.insert_temp(draft_id, draft));
+                        } else if te.changed() {
                             ui.ctx().data_mut(|d| d.insert_temp(draft_id, draft));
                         }
                     });
