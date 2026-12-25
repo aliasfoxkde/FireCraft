@@ -5952,36 +5952,47 @@ fn paint_fill_texture_mesh(
     };
     let cache_id = egui::Id::unique("firecraft_fill_texture_tile_cache");
     let ctx = painter.ctx().clone();
-    let tex_id = ctx.data_mut(|d| {
-        let map = d
-            .get_temp_mut_or_default::<std::collections::HashMap<FillTextureCacheKey, egui::TextureHandle>>(
-                cache_id,
-            );
-        if map.len() > 64 {
-            map.clear();
-        }
-        let handle = map.entry(key).or_insert_with(|| {
-            let img = crate::textures::build_texture_tile(
-                key.texture,
-                f32::from(key.amount_bucket) * 5.0,
-                key.transparent,
-                key.dark_fill,
-            );
-            let opts = egui::TextureOptions {
-                wrap_mode: egui::TextureWrapMode::Repeat,
-                ..egui::TextureOptions::LINEAR
-            };
-            ctx.load_texture(
-                format!(
-                    "fc_fill_tex_{:?}_{}_{}_{}",
-                    key.texture, key.amount_bucket, key.transparent, key.dark_fill
-                ),
-                img,
-                opts,
-            )
-        });
-        handle.id()
+    // Never call `ctx.load_texture(...)` inside `ctx.data_mut(...)`: `egui::Context`
+    // holds a `parking_lot::RwLock` during `data_mut`, and re-entering the context
+    // inside the closure panics on single-threaded `wasm32` (`Parking not supported`).
+    let cached_tex_id = ctx.data(|d| {
+        d.get_temp::<std::collections::HashMap<FillTextureCacheKey, egui::TextureHandle>>(cache_id)
+            .and_then(|map| map.get(&key).map(|h| h.id()))
     });
+    let tex_id = if let Some(id) = cached_tex_id {
+        id
+    } else {
+        let img = crate::textures::build_texture_tile(
+            key.texture,
+            f32::from(key.amount_bucket) * 5.0,
+            key.transparent,
+            key.dark_fill,
+        );
+        let opts = egui::TextureOptions {
+            wrap_mode: egui::TextureWrapMode::Repeat,
+            ..egui::TextureOptions::LINEAR
+        };
+        let handle = ctx.load_texture(
+            format!(
+                "fc_fill_tex_{:?}_{}_{}_{}",
+                key.texture, key.amount_bucket, key.transparent, key.dark_fill
+            ),
+            img,
+            opts,
+        );
+        let id = handle.id();
+        ctx.data_mut(|d| {
+            let map = d.get_temp_mut_or_default::<std::collections::HashMap<
+                FillTextureCacheKey,
+                egui::TextureHandle,
+            >>(cache_id);
+            if map.len() > 64 {
+                map.clear();
+            }
+            map.insert(key, handle);
+        });
+        id
+    };
 
     let inv_tile = 1.0 / (crate::textures::TEXTURE_TILE_SIZE_F * zoom.max(0.01));
     let tint = Color32::from_white_alpha(alpha_u8);

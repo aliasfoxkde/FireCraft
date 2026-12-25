@@ -1319,3 +1319,50 @@ fn texture_clip_rejects_corners_outside_shapes() {
     assert_eq!(mid_spans.len(), 1);
     assert!((mid_spans[0].0 - 25.0).abs() < 0.5 && (mid_spans[0].1 - 75.0).abs() < 0.5);
 }
+
+#[test]
+fn textured_shape_draws_without_reentrant_context_lock() {
+    let mut textured = Obj::new(
+        Shape::Rect {
+            min: Vec2::new(10.0, 10.0),
+            max: Vec2::new(110.0, 90.0),
+            corner_radius: 6.0,
+            filled: true,
+        },
+        Some(Color32::from_rgb(48, 86, 168)),
+        None,
+    );
+    textured.fill_texture = crate::doc::FillTexture::Hexagon;
+    textured.fill_texture_amount = 55.0;
+
+    let mut app = app_with_objects(vec![textured.clone()]);
+    let ctx = egui::Context::default();
+    let mut output = ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(240.0, 180.0))),
+            ..Default::default()
+        },
+        |ui| {
+            draw_obj(
+                ui.painter(),
+                &mut app,
+                &textured,
+                Vec2::ZERO,
+                1.0,
+                1.0,
+                (0, 0),
+                false,
+                false,
+            );
+        },
+    );
+    let has_mesh = output
+        .shapes
+        .iter()
+        .any(|cs| matches!(cs.shape, egui::Shape::Mesh(_)));
+    assert!(
+        has_mesh,
+        "textured vector shape must emit a UV-mapped GPU mesh without deadlocking egui::Context"
+    );
+    output.textures_delta.clear();
+}
