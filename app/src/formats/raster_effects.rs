@@ -28,9 +28,12 @@ pub(super) fn render_drop_shadows(
                 color,
                 enabled: true,
             } => {
-                draw_raster_shadow(
-                    img, obj, alpha, *distance, *angle_deg, 0.0, *color, symbols, depth,
-                );
+                // Fireworks CS6 Solid Shadow extrudes continuously from 0 to `distance`.
+                let steps = distance.ceil().clamp(1.0, 256.0) as usize;
+                for s in (1..=steps).rev() {
+                    let d = *distance * (s as f32 / steps as f32);
+                    draw_raster_shadow(img, obj, alpha, d, *angle_deg, 0.0, *color, symbols, depth);
+                }
             }
             _ => {}
         }

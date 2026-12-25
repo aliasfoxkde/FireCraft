@@ -9458,14 +9458,30 @@ impl FireCraft {
             use wasm_bindgen::JsCast;
             self.update_status =
                 format!("Checking GitHub Releases & PWA Service Worker (installed: v{display})…");
-            if let Some(w) = web_sys::window()
-                && let Ok(f) = js_sys::Reflect::get(
+            if let Some(w) = web_sys::window() {
+                let _ = js_sys::Reflect::set(
+                    &w,
+                    &wasm_bindgen::JsValue::from_str("__firecraftUpdateResult"),
+                    &wasm_bindgen::JsValue::NULL,
+                );
+                if let Ok(f) = js_sys::Reflect::get(
                     &w,
                     &wasm_bindgen::JsValue::from_str("__firecraftCheckForUpdate"),
-                )
-                && let Some(func) = f.dyn_ref::<js_sys::Function>()
-            {
-                let _ = func.call1(&w, &wasm_bindgen::JsValue::from_str(cur));
+                ) && let Some(func) = f.dyn_ref::<js_sys::Function>()
+                {
+                    if func
+                        .call1(&w, &wasm_bindgen::JsValue::from_str(cur))
+                        .is_err()
+                    {
+                        self.update_status = format!(
+                            "Update check failed to start (v{display}) — click \"Update & Reload PWA\" to refresh."
+                        );
+                    }
+                } else {
+                    self.update_status = format!(
+                        "Cached web shell is outdated (v{display}) — click \"Update & Reload PWA\" to refresh."
+                    );
+                }
             }
         }
         self.status = self.update_status.clone();

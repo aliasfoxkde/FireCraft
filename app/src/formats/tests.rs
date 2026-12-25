@@ -2504,6 +2504,48 @@ fn fw_png_round_trips_solid_shadow_and_textures() {
 }
 
 #[test]
+fn solid_shadow_extrudes_continuously_from_shape_to_distance() {
+    let mut doc = Document::new(100.0, 60.0);
+    let mut rect = Obj::new(
+        Shape::Rect {
+            min: Vec2::new(20.0, 20.0),
+            max: Vec2::new(30.0, 40.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::from_rgb(30, 90, 220)),
+        None,
+    );
+    // Distance (25px) > rect width (10px), so a non-extruded flat shadow would
+    // leave a visible transparent gap between x=30 and x=45.
+    rect.effects.push(LiveEffect::SolidShadow {
+        distance: 25.0,
+        angle_deg: 0.0,
+        color: Color32::from_rgb(200, 30, 30),
+        enabled: true,
+    });
+    doc.page_mut().layers[0].objects.push(rect);
+
+    let img = rasterize(&doc);
+    let mid_gap = img.get_pixel(37, 30);
+    let far_tip = img.get_pixel(52, 30);
+    let behind = img.get_pixel(15, 30);
+    assert!(
+        mid_gap[0] > 170 && mid_gap[1] < 60 && mid_gap[2] < 60 && mid_gap[3] == 255,
+        "SolidShadow must extrude continuously across the midpoint gap (37,30), got {mid_gap:?}"
+    );
+    assert!(
+        far_tip[0] > 170 && far_tip[1] < 60 && far_tip[2] < 60 && far_tip[3] == 255,
+        "SolidShadow must reach the extrusion tip (52,30), got {far_tip:?}"
+    );
+    assert_eq!(
+        *behind,
+        image::Rgba([255, 255, 255, 255]),
+        "Pixels behind the extrusion direction must remain canvas white, got {behind:?}"
+    );
+}
+
+#[test]
 fn native_mkts_edit_wins_over_stale_layered_payload() {
     use super::fw_adapter::{DetectedFormat, detect_format};
 

@@ -3921,8 +3921,11 @@ fn draw_obj(
                     color,
                     ..
                 } => {
+                    // Fireworks CS6 Solid Shadow extrudes continuously from the
+                    // object edge out to `distance` along `angle_deg` (solid 3D block).
                     let rad = angle_deg.to_radians();
-                    let offset = Vec2::new(distance * rad.cos(), distance * rad.sin()) * zoom;
+                    let full_offset = Vec2::new(distance * rad.cos(), distance * rad.sin()) * zoom;
+                    let steps = full_offset.length().ceil().clamp(1.0, 256.0) as usize;
                     if let Shape::Bitmap {
                         at,
                         pixels,
@@ -3930,23 +3933,38 @@ fn draw_obj(
                         pixel_size,
                     } = &obj.kind
                     {
-                        paint_bitmap_alpha_shadow(
-                            painter,
-                            app,
-                            *at,
-                            pixels.as_slice(),
-                            *size,
-                            *pixel_size,
-                            origin,
-                            zoom,
-                            0.0,
-                            *color,
-                            alpha,
-                            offset,
-                        );
+                        for s in (1..=steps).rev() {
+                            let t = s as f32 / steps as f32;
+                            paint_bitmap_alpha_shadow(
+                                painter,
+                                app,
+                                *at,
+                                pixels.as_slice(),
+                                *size,
+                                *pixel_size,
+                                origin,
+                                zoom,
+                                0.0,
+                                *color,
+                                alpha,
+                                full_offset * t,
+                            );
+                        }
                     } else {
                         let c = color.gamma_multiply(alpha);
-                        paint_silhouette(painter, app, obj, origin, zoom, c, 0.0, offset);
+                        for s in (1..=steps).rev() {
+                            let t = s as f32 / steps as f32;
+                            paint_silhouette(
+                                painter,
+                                app,
+                                obj,
+                                origin,
+                                zoom,
+                                c,
+                                0.0,
+                                full_offset * t,
+                            );
+                        }
                     }
                 }
                 LiveEffect::Glow {
