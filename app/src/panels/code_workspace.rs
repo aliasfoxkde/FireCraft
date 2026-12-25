@@ -3063,6 +3063,10 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
         (screen.width() - 36.0).clamp(320.0, 1440.0),
         (screen.height() - 44.0).clamp(280.0, 920.0),
     );
+    let win_pos = pos2(
+        screen.left() + (screen.width() - win_size.x) * 0.5,
+        screen.top() + (screen.height() - win_size.y) * 0.5,
+    );
     let mut open = app.code_workspace.marketplace_open;
     let mut close_now = false;
     let mut run_idx: Option<usize> = None;
@@ -3070,19 +3074,22 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
     let mut toggle_id: Option<(String, bool)> = None;
 
     egui::Window::new("FireCraft Extensions Marketplace")
-        .id(egui::Id::unique("firecraft_extensions_marketplace_fullscreen"))
+        .id(egui::Id::unique("firecraft_extensions_marketplace_v2"))
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
         .movable(false)
         .constrain(true)
         .order(egui::Order::Foreground)
+        .fixed_pos(win_pos)
         .fixed_size(win_size)
         .max_size(win_size)
-        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&ctx, |ui| {
-            ui.set_max_width((win_size.x - 24.0).max(280.0));
-            ui.set_max_height((win_size.y - 44.0).max(220.0));
+            let inner_win_w = (win_size.x - 24.0).max(280.0);
+            let inner_win_h = (win_size.y - 44.0).max(220.0);
+            ui.set_min_width(inner_win_w);
+            ui.set_max_width(inner_win_w);
+            ui.set_max_height(inner_win_h);
             // Top Store header bar
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(8.0, 4.0);
@@ -3449,7 +3456,7 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                                 );
                             } else {
                                 let gap = 10.0;
-                                let usable_w = (avail_w - 8.0).max(220.0);
+                                let usable_w = (avail_w - 14.0).max(220.0);
                                 let cols = ((usable_w + gap) / (250.0 + gap))
                                     .floor()
                                     .clamp(1.0, 4.0)
@@ -3457,6 +3464,8 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                                 let card_w = ((usable_w - gap * (cols.saturating_sub(1)) as f32)
                                     / cols as f32)
                                     .max(190.0);
+                                let card_h = 148.0;
+                                let content_w = (card_w - 24.0).max(150.0);
                                 for row in matching.chunks(cols) {
                                     ui.horizontal_top(|ui| {
                                         ui.spacing_mut().item_spacing = Vec2::new(gap, gap);
@@ -3467,32 +3476,37 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                                             } else {
                                                 p.stroke
                                             };
-                                            Frame::new()
-                                                .fill(p.panel_alt)
-                                                .stroke(Stroke::new(1.0, border))
-                                                .corner_radius(6.0)
-                                                .inner_margin(egui::Margin::symmetric(12, 10))
-                                                .show(ui, |ui| {
-                                                    ui.set_min_width((card_w - 26.0).max(150.0));
-                                                    ui.set_max_width((card_w - 26.0).max(150.0));
-                                                    ui.set_min_height(118.0);
-                                                    ui.horizontal(|ui| {
-                                                        ui.label(
-                                                            RichText::new(ext.category.label())
-                                                                .small()
-                                                                .strong()
-                                                                .color(p.accent),
-                                                        );
-                                                        ui.with_layout(
-                                                            egui::Layout::right_to_left(
-                                                                egui::Align::Center,
-                                                            ),
-                                                            |ui| {
+                                            ui.allocate_ui_with_layout(
+                                                Vec2::new(card_w, card_h),
+                                                egui::Layout::top_down(egui::Align::Min),
+                                                |ui| {
+                                                    ui.set_min_width(card_w);
+                                                    ui.set_max_width(card_w);
+                                                    Frame::new()
+                                                        .fill(p.panel_alt)
+                                                        .stroke(Stroke::new(1.0, border))
+                                                        .corner_radius(6.0)
+                                                        .inner_margin(egui::Margin::symmetric(12, 10))
+                                                        .show(ui, |ui| {
+                                                            ui.set_min_size(Vec2::new(
+                                                                content_w,
+                                                                card_h - 22.0,
+                                                            ));
+                                                            ui.set_max_width(content_w);
+                                                            ui.horizontal(|ui| {
+                                                                ui.label(
+                                                                    RichText::new(
+                                                                        ext.category.label(),
+                                                                    )
+                                                                    .small()
+                                                                    .strong()
+                                                                    .color(p.accent),
+                                                                );
                                                                 ui.label(
                                                                     RichText::new(if ext.enabled {
-                                                                        "Active"
+                                                                        "· Active"
                                                                     } else {
-                                                                        "Installed"
+                                                                        "· Installed"
                                                                     })
                                                                     .small()
                                                                     .color(if ext.enabled {
@@ -3501,64 +3515,63 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                                                                         p.text_dim
                                                                     }),
                                                                 );
-                                                            },
-                                                        );
-                                                    });
-                                                    ui.add_space(3.0);
-                                                    ui.add(
-                                                        egui::Label::new(
-                                                            RichText::new(&ext.name)
-                                                                .strong()
-                                                                .color(p.text),
-                                                        )
-                                                        .wrap(),
-                                                    );
-                                                    ui.add_space(1.0);
-                                                    ui.add(
-                                                        egui::Label::new(
-                                                            RichText::new(format!(
-                                                                "v{} · {}",
-                                                                ext.version, ext.author
-                                                            ))
-                                                            .small()
-                                                            .color(p.text_dim),
-                                                        )
-                                                        .wrap(),
-                                                    );
-                                                    ui.add_space(4.0);
-                                                    ui.add(
-                                                        egui::Label::new(
-                                                            RichText::new(&ext.description)
-                                                                .small()
-                                                                .color(p.text_dim),
-                                                        )
-                                                        .wrap(),
-                                                    );
-                                                    ui.add_space(8.0);
-                                                    ui.horizontal(|ui| {
-                                                        let next = !ext.enabled;
-                                                        if ui
-                                                            .small_button(if ext.enabled {
-                                                                "Disable"
-                                                            } else {
-                                                                "Enable"
-                                                            })
-                                                            .clicked()
-                                                        {
-                                                            toggle_id =
-                                                                Some((ext.id.clone(), next));
-                                                        }
-                                                        if !ext.manifest_only
-                                                            && ext.enabled
-                                                            && ui.small_button("▶ Run").clicked()
-                                                        {
-                                                            run_idx = Some(idx);
-                                                        }
-                                                        ui.with_layout(
-                                                            egui::Layout::right_to_left(
-                                                                egui::Align::Center,
-                                                            ),
-                                                            |ui| {
+                                                            });
+                                                            ui.add_space(4.0);
+                                                            ui.add_sized(
+                                                                [content_w, 0.0],
+                                                                egui::Label::new(
+                                                                    RichText::new(&ext.name)
+                                                                        .strong()
+                                                                        .color(p.text),
+                                                                )
+                                                                .wrap(),
+                                                            );
+                                                            ui.add_sized(
+                                                                [content_w, 0.0],
+                                                                egui::Label::new(
+                                                                    RichText::new(format!(
+                                                                        "v{} · {}",
+                                                                        ext.version, ext.author
+                                                                    ))
+                                                                    .small()
+                                                                    .color(p.text_dim),
+                                                                )
+                                                                .wrap(),
+                                                            );
+                                                            ui.add_space(4.0);
+                                                            ui.add_sized(
+                                                                [content_w, 0.0],
+                                                                egui::Label::new(
+                                                                    RichText::new(&ext.description)
+                                                                        .small()
+                                                                        .color(p.text_dim),
+                                                                )
+                                                                .wrap(),
+                                                            );
+                                                            ui.add_space(8.0);
+                                                            ui.horizontal(|ui| {
+                                                                let next = !ext.enabled;
+                                                                if ui
+                                                                    .small_button(if ext.enabled {
+                                                                        "Disable"
+                                                                    } else {
+                                                                        "Enable"
+                                                                    })
+                                                                    .clicked()
+                                                                {
+                                                                    toggle_id = Some((
+                                                                        ext.id.clone(),
+                                                                        next,
+                                                                    ));
+                                                                }
+                                                                if !ext.manifest_only
+                                                                    && ext.enabled
+                                                                    && ui
+                                                                        .small_button("▶ Run")
+                                                                        .clicked()
+                                                                {
+                                                                    run_idx = Some(idx);
+                                                                }
                                                                 if ui
                                                                     .small_button("Details")
                                                                     .clicked()
@@ -3567,10 +3580,10 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                                                                         .marketplace_selected_id =
                                                                         Some(ext.id.clone());
                                                                 }
-                                                            },
-                                                        );
-                                                    });
-                                                });
+                                                            });
+                                                        });
+                                                },
+                                            );
                                         }
                                     });
                                     ui.add_space(gap);
