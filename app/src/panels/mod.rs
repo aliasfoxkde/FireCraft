@@ -28,7 +28,7 @@ mod properties;
 mod tools;
 pub use code_workspace::{
     CodeSplitPane, CodeWorkspaceState, code_split_pane, debug_terminal_panel,
-    extensions_manager_panel, notebook_bottom_panel, terminal_panel,
+    extensions_manager_panel, extensions_marketplace_window, notebook_bottom_panel, terminal_panel,
 };
 pub use color::*;
 pub use properties::*;
@@ -2416,6 +2416,7 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
             menu_ui.visuals_mut().widgets.inactive.bg_stroke = Stroke::NONE;
             menu_ui.visuals_mut().widgets.hovered.weak_bg_fill = p.well.gamma_multiply(0.6);
             menu_ui.visuals_mut().widgets.hovered.bg_stroke = Stroke::NONE;
+            let mut menu_closed_panel = false;
             menu_ui.menu_button(RichText::new("≡").small().color(p.text_dim), |ui| {
                 if ui
                     .button(if group.collapsed {
@@ -2432,7 +2433,11 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                 }
                 if ui.button("Close Panel").clicked() {
                     app.close_panel(active_panel);
+                    app.dragging_group = None;
+                    app.dragging_panel = None;
+                    egui::Popup::close_all(ui.ctx());
                     ui.close();
+                    menu_closed_panel = true;
                 }
                 if ui.button("Undock to Floating Window").clicked() {
                     let target = header_rect.left_top() - Vec2::new(260.0, 0.0);
@@ -2485,6 +2490,9 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                     ui.close();
                 }
             });
+            if menu_closed_panel {
+                return;
+            }
 
             // Draggable Tabs. Narrow dock columns can hold many tabs; never draw labels on top
             // of each other. Fit as many as the minimum width allows, keep the active tab

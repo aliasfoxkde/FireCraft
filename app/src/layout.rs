@@ -637,10 +637,16 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         } else {
             area
         };
+        let Some(live_idx) = app.panel_groups.iter().position(|g| g.id == gid) else {
+            continue;
+        };
         let area_resp = area.show(ui.ctx(), |ui| {
             ui.set_width(fwidth);
-            panels::panel_group_widget(ui, app, idx, true);
+            panels::panel_group_widget(ui, app, live_idx, true);
         });
+        if !app.panel_groups.iter().any(|g| g.id == gid) {
+            continue;
+        }
         let new_pos = area_resp.response.rect.min;
         floating_rects_this_frame.push(area_resp.response.rect);
         if !stacked {
@@ -863,6 +869,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     dialogs::image_size_dialog(app);
     dialogs::preferences_dialog(app);
     dialogs::image_preview_dialog(app);
+    panels::extensions_marketplace_window(app);
     dialogs::keyboard_shortcuts_dialog(app);
     dialogs::html_setup_dialog(app);
     dialogs::page_setup_dialog(app);

@@ -76,14 +76,12 @@ fn paint_pointer(painter: &Painter, position: Pos2, is_subselect: bool) {
         eframe::egui::Order::Tooltip,
         eframe::egui::Id::unique("firecraft_pointer_cursor"),
     );
-    context.set_transform_layer(
-        layer,
-        eframe::egui::emath::TSTransform::from_translation(position.to_vec2()),
-    );
+    let mut mesh = (*cursor_mesh(is_subselect)).clone();
+    mesh.translate(position.to_vec2());
     context
         .layer_painter(layer)
-        .with_clip_rect(painter.clip_rect())
-        .add(EguiShape::mesh(cursor_mesh(is_subselect)));
+        .with_clip_rect(context.content_rect())
+        .add(EguiShape::mesh(mesh));
 }
 
 #[cfg(any(target_arch = "wasm32", test))]
@@ -381,32 +379,35 @@ mod tests {
         assert!(subselect.rgba[3] > 0);
 
         let ctx = egui::Context::default();
-        let position = pos2(37.25, 61.5);
+        let position = pos2(137.25, 161.5);
+        let canvas_clip = egui::Rect::from_min_max(pos2(64.0, 72.0), pos2(300.0, 260.0));
         let mut output = ctx.run_ui(
             egui::RawInput {
                 screen_rect: Some(egui::Rect::from_min_size(
                     Pos2::ZERO,
-                    Vec2::new(120.0, 100.0),
+                    Vec2::new(320.0, 280.0),
                 )),
                 ..Default::default()
             },
-            |ui| paint_overlay(ui.painter(), position, CursorOverlay::Subselect),
+            |ui| {
+                let clipped = ui.painter().with_clip_rect(canvas_clip);
+                paint_overlay(&clipped, position, CursorOverlay::Subselect);
+            },
         );
         output.textures_delta.clear();
-        let layer = eframe::egui::LayerId::new(
-            eframe::egui::Order::Tooltip,
-            eframe::egui::Id::unique("firecraft_pointer_cursor"),
-        );
-        let transform = ctx
-            .layer_transform_to_global(layer)
-            .expect("cursor layer transform is registered");
-        assert_eq!(
-            transform,
-            egui::emath::TSTransform::from_translation(position.to_vec2())
-        );
-
-        let mesh = cursor_mesh(true);
+        let (clip_rect, mesh) = output
+            .shapes
+            .iter()
+            .find_map(|cs| match &cs.shape {
+                EguiShape::Mesh(m) => Some((cs.clip_rect, m)),
+                _ => None,
+            })
+            .expect("Subselect cursor mesh is emitted");
         let bounds = mesh.calc_bounds();
-        assert_eq!(bounds.min, Pos2::new(0.5, 0.5));
+        assert_eq!(bounds.min, pos2(position.x + 0.5, position.y + 0.5));
+        assert!(
+            clip_rect.contains_rect(bounds),
+            "Subselect cursor bounds {bounds:?} must stay inside clip_rect {clip_rect:?}"
+        );
     }
 }
