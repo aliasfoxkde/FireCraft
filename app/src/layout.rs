@@ -283,6 +283,8 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     // nested panel re-measures its content.
     if app.show_bottom_inspector {
         if app.bottom_floating {
+            let screen = ui.ctx().content_rect();
+            let default_w = (screen.width() - 32.0).clamp(360.0, 980.0);
             let mut open = true;
             egui::Window::new("Properties")
                 .id(egui::Id::unique("properties_floating_window"))
@@ -290,7 +292,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                 .resizable(true)
                 .movable(true)
                 .collapsible(true)
-                .default_size(Vec2::new(760.0, app.bottom_height.clamp(124.0, 260.0)))
+                .default_size(Vec2::new(default_w, app.bottom_height.clamp(124.0, 260.0)))
                 .min_size(Vec2::new(340.0, 116.0))
                 .max_size(Vec2::new(1280.0, 460.0))
                 .show(ui.ctx(), |ui| chrome::bottom_properties_dock(ui, app));
@@ -516,19 +518,19 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                     let split_w = app
                         .code_workspace
                         .split_width
-                        .clamp(280.0, (ui.available_width() * 0.55).max(280.0));
+                        .clamp(380.0, (ui.available_width() * 0.65).max(380.0));
                     egui::Panel::right("code_workspace_split_pane")
                         .resizable(true)
                         .default_size(split_w)
-                        .min_size(260.0)
+                        .min_size(300.0)
                         .frame(
                             egui::Frame::new()
                                 .fill(app.palette.panel)
                                 .stroke(egui::Stroke::new(1.0, app.palette.stroke))
-                                .inner_margin(egui::Margin::symmetric(8, 6)),
+                                .inner_margin(egui::Margin::symmetric(10, 8)),
                         )
                         .show(ui, |ui| {
-                            app.code_workspace.split_width = ui.available_width().max(260.0);
+                            app.code_workspace.split_width = ui.available_width().max(300.0);
                             panels::code_split_pane(ui, app);
                         });
                 }
