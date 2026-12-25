@@ -1174,11 +1174,11 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                         Key::ArrowRight if flyout_open => {
                             close_flyout = true;
                             next_menu = Some((open_idx + 1) % MENU_TITLES.len());
-                            app.active_menu_item = 0;
+                            app.active_menu_item = usize::MAX;
                         }
                         Key::ArrowRight if !on_submenu_row => {
                             next_menu = Some((open_idx + 1) % MENU_TITLES.len());
-                            app.active_menu_item = 0;
+                            app.active_menu_item = usize::MAX;
                         }
                         Key::ArrowLeft if flyout_open => {
                             close_flyout = true;
@@ -1186,7 +1186,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                         Key::ArrowLeft => {
                             next_menu =
                                 Some((open_idx + MENU_TITLES.len() - 1) % MENU_TITLES.len());
-                            app.active_menu_item = 0;
+                            app.active_menu_item = usize::MAX;
                         }
                         Key::ArrowDown => {
                             nav_delta = 1;

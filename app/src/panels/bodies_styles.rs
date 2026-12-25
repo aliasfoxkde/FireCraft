@@ -105,10 +105,10 @@ pub(in crate::panels) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
                     ui.horizontal_wrapped(|ui| {
-                        ui.spacing_mut().item_spacing = Vec2::new(5.0, 5.0);
+                        ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
                         for (idx, preset) in styles.iter().enumerate() {
                             let (rect, resp) =
-                                ui.allocate_exact_size(Vec2::splat(42.0), Sense::click());
+                                ui.allocate_exact_size(Vec2::splat(36.0), Sense::click());
                             let painter = ui.painter();
                             let is_sel = app.selected_style_idx == Some(idx);
 

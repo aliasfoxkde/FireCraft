@@ -5,7 +5,7 @@
 //! lets tests assert the invariant that matters: everything lands inside the page, and text
 //! sits inside the shape that carries it.
 
-use crate::doc::{LiveEffect, Obj, Shape};
+use crate::doc::{FillTexture, GradientFill, LiveEffect, Obj, Shape};
 use eframe::egui::{Color32, Vec2};
 
 /// Build the showcase objects for a page of `w` x `h` document units, back to front.
@@ -63,10 +63,22 @@ pub fn showcase(w: f32, h: f32) -> Vec<Obj> {
     );
     hero.name = "Hero Brand Card".to_string();
     hero.width = 2.0;
-    hero.effects.push(LiveEffect::DropShadow {
+    hero.gradient = Some(GradientFill::new(
+        Color32::from_rgb(36, 44, 66),
+        Color32::from_rgb(20, 24, 38),
+    ));
+    hero.fill_texture = FillTexture::Mesh;
+    hero.fill_texture_amount = 0.16;
+    hero.effects.push(LiveEffect::SolidShadow {
         distance: 8.0,
+        angle_deg: 135.0,
+        color: Color32::from_rgb(12, 16, 26),
+        enabled: true,
+    });
+    hero.effects.push(LiveEffect::DropShadow {
+        distance: 10.0,
         angle_deg: 90.0,
-        blur: 14.0,
+        blur: 16.0,
         color: Color32::from_black_alpha(150),
         enabled: true,
     });
@@ -192,6 +204,16 @@ pub fn showcase(w: f32, h: f32) -> Vec<Obj> {
         Some(Color32::from_rgb(255, 224, 150)),
     );
     cta.name = "Primary CTA Button".to_string();
+    cta.gradient = Some(GradientFill::new(
+        Color32::from_rgb(248, 194, 82),
+        Color32::from_rgb(217, 119, 18),
+    ));
+    cta.effects.push(LiveEffect::SolidShadow {
+        distance: 4.0,
+        angle_deg: 135.0,
+        color: Color32::from_rgb(120, 62, 10),
+        enabled: true,
+    });
     cta.effects.push(LiveEffect::Bevel {
         width: 2.0,
         highlight: Color32::from_white_alpha(180),
@@ -247,6 +269,12 @@ pub fn showcase(w: f32, h: f32) -> Vec<Obj> {
             Color32::from_rgb(159, 122, 234),
         ),
     ];
+    let card_textures = [
+        FillTexture::Hexagon,
+        FillTexture::BrushedMetal,
+        FillTexture::Dots,
+        FillTexture::Weave,
+    ];
     for (i, (heading, body, accent_col)) in features.iter().enumerate() {
         let x0 = pad + i as f32 * (card_w + gap);
         let mut card = Obj::new(
@@ -259,6 +287,14 @@ pub fn showcase(w: f32, h: f32) -> Vec<Obj> {
             Some(Color32::from_rgb(28, 32, 44)),
             Some(*accent_col),
         );
+        card.fill_texture = card_textures[i % card_textures.len()];
+        card.fill_texture_amount = 0.14;
+        card.effects.push(LiveEffect::SolidShadow {
+            distance: 5.0,
+            angle_deg: 135.0,
+            color: Color32::from_rgb(14, 17, 26),
+            enabled: true,
+        });
         card.name = format!("Feature Card: {heading}");
         card.width = 1.5;
         card.effects.push(LiveEffect::DropShadow {

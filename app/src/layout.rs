@@ -290,8 +290,9 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                 .resizable(true)
                 .movable(true)
                 .collapsible(true)
-                .default_size(Vec2::new(720.0, app.bottom_height.clamp(140.0, 360.0)))
-                .min_size(Vec2::new(320.0, 120.0))
+                .default_size(Vec2::new(760.0, app.bottom_height.clamp(124.0, 260.0)))
+                .min_size(Vec2::new(340.0, 116.0))
+                .max_size(Vec2::new(1280.0, 460.0))
                 .show(ui.ctx(), |ui| chrome::bottom_properties_dock(ui, app));
             if !open {
                 app.bottom_floating = false;

@@ -746,83 +746,55 @@ impl FireCraft {
         let Some((lo, hi)) = self.selected_object().and_then(|o| o.bounds()) else {
             return;
         };
-        let centre = (lo + hi) / 2.0;
+        let centre = (lo + hi) * 0.5;
         self.push_undo("Rotate 90°");
-        let rotate = |p: &mut Vec2| {
-            let d = *p - centre;
-            // Screen space is Y-down: a visually clockwise quarter turn maps
-            // (x, y) to (-y, x).
-            *p = centre + Vec2::new(-d.y, d.x);
-        };
-        self.with_selected_mut(|obj| match &mut obj.kind {
-            Shape::Rect { min, max, .. }
-            | Shape::Gradient { min, max, .. }
-            | Shape::Slice { min, max, .. } => {
-                rotate(min);
-                rotate(max);
-            }
-            Shape::Ellipse { center, radius, .. } => {
-                rotate(center);
-                std::mem::swap(&mut radius.x, &mut radius.y);
-            }
-            Shape::Polygon { angle_rad, .. } => {
-                *angle_rad += std::f32::consts::FRAC_PI_2;
-            }
-            Shape::Line { a, b } => {
-                rotate(a);
-                rotate(b);
-            }
-            Shape::Path {
-                points, handles, ..
-            } => {
-                for p in points.iter_mut() {
-                    rotate(p);
-                }
-                for handle in handles {
-                    handle.incoming = Vec2::new(-handle.incoming.y, handle.incoming.x);
-                    handle.outgoing = Vec2::new(-handle.outgoing.y, handle.outgoing.x);
-                }
-                for hole in &mut obj.path_holes {
-                    for p in hole.iter_mut() {
-                        rotate(p);
-                    }
-                }
-            }
-            Shape::Text { .. } | Shape::Bitmap { .. } | Shape::SymbolInstance { .. } => {
-                let delta_q = std::f32::consts::FRAC_PI_2;
-                if let Some((lo, hi)) = obj.unrotated_bounds() {
-                    let old_c = (lo + hi) * 0.5;
-                    let mut new_c = old_c;
-                    rotate(&mut new_c);
-                    let shift = new_c - old_c;
-                    match &mut obj.kind {
-                        Shape::Text { at, .. }
-                        | Shape::Bitmap { at, .. }
-                        | Shape::SymbolInstance { at, .. } => *at += shift,
-                        _ => {}
-                    }
-                } else if let Shape::Text { at, .. }
-                | Shape::Bitmap { at, .. }
-                | Shape::SymbolInstance { at, .. } = &mut obj.kind
-                {
-                    rotate(at);
-                }
-                obj.rotation_rad = (obj.rotation_rad + delta_q).rem_euclid(std::f32::consts::TAU);
-            }
-            Shape::Group { children } => {
-                for ch in children.iter_mut() {
-                    if let Some((clo, chi)) = ch.bounds() {
-                        let mut a = clo;
-                        let mut b = chi;
-                        rotate(&mut a);
-                        rotate(&mut b);
-                        ch.set_bounds(a.min(b), a.max(b));
-                    }
-                }
-            }
-        });
+        self.with_selected_mut(|obj| Self::rotate_obj_quarter(obj, centre, true));
         self.textures.clear();
         self.status = "Rotated 90°".to_string();
+    }
+
+    /// Snapshots an object's gradient axis in document/world coordinates before a
+    /// rotation so it can be rotated with the geometry and re-normalized to the
+    /// object's post-rotation bounding box.
+    fn gradient_world_points(obj: &Obj) -> Option<(Vec2, Vec2, Option<Vec2>)> {
+        let g = obj.gradient.as_ref()?;
+        let (lo, hi) = obj.bounds()?;
+        let size = (hi - lo).max(Vec2::splat(1e-3));
+        Some((
+            lo + size * g.start_pos,
+            lo + size * g.end_pos,
+            g.third_pos.map(|tp| lo + size * tp),
+        ))
+    }
+
+    /// Re-normalizes rotated document-space gradient endpoints back into the
+    /// object's updated bounding box.
+    fn apply_rotated_gradient_world_points(
+        obj: &mut Obj,
+        start_world: Vec2,
+        end_world: Vec2,
+        third_world: Option<Vec2>,
+    ) {
+        let Some((new_lo, new_hi)) = obj.bounds() else {
+            return;
+        };
+        let new_size = (new_hi - new_lo).max(Vec2::splat(1e-3));
+        if let Some(g) = obj.gradient.as_mut() {
+            g.start_pos = Vec2::new(
+                (start_world.x - new_lo.x) / new_size.x,
+                (start_world.y - new_lo.y) / new_size.y,
+            );
+            g.end_pos = Vec2::new(
+                (end_world.x - new_lo.x) / new_size.x,
+                (end_world.y - new_lo.y) / new_size.y,
+            );
+            g.third_pos = third_world.map(|tp| {
+                Vec2::new(
+                    (tp.x - new_lo.x) / new_size.x,
+                    (tp.y - new_lo.y) / new_size.y,
+                )
+            });
+        }
     }
 
     /// Rotates one object by an arbitrary `delta_rad` around `centre` (Y down).
@@ -838,6 +810,16 @@ impl FireCraft {
             *p = centre + Vec2::new(d.x * cos_a - d.y * sin_a, d.x * sin_a + d.y * cos_a);
         };
         let rot_vec = |v: Vec2| Vec2::new(v.x * cos_a - v.y * sin_a, v.x * sin_a + v.y * cos_a);
+
+        // Capture world-space gradient endpoints before geometry and bounds change.
+        let grad_world = Self::gradient_world_points(obj).map(|(mut s, mut e, mut t)| {
+            rot_pt(&mut s);
+            rot_pt(&mut e);
+            if let Some(tp) = t.as_mut() {
+                rot_pt(tp);
+            }
+            (s, e, t)
+        });
 
         // Convert axis-aligned primitives to closed paths before arbitrary-angle rotation.
         if matches!(obj.kind, Shape::Rect { .. } | Shape::Ellipse { .. }) {
@@ -913,6 +895,9 @@ impl FireCraft {
                 }
             }
         }
+        if let Some((s, e, t)) = grad_world {
+            Self::apply_rotated_gradient_world_points(obj, s, e, t);
+        }
     }
 
     /// Rotates one object's geometry a quarter turn around `centre` in screen
@@ -935,6 +920,14 @@ impl FireCraft {
                 Vec2::new(v.y, -v.x)
             }
         };
+        let grad_world = Self::gradient_world_points(obj).map(|(mut s, mut e, mut t)| {
+            rotate(&mut s);
+            rotate(&mut e);
+            if let Some(tp) = t.as_mut() {
+                rotate(tp);
+            }
+            (s, e, t)
+        });
         match &mut obj.kind {
             Shape::Rect { min, max, .. }
             | Shape::Gradient { min, max, .. }
@@ -1003,15 +996,12 @@ impl FireCraft {
             }
             Shape::Group { children } => {
                 for ch in children.iter_mut() {
-                    if let Some((clo, chi)) = ch.bounds() {
-                        let mut a = clo;
-                        let mut b = chi;
-                        rotate(&mut a);
-                        rotate(&mut b);
-                        ch.set_bounds(a.min(b), a.max(b));
-                    }
+                    Self::rotate_obj_quarter(ch, centre, clockwise);
                 }
             }
+        }
+        if let Some((s, e, t)) = grad_world {
+            Self::apply_rotated_gradient_world_points(obj, s, e, t);
         }
     }
 
@@ -1530,5 +1520,49 @@ mod tests {
             panic!("expected rect");
         };
         close(r2, 10.0);
+    }
+
+    #[test]
+    fn rotating_object_rotates_gradient_axis() {
+        let mut obj = Obj::new(
+            Shape::Rect {
+                min: Vec2::new(100.0, 100.0),
+                max: Vec2::new(200.0, 200.0),
+                corner_radius: 0.0,
+                filled: true,
+            },
+            Some(Color32::BLUE),
+            None,
+        );
+        let mut grad = crate::doc::GradientFill::new(Color32::RED, Color32::BLUE);
+        // Top-center (0.5, 0.0) to bottom-center (0.5, 1.0)
+        grad.start_pos = Vec2::new(0.5, 0.0);
+        grad.end_pos = Vec2::new(0.5, 1.0);
+        obj.gradient = Some(grad);
+
+        let centre = Vec2::new(150.0, 150.0);
+        // Rotate 90° clockwise (Y-down): top-center -> right-center (1.0, 0.5),
+        // bottom-center -> left-center (0.0, 0.5).
+        FireCraft::rotate_obj_quarter(&mut obj, centre, true);
+        let g = obj.gradient.as_ref().expect("gradient preserved");
+        assert!(
+            (g.start_pos.x - 1.0).abs() < 1e-3 && (g.start_pos.y - 0.5).abs() < 1e-3,
+            "expected start_pos ~(1.0, 0.5), got {:?}",
+            g.start_pos
+        );
+        assert!(
+            (g.end_pos.x - 0.0).abs() < 1e-3 && (g.end_pos.y - 0.5).abs() < 1e-3,
+            "expected end_pos ~(0.0, 0.5), got {:?}",
+            g.end_pos
+        );
+
+        // Rotate another 90° via arbitrary-angle rotation: right-center -> bottom-center.
+        FireCraft::rotate_obj_by_angle(&mut obj, centre, std::f32::consts::FRAC_PI_2);
+        let g2 = obj.gradient.as_ref().expect("gradient preserved");
+        assert!(
+            (g2.start_pos.x - 0.5).abs() < 1e-2 && (g2.start_pos.y - 1.0).abs() < 1e-2,
+            "expected start_pos ~(0.5, 1.0), got {:?}",
+            g2.start_pos
+        );
     }
 }
