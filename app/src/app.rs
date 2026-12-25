@@ -9469,7 +9469,10 @@ impl FireCraft {
                     &wasm_bindgen::JsValue::from_str("__firecraftCheckForUpdate"),
                 ) && let Some(func) = f.dyn_ref::<js_sys::Function>()
                 {
-                    if func.call1(&w, &wasm_bindgen::JsValue::from_str(cur)).is_err() {
+                    if func
+                        .call1(&w, &wasm_bindgen::JsValue::from_str(cur))
+                        .is_err()
+                    {
                         self.update_status = format!(
                             "Update check failed to start (v{display}) — click \"Update & Reload PWA\" to refresh."
                         );
