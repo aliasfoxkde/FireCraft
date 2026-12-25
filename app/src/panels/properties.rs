@@ -2613,8 +2613,8 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                                         app.selected_effect_idx = Some(ei);
                                                         ui.ctx().data_mut(|d| {
                                                             d.insert_temp(
-                                                                ui.make_persistent_id(
-                                                                    "open_effect_dialog_idx",
+                                                                egui::Id::unique(
+                                                                    "firecraft_open_effect_dialog_idx",
                                                                 ),
                                                                 ei,
                                                             );
@@ -2667,8 +2667,8 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                                 app.selected_effect_idx = Some(ei);
                                                 ui.ctx().data_mut(|d| {
                                                     d.insert_temp(
-                                                        ui.make_persistent_id(
-                                                            "open_effect_dialog_idx",
+                                                        egui::Id::unique(
+                                                            "firecraft_open_effect_dialog_idx",
                                                         ),
                                                         ei,
                                                     );
@@ -2743,7 +2743,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         });
                     // Floating Fireworks CS6-style Filter Properties window opened by
                     // double-clicking any filter row.
-                    let dlg_id = ui.make_persistent_id("open_effect_dialog_idx");
+                    let dlg_id = egui::Id::unique("firecraft_open_effect_dialog_idx");
                     if let Some(dlg_ei) = ui.ctx().data(|d| d.get_temp::<usize>(dlg_id)) {
                         if let Some(cur_eff) = obj.effects.get(dlg_ei).cloned() {
                             let mut open = !ui.input(|i| i.key_pressed(egui::Key::Escape));
@@ -3719,9 +3719,25 @@ fn show_gradient_editor_popover(
                             // ── Track 2: Color Stops (▲ pins below gradient bar) ──
                             ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing = Vec2::new(6.0, 0.0);
-                                let (cw_r, _) =
-                                    ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
-                                paint_color_wheel_icon(ui.painter(), cw_r, p.stroke);
+                                let (cw_r, cw_resp) =
+                                    ui.allocate_exact_size(Vec2::splat(16.0), Sense::click());
+                                let cw_stroke = if cw_resp.hovered() {
+                                    p.accent
+                                } else {
+                                    p.stroke
+                                };
+                                paint_color_wheel_icon(ui.painter(), cw_r, cw_stroke);
+                                if cw_resp
+                                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                                    .on_hover_text("Open color picker for selected color stop")
+                                    .clicked()
+                                {
+                                    active_track = ActiveGradientTrack::Color;
+                                    let force_open_id = egui::Id::unique(
+                                        "firecraft_force_gradient_stop_color_open",
+                                    );
+                                    ctx.data_mut(|d| d.insert_temp(force_open_id, true));
+                                }
 
                                 let (col_track, col_resp) = ui.allocate_exact_size(
                                     Vec2::new(track_w, 18.0),

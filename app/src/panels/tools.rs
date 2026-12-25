@@ -223,15 +223,8 @@ static SECTIONS: &[ToolSection] = &[
                 ],
             },
             ToolGroup {
-                name: "Knife / Text",
-                members: &[
-                    spec(icons::Icon::Text, Tool::Text, "Text (T)"),
-                    spec(
-                        icons::Icon::Knife,
-                        Tool::Knife,
-                        "Knife — split the selected path",
-                    ),
-                ],
+                name: "Text",
+                members: &[spec(icons::Icon::Text, Tool::Text, "Text (T)")],
             },
             ToolGroup {
                 name: "Freeform",
@@ -257,6 +250,14 @@ static SECTIONS: &[ToolSection] = &[
                         "Path Scrubber tool - subtractive (O) — narrow stroke along path",
                     ),
                 ],
+            },
+            ToolGroup {
+                name: "Knife",
+                members: &[spec(
+                    icons::Icon::Knife,
+                    Tool::Knife,
+                    "Knife (Y) — split the selected path",
+                )],
             },
         ],
     },
