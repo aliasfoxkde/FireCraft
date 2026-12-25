@@ -1544,6 +1544,18 @@ fn draw_obj_content(
         let out_a = ((c.a() as f32 / 255.0) * alpha as f32).round() as u8;
         image::Rgba::<u8>([c.r(), c.g(), c.b(), out_a])
     };
+    let fill_pixel_at = |x: i32, y: i32| -> image::Rgba<u8> {
+        let base = match obj.gradient.as_ref() {
+            Some(g) => gradient_color(g, x as f32, y as f32).0,
+            None => obj
+                .fill
+                .map(|c| [c.r(), c.g(), c.b(), alpha])
+                .unwrap_or([0, 0, 0, 0]),
+        };
+        image::Rgba(crate::textures::apply_fill_texture_rgba(
+            base, obj, x as f32, y as f32,
+        ))
+    };
     match &obj.kind {
         Shape::Rect { min, max, .. } => {
             let (x0, y0) = to_px(*min);
@@ -1554,13 +1566,7 @@ fn draw_obj_content(
             let hi_y = y0.max(y1);
             for y in lo_y.max(0)..=hi_y.min(img.height() as i32 - 1) {
                 for x in lo_x.max(0)..=hi_x.min(img.width() as i32 - 1) {
-                    let color = match obj.gradient.as_ref() {
-                        Some(g) => gradient_color(g, x as f32, y as f32),
-                        None => obj
-                            .fill
-                            .map(|c| image::Rgba::<u8>([c.r(), c.g(), c.b(), alpha]))
-                            .unwrap_or(image::Rgba::<u8>([0, 0, 0, 0])),
-                    };
+                    let color = fill_pixel_at(x, y);
                     let old = img.get_pixel(x as u32, y as u32);
                     img.put_pixel(x as u32, y as u32, blend(*old, color));
                 }
@@ -1575,13 +1581,7 @@ fn draw_obj_content(
                     let dx = (x as f32 - cx as f32) / rx;
                     let dy = (y as f32 - cy as f32) / ry;
                     if dx * dx + dy * dy <= 1.0 {
-                        let color = match obj.gradient.as_ref() {
-                            Some(g) => gradient_color(g, x as f32, y as f32),
-                            None => obj
-                                .fill
-                                .map(|c| image::Rgba::<u8>([c.r(), c.g(), c.b(), alpha]))
-                                .unwrap_or(image::Rgba::<u8>([0, 0, 0, 0])),
-                        };
+                        let color = fill_pixel_at(x, y);
                         let old = img.get_pixel(x as u32, y as u32);
                         img.put_pixel(x as u32, y as u32, blend(*old, color));
                     }
@@ -1603,13 +1603,7 @@ fn draw_obj_content(
         } => {
             let pts = Obj::polygon_vertices(*center, *radius, *sides, *star_inner, *angle_rad);
             if obj.gradient.is_some() || obj.fill.is_some() {
-                raster_shapes::fill_simple_polygon(img, &pts, |x, y| match obj.gradient.as_ref() {
-                    Some(g) => gradient_color(g, x as f32, y as f32),
-                    None => {
-                        let c = obj.fill.expect("checked above");
-                        image::Rgba::<u8>([c.r(), c.g(), c.b(), alpha])
-                    }
-                });
+                raster_shapes::fill_simple_polygon(img, &pts, fill_pixel_at);
             }
             if let Some(c) = obj.stroke {
                 let color = image::Rgba::<u8>([c.r(), c.g(), c.b(), alpha]);
@@ -1625,21 +1619,14 @@ fn draw_obj_content(
         } => {
             let path_points = crate::geometry::flatten_path(points, handles, *closed, 0.25);
             if *closed && (obj.gradient.is_some() || obj.fill.is_some()) {
-                let color_at = |x: i32, y: i32| match obj.gradient.as_ref() {
-                    Some(g) => gradient_color(g, x as f32, y as f32),
-                    None => {
-                        let c = obj.fill.expect("checked above");
-                        image::Rgba::<u8>([c.r(), c.g(), c.b(), alpha])
-                    }
-                };
                 if obj.path_holes.is_empty() {
-                    raster_shapes::fill_simple_polygon(img, &path_points, color_at);
+                    raster_shapes::fill_simple_polygon(img, &path_points, fill_pixel_at);
                 } else {
                     raster_shapes::fill_polygon_with_holes(
                         img,
                         &path_points,
                         &obj.path_holes,
-                        color_at,
+                        fill_pixel_at,
                     );
                 }
             }

@@ -1389,8 +1389,10 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
     let inline_active = app.inline_text_edit_obj.is_some();
     let obj_idx = if let Some(i) = app.inline_text_edit_obj {
         i
-    } else if app.tool == Tool::Text
-        && let Some(sel) = app.selected
+    } else if matches!(
+        app.tool,
+        Tool::Text | Tool::VerticalText | Tool::TextOnPath | Tool::AreaText
+    ) && let Some(sel) = app.selected
         && app
             .doc()
             .page()
@@ -4070,17 +4072,17 @@ fn draw_obj(
                 let points = rounded_rect_gradient_points(r, cr);
                 let triangles = gradient_fan_triangles(points.len() - 1);
                 paint_gradient_mesh(painter, r, &points, &triangles, g, alpha);
+                paint_fill_texture_mesh(painter, origin, zoom, &points, &triangles, obj, alpha);
             } else if let Some(f) = fill {
                 painter.rect_filled(r, cr, f);
+                if obj.fill_texture != crate::doc::FillTexture::None
+                    && obj.fill_texture_amount > 0.0
+                {
+                    let points = rounded_rect_gradient_points(r, cr);
+                    let triangles = gradient_fan_triangles(points.len() - 1);
+                    paint_fill_texture_mesh(painter, origin, zoom, &points, &triangles, obj, alpha);
+                }
             }
-            paint_fill_texture(
-                painter,
-                r,
-                obj,
-                zoom,
-                alpha,
-                TextureClip::Rect(r, cr.into()),
-            );
             if obj.stroke.is_some() && obj.width > 0.0 {
                 if matches!(
                     obj.stroke_style,
@@ -4153,17 +4155,23 @@ fn draw_obj(
                 }));
                 let triangles = gradient_fan_triangles(segments);
                 paint_gradient_mesh(painter, bounds, &points, &triangles, g, alpha);
+                paint_fill_texture_mesh(painter, origin, zoom, &points, &triangles, obj, alpha);
             } else if let Some(f) = fill {
                 painter.add(egui::Shape::ellipse_filled(c, rr, f));
+                if obj.fill_texture != crate::doc::FillTexture::None
+                    && obj.fill_texture_amount > 0.0
+                {
+                    let segments = 64;
+                    let mut points = Vec::with_capacity(segments + 1);
+                    points.push(c);
+                    points.extend((0..segments).map(|i| {
+                        let angle = std::f32::consts::TAU * i as f32 / segments as f32;
+                        pos2(c.x + rr.x * angle.cos(), c.y + rr.y * angle.sin())
+                    }));
+                    let triangles = gradient_fan_triangles(segments);
+                    paint_fill_texture_mesh(painter, origin, zoom, &points, &triangles, obj, alpha);
+                }
             }
-            paint_fill_texture(
-                painter,
-                bounds,
-                obj,
-                zoom,
-                alpha,
-                TextureClip::Ellipse(c, rr),
-            );
             if obj.stroke.is_some() && obj.width > 0.0 {
                 let delta = match obj.stroke_position {
                     crate::doc::StrokePosition::Inside => -sw * 0.5,
@@ -4246,17 +4254,19 @@ fn draw_obj(
                 points.extend(pts.iter().copied());
                 let triangles = gradient_fan_triangles(pts.len());
                 paint_gradient_mesh(painter, bounds, &points, &triangles, g, alpha);
+                paint_fill_texture_mesh(painter, origin, zoom, &points, &triangles, obj, alpha);
             } else if let Some(f) = fill {
                 fill_polygon(painter, &pts, *star_inner, center_screen, f);
+                if obj.fill_texture != crate::doc::FillTexture::None
+                    && obj.fill_texture_amount > 0.0
+                {
+                    let mut points = Vec::with_capacity(pts.len() + 1);
+                    points.push(center_screen);
+                    points.extend(pts.iter().copied());
+                    let triangles = gradient_fan_triangles(pts.len());
+                    paint_fill_texture_mesh(painter, origin, zoom, &points, &triangles, obj, alpha);
+                }
             }
-            paint_fill_texture(
-                painter,
-                bounds,
-                obj,
-                zoom,
-                alpha,
-                TextureClip::Polygon(&pts),
-            );
             if obj.stroke.is_some() && obj.width > 0.0 {
                 paint_styled_polyline(
                     painter,
@@ -4296,6 +4306,11 @@ fn draw_obj(
                             } else if let Some(f) = fill {
                                 paint_solid_mesh(painter, &pts, &triangles, f);
                             }
+                            if obj.gradient.is_some() || fill.is_some() {
+                                paint_fill_texture_mesh(
+                                    painter, origin, zoom, &pts, &triangles, obj, alpha,
+                                );
+                            }
                         }
                     } else if let Some((merged, triangles)) =
                         crate::geometry::triangulate_polygon_with_holes(
@@ -4310,15 +4325,12 @@ fn draw_obj(
                         } else if let Some(f) = fill {
                             paint_solid_mesh(painter, &mpts, &triangles, f);
                         }
+                        if obj.gradient.is_some() || fill.is_some() {
+                            paint_fill_texture_mesh(
+                                painter, origin, zoom, &mpts, &triangles, obj, alpha,
+                            );
+                        }
                     }
-                    paint_fill_texture(
-                        painter,
-                        bounds,
-                        obj,
-                        zoom,
-                        alpha,
-                        TextureClip::Polygon(&pts),
-                    );
                     if obj.stroke.is_some() && obj.width > 0.0 {
                         paint_styled_polyline(
                             painter,
@@ -5674,12 +5686,16 @@ pub fn auto_handle_for(obj: &Obj) -> Option<(usize, Vec2)> {
     }
 }
 
+#[cfg(test)]
+#[allow(dead_code)]
 enum TextureClip<'a> {
     Rect(Rect, egui::CornerRadius),
     Ellipse(Pos2, Vec2),
     Polygon(&'a [Pos2]),
 }
 
+#[cfg(test)]
+#[allow(dead_code)]
 impl TextureClip<'_> {
     fn contains(&self, p: Pos2) -> bool {
         match *self {
@@ -5864,6 +5880,8 @@ impl TextureClip<'_> {
     }
 }
 
+#[cfg(test)]
+#[allow(dead_code)]
 fn point_in_screen_polygon(p: Pos2, pts: &[Pos2]) -> bool {
     let mut inside = false;
     let mut j = pts.len().saturating_sub(1);
@@ -5877,6 +5895,121 @@ fn point_in_screen_polygon(p: Pos2, pts: &[Pos2]) -> bool {
     inside
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct FillTextureCacheKey {
+    texture: crate::doc::FillTexture,
+    amount_bucket: u8,
+    transparent: bool,
+    dark_fill: bool,
+}
+
+fn fill_is_dark(obj: &Obj) -> bool {
+    let sample = if let Some(g) = obj.gradient.as_ref() {
+        g.sample(Vec2::splat(0.5))
+    } else if let Some(c) = obj.fill {
+        c
+    } else {
+        return false;
+    };
+    let luma =
+        (0.299 * sample.r() as f32 + 0.587 * sample.g() as f32 + 0.114 * sample.b() as f32) / 255.0;
+    luma < 0.38
+}
+
+/// GPU-accelerated, pixel-perfect UV-mapped procedural fill texture renderer.
+/// Uses the exact triangulated shape mesh (`Rect`, `Ellipse`, `Polygon`, `Path`
+/// with holes) so textures never bleed outside rounded corners, curves, stars,
+/// or holes, and scales cleanly in world space with zoom.
+fn paint_fill_texture_mesh(
+    painter: &Painter,
+    origin: Vec2,
+    zoom: f32,
+    points: &[Pos2],
+    triangles: &[[usize; 3]],
+    obj: &Obj,
+    alpha: f32,
+) {
+    if obj.fill_texture == crate::doc::FillTexture::None
+        || obj.fill_texture_amount <= 0.0
+        || points.is_empty()
+        || triangles.is_empty()
+    {
+        return;
+    }
+    let alpha_u8 = (alpha.clamp(0.0, 1.0) * 255.0).round() as u8;
+    if alpha_u8 == 0 {
+        return;
+    }
+    let amount_bucket = (obj.fill_texture_amount.clamp(0.0, 100.0) / 5.0).round() as u8;
+    if amount_bucket == 0 {
+        return;
+    }
+    let key = FillTextureCacheKey {
+        texture: obj.fill_texture,
+        amount_bucket,
+        transparent: obj.fill_texture_transparent,
+        dark_fill: fill_is_dark(obj),
+    };
+    let cache_id = egui::Id::unique("firecraft_fill_texture_tile_cache");
+    let ctx = painter.ctx().clone();
+    let tex_id = ctx.data_mut(|d| {
+        let map = d
+            .get_temp_mut_or_default::<std::collections::HashMap<FillTextureCacheKey, egui::TextureHandle>>(
+                cache_id,
+            );
+        if map.len() > 64 {
+            map.clear();
+        }
+        let handle = map.entry(key).or_insert_with(|| {
+            let img = crate::textures::build_texture_tile(
+                key.texture,
+                f32::from(key.amount_bucket) * 5.0,
+                key.transparent,
+                key.dark_fill,
+            );
+            let opts = egui::TextureOptions {
+                wrap_mode: egui::TextureWrapMode::Repeat,
+                ..egui::TextureOptions::LINEAR
+            };
+            ctx.load_texture(
+                format!(
+                    "fc_fill_tex_{:?}_{}_{}_{}",
+                    key.texture, key.amount_bucket, key.transparent, key.dark_fill
+                ),
+                img,
+                opts,
+            )
+        });
+        handle.id()
+    });
+
+    let inv_tile = 1.0 / (crate::textures::TEXTURE_TILE_SIZE_F * zoom.max(0.01));
+    let tint = Color32::from_white_alpha(alpha_u8);
+    let mut mesh = egui::Mesh::with_texture(tex_id);
+    mesh.vertices.reserve(points.len());
+    for &p in points {
+        let uv = pos2((p.x - origin.x) * inv_tile, (p.y - origin.y) * inv_tile);
+        mesh.vertices.push(egui::epaint::Vertex {
+            pos: p,
+            uv,
+            color: tint,
+        });
+    }
+    mesh.indices.reserve(triangles.len() * 3);
+    for &[a, b, c] in triangles {
+        if a < points.len() && b < points.len() && c < points.len() {
+            mesh.indices.push(a as u32);
+            mesh.indices.push(b as u32);
+            mesh.indices.push(c as u32);
+        }
+    }
+    if !mesh.indices.is_empty() {
+        painter.add(egui::Shape::mesh(mesh));
+    }
+}
+
+#[cfg(test)]
+#[allow(dead_code)]
 fn paint_fill_texture(
     painter: &Painter,
     bounds: Rect,
@@ -6206,6 +6339,7 @@ fn paint_fill_texture(
                 row += 1;
             }
         }
+        _ => {}
     }
 }
 

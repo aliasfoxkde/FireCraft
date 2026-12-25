@@ -2546,6 +2546,33 @@ fn solid_shadow_extrudes_continuously_from_shape_to_distance() {
 }
 
 #[test]
+fn rasterize_renders_fill_textures_and_transparent_knockout() {
+    let mut doc = Document::new(64.0, 64.0);
+    let mut rect = Obj::new(
+        Shape::Rect {
+            min: Vec2::new(0.0, 0.0),
+            max: Vec2::new(64.0, 64.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::from_rgb(120, 120, 120)),
+        None,
+    );
+    rect.fill_texture = crate::doc::FillTexture::Checker;
+    rect.fill_texture_amount = 100.0;
+    rect.fill_texture_transparent = false;
+    doc.page_mut().layers[0].objects.push(rect);
+
+    let img = rasterize(&doc);
+    let light_tile = img.get_pixel(4, 4);
+    let dark_tile = img.get_pixel(20, 4);
+    assert!(
+        light_tile[0] > dark_tile[0] + 40,
+        "Checker FillTexture must visibly modulate rasterized PNG pixels: light={light_tile:?}, dark={dark_tile:?}"
+    );
+}
+
+#[test]
 fn native_mkts_edit_wins_over_stale_layered_payload() {
     use super::fw_adapter::{DetectedFormat, detect_format};
 

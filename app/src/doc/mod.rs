@@ -124,7 +124,7 @@ impl FillEdge {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default, Serialize, Deserialize)]
 pub enum FillTexture {
     #[default]
     None,
@@ -141,10 +141,16 @@ pub enum FillTexture {
     Hexagon,
     Marble,
     Checker,
+    Sandpaper,
+    Burlap,
+    Weave,
+    Swirl,
+    Fiber,
+    Mezzotint,
 }
 
 impl FillTexture {
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 20] = [
         Self::None,
         Self::Grain,
         Self::Parchment,
@@ -159,6 +165,12 @@ impl FillTexture {
         Self::Hexagon,
         Self::Marble,
         Self::Checker,
+        Self::Sandpaper,
+        Self::Burlap,
+        Self::Weave,
+        Self::Swirl,
+        Self::Fiber,
+        Self::Mezzotint,
     ];
 
     pub fn label(self) -> &'static str {
@@ -177,6 +189,12 @@ impl FillTexture {
             Self::Hexagon => "Hexagon",
             Self::Marble => "Marble",
             Self::Checker => "Checker",
+            Self::Sandpaper => "Sandpaper",
+            Self::Burlap => "Burlap",
+            Self::Weave => "Weave",
+            Self::Swirl => "Swirl",
+            Self::Fiber => "Fiber",
+            Self::Mezzotint => "Mezzotint",
         }
     }
 

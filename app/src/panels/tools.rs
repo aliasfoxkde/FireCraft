@@ -224,7 +224,24 @@ static SECTIONS: &[ToolSection] = &[
             },
             ToolGroup {
                 name: "Text",
-                members: &[spec(icons::Icon::Text, Tool::Text, "Text (T)")],
+                members: &[
+                    spec(icons::Icon::Text, Tool::Text, "Text (T) — horizontal type"),
+                    spec(
+                        icons::Icon::Text,
+                        Tool::VerticalText,
+                        "Vertical Text (T) — stacked vertical type",
+                    ),
+                    spec(
+                        icons::Icon::Pen,
+                        Tool::TextOnPath,
+                        "Text on Path (T) — attach type along any vector path",
+                    ),
+                    spec(
+                        icons::Icon::Rectangle,
+                        Tool::AreaText,
+                        "Area Text (T) — multi-line text frame",
+                    ),
+                ],
             },
             ToolGroup {
                 name: "Freeform",
@@ -253,11 +270,28 @@ static SECTIONS: &[ToolSection] = &[
             },
             ToolGroup {
                 name: "Knife",
-                members: &[spec(
-                    icons::Icon::Knife,
-                    Tool::Knife,
-                    "Knife (Y) — split the selected path",
-                )],
+                members: &[
+                    spec(
+                        icons::Icon::Knife,
+                        Tool::Knife,
+                        "Knife (Y) — straight cut across vector paths",
+                    ),
+                    spec(
+                        icons::Icon::Pencil,
+                        Tool::FreehandKnife,
+                        "Freehand Knife (Y) — curved cut across vector paths",
+                    ),
+                    spec(
+                        icons::Icon::Subselect,
+                        Tool::Scissors,
+                        "Scissors (Y) — click a path to split at that point",
+                    ),
+                    spec(
+                        icons::Icon::Eraser,
+                        Tool::PathEraser,
+                        "Path Eraser (Y) — slice and remove vector segments",
+                    ),
+                ],
             },
         ],
     },
