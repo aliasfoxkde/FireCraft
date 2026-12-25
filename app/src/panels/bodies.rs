@@ -274,10 +274,9 @@ pub(super) fn history_panel(ui: &mut Ui, app: &mut FireCraft) {
                     };
                     let is_current = idx + 1 == current;
                     let marker = if idx < current { "" } else { " (redo)" };
-                    if ui
-                        .selectable_label(is_current, format!("{}. {label}{marker}", idx + 1))
-                        .clicked()
-                    {
+                    let step_resp =
+                        ui.selectable_label(is_current, format!("{}. {label}{marker}", idx + 1));
+                    if step_resp.clicked() {
                         let steps_back = current.saturating_sub(idx + 1);
                         let steps_forward = (idx + 1).saturating_sub(current);
                         for _ in 0..steps_back {
@@ -287,6 +286,40 @@ pub(super) fn history_panel(ui: &mut Ui, app: &mut FireCraft) {
                             app.redo_action();
                         }
                     }
+                    step_resp.context_menu(|ui| {
+                        if ui.button("Jump to This Step").clicked() {
+                            let steps_back = current.saturating_sub(idx + 1);
+                            let steps_forward = (idx + 1).saturating_sub(current);
+                            for _ in 0..steps_back {
+                                app.undo_action();
+                            }
+                            for _ in 0..steps_forward {
+                                app.redo_action();
+                            }
+                            ui.close();
+                        }
+                        if ui
+                            .add_enabled(!app.session().undo.is_empty(), egui::Button::new("Undo"))
+                            .clicked()
+                        {
+                            app.undo_action();
+                            ui.close();
+                        }
+                        if ui
+                            .add_enabled(!app.session().redo.is_empty(), egui::Button::new("Redo"))
+                            .clicked()
+                        {
+                            app.redo_action();
+                            ui.close();
+                        }
+                        ui.separator();
+                        if ui.button("Clear History").clicked() {
+                            app.session_mut().undo.clear();
+                            app.session_mut().redo.clear();
+                            app.status = "Cleared history steps".to_string();
+                            ui.close();
+                        }
+                    });
                 }
             });
     }
@@ -1659,7 +1692,45 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
             } else {
                 for sym in app.doc().symbols.clone() {
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new(format!("◊ {} ({})", sym.name, sym.kind)).small());
+                        let lbl_resp = ui.add(
+                            egui::Label::new(
+                                RichText::new(format!("◊ {} ({})", sym.name, sym.kind)).small(),
+                            )
+                            .sense(Sense::click()),
+                        );
+                        if lbl_resp.double_clicked() {
+                            app.place_symbol_instance(sym.id);
+                        }
+                        lbl_resp.context_menu(|ui| {
+                            if ui.button("Place Instance").clicked() {
+                                app.place_symbol_instance(sym.id);
+                                ui.close();
+                            }
+                            if ui.button("Duplicate Symbol").clicked() {
+                                app.push_undo("Duplicate Symbol");
+                                let mut dup = sym.clone();
+                                let next_id = app
+                                    .doc()
+                                    .symbols
+                                    .iter()
+                                    .map(|s| s.id)
+                                    .max()
+                                    .unwrap_or(0)
+                                    .saturating_add(1);
+                                dup.id = next_id;
+                                dup.name = format!("{} Copy", sym.name);
+                                app.doc_mut().symbols.push(dup);
+                                app.status = format!("Duplicated symbol '{}'", sym.name);
+                                ui.close();
+                            }
+                            ui.separator();
+                            if ui.button("Delete Symbol").clicked() {
+                                app.push_undo("Delete Symbol");
+                                app.doc_mut().symbols.retain(|s| s.id != sym.id);
+                                app.status = format!("Deleted symbol '{}'", sym.name);
+                                ui.close();
+                            }
+                        });
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             if ui.small_button("Place Instance").clicked() {
                                 app.place_symbol_instance(sym.id);
