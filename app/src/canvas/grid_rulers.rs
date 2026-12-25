@@ -165,15 +165,17 @@ pub(super) struct GuideUiState {
     pub locked: bool,
 }
 
-/// Clean, full-width flat popup menu row with subtle hover fill and optional danger tint.
+/// Clean, full-width flat popup menu row with a fixed-width checkmark gutter,
+/// subtle hover fill, and optional danger tint.
 fn guide_menu_row(
     ui: &mut Ui,
     palette: crate::theme::Palette,
     label: &str,
+    checked: Option<bool>,
     enabled: bool,
     danger: bool,
 ) -> bool {
-    let width = ui.available_width().max(188.0);
+    let width = ui.available_width().max(196.0);
     let (row_rect, resp) = ui.allocate_exact_size(
         Vec2::new(width, 22.0),
         if enabled {
@@ -198,8 +200,22 @@ fn guide_menu_row(
     } else {
         palette.text
     };
+    if checked == Some(true) {
+        ui.painter().text(
+            pos2(row_rect.left() + 11.0, row_rect.center().y),
+            Align2::CENTER_CENTER,
+            "✓",
+            FontId::proportional(11.5),
+            palette.accent,
+        );
+    }
+    let text_x = if checked.is_some() {
+        row_rect.left() + 24.0
+    } else {
+        row_rect.left() + 10.0
+    };
     ui.painter().text(
-        pos2(row_rect.left() + 8.0, row_rect.center().y),
+        pos2(text_x, row_rect.center().y),
         Align2::LEFT_CENTER,
         label,
         FontId::proportional(11.5),
@@ -590,6 +606,7 @@ pub(super) fn handle_ruler_and_guide_interactions(
                                 ui,
                                 p,
                                 &format!("Add Vertical Guide at {doc_coord:.0} px"),
+                                None,
                                 true,
                                 false,
                             ) {
@@ -600,7 +617,14 @@ pub(super) fn handle_ruler_and_guide_interactions(
                                     format!("Added vertical guide at X = {doc_coord:.0} px");
                                 close_menu = true;
                             }
-                            if guide_menu_row(ui, p, "Add Horizontal Guide (Center)", true, false) {
+                            if guide_menu_row(
+                                ui,
+                                p,
+                                "Add Horizontal Guide (Center)",
+                                None,
+                                true,
+                                false,
+                            ) {
                                 app.push_undo("Add Horizontal Guide");
                                 app.show_guides = true;
                                 let cy = (app.doc().page().height * 0.5).round();
@@ -613,6 +637,7 @@ pub(super) fn handle_ruler_and_guide_interactions(
                                 ui,
                                 p,
                                 &format!("Add Horizontal Guide at {doc_coord:.0} px"),
+                                None,
                                 true,
                                 false,
                             ) {
@@ -623,7 +648,14 @@ pub(super) fn handle_ruler_and_guide_interactions(
                                     format!("Added horizontal guide at Y = {doc_coord:.0} px");
                                 close_menu = true;
                             }
-                            if guide_menu_row(ui, p, "Add Vertical Guide (Center)", true, false) {
+                            if guide_menu_row(
+                                ui,
+                                p,
+                                "Add Vertical Guide (Center)",
+                                None,
+                                true,
+                                false,
+                            ) {
                                 app.push_undo("Add Vertical Guide");
                                 app.show_guides = true;
                                 let cx = (app.doc().page().width * 0.5).round();
@@ -648,31 +680,12 @@ pub(super) fn handle_ruler_and_guide_interactions(
                         });
                         ui.separator();
 
-                        if guide_menu_row(
-                            ui,
-                            p,
-                            if app.show_guides {
-                                "✓  Show Guides"
-                            } else {
-                                "    Show Guides"
-                            },
-                            true,
-                            false,
-                        ) {
+                        if guide_menu_row(ui, p, "Show Guides", Some(app.show_guides), true, false)
+                        {
                             app.show_guides = !app.show_guides;
                             close_menu = true;
                         }
-                        if guide_menu_row(
-                            ui,
-                            p,
-                            if state.locked {
-                                "✓  Lock Guides"
-                            } else {
-                                "    Lock Guides"
-                            },
-                            true,
-                            false,
-                        ) {
+                        if guide_menu_row(ui, p, "Lock Guides", Some(state.locked), true, false) {
                             state.locked = !state.locked;
                             app.status = if state.locked {
                                 "Guides locked".to_string()
@@ -684,11 +697,8 @@ pub(super) fn handle_ruler_and_guide_interactions(
                         if guide_menu_row(
                             ui,
                             p,
-                            if app.snap_to_guides {
-                                "✓  Snap to Guides"
-                            } else {
-                                "    Snap to Guides"
-                            },
+                            "Snap to Guides",
+                            Some(app.snap_to_guides),
                             true,
                             false,
                         ) {
@@ -701,7 +711,7 @@ pub(super) fn handle_ruler_and_guide_interactions(
                             close_menu = true;
                         }
                         ui.separator();
-                        if guide_menu_row(ui, p, "Clear All Guides", has_guides, true) {
+                        if guide_menu_row(ui, p, "Clear All Guides", None, has_guides, true) {
                             app.push_undo("Clear All Guides");
                             let page = app.doc_mut().page_mut();
                             page.guides_h.clear();
@@ -808,7 +818,7 @@ pub(super) fn handle_ruler_and_guide_interactions(
                         ui.add_space(2.0);
                         ui.separator();
 
-                        if guide_menu_row(ui, p, "Center on Canvas", true, false) {
+                        if guide_menu_row(ui, p, "Center on Canvas", None, true, false) {
                             app.push_undo("Center Guide");
                             let page_w = app.doc().page().width;
                             let page_h = app.doc().page().height;
@@ -833,7 +843,7 @@ pub(super) fn handle_ruler_and_guide_interactions(
                             };
                             close_menu = true;
                         }
-                        if guide_menu_row(ui, p, "Duplicate (+20 px)", true, false) {
+                        if guide_menu_row(ui, p, "Duplicate (+20 px)", None, true, false) {
                             app.push_undo("Duplicate Guide");
                             let page = app.doc_mut().page_mut();
                             let list = if is_h {
@@ -849,17 +859,7 @@ pub(super) fn handle_ruler_and_guide_interactions(
                             close_menu = true;
                         }
                         ui.separator();
-                        if guide_menu_row(
-                            ui,
-                            p,
-                            if state.locked {
-                                "✓  Lock Guides"
-                            } else {
-                                "    Lock Guides"
-                            },
-                            true,
-                            false,
-                        ) {
+                        if guide_menu_row(ui, p, "Lock Guides", Some(state.locked), true, false) {
                             state.locked = !state.locked;
                             app.status = if state.locked {
                                 "Guides locked".to_string()
@@ -871,11 +871,8 @@ pub(super) fn handle_ruler_and_guide_interactions(
                         if guide_menu_row(
                             ui,
                             p,
-                            if app.snap_to_guides {
-                                "✓  Snap to Guides"
-                            } else {
-                                "    Snap to Guides"
-                            },
+                            "Snap to Guides",
+                            Some(app.snap_to_guides),
                             true,
                             false,
                         ) {
@@ -888,7 +885,7 @@ pub(super) fn handle_ruler_and_guide_interactions(
                             close_menu = true;
                         }
                         ui.separator();
-                        if guide_menu_row(ui, p, "Remove Guide", true, true) {
+                        if guide_menu_row(ui, p, "Remove Guide", None, true, true) {
                             app.push_undo("Remove Guide");
                             let page = app.doc_mut().page_mut();
                             let list = if is_h {
@@ -902,7 +899,7 @@ pub(super) fn handle_ruler_and_guide_interactions(
                             app.status = "Guide removed".to_string();
                             close_menu = true;
                         }
-                        if guide_menu_row(ui, p, "Clear All Guides", has_other_guides, true) {
+                        if guide_menu_row(ui, p, "Clear All Guides", None, has_other_guides, true) {
                             app.push_undo("Clear All Guides");
                             let page = app.doc_mut().page_mut();
                             page.guides_h.clear();

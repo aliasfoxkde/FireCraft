@@ -432,7 +432,19 @@ pub fn apply_fill_texture_rgba(base: [u8; 4], obj: &Obj, x: f32, y: f32) -> [u8;
         return base;
     }
     let intensity = (obj.fill_texture_amount / 100.0).clamp(0.0, 1.0);
-    let h = sample_fill_texture(obj.fill_texture, x, y);
+    let (sx, sy) = if obj.fill_texture_angle.abs() > 1e-4 {
+        let (cx, cy) = obj
+            .bounds()
+            .map(|(lo, hi)| ((lo.x + hi.x) * 0.5, (lo.y + hi.y) * 0.5))
+            .unwrap_or((0.0, 0.0));
+        let (sin_a, cos_a) = (-obj.fill_texture_angle.to_radians()).sin_cos();
+        let dx = x - cx;
+        let dy = y - cy;
+        (cx + dx * cos_a - dy * sin_a, cy + dx * sin_a + dy * cos_a)
+    } else {
+        (x, y)
+    };
+    let h = sample_fill_texture(obj.fill_texture, sx, sy);
     if obj.fill_texture_transparent {
         let keep = (1.0 - intensity * (1.0 - h)).clamp(0.0, 1.0);
         let out_a = (base[3] as f32 * keep).round().clamp(0.0, 255.0) as u8;
@@ -573,5 +585,34 @@ mod tests {
             trans_px[3] < 120,
             "Transparent texture must knock out alpha on recessed pixels, got {trans_px:?}"
         );
+    }
+
+    #[test]
+    fn fill_texture_angle_rotates_sample_orientation() {
+        let mut obj = Obj::new(
+            Shape::Rect {
+                min: Vec2::ZERO,
+                max: Vec2::new(64.0, 64.0),
+                corner_radius: 0.0,
+                filled: true,
+            },
+            Some(Color32::from_rgb(120, 120, 120)),
+            None,
+        );
+        obj.fill_texture = FillTexture::Lines;
+        obj.fill_texture_amount = 100.0;
+        obj.fill_texture_angle = 0.0;
+        let base_a = apply_fill_texture_rgba([120, 120, 120, 255], &obj, 10.0, 20.0);
+        let base_b = apply_fill_texture_rgba([120, 120, 120, 255], &obj, 10.0, 22.0);
+        assert_ne!(
+            base_a, base_b,
+            "horizontal Lines must vary vertically at 0°"
+        );
+
+        // Rotate 90°: horizontal lines become vertical lines, so sampling along X varies.
+        obj.fill_texture_angle = 90.0;
+        let rot_a = apply_fill_texture_rgba([120, 120, 120, 255], &obj, 20.0, 10.0);
+        let rot_b = apply_fill_texture_rgba([120, 120, 120, 255], &obj, 22.0, 10.0);
+        assert_ne!(rot_a, rot_b, "Lines rotated 90° must vary horizontally");
     }
 }

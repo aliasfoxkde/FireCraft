@@ -1393,6 +1393,23 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             if tex_changed {
                                 app.set_selected_fill_texture(cur_tex, cur_amt, cur_trans);
                             }
+                            if cur_tex != crate::doc::FillTexture::None {
+                                let mut cur_angle = obj.fill_texture_angle;
+                                let angle_resp = ui
+                                    .add(
+                                        egui::DragValue::new(&mut cur_angle)
+                                            .speed(1.0)
+                                            .range(-180.0..=180.0)
+                                            .suffix("°"),
+                                    )
+                                    .on_hover_text("Texture angle / orientation (-180° to 180°)");
+                                if angle_resp.drag_started() || angle_resp.gained_focus() {
+                                    app.push_undo("Edit Texture Angle");
+                                }
+                                if angle_resp.changed() {
+                                    app.set_selected_fill_texture_angle(cur_angle);
+                                }
+                            }
                         });
 
                         // Row 4: Compact Gradient summary bar + Floating Fireworks Gradient Editor trigger

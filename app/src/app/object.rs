@@ -323,6 +323,13 @@ impl FireCraft {
         });
     }
 
+    pub fn set_selected_fill_texture_angle(&mut self, angle_deg: f32) {
+        let clamped = angle_deg.clamp(-180.0, 180.0);
+        self.with_selection_mut(|obj| {
+            obj.fill_texture_angle = clamped;
+        });
+    }
+
     pub fn set_selected_stroke_position(&mut self, pos: crate::doc::StrokePosition) {
         self.push_undo("Stroke Position");
         self.with_selection_mut(|obj| {

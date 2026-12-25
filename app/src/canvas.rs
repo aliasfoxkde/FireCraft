@@ -6013,11 +6013,32 @@ fn paint_fill_texture_mesh(
     };
 
     let inv_tile = 1.0 / (crate::textures::TEXTURE_TILE_SIZE_F * zoom.max(0.01));
+    let angle_rad = -obj.fill_texture_angle.to_radians();
+    let (sin_a, cos_a) = angle_rad.sin_cos();
+    let mut center_acc = Vec2::ZERO;
+    if !points.is_empty() && obj.fill_texture_angle.abs() > 1e-4 {
+        for &p in points {
+            center_acc += p.to_vec2();
+        }
+        center_acc /= points.len() as f32;
+    }
+    let uv_origin = if obj.fill_texture_angle.abs() > 1e-4 {
+        center_acc
+    } else {
+        origin
+    };
     let tint = Color32::from_white_alpha(alpha_u8);
     let mut mesh = egui::Mesh::with_texture(tex_id);
     mesh.vertices.reserve(points.len());
     for &p in points {
-        let uv = pos2((p.x - origin.x) * inv_tile, (p.y - origin.y) * inv_tile);
+        let dx = p.x - uv_origin.x;
+        let dy = p.y - uv_origin.y;
+        let (rx, ry) = if obj.fill_texture_angle.abs() > 1e-4 {
+            (dx * cos_a - dy * sin_a, dx * sin_a + dy * cos_a)
+        } else {
+            (dx, dy)
+        };
+        let uv = pos2(rx * inv_tile, ry * inv_tile);
         mesh.vertices.push(egui::epaint::Vertex {
             pos: p,
             uv,
