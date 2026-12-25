@@ -1422,13 +1422,17 @@ fn notebook_split_pane(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
     let dark = p.is_dark();
 
+    let mut nb_idx = app
+        .code_workspace
+        .active_notebook
+        .min(app.code_workspace.notebooks.len().saturating_sub(1));
+    let mut delete_nb = false;
+    let mut clear_all_outputs = false;
+
     // Header bar
     ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(5.0, 0.0);
         ui.label(RichText::new("Notebook").strong().color(p.text));
-        let nb_idx = app
-            .code_workspace
-            .active_notebook
-            .min(app.code_workspace.notebooks.len().saturating_sub(1));
         let cur_name = app
             .code_workspace
             .notebooks
@@ -1436,19 +1440,20 @@ fn notebook_split_pane(ui: &mut Ui, app: &mut FireCraft) {
             .map(|n| n.name.clone())
             .unwrap_or_default();
         egui::ComboBox::from_id_salt("nb_selector")
-            .width(145.0)
+            .width(150.0)
             .selected_text(cur_name)
             .show_ui(ui, |ui| {
                 for i in 0..app.code_workspace.notebooks.len() {
                     let name = app.code_workspace.notebooks[i].name.clone();
                     if ui.selectable_label(nb_idx == i, name).clicked() {
                         app.code_workspace.active_notebook = i;
+                        nb_idx = i;
                     }
                 }
             });
         if ui
             .small_button("+ New")
-            .on_hover_text("Create a new notebook")
+            .on_hover_text("Create a new FireCraft notebook (.fcnb)")
             .clicked()
         {
             let next_n = app.code_workspace.notebooks.len() + 1;
@@ -1466,8 +1471,18 @@ fn notebook_split_pane(ui: &mut Ui, app: &mut FireCraft) {
                 }],
             });
             app.code_workspace.active_notebook = app.code_workspace.notebooks.len() - 1;
+            nb_idx = app.code_workspace.active_notebook;
+        }
+        if app.code_workspace.notebooks.len() > 1
+            && ui
+                .small_button("Delete")
+                .on_hover_text("Delete the active notebook")
+                .clicked()
+        {
+            delete_nb = true;
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
             if ui
                 .small_button("×")
                 .on_hover_text("Close Notebook split pane")
@@ -1476,8 +1491,23 @@ fn notebook_split_pane(ui: &mut Ui, app: &mut FireCraft) {
                 app.code_workspace.split_pane = CodeSplitPane::None;
             }
             if ui
-                .small_button("▶ Run All")
-                .on_hover_text("Execute every code cell in order")
+                .small_button("Clear Out")
+                .on_hover_text("Clear outputs from every cell in this notebook")
+                .clicked()
+            {
+                clear_all_outputs = true;
+            }
+            if ui
+                .add(
+                    egui::Button::new(
+                        RichText::new("▶ Run All")
+                            .small()
+                            .strong()
+                            .color(Color32::from_rgb(20, 20, 22)),
+                    )
+                    .fill(p.accent),
+                )
+                .on_hover_text("Execute every code cell in order against the live canvas")
                 .clicked()
             {
                 let count = app
@@ -1493,27 +1523,48 @@ fn notebook_split_pane(ui: &mut Ui, app: &mut FireCraft) {
         });
     });
 
-    // Quick add cell toolbar + autocomplete hint bar
-    let nb_idx = app
-        .code_workspace
-        .active_notebook
-        .min(app.code_workspace.notebooks.len().saturating_sub(1));
-    ui.horizontal(|ui| {
-        if ui.small_button("+ Code").clicked() {
+    if delete_nb && app.code_workspace.notebooks.len() > 1 {
+        app.code_workspace.notebooks.remove(nb_idx);
+        app.code_workspace.active_notebook = nb_idx.min(app.code_workspace.notebooks.len() - 1);
+        nb_idx = app.code_workspace.active_notebook;
+    }
+    if clear_all_outputs && let Some(nb) = app.code_workspace.notebooks.get_mut(nb_idx) {
+        for c in &mut nb.cells {
+            c.output.clear();
+            c.had_error = false;
+        }
+        app.status = "Cleared notebook outputs".to_string();
+    }
+
+    ui.add_space(3.0);
+
+    // Quick add cell toolbar + command snippets
+    let mut insert_snippet_cell: Option<(&'static str, &'static str)> = None;
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(4.0, 2.0);
+        if ui
+            .small_button("+ Code")
+            .on_hover_text("Append a new code cell")
+            .clicked()
+        {
             let cid = app.code_workspace.next_cell_id;
             app.code_workspace.next_cell_id += 1;
             if let Some(nb) = app.code_workspace.notebooks.get_mut(nb_idx) {
                 nb.cells.push(NotebookCell {
                     id: cid,
                     kind: CellKind::Code,
-                    source: String::new(),
+                    source: "# FireCraft canvas command\n".to_string(),
                     output: Vec::new(),
                     run_count: 0,
                     had_error: false,
                 });
             }
         }
-        if ui.small_button("+ Markdown").clicked() {
+        if ui
+            .small_button("+ Markdown")
+            .on_hover_text("Append a new Markdown note cell")
+            .clicked()
+        {
             let cid = app.code_workspace.next_cell_id;
             app.code_workspace.next_cell_id += 1;
             if let Some(nb) = app.code_workspace.notebooks.get_mut(nb_idx) {
@@ -1527,21 +1578,82 @@ fn notebook_split_pane(ui: &mut Ui, app: &mut FireCraft) {
                 });
             }
         }
-        ui.label(
-            RichText::new("Live canvas kernel • rect, ellipse, text, fill, move, rotate, zoom")
-                .small()
-                .color(p.text_dim),
-        );
+        ui.menu_button("Snippets ▾", |ui| {
+            for (label, code) in [
+                (
+                    "Hero Card",
+                    "# Hero card rectangle\nrect 60 60 300 140 #2563EB",
+                ),
+                (
+                    "Accent Badge",
+                    "# Circular badge\nellipse 340 80 32 32 #F59E0B",
+                ),
+                (
+                    "Heading Text",
+                    "# Add text onto active layer\ntext 84 118 \"FireCraft Studio\"",
+                ),
+                ("Inspect Canvas", "# List canvas state\nstatus\nobjects"),
+                ("Zoom to Fit", "zoom 100"),
+            ] {
+                if ui.button(label).clicked() {
+                    insert_snippet_cell = Some((label, code));
+                    ui.close();
+                }
+            }
+        });
+        let (cell_count, ran_count) = app
+            .code_workspace
+            .notebooks
+            .get(nb_idx)
+            .map(|n| {
+                (
+                    n.cells.len(),
+                    n.cells.iter().filter(|c| c.run_count > 0).count(),
+                )
+            })
+            .unwrap_or((0, 0));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.label(
+                RichText::new(format!("{cell_count} cells · {ran_count} run"))
+                    .small()
+                    .color(p.text_dim),
+            );
+        });
     });
+
+    if let Some((_lbl, code)) = insert_snippet_cell {
+        let cid = app.code_workspace.next_cell_id;
+        app.code_workspace.next_cell_id += 1;
+        if let Some(nb) = app.code_workspace.notebooks.get_mut(nb_idx) {
+            nb.cells.push(NotebookCell {
+                id: cid,
+                kind: CellKind::Code,
+                source: code.to_string(),
+                output: Vec::new(),
+                run_count: 0,
+                had_error: false,
+            });
+        }
+    }
+
     ui.separator();
 
     let mut run_cell: Option<usize> = None;
     let mut delete_cell: Option<usize> = None;
     let mut move_up: Option<usize> = None;
     let mut move_down: Option<usize> = None;
+    let mut insert_after: Option<(usize, CellKind)> = None;
+    let mut duplicate_cell: Option<usize> = None;
+    let mut clear_cell_out: Option<usize> = None;
+    let mut toggle_kind: Option<usize> = None;
+    let mut copy_output: Option<String> = None;
+
+    let footer_h = 22.0;
+    let scroll_h = (ui.available_height() - footer_h).max(120.0);
 
     egui::ScrollArea::vertical()
         .id_salt("notebook_cells_scroll")
+        .max_height(scroll_h)
         .auto_shrink([false, false])
         .show(ui, |ui| {
             let cell_count = app
@@ -1558,7 +1670,24 @@ fn notebook_split_pane(ui: &mut Ui, app: &mut FireCraft) {
             {
                 let (cell_id, kind, run_count, had_error) =
                     (cell.id, cell.kind, cell.run_count, cell.had_error);
-                Frame::new()
+                let rail_color = if had_error {
+                    Color32::from_rgb(220, 75, 75)
+                } else if kind == CellKind::Markdown {
+                    p.text_dim.gamma_multiply(0.5)
+                } else if run_count > 0 {
+                    Color32::from_rgb(72, 187, 120)
+                } else {
+                    p.accent
+                };
+                let md_edit_id = egui::Id::unique(("nb_md_editing", cell_id));
+                let mut md_editing = if kind == CellKind::Markdown {
+                    ui.ctx()
+                        .data(|d| d.get_temp::<bool>(md_edit_id).unwrap_or(false))
+                } else {
+                    false
+                };
+
+                let card_resp = Frame::new()
                     .fill(p.panel_alt)
                     .stroke(Stroke::new(
                         1.0,
@@ -1569,9 +1698,16 @@ fn notebook_split_pane(ui: &mut Ui, app: &mut FireCraft) {
                         },
                     ))
                     .corner_radius(3.0)
-                    .inner_margin(egui::Margin::same(6))
+                    .inner_margin(egui::Margin {
+                        left: 10,
+                        right: 8,
+                        top: 6,
+                        bottom: 6,
+                    })
                     .show(ui, |ui| {
+                        // Cell header bar
                         ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
                             let badge = match kind {
                                 CellKind::Code => {
                                     if run_count > 0 {
@@ -1583,44 +1719,107 @@ fn notebook_split_pane(ui: &mut Ui, app: &mut FireCraft) {
                                 CellKind::Markdown => "MD".to_string(),
                             };
                             ui.label(RichText::new(badge).monospace().small().strong().color(
-                                if kind == CellKind::Code {
+                                if had_error {
+                                    Color32::from_rgb(245, 110, 110)
+                                } else if kind == CellKind::Code {
                                     p.accent
                                 } else {
                                     p.text_dim
                                 },
                             ));
-                            if kind == CellKind::Code
-                                && ui
+                            if kind == CellKind::Code {
+                                if ui
                                     .small_button("▶ Run")
-                                    .on_hover_text("Execute this cell against the live canvas")
+                                    .on_hover_text(
+                                        "Execute this cell against the live canvas (Ctrl+Enter)",
+                                    )
                                     .clicked()
+                                {
+                                    run_cell = Some(ci);
+                                }
+                                if !cell.output.is_empty()
+                                    && ui
+                                        .small_button("Clear")
+                                        .on_hover_text("Clear this cell's output")
+                                        .clicked()
+                                {
+                                    clear_cell_out = Some(ci);
+                                }
+                            } else if ui
+                                .small_button(if md_editing { "Done" } else { "Edit" })
+                                .on_hover_text("Toggle rendered Markdown preview / editor")
+                                .clicked()
                             {
-                                run_cell = Some(ci);
+                                md_editing = !md_editing;
                             }
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
-                                    if cell_count > 1 && ui.small_button("×").clicked() {
+                                    ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
+                                    if cell_count > 1
+                                        && ui
+                                            .small_button("×")
+                                            .on_hover_text("Delete cell")
+                                            .clicked()
+                                    {
                                         delete_cell = Some(ci);
                                     }
-                                    if ci + 1 < cell_count && ui.small_button("↓").clicked() {
+                                    if ui
+                                        .small_button("Dup")
+                                        .on_hover_text("Duplicate cell below")
+                                        .clicked()
+                                    {
+                                        duplicate_cell = Some(ci);
+                                    }
+                                    if ui
+                                        .small_button("+")
+                                        .on_hover_text("Insert code cell below")
+                                        .clicked()
+                                    {
+                                        insert_after = Some((ci, CellKind::Code));
+                                    }
+                                    if ui
+                                        .small_button(if kind == CellKind::Code {
+                                            "→MD"
+                                        } else {
+                                            "→Code"
+                                        })
+                                        .on_hover_text("Convert cell type")
+                                        .clicked()
+                                    {
+                                        toggle_kind = Some(ci);
+                                    }
+                                    if ci + 1 < cell_count
+                                        && ui
+                                            .small_button("↓")
+                                            .on_hover_text("Move cell down")
+                                            .clicked()
+                                    {
                                         move_down = Some(ci);
                                     }
-                                    if ci > 0 && ui.small_button("↑").clicked() {
+                                    if ci > 0
+                                        && ui
+                                            .small_button("↑")
+                                            .on_hover_text("Move cell up")
+                                            .clicked()
+                                    {
                                         move_up = Some(ci);
                                     }
                                 },
                             );
                         });
+                        ui.add_space(3.0);
 
                         if kind == CellKind::Code {
-                            // Line-number gutter + syntax-highlighted Monaco-style code editor
                             let line_count = cell.source.lines().count().max(1);
                             let mut gutter = String::new();
                             for n in 1..=line_count {
                                 gutter.push_str(&format!("{n:>2}\n"));
                             }
+                            let edit_rows = line_count.clamp(3, 14);
+                            let edit_min_h = edit_rows as f32 * 16.0;
                             ui.horizontal_top(|ui| {
+                                ui.spacing_mut().item_spacing = Vec2::new(6.0, 0.0);
                                 ui.label(
                                     RichText::new(gutter.trim_end_matches('\n'))
                                         .monospace()
@@ -1631,15 +1830,23 @@ fn notebook_split_pane(ui: &mut Ui, app: &mut FireCraft) {
                                     |ui: &egui::Ui, buf: &dyn egui::TextBuffer, wrap_width: f32| {
                                         monaco_code_layout(ui, buf, wrap_width, dark)
                                     };
-                                ui.add(
+                                let te_resp = ui.add(
                                     TextEdit::multiline(&mut cell.source)
                                         .id_salt(("nb_code", cell_id))
                                         .font(FontId::monospace(11.5))
-                                        .desired_rows(line_count.clamp(2, 10))
+                                        .desired_rows(edit_rows)
                                         .desired_width(f32::INFINITY)
+                                        .min_size(Vec2::new(120.0, edit_min_h))
                                         .code_editor()
                                         .layouter(&mut layouter),
                                 );
+                                if te_resp.has_focus()
+                                    && ui.input(|i| {
+                                        i.modifiers.command && i.key_pressed(egui::Key::Enter)
+                                    })
+                                {
+                                    run_cell = Some(ci);
+                                }
                             });
                             // Inline autocomplete suggestions for the last line
                             let last_line = cell.source.lines().last().unwrap_or("");
@@ -1648,9 +1855,10 @@ fn notebook_split_pane(ui: &mut Ui, app: &mut FireCraft) {
                                 && !last_line.contains(' ')
                                 && !matches.is_empty()
                             {
+                                ui.add_space(2.0);
                                 ui.horizontal_wrapped(|ui| {
                                     ui.label(RichText::new("Complete:").small().color(p.text_dim));
-                                    for (cmd, tip) in matches.iter().take(4) {
+                                    for (cmd, tip) in matches.iter().take(5) {
                                         if ui.small_button(*cmd).on_hover_text(*tip).clicked() {
                                             let mut lines: Vec<String> = cell
                                                 .source
@@ -1666,11 +1874,44 @@ fn notebook_split_pane(ui: &mut Ui, app: &mut FireCraft) {
                                 });
                             }
                             if !cell.output.is_empty() {
-                                ui.add_space(3.0);
+                                ui.add_space(4.0);
                                 Frame::new()
                                     .fill(p.well)
-                                    .inner_margin(egui::Margin::symmetric(6, 4))
+                                    .stroke(Stroke::new(
+                                        1.0,
+                                        if had_error {
+                                            Color32::from_rgb(220, 75, 75).gamma_multiply(0.6)
+                                        } else {
+                                            p.stroke
+                                        },
+                                    ))
+                                    .corner_radius(2.0)
+                                    .inner_margin(egui::Margin::symmetric(8, 5))
                                     .show(ui, |ui| {
+                                        ui.horizontal(|ui| {
+                                            ui.label(
+                                                RichText::new(if had_error {
+                                                    "Error"
+                                                } else {
+                                                    "Output"
+                                                })
+                                                .small()
+                                                .strong()
+                                                .color(if had_error {
+                                                    Color32::from_rgb(245, 110, 110)
+                                                } else {
+                                                    p.text_dim
+                                                }),
+                                            );
+                                            ui.with_layout(
+                                                egui::Layout::right_to_left(egui::Align::Center),
+                                                |ui| {
+                                                    if ui.small_button("Copy").clicked() {
+                                                        copy_output = Some(cell.output.join("\n"));
+                                                    }
+                                                },
+                                            );
+                                        });
                                         for out_line in &cell.output {
                                             ui.label(
                                                 RichText::new(out_line).monospace().small().color(
@@ -1684,21 +1925,122 @@ fn notebook_split_pane(ui: &mut Ui, app: &mut FireCraft) {
                                         }
                                     });
                             }
-                        } else {
+                        } else if md_editing {
+                            let md_rows = cell.source.lines().count().clamp(3, 12);
                             ui.add(
                                 TextEdit::multiline(&mut cell.source)
                                     .id_salt(("nb_md", cell_id))
-                                    .desired_rows(2)
-                                    .desired_width(f32::INFINITY),
+                                    .desired_rows(md_rows)
+                                    .desired_width(f32::INFINITY)
+                                    .min_size(Vec2::new(120.0, md_rows as f32 * 16.0)),
                             );
+                        } else {
+                            let preview_resp = ui
+                                .allocate_ui(Vec2::new(ui.available_width(), 0.0), |ui| {
+                                    render_markdown_preview(ui, &cell.source, 12.0, p);
+                                })
+                                .response;
+                            if preview_resp.double_clicked() {
+                                md_editing = true;
+                            }
                         }
                     });
-                ui.add_space(4.0);
+                // Crisp left accent rail
+                let cr = card_resp.response.rect;
+                ui.painter().rect_filled(
+                    Rect::from_min_max(cr.left_top(), pos2(cr.left() + 3.0, cr.bottom())),
+                    2.0,
+                    rail_color,
+                );
+                if kind == CellKind::Markdown {
+                    ui.ctx().data_mut(|d| d.insert_temp(md_edit_id, md_editing));
+                }
+                ui.add_space(6.0);
             }
         });
 
+    // Bottom status bar
+    ui.separator();
+    ui.horizontal(|ui| {
+        ui.label(
+            RichText::new("Kernel: Live Canvas • Ctrl+Enter runs focused cell • Commands: rect, ellipse, text, fill, stroke, move, rotate, zoom")
+                .small()
+                .color(p.text_dim),
+        );
+    });
+
+    if let Some(text) = copy_output {
+        app.ctx.copy_text(text);
+        app.status = "Copied cell output to clipboard".to_string();
+    }
     if let Some(ci) = run_cell {
         run_notebook_cell(app, nb_idx, ci);
+    }
+    if let Some(ci) = clear_cell_out
+        && let Some(cell) = app
+            .code_workspace
+            .notebooks
+            .get_mut(nb_idx)
+            .and_then(|n| n.cells.get_mut(ci))
+    {
+        cell.output.clear();
+        cell.had_error = false;
+    }
+    if let Some(ci) = toggle_kind
+        && let Some(cell) = app
+            .code_workspace
+            .notebooks
+            .get_mut(nb_idx)
+            .and_then(|n| n.cells.get_mut(ci))
+    {
+        cell.kind = match cell.kind {
+            CellKind::Code => CellKind::Markdown,
+            CellKind::Markdown => CellKind::Code,
+        };
+        cell.output.clear();
+        cell.had_error = false;
+    }
+    if let Some((ci, kind)) = insert_after {
+        let cid = app.code_workspace.next_cell_id;
+        app.code_workspace.next_cell_id += 1;
+        if let Some(nb) = app.code_workspace.notebooks.get_mut(nb_idx) {
+            let at = (ci + 1).min(nb.cells.len());
+            nb.cells.insert(
+                at,
+                NotebookCell {
+                    id: cid,
+                    kind,
+                    source: if kind == CellKind::Code {
+                        "# New code cell\n".to_string()
+                    } else {
+                        "## Note\n".to_string()
+                    },
+                    output: Vec::new(),
+                    run_count: 0,
+                    had_error: false,
+                },
+            );
+        }
+    }
+    if let Some(ci) = duplicate_cell {
+        let cid = app.code_workspace.next_cell_id;
+        app.code_workspace.next_cell_id += 1;
+        if let Some(nb) = app.code_workspace.notebooks.get_mut(nb_idx)
+            && let Some(src) = nb.cells.get(ci).cloned()
+        {
+            let at = (ci + 1).min(nb.cells.len());
+            nb.cells.insert(
+                at,
+                NotebookCell {
+                    id: cid,
+                    kind: src.kind,
+                    source: src.source,
+                    output: Vec::new(),
+                    run_count: 0,
+                    had_error: false,
+                },
+            );
+        }
     }
     if let Some(ci) = delete_cell
         && let Some(nb) = app.code_workspace.notebooks.get_mut(nb_idx)
@@ -1721,19 +2063,22 @@ fn notebook_split_pane(ui: &mut Ui, app: &mut FireCraft) {
     }
 }
 
-/// Split-screen Markdown Editor with formatting toolbar, font controls, and live styled preview.
+/// Split-screen Markdown Editor with organized Format/Insert/Actions menus,
+/// full-height responsive edit area, live rich preview, and status bar.
 fn markdown_split_pane(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
 
-    // Header
+    // Header bar
     ui.horizontal(|ui| {
-        ui.label(RichText::new("Markdown Editor").strong().color(p.text));
+        ui.spacing_mut().item_spacing = Vec2::new(6.0, 0.0);
+        ui.label(RichText::new("Markdown").strong().color(p.text));
         ui.add(
             TextEdit::singleline(&mut app.code_workspace.markdown.title)
-                .desired_width(120.0)
+                .desired_width(140.0)
                 .font(egui::TextStyle::Small),
         );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
             if ui
                 .small_button("×")
                 .on_hover_text("Close Markdown Editor")
@@ -1746,75 +2091,161 @@ fn markdown_split_pane(ui: &mut Ui, app: &mut FireCraft) {
                 (MarkdownViewMode::Split, "Split"),
                 (MarkdownViewMode::Edit, "Edit"),
             ] {
-                if ui
-                    .selectable_label(app.code_workspace.markdown.view_mode == mode, lbl)
-                    .clicked()
-                {
+                let selected = app.code_workspace.markdown.view_mode == mode;
+                if ui.selectable_label(selected, lbl).clicked() {
                     app.code_workspace.markdown.view_mode = mode;
                 }
             }
         });
     });
 
-    // Formatting toolbar + font styling controls
+    ui.add_space(3.0);
+
+    // Structured Edit / Insert / Actions menus + compact formatting toolbar
     let mut insert_snippet: Option<&'static str> = None;
     let mut insert_on_canvas = false;
-    ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
-        for (lbl, snippet, tip) in [
-            ("B", "**bold**", "Insert Bold"),
-            ("I", "*italic*", "Insert Italic"),
-            ("H1", "\n# Heading 1\n", "Insert Heading 1"),
-            ("H2", "\n## Heading 2\n", "Insert Heading 2"),
-            ("H3", "\n### Heading 3\n", "Insert Heading 3"),
-            ("</>", "`code`", "Insert Inline Code"),
-            ("• List", "\n- List item", "Insert Bullet Item"),
-            ("> Quote", "\n> Blockquote", "Insert Blockquote"),
-            ("Link", "[Label](https://example.com)", "Insert Link"),
-            ("—", "\n---\n", "Insert Horizontal Divider"),
-        ] {
-            if ui.small_button(lbl).on_hover_text(tip).clicked() {
-                insert_snippet = Some(snippet);
-            }
-        }
-        ui.separator();
-        let font_lbl = if app.code_workspace.markdown.monospace {
-            "Mono"
-        } else {
-            "Sans"
-        };
-        if ui
-            .small_button(font_lbl)
-            .on_hover_text("Toggle Sans / Monospace font")
-            .clicked()
-        {
-            app.code_workspace.markdown.monospace = !app.code_workspace.markdown.monospace;
-        }
-        ui.add(
-            egui::DragValue::new(&mut app.code_workspace.markdown.font_size)
-                .range(10.0..=20.0)
-                .speed(0.5)
-                .suffix("px"),
-        );
-        if ui
-            .small_button("Copy")
-            .on_hover_text("Copy Markdown to clipboard")
-            .clicked()
-        {
-            app.ctx
-                .copy_text(app.code_workspace.markdown.content.clone());
-            app.status = "Copied Markdown to clipboard".to_string();
-        }
-        if ui
-            .small_button("+ Canvas")
-            .on_hover_text("Insert Markdown text onto the active canvas layer")
-            .clicked()
-        {
-            insert_on_canvas = true;
-        }
-    });
+    let mut clear_doc = false;
+    Frame::new()
+        .fill(p.panel_alt)
+        .stroke(Stroke::new(1.0, p.stroke))
+        .corner_radius(3.0)
+        .inner_margin(egui::Margin::symmetric(6, 4))
+        .show(ui, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(4.0, 2.0);
+                ui.menu_button("Edit ▾", |ui| {
+                    if ui.button("Bold (**text**)").clicked() {
+                        insert_snippet = Some("**bold**");
+                        ui.close();
+                    }
+                    if ui.button("Italic (*text*)").clicked() {
+                        insert_snippet = Some("*italic*");
+                        ui.close();
+                    }
+                    if ui.button("Strikethrough (~~text~~)").clicked() {
+                        insert_snippet = Some("~~strikethrough~~");
+                        ui.close();
+                    }
+                    if ui.button("Inline Code (`code`)").clicked() {
+                        insert_snippet = Some("`code`");
+                        ui.close();
+                    }
+                    ui.separator();
+                    if ui.button("Heading 1").clicked() {
+                        insert_snippet = Some("\n# Heading 1\n");
+                        ui.close();
+                    }
+                    if ui.button("Heading 2").clicked() {
+                        insert_snippet = Some("\n## Heading 2\n");
+                        ui.close();
+                    }
+                    if ui.button("Heading 3").clicked() {
+                        insert_snippet = Some("\n### Heading 3\n");
+                        ui.close();
+                    }
+                    ui.separator();
+                    if ui.button("Copy Markdown").clicked() {
+                        app.ctx
+                            .copy_text(app.code_workspace.markdown.content.clone());
+                        app.status = "Copied Markdown to clipboard".to_string();
+                        ui.close();
+                    }
+                    if ui.button("Insert on Canvas").clicked() {
+                        insert_on_canvas = true;
+                        ui.close();
+                    }
+                    ui.separator();
+                    if ui.button("Clear Document").clicked() {
+                        clear_doc = true;
+                        ui.close();
+                    }
+                });
+                ui.menu_button("Insert ▾", |ui| {
+                    if ui.button("Bullet List Item").clicked() {
+                        insert_snippet = Some("\n- List item");
+                        ui.close();
+                    }
+                    if ui.button("Numbered List Item").clicked() {
+                        insert_snippet = Some("\n1. First item\n2. Second item");
+                        ui.close();
+                    }
+                    if ui.button("Task Checkbox").clicked() {
+                        insert_snippet = Some("\n- [ ] Task item");
+                        ui.close();
+                    }
+                    if ui.button("Blockquote").clicked() {
+                        insert_snippet = Some("\n> Blockquote text");
+                        ui.close();
+                    }
+                    if ui.button("Fenced Code Block").clicked() {
+                        insert_snippet = Some("\n```\n// code here\n```\n");
+                        ui.close();
+                    }
+                    ui.separator();
+                    if ui.button("Link").clicked() {
+                        insert_snippet = Some("[Label](https://example.com)");
+                        ui.close();
+                    }
+                    if ui.button("Table (2×2)").clicked() {
+                        insert_snippet = Some(
+                            "\n| Column A | Column B |\n| --- | --- |\n| Value 1 | Value 2 |\n",
+                        );
+                        ui.close();
+                    }
+                    if ui.button("Horizontal Rule").clicked() {
+                        insert_snippet = Some("\n---\n");
+                        ui.close();
+                    }
+                });
+                ui.separator();
+                for (lbl, snippet, tip) in [
+                    ("B", "**bold**", "Insert Bold"),
+                    ("I", "*italic*", "Insert Italic"),
+                    ("H1", "\n# Heading 1\n", "Insert Heading 1"),
+                    ("H2", "\n## Heading 2\n", "Insert Heading 2"),
+                    ("</>", "`code`", "Insert Inline Code"),
+                    ("•", "\n- List item", "Insert Bullet Item"),
+                    ("☑", "\n- [ ] Task item", "Insert Task Checkbox"),
+                    ("Link", "[Label](https://example.com)", "Insert Link"),
+                ] {
+                    if ui.small_button(lbl).on_hover_text(tip).clicked() {
+                        insert_snippet = Some(snippet);
+                    }
+                }
+                ui.separator();
+                let font_lbl = if app.code_workspace.markdown.monospace {
+                    "Mono"
+                } else {
+                    "Sans"
+                };
+                if ui
+                    .small_button(font_lbl)
+                    .on_hover_text("Toggle Sans / Monospace editor font")
+                    .clicked()
+                {
+                    app.code_workspace.markdown.monospace = !app.code_workspace.markdown.monospace;
+                }
+                ui.add(
+                    egui::DragValue::new(&mut app.code_workspace.markdown.font_size)
+                        .range(10.0..=22.0)
+                        .speed(0.5)
+                        .suffix("px"),
+                );
+                if ui
+                    .small_button("Insert on Canvas")
+                    .on_hover_text("Insert Markdown text onto the active canvas layer")
+                    .clicked()
+                {
+                    insert_on_canvas = true;
+                }
+            });
+        });
     if let Some(snippet) = insert_snippet {
         app.code_workspace.markdown.content.push_str(snippet);
+    }
+    if clear_doc {
+        app.code_workspace.markdown.content.clear();
+        app.status = "Cleared Markdown editor".to_string();
     }
     if insert_on_canvas {
         let plain = app.code_workspace.markdown.content.clone();
@@ -1838,7 +2269,8 @@ fn markdown_split_pane(ui: &mut Ui, app: &mut FireCraft) {
         app.select_single(Some(idx));
         app.status = "Inserted Markdown text onto canvas".to_string();
     }
-    ui.separator();
+
+    ui.add_space(4.0);
 
     let font_id = if app.code_workspace.markdown.monospace {
         FontId::monospace(app.code_workspace.markdown.font_size)
@@ -1846,70 +2278,215 @@ fn markdown_split_pane(ui: &mut Ui, app: &mut FireCraft) {
         FontId::proportional(app.code_workspace.markdown.font_size)
     };
     let mode = app.code_workspace.markdown.view_mode;
-    let avail_h = ui.available_height().max(120.0);
+    let footer_h = 24.0;
+    let body_h = (ui.available_height() - footer_h).max(200.0);
+    let body_w = ui.available_width().max(200.0);
 
     if matches!(mode, MarkdownViewMode::Edit | MarkdownViewMode::Split) {
         let edit_h = if mode == MarkdownViewMode::Split {
-            avail_h * 0.48
+            (body_h * 0.54).max(160.0)
         } else {
-            avail_h
+            body_h
         };
-        egui::ScrollArea::vertical()
-            .id_salt("md_editor_scroll")
-            .max_height(edit_h)
-            .auto_shrink([false, false])
+        Frame::new()
+            .fill(p.well)
+            .stroke(Stroke::new(1.0, p.stroke))
+            .corner_radius(3.0)
+            .inner_margin(egui::Margin::same(6))
             .show(ui, |ui| {
-                ui.add(
-                    TextEdit::multiline(&mut app.code_workspace.markdown.content)
-                        .font(font_id.clone())
-                        .desired_width(f32::INFINITY)
-                        .desired_rows(10),
-                );
+                egui::ScrollArea::vertical()
+                    .id_salt("md_editor_scroll")
+                    .max_height((edit_h - 14.0).max(120.0))
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        let min_edit_h = (edit_h - 20.0).max(140.0);
+                        ui.add(
+                            TextEdit::multiline(&mut app.code_workspace.markdown.content)
+                                .id_salt("md_main_editor")
+                                .font(font_id.clone())
+                                .desired_width(f32::INFINITY)
+                                .min_size(Vec2::new((body_w - 20.0).max(160.0), min_edit_h))
+                                .frame(egui::Frame::NONE),
+                        );
+                    });
             });
     }
 
     if mode == MarkdownViewMode::Split {
-        ui.separator();
+        ui.add_space(4.0);
     }
 
     if matches!(mode, MarkdownViewMode::Preview | MarkdownViewMode::Split) {
         let base_sz = app.code_workspace.markdown.font_size;
-        egui::ScrollArea::vertical()
-            .id_salt("md_preview_scroll")
-            .auto_shrink([false, false])
+        let prev_h = if mode == MarkdownViewMode::Split {
+            (body_h * 0.44).max(120.0)
+        } else {
+            body_h
+        };
+        Frame::new()
+            .fill(p.panel_alt)
+            .stroke(Stroke::new(1.0, p.stroke))
+            .corner_radius(3.0)
+            .inner_margin(egui::Margin::same(8))
             .show(ui, |ui| {
-                render_markdown_preview(ui, &app.code_workspace.markdown.content, base_sz, p);
+                egui::ScrollArea::vertical()
+                    .id_salt("md_preview_scroll")
+                    .max_height((prev_h - 16.0).max(100.0))
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        render_markdown_preview(
+                            ui,
+                            &app.code_workspace.markdown.content,
+                            base_sz,
+                            p,
+                        );
+                    });
             });
     }
+
+    // Live document metrics footer
+    let src = &app.code_workspace.markdown.content;
+    let lines = src.lines().count().max(1);
+    let words = src.split_whitespace().count();
+    let chars = src.chars().count();
+    let font_name = if app.code_workspace.markdown.monospace {
+        "Monospace"
+    } else {
+        "Sans-Serif"
+    };
+    ui.add_space(2.0);
+    ui.horizontal(|ui| {
+        ui.label(
+            RichText::new(format!(
+                "{lines} lines · {words} words · {chars} chars · {font_name} {:.0}px",
+                app.code_workspace.markdown.font_size
+            ))
+            .small()
+            .color(p.text_dim),
+        );
+    });
+}
+
+fn render_markdown_inline(ui: &mut Ui, line: &str, base_size: f32, p: crate::theme::Palette) {
+    let mut job = egui::text::LayoutJob::default();
+    let base_font = FontId::proportional(base_size);
+    let mono_font = FontId::monospace((base_size - 1.0).max(10.0));
+    let mut chars = line.char_indices().peekable();
+    let mut buf = String::new();
+    let flush = |job: &mut egui::text::LayoutJob, buf: &mut String, fmt: egui::TextFormat| {
+        if !buf.is_empty() {
+            job.append(buf, 0.0, fmt);
+            buf.clear();
+        }
+    };
+    let mut bold = false;
+    let mut italic = false;
+    let mut strike = false;
+    let mut code = false;
+    let cur_fmt = |b: bool, i: bool, s: bool, c: bool| -> egui::TextFormat {
+        if c {
+            egui::TextFormat {
+                font_id: mono_font.clone(),
+                color: p.accent,
+                background: p.well,
+                ..Default::default()
+            }
+        } else {
+            egui::TextFormat {
+                font_id: base_font.clone(),
+                color: if s { p.text_dim } else { p.text },
+                italics: i,
+                strikethrough: if s {
+                    Stroke::new(1.0, p.text_dim)
+                } else {
+                    Stroke::NONE
+                },
+                underline: if b {
+                    Stroke::new(0.0, Color32::TRANSPARENT)
+                } else {
+                    Stroke::NONE
+                },
+                ..Default::default()
+            }
+        }
+    };
+
+    while let Some((idx, ch)) = chars.next() {
+        if !code && ch == '*' && line[idx..].starts_with("**") {
+            flush(&mut job, &mut buf, cur_fmt(bold, italic, strike, code));
+            bold = !bold;
+            chars.next();
+            continue;
+        }
+        if !code && ch == '~' && line[idx..].starts_with("~~") {
+            flush(&mut job, &mut buf, cur_fmt(bold, italic, strike, code));
+            strike = !strike;
+            chars.next();
+            continue;
+        }
+        if ch == '`' {
+            flush(&mut job, &mut buf, cur_fmt(bold, italic, strike, code));
+            code = !code;
+            continue;
+        }
+        if !code && ch == '*' {
+            flush(&mut job, &mut buf, cur_fmt(bold, italic, strike, code));
+            italic = !italic;
+            continue;
+        }
+        buf.push(ch);
+    }
+    flush(&mut job, &mut buf, cur_fmt(bold, italic, strike, code));
+    ui.label(job);
 }
 
 fn render_markdown_preview(ui: &mut Ui, src: &str, base_size: f32, p: crate::theme::Palette) {
     let mut in_code_block = false;
+    let mut code_buf: Vec<&str> = Vec::new();
     for line in src.lines() {
         let trimmed = line.trim();
         if trimmed.starts_with("```") {
-            in_code_block = !in_code_block;
+            if in_code_block {
+                Frame::new()
+                    .fill(p.well)
+                    .stroke(Stroke::new(1.0, p.stroke))
+                    .corner_radius(3.0)
+                    .inner_margin(egui::Margin::symmetric(8, 6))
+                    .show(ui, |ui| {
+                        for code_line in code_buf.drain(..) {
+                            ui.label(
+                                RichText::new(code_line)
+                                    .monospace()
+                                    .size((base_size - 1.0).max(10.0))
+                                    .color(p.accent),
+                            );
+                        }
+                    });
+                ui.add_space(4.0);
+                in_code_block = false;
+            } else {
+                in_code_block = true;
+            }
             continue;
         }
         if in_code_block {
-            ui.label(
-                RichText::new(line)
-                    .monospace()
-                    .size((base_size - 1.0).max(10.0))
-                    .color(p.accent),
-            );
+            code_buf.push(line);
             continue;
         }
         if trimmed == "---" || trimmed == "***" {
+            ui.add_space(3.0);
             ui.separator();
+            ui.add_space(3.0);
         } else if let Some(h1) = trimmed.strip_prefix("# ") {
             ui.label(
                 RichText::new(h1)
-                    .size(base_size + 6.0)
+                    .size(base_size + 6.5)
                     .strong()
                     .color(p.text),
             );
+            ui.separator();
         } else if let Some(h2) = trimmed.strip_prefix("## ") {
+            ui.add_space(3.0);
             ui.label(
                 RichText::new(h2)
                     .size(base_size + 3.5)
@@ -1917,6 +2494,7 @@ fn render_markdown_preview(ui: &mut Ui, src: &str, base_size: f32, p: crate::the
                     .color(p.text),
             );
         } else if let Some(h3) = trimmed.strip_prefix("### ") {
+            ui.add_space(2.0);
             ui.label(
                 RichText::new(h3)
                     .size(base_size + 1.5)
@@ -1924,27 +2502,71 @@ fn render_markdown_preview(ui: &mut Ui, src: &str, base_size: f32, p: crate::the
                     .color(p.accent),
             );
         } else if let Some(q) = trimmed.strip_prefix("> ") {
-            Frame::new()
+            let resp = Frame::new()
                 .fill(p.well)
-                .inner_margin(egui::Margin::symmetric(8, 3))
+                .corner_radius(2.0)
+                .inner_margin(egui::Margin {
+                    left: 10,
+                    right: 8,
+                    top: 4,
+                    bottom: 4,
+                })
                 .show(ui, |ui| {
                     ui.label(RichText::new(q).italics().size(base_size).color(p.text_dim));
                 });
+            let r = resp.response.rect;
+            ui.painter().rect_filled(
+                Rect::from_min_max(r.left_top(), pos2(r.left() + 3.0, r.bottom())),
+                1.0,
+                p.accent,
+            );
+        } else if let Some(task) = trimmed
+            .strip_prefix("- [x] ")
+            .or_else(|| trimmed.strip_prefix("- [X] "))
+        {
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new("☑")
+                        .size(base_size)
+                        .color(Color32::from_rgb(72, 187, 120)),
+                );
+                render_markdown_inline(ui, task, base_size, p);
+            });
+        } else if let Some(task) = trimmed.strip_prefix("- [ ] ") {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("☐").size(base_size).color(p.text_dim));
+                render_markdown_inline(ui, task, base_size, p);
+            });
         } else if let Some(item) = trimmed
             .strip_prefix("- ")
             .or_else(|| trimmed.strip_prefix("* "))
         {
-            ui.label(
-                RichText::new(format!("• {item}"))
-                    .size(base_size)
-                    .color(p.text),
-            );
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("•").size(base_size).color(p.accent));
+                render_markdown_inline(ui, item, base_size, p);
+            });
         } else if trimmed.is_empty() {
-            ui.add_space(4.0);
+            ui.add_space(5.0);
         } else {
-            let clean = trimmed.replace("**", "").replace('`', "");
-            ui.label(RichText::new(clean).size(base_size).color(p.text));
+            render_markdown_inline(ui, trimmed, base_size, p);
         }
+    }
+    if in_code_block && !code_buf.is_empty() {
+        Frame::new()
+            .fill(p.well)
+            .stroke(Stroke::new(1.0, p.stroke))
+            .corner_radius(3.0)
+            .inner_margin(egui::Margin::symmetric(8, 6))
+            .show(ui, |ui| {
+                for code_line in code_buf {
+                    ui.label(
+                        RichText::new(code_line)
+                            .monospace()
+                            .size((base_size - 1.0).max(10.0))
+                            .color(p.accent),
+                    );
+                }
+            });
     }
 }
 
@@ -2316,6 +2938,29 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                 });
             });
     }
+    // Compact category filter chips inside the bottom dock tab
+    ui.add_space(2.0);
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(4.0, 2.0);
+        for cat in ExtensionCategory::ALL {
+            let selected = app.code_workspace.ext_filter == *cat;
+            let count = if *cat == ExtensionCategory::All {
+                total_ext
+            } else {
+                app.code_workspace
+                    .extensions
+                    .iter()
+                    .filter(|e| e.category == *cat)
+                    .count()
+            };
+            if ui
+                .selectable_label(selected, format!("{} ({count})", cat.label()))
+                .clicked()
+            {
+                app.code_workspace.ext_filter = *cat;
+            }
+        }
+    });
     ui.separator();
 
     let query = app.code_workspace.ext_search.trim().to_ascii_lowercase();
