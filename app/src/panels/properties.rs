@@ -81,6 +81,104 @@ fn live_filter_context_menu(
     }
 }
 
+/// Inline, popup-free color picker for Live Filter parameters so color edits
+/// work reliably inside both the row `⚙` popover and the floating Filter
+/// Properties window without nested egui popups collapsing the parent menu.
+fn filter_color_picker_ui(
+    ui: &mut Ui,
+    p: crate::theme::Palette,
+    salt: &str,
+    label: &str,
+    color: &mut Color32,
+) -> bool {
+    let mut changed = false;
+    let open_id = egui::Id::unique(("fc_filter_color_open", salt));
+    let mut expanded = ui
+        .ctx()
+        .data(|d| d.get_temp::<bool>(open_id).unwrap_or(false));
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(6.0, 0.0);
+        ui.label(RichText::new(label).small().color(p.text_dim));
+        let (swatch_r, swatch_resp) = ui.allocate_exact_size(Vec2::new(26.0, 18.0), Sense::click());
+        paint_checkerboard(ui.painter(), swatch_r.shrink(1.0), 4.0);
+        ui.painter().rect_filled(swatch_r.shrink(1.0), 1.5, *color);
+        ui.painter().rect_stroke(
+            swatch_r,
+            2.0,
+            Stroke::new(
+                1.0,
+                if expanded || swatch_resp.hovered() {
+                    p.accent
+                } else {
+                    p.stroke
+                },
+            ),
+            egui::StrokeKind::Inside,
+        );
+        if swatch_resp
+            .on_hover_text("Click to expand/collapse inline color picker")
+            .clicked()
+        {
+            expanded = !expanded;
+        }
+        ui.label(
+            RichText::new(crate::colors::hex_of(*color))
+                .small()
+                .monospace()
+                .color(p.text),
+        );
+        if ui
+            .small_button(if expanded { "Hide" } else { "Pick" })
+            .clicked()
+        {
+            expanded = !expanded;
+        }
+    });
+    // Quick-pick swatches row
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
+        for &preset in &[
+            Color32::from_rgba_unmultiplied(0, 0, 0, color.a().max(160)),
+            Color32::from_rgba_unmultiplied(15, 23, 42, color.a().max(180)),
+            Color32::from_rgba_unmultiplied(255, 255, 255, color.a().max(180)),
+            Color32::from_rgba_unmultiplied(239, 68, 68, color.a().max(180)),
+            Color32::from_rgba_unmultiplied(245, 158, 11, color.a().max(180)),
+            Color32::from_rgba_unmultiplied(16, 185, 129, color.a().max(180)),
+            Color32::from_rgba_unmultiplied(59, 130, 246, color.a().max(180)),
+            Color32::from_rgba_unmultiplied(139, 92, 246, color.a().max(180)),
+        ] {
+            let (r, resp) = ui.allocate_exact_size(Vec2::splat(14.0), Sense::click());
+            ui.painter().rect_filled(r, 2.0, preset);
+            ui.painter().rect_stroke(
+                r,
+                2.0,
+                Stroke::new(1.0, if resp.hovered() { p.accent } else { p.stroke }),
+                egui::StrokeKind::Inside,
+            );
+            if resp.clicked() {
+                *color = preset;
+                changed = true;
+            }
+        }
+    });
+    if expanded {
+        egui::Frame::new()
+            .fill(p.well)
+            .stroke(Stroke::new(1.0, p.stroke))
+            .corner_radius(3.0)
+            .inner_margin(egui::Margin::same(6))
+            .show(ui, |ui| {
+                changed |= egui::color_picker::color_picker_color32(
+                    ui,
+                    color,
+                    egui::color_picker::Alpha::OnlyBlend,
+                );
+            });
+    }
+    ui.ctx().data_mut(|d| d.insert_temp(open_id, expanded));
+    changed
+}
+
 /// Shared Live Filter parameter editor used by both the row gear menu and the
 /// floating `{Filter} Properties` window opened on double-click.
 fn edit_live_effect_ui(ui: &mut Ui, p: crate::theme::Palette, edited: &mut LiveEffect) -> bool {
@@ -98,10 +196,7 @@ fn edit_live_effect_ui(ui: &mut Ui, p: crate::theme::Palette, edited: &mut LiveE
             changed |= ui
                 .add(egui::Slider::new(angle_deg, 0.0..=360.0).text("Angle"))
                 .changed();
-            ui.horizontal(|ui| {
-                ui.label("Color:");
-                changed |= ui.color_edit_button_srgba(color).changed();
-            });
+            changed |= filter_color_picker_ui(ui, p, "solid_shadow", "Color:", color);
         }
         LiveEffect::DropShadow {
             distance,
@@ -119,10 +214,7 @@ fn edit_live_effect_ui(ui: &mut Ui, p: crate::theme::Palette, edited: &mut LiveE
             changed |= ui
                 .add(egui::Slider::new(blur, 0.0..=40.0).text("Blur"))
                 .changed();
-            ui.horizontal(|ui| {
-                ui.label("Color:");
-                changed |= ui.color_edit_button_srgba(color).changed();
-            });
+            changed |= filter_color_picker_ui(ui, p, "drop_shadow", "Color:", color);
         }
         LiveEffect::InnerShadow {
             distance,
@@ -136,19 +228,13 @@ fn edit_live_effect_ui(ui: &mut Ui, p: crate::theme::Palette, edited: &mut LiveE
             changed |= ui
                 .add(egui::Slider::new(blur, 0.0..=40.0).text("Blur"))
                 .changed();
-            ui.horizontal(|ui| {
-                ui.label("Color:");
-                changed |= ui.color_edit_button_srgba(color).changed();
-            });
+            changed |= filter_color_picker_ui(ui, p, "inner_shadow", "Color:", color);
         }
         LiveEffect::Glow { radius, color, .. } => {
             changed |= ui
                 .add(egui::Slider::new(radius, 0.0..=60.0).text("Radius"))
                 .changed();
-            ui.horizontal(|ui| {
-                ui.label("Color:");
-                changed |= ui.color_edit_button_srgba(color).changed();
-            });
+            changed |= filter_color_picker_ui(ui, p, "glow", "Color:", color);
         }
         LiveEffect::Bevel {
             width,
@@ -159,14 +245,8 @@ fn edit_live_effect_ui(ui: &mut Ui, p: crate::theme::Palette, edited: &mut LiveE
             changed |= ui
                 .add(egui::Slider::new(width, 0.0..=30.0).text("Width"))
                 .changed();
-            ui.horizontal(|ui| {
-                ui.label("Highlight:");
-                changed |= ui.color_edit_button_srgba(highlight).changed();
-            });
-            ui.horizontal(|ui| {
-                ui.label("Shadow:");
-                changed |= ui.color_edit_button_srgba(shadow).changed();
-            });
+            changed |= filter_color_picker_ui(ui, p, "bevel_hi", "Highlight:", highlight);
+            changed |= filter_color_picker_ui(ui, p, "bevel_sh", "Shadow:", shadow);
         }
         LiveEffect::GaussianBlur { radius, .. } => {
             changed |= ui
@@ -2631,7 +2711,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             egui::ScrollArea::vertical()
                                 .id_salt("prop_filters_list_scroll")
                                 .max_width(FILTER_BOX_W)
-                                .max_height(ui.available_height().max(1.0))
+                                .max_height((ui.available_height() - 12.0).max(40.0))
                                 .auto_shrink([false, false])
                                 .show(ui, |ui| {
                                     ui.set_min_width(FILTER_BOX_W - 6.0);
@@ -2896,11 +2976,19 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             let mut edited = cur_eff.clone();
                             let mut changed = false;
                             let mut preview = edited.is_enabled();
+                            let screen = ui.ctx().content_rect();
+                            let default_pos = egui::pos2(
+                                (screen.right() - 560.0).max(screen.left() + 24.0),
+                                (screen.bottom() - 370.0).max(screen.top() + 48.0),
+                            );
                             egui::Window::new(format!("{} Properties", cur_eff.label()))
                                 .id(ui.make_persistent_id("live_filter_props_window"))
                                 .open(&mut open)
                                 .collapsible(false)
                                 .resizable(false)
+                                .order(egui::Order::Foreground)
+                                .default_pos(default_pos)
+                                .constrain_to(screen)
                                 .default_width(280.0)
                                 .show(ui.ctx(), |ui| {
                                     ui.spacing_mut().item_spacing = Vec2::new(6.0, 5.0);
