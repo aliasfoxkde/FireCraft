@@ -273,6 +273,9 @@ impl FireCraft {
                 (Some(start), Some(end)) => Some(GradientFill::new(start, end)),
                 _ => None,
             };
+            obj.fill_texture = preset.fill_texture;
+            obj.fill_texture_amount = preset.fill_texture_amount;
+            obj.fill_texture_transparent = preset.fill_texture_transparent;
             obj.style_name = Some(preset.name.clone());
         }
         self.with_selection_mut(|obj| apply_to_obj(obj, &preset_clone, true));
@@ -390,6 +393,9 @@ impl FireCraft {
             stroke: obj.stroke,
             stroke_width: obj.width,
             effects: obj.effects.clone(),
+            fill_texture: obj.fill_texture,
+            fill_texture_amount: obj.fill_texture_amount,
+            fill_texture_transparent: obj.fill_texture_transparent,
         });
         self.style_library = crate::doc::StyleLibrary::CurrentDocument;
         self.selected_style_idx = Some(self.doc().styles.len() - 1);

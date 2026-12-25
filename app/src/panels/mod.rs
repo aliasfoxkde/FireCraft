@@ -28,7 +28,7 @@ mod properties;
 mod tools;
 pub use code_workspace::{
     CodeSplitPane, CodeWorkspaceState, code_split_pane, debug_terminal_panel,
-    extensions_manager_panel, notebook_bottom_panel, terminal_panel,
+    extensions_manager_panel, extensions_marketplace_window, notebook_bottom_panel, terminal_panel,
 };
 pub use color::*;
 pub use properties::*;
@@ -1098,10 +1098,66 @@ fn cs6_color_button(
                                             ui.with_layout(
                                                 egui::Layout::right_to_left(egui::Align::Center),
                                                 |ui| {
+                                                    ui.spacing_mut().item_spacing =
+                                                        Vec2::new(4.0, 0.0);
                                                     let (wh_r, wh_resp) = ui.allocate_exact_size(
                                                         Vec2::splat(18.0),
                                                         Sense::click(),
                                                     );
+                                                    let (eye_r, eye_resp) = ui.allocate_exact_size(
+                                                        Vec2::splat(18.0),
+                                                        Sense::click(),
+                                                    );
+                                                    if eye_resp.hovered() {
+                                                        ui.painter().rect_filled(
+                                                            eye_r,
+                                                            2.0,
+                                                            p.well,
+                                                        );
+                                                    }
+                                                    ui.painter().rect_stroke(
+                                                        eye_r,
+                                                        2.0,
+                                                        Stroke::new(
+                                                            1.0,
+                                                            if eye_resp.hovered() {
+                                                                p.accent
+                                                            } else {
+                                                                p.stroke
+                                                            },
+                                                        ),
+                                                        egui::StrokeKind::Inside,
+                                                    );
+                                                    icons::draw(
+                                                        ui.painter(),
+                                                        eye_r.shrink(2.0),
+                                                        icons::Icon::Picker,
+                                                        if eye_resp.hovered() {
+                                                            p.accent
+                                                        } else {
+                                                            p.text
+                                                        },
+                                                        1.2,
+                                                    );
+                                                    if eye_resp
+                                                        .on_hover_cursor(
+                                                            egui::CursorIcon::PointingHand,
+                                                        )
+                                                        .on_hover_text(
+                                                            "Eyedropper (I) — sample color from canvas",
+                                                        )
+                                                        .clicked()
+                                                    {
+                                                        ui.ctx().data_mut(|d| {
+                                                            d.insert_temp(
+                                                                egui::Id::unique(
+                                                                    "firecraft_activate_eyedropper",
+                                                                ),
+                                                                true,
+                                                            );
+                                                        });
+                                                        close_pop = true;
+                                                    }
                                                     let wp = ui.painter();
                                                     let c = wh_r.center();
                                                     if show_wheel || wh_resp.hovered() {
@@ -2416,6 +2472,7 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
             menu_ui.visuals_mut().widgets.inactive.bg_stroke = Stroke::NONE;
             menu_ui.visuals_mut().widgets.hovered.weak_bg_fill = p.well.gamma_multiply(0.6);
             menu_ui.visuals_mut().widgets.hovered.bg_stroke = Stroke::NONE;
+            let mut menu_closed_panel = false;
             menu_ui.menu_button(RichText::new("≡").small().color(p.text_dim), |ui| {
                 if ui
                     .button(if group.collapsed {
@@ -2432,7 +2489,11 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                 }
                 if ui.button("Close Panel").clicked() {
                     app.close_panel(active_panel);
+                    app.dragging_group = None;
+                    app.dragging_panel = None;
+                    egui::Popup::close_all(ui.ctx());
                     ui.close();
+                    menu_closed_panel = true;
                 }
                 if ui.button("Undock to Floating Window").clicked() {
                     let target = header_rect.left_top() - Vec2::new(260.0, 0.0);
@@ -2485,6 +2546,9 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                     ui.close();
                 }
             });
+            if menu_closed_panel {
+                return;
+            }
 
             // Draggable Tabs. Narrow dock columns can hold many tabs; never draw labels on top
             // of each other. Fit as many as the minimum width allows, keep the active tab

@@ -73,7 +73,7 @@ impl StyleLibrary {
     }
 }
 
-/// Reusable graphic Style preset (fill, optional gradient end, stroke, width, live effects).
+/// Reusable graphic Style preset (fill, optional gradient end, stroke, width, live effects, fill texture).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct StylePreset {
     pub name: String,
@@ -82,6 +82,12 @@ pub struct StylePreset {
     pub stroke: Option<Color32>,
     pub stroke_width: f32,
     pub effects: Vec<LiveEffect>,
+    #[serde(default)]
+    pub fill_texture: super::FillTexture,
+    #[serde(default)]
+    pub fill_texture_amount: f32,
+    #[serde(default)]
+    pub fill_texture_transparent: bool,
 }
 
 impl StylePreset {
@@ -100,7 +106,16 @@ impl StylePreset {
             stroke,
             stroke_width,
             effects,
+            fill_texture: super::FillTexture::None,
+            fill_texture_amount: 0.0,
+            fill_texture_transparent: false,
         }
+    }
+
+    pub fn with_texture(mut self, tex: super::FillTexture, amount: f32) -> Self {
+        self.fill_texture = tex;
+        self.fill_texture_amount = amount;
+        self
     }
 
     pub fn library_styles(lib: StyleLibrary) -> Vec<Self> {
@@ -310,7 +325,8 @@ impl StylePreset {
                     Some(Color32::from_rgb(95, 100, 110)),
                     1.5,
                     vec![bevel(2.0, 210, 130)],
-                ),
+                )
+                .with_texture(super::FillTexture::BrushedMetal, 45.0),
                 Self::preset(
                     "Polished Aluminum",
                     Color32::from_rgb(245, 247, 250),
@@ -505,6 +521,19 @@ impl StylePreset {
             ],
             StyleLibrary::ShadowGlow => vec![
                 Self::preset(
+                    "3D Extruded Block",
+                    Color32::from_rgb(59, 130, 246),
+                    Some(Color32::from_rgb(29, 78, 216)),
+                    Some(Color32::from_rgb(191, 219, 254)),
+                    1.5,
+                    vec![LiveEffect::SolidShadow {
+                        distance: 10.0,
+                        angle_deg: 45.0,
+                        color: Color32::from_rgb(15, 23, 42),
+                        enabled: true,
+                    }],
+                ),
+                Self::preset(
                     "Soft Card Shadow",
                     Color32::WHITE,
                     None,
@@ -573,7 +602,8 @@ impl StylePreset {
                     Some(Color32::from_rgb(147, 197, 253)),
                     1.5,
                     vec![bevel(1.0, 120, 100)],
-                ),
+                )
+                .with_texture(super::FillTexture::DiagonalLines, 55.0),
                 Self::preset(
                     "Hazard Stripe",
                     Color32::from_rgb(250, 204, 21),
@@ -623,7 +653,21 @@ impl StylePreset {
                     Some(Color32::from_rgb(148, 163, 184)),
                     1.0,
                     vec![],
-                ),
+                )
+                .with_texture(super::FillTexture::Grid, 60.0),
+                Self::preset(
+                    "Honeycomb Tech",
+                    Color32::from_rgb(30, 41, 59),
+                    Some(Color32::from_rgb(15, 23, 42)),
+                    Some(Color32::from_rgb(56, 189, 248)),
+                    1.5,
+                    vec![glow(
+                        5.0,
+                        Color32::from_rgba_unmultiplied(56, 189, 248, 110),
+                        false,
+                    )],
+                )
+                .with_texture(super::FillTexture::Hexagon, 65.0),
                 Self::preset(
                     "Carbon Fiber",
                     Color32::from_rgb(39, 39, 42),
@@ -743,7 +787,8 @@ impl StylePreset {
                         Color32::from_rgba_unmultiplied(120, 88, 48, 80),
                         true,
                     )],
-                ),
+                )
+                .with_texture(super::FillTexture::Parchment, 65.0),
                 Self::preset(
                     "Sepia Newsprint",
                     Color32::from_rgb(228, 216, 192),
@@ -1115,7 +1160,8 @@ impl StylePreset {
                     Some(Color32::from_rgb(92, 58, 28)),
                     1.5,
                     vec![bevel(1.5, 120, 140), shadow(2.5, 5.0, 120)],
-                ),
+                )
+                .with_texture(super::FillTexture::Wood, 70.0),
                 Self::preset(
                     "Dark Walnut",
                     Color32::from_rgb(108, 68, 42),
@@ -1154,60 +1200,60 @@ impl StylePreset {
 
     pub fn default_styles() -> Vec<Self> {
         vec![
-            Self {
-                name: "FireCraft Amber Button".to_string(),
-                fill: Some(Color32::from_rgb(232, 163, 61)),
-                gradient_end: Some(Color32::from_rgb(196, 118, 26)),
-                stroke: Some(Color32::from_rgb(140, 85, 15)),
-                stroke_width: 2.0,
-                effects: vec![LiveEffect::DropShadow {
+            Self::preset(
+                "FireCraft Amber Button",
+                Color32::from_rgb(232, 163, 61),
+                Some(Color32::from_rgb(196, 118, 26)),
+                Some(Color32::from_rgb(140, 85, 15)),
+                2.0,
+                vec![LiveEffect::DropShadow {
                     distance: 4.0,
                     angle_deg: 45.0,
                     blur: 4.0,
                     color: Color32::from_black_alpha(140),
                     enabled: true,
                 }],
-            },
-            Self {
-                name: "CS6 Web Gloss Blue".to_string(),
-                fill: Some(Color32::from_rgb(66, 158, 224)),
-                gradient_end: Some(Color32::from_rgb(32, 104, 168)),
-                stroke: Some(Color32::from_rgb(25, 80, 120)),
-                stroke_width: 1.5,
-                effects: vec![LiveEffect::Bevel {
+            ),
+            Self::preset(
+                "CS6 Web Gloss Blue",
+                Color32::from_rgb(66, 158, 224),
+                Some(Color32::from_rgb(32, 104, 168)),
+                Some(Color32::from_rgb(25, 80, 120)),
+                1.5,
+                vec![LiveEffect::Bevel {
                     width: 2.0,
                     highlight: Color32::from_white_alpha(180),
                     shadow: Color32::from_black_alpha(140),
                     enabled: true,
                 }],
-            },
-            Self {
-                name: "Neon Outer Glow".to_string(),
-                fill: Some(Color32::from_rgb(35, 35, 48)),
-                gradient_end: None,
-                stroke: Some(Color32::from_rgb(0, 220, 255)),
-                stroke_width: 2.0,
-                effects: vec![LiveEffect::Glow {
+            ),
+            Self::preset(
+                "Neon Outer Glow",
+                Color32::from_rgb(35, 35, 48),
+                None,
+                Some(Color32::from_rgb(0, 220, 255)),
+                2.0,
+                vec![LiveEffect::Glow {
                     radius: 6.0,
                     color: Color32::from_rgba_unmultiplied(0, 220, 255, 160),
                     inner: false,
                     enabled: true,
                 }],
-            },
-            Self {
-                name: "Soft Card Shadow".to_string(),
-                fill: Some(Color32::WHITE),
-                gradient_end: Some(Color32::from_rgb(238, 242, 248)),
-                stroke: Some(Color32::from_rgb(210, 215, 222)),
-                stroke_width: 1.0,
-                effects: vec![LiveEffect::DropShadow {
+            ),
+            Self::preset(
+                "Soft Card Shadow",
+                Color32::WHITE,
+                Some(Color32::from_rgb(238, 242, 248)),
+                Some(Color32::from_rgb(210, 215, 222)),
+                1.0,
+                vec![LiveEffect::DropShadow {
                     distance: 6.0,
                     angle_deg: 90.0,
                     blur: 8.0,
                     color: Color32::from_black_alpha(90),
                     enabled: true,
                 }],
-            },
+            ),
             // Additional CS6-flavoured starter styles: each carries the full
             // fill + gradient + stroke + live-effect stack so the thumbnail
             // preview matches what is applied.

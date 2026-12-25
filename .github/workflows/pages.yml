@@ -55,6 +55,9 @@ jobs:
             target/wasm32-unknown-unknown/release/firecraft.wasm
           ../scripts/optimize-wasm.sh dist/wasm/firecraft_bg.wasm
           cp favicon.png index.html manifest.webmanifest sw.js dist/wasm/
+          sha="$(git rev-parse --short=8 HEAD)"
+          sed -i "s|'./firecraft.js'|'./firecraft.js?v=${sha}'|g; s|'./firecraft_bg.wasm'|'./firecraft_bg.wasm?v=${sha}'|g" dist/wasm/index.html
+          sed -i "s|firecraft-v2|firecraft-${sha}|g" dist/wasm/sw.js
           printf 'FireCraft %s\nsource: %s\n' "$version" "$(git rev-parse HEAD)" > dist/wasm/BUILD-INFO.txt
           test -s dist/wasm/index.html
           test -s dist/wasm/firecraft.js

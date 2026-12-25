@@ -413,8 +413,13 @@ impl MenuNav {
         if enabled && is_selected && self.activate_key {
             open_idx = Some(idx);
         }
+        let switched_this_frame = ui.ctx().data(|d| {
+            d.get_temp::<bool>(egui::Id::unique("cs6_menu_switched_this_frame"))
+                .unwrap_or(false)
+        });
         if enabled
             && is_selected
+            && !switched_this_frame
             && ui.input(|i| {
                 i.events.iter().any(|e| {
                     matches!(
@@ -1166,6 +1171,11 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                         Key::Escape => {
                             next_menu = None;
                         }
+                        Key::ArrowRight if flyout_open => {
+                            close_flyout = true;
+                            next_menu = Some((open_idx + 1) % MENU_TITLES.len());
+                            app.active_menu_item = 0;
+                        }
                         Key::ArrowRight if !on_submenu_row => {
                             next_menu = Some((open_idx + 1) % MENU_TITLES.len());
                             app.active_menu_item = 0;
@@ -1197,6 +1207,16 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                 d.remove::<(u64, usize)>(egui::Id::unique(("cs6_submenu_open", open_idx)));
             });
         }
+        let switched_this_frame = next_menu != Some(open_idx);
+        ui.ctx().data_mut(|d| {
+            d.insert_temp(
+                egui::Id::unique("cs6_menu_switched_this_frame"),
+                switched_this_frame,
+            );
+            if switched_this_frame && let Some(nm) = next_menu {
+                d.remove::<(u64, usize)>(egui::Id::unique(("cs6_submenu_open", nm)));
+            }
+        });
         app.active_menu = next_menu;
     }
 
@@ -1855,6 +1875,66 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                             app.workspace_label.clone()
                         };
                         app.show_save_workspace_dialog = true;
+                        ui.close();
+                    }
+                });
+
+            let cur_ver = crate::product_copy::display_version();
+            egui::ComboBox::from_id_salt("web_version_selector")
+                .width(66.0)
+                .height(360.0)
+                .selected_text(format!("v{cur_ver}"))
+                .show_ui(ui, |ui| {
+                    ui.set_min_width(235.0);
+                    ui.label(
+                        egui::RichText::new(format!("RUNNING: v{cur_ver}"))
+                            .small()
+                            .strong()
+                            .color(p.accent),
+                    );
+                    ui.separator();
+                    ui.label(
+                        egui::RichText::new("LIVE WEB BUILDS")
+                            .small()
+                            .strong()
+                            .color(p.text_dim),
+                    );
+                    if ui.button("Latest main (GitHub Pages) ↗").clicked() {
+                        app.open_external_url("https://aliasfoxkde.github.io/FireCraft/app/");
+                        ui.close();
+                    }
+                    if ui.button("Latest main (Cloudflare Pages) ↗").clicked() {
+                        app.open_external_url("https://firecraft-web.pages.dev/");
+                        ui.close();
+                    }
+                    ui.separator();
+                    ui.label(
+                        egui::RichText::new("SWITCH / COMPARE RELEASES")
+                            .small()
+                            .strong()
+                            .color(p.text_dim),
+                    );
+                    for (tag, note) in [
+                        ("v0.4.7", "Current stable release"),
+                        ("v0.4.6", "Previous release"),
+                        ("v0.4.5", "Prior release"),
+                        ("v0.4.4", "Legacy baseline"),
+                    ] {
+                        if ui.button(format!("{tag} — {note} ↗")).clicked() {
+                            app.open_external_url(&format!(
+                                "https://github.com/aliasfoxkde/FireCraft/releases/tag/{tag}"
+                            ));
+                            ui.close();
+                        }
+                    }
+                    if ui.button("Browse All Releases & Archives… ↗").clicked() {
+                        app.open_external_url("https://github.com/aliasfoxkde/FireCraft/releases");
+                        ui.close();
+                    }
+                    ui.separator();
+                    if ui.button("Check for Updates / Reload PWA…").clicked() {
+                        app.show_update_dialog = true;
+                        app.check_for_updates();
                         ui.close();
                     }
                 });

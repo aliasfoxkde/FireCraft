@@ -271,6 +271,156 @@ pub fn sample_fill_texture(tex: FillTexture, x: f32, y: f32) -> f32 {
             let stipple = hash2i(px as i32, py as i32, 461);
             if stipple > base { 0.88 } else { 0.12 }
         }
+        FillTexture::Paper => {
+            let sheet = tile_fbm(u, v, 8, 503);
+            let speckles = hash2i(px as i32, py as i32, 509) * 0.18;
+            (sheet * 0.82 + speckles).clamp(0.0, 1.0)
+        }
+        FillTexture::Plaster => {
+            let trow = tile_fbm(u, v, 5, 521);
+            let ridge = ((u * 6.0 + trow * 1.8) * TAU).cos() * 0.25 + 0.5;
+            (trow * 0.60 + ridge * 0.40).clamp(0.0, 1.0)
+        }
+        FillTexture::Felt => {
+            let soft = tile_fbm(u, v, 12, 541);
+            let tuft_a = tile_value_noise(u * 24.0, v * 64.0, 64, 547);
+            let tuft_b = tile_value_noise(u * 64.0, v * 24.0, 64, 557);
+            (soft * 0.40 + tuft_a * 0.30 + tuft_b * 0.30).clamp(0.0, 1.0)
+        }
+        FillTexture::Plaid => {
+            let bx = (px % 32.0) / 32.0;
+            let by = (py % 32.0) / 32.0;
+            let sx = if bx < 0.28 || (bx > 0.45 && bx < 0.55) {
+                0.28_f32
+            } else {
+                0.76_f32
+            };
+            let sy = if by < 0.28 || (by > 0.45 && by < 0.55) {
+                0.28_f32
+            } else {
+                0.76_f32
+            };
+            ((sx + sy) * 0.5).clamp(0.0, 1.0)
+        }
+        FillTexture::Argyle => {
+            let s = 32.0;
+            let fx = (px % s) / s - 0.5;
+            let fy = (py % s) / s - 0.5;
+            let diamond = fx.abs() + fy.abs();
+            let diag1 = (fx - fy).abs();
+            let diag2 = (fx + fy).abs();
+            if diag1 < 0.045 || diag2 < 0.045 {
+                0.92
+            } else if diamond < 0.5 {
+                0.28
+            } else {
+                0.68
+            }
+        }
+        FillTexture::Waffle => {
+            let s = 12.0;
+            let lx = (px % s) / s;
+            let ly = (py % s) / s;
+            let rim = lx < 0.18 || ly < 0.18 || lx > 0.88 || ly > 0.88;
+            if rim {
+                0.84
+            } else {
+                let d = ((lx - 0.53).powi(2) + (ly - 0.53).powi(2)).sqrt();
+                (0.16 + d * 0.75).clamp(0.0, 1.0)
+            }
+        }
+        FillTexture::Mesh => {
+            let s = 8.0;
+            let lx = (px % s) / s - 0.5;
+            let ly = (py % s) / s - 0.5;
+            let hole = (lx * lx + ly * ly).sqrt();
+            smoothstep(0.24, 0.36, hole)
+        }
+        FillTexture::Onyx => {
+            let turb = tile_fbm(u, v, 4, 571);
+            let band = ((v * 5.0 + u * 2.0 + turb * 3.2) * TAU).sin() * 0.5 + 0.5;
+            (band.powf(1.8) * 0.85 + 0.08).clamp(0.0, 1.0)
+        }
+        FillTexture::Sand => {
+            let dune = tile_value_noise(u * 10.0, v * 10.0, 10, 587);
+            let grain = hash2i(px as i32, py as i32, 593);
+            (dune * 0.42 + grain * 0.58).clamp(0.0, 1.0)
+        }
+        FillTexture::Grass => {
+            let blade = tile_value_noise(u * 64.0, v * 8.0, 64, 601);
+            let clump = tile_fbm(u, v, 8, 607);
+            (blade * 0.68 + clump * 0.32).clamp(0.0, 1.0)
+        }
+        FillTexture::Fur => {
+            let strand = tile_value_noise(u * 48.0, v * 12.0, 48, 613);
+            let sheen = ((v * 6.0 + strand * 0.8) * TAU).sin() * 0.5 + 0.5;
+            (strand * 0.65 + sheen * 0.35).clamp(0.0, 1.0)
+        }
+        FillTexture::Smoky => {
+            let w1 = tile_fbm(u, v, 3, 631);
+            let w2 = tile_fbm((u + w1 * 0.35).fract(), (v + w1 * 0.25).fract(), 5, 641);
+            w2.clamp(0.0, 1.0)
+        }
+        FillTexture::Vein => {
+            let turb = tile_fbm(u, v, 6, 653);
+            let ridge = 1.0 - ((u * 3.0 - v * 3.0 + turb * 2.4) * TAU).sin().abs();
+            (0.15 + ridge.powf(3.0) * 0.82).clamp(0.0, 1.0)
+        }
+        FillTexture::BrushedMetal => {
+            let streak = tile_value_noise(u * 4.0, v * 64.0, 64, 673);
+            let sheen = ((u * 2.0) * TAU).sin() * 0.14 + 0.5;
+            (streak * 0.72 + sheen * 0.28).clamp(0.0, 1.0)
+        }
+        FillTexture::Scratch => {
+            let s1 = tile_value_noise(u * 6.0, v * 64.0, 64, 691);
+            let s2 = tile_value_noise(u * 64.0, v * 6.0, 64, 701);
+            let cut = if s1 > 0.84 || s2 > 0.86 { 0.94 } else { 0.36 };
+            (cut * 0.75 + hash2i(px as i32, py as i32, 709) * 0.25).clamp(0.0, 1.0)
+        }
+        FillTexture::Oilslick => {
+            let w = tile_fbm(u, v, 4, 727);
+            let irid = ((w * 6.0 + u * 2.0 + v * 2.0) * TAU).sin() * 0.5 + 0.5;
+            (0.18 + irid * 0.78).clamp(0.0, 1.0)
+        }
+        FillTexture::VerticalLines => {
+            let phase = (px % 6.0) / 6.0;
+            let groove = smoothstep(0.0, 0.22, phase) * (1.0 - smoothstep(0.45, 0.72, phase));
+            (0.75 - groove * 0.65).clamp(0.0, 1.0)
+        }
+        FillTexture::Hatch => {
+            let d = (px - py).rem_euclid(7.0);
+            if d < 1.3 { 0.12 } else { 0.78 }
+        }
+        FillTexture::Stripes => {
+            let band = (px % 16.0) / 16.0;
+            if band < 0.5 { 0.22 } else { 0.82 }
+        }
+        FillTexture::Circles => {
+            let s = 16.0;
+            let lx = (px % s) - s * 0.5;
+            let ly = (py % s) - s * 0.5;
+            let r = (lx * lx + ly * ly).sqrt();
+            let ring = (r - 5.2).abs();
+            (0.18 + smoothstep(0.8, 1.8, ring) * 0.68).clamp(0.0, 1.0)
+        }
+        FillTexture::Confetti => {
+            let s = 16.0;
+            let cx = (px / s).floor() as i32;
+            let cy = (py / s).floor() as i32;
+            let jx = (hash2i(cx, cy, 751) - 0.5) * 6.0;
+            let jy = (hash2i(cx, cy, 757) - 0.5) * 6.0;
+            let lx = (px % s) - s * 0.5 - jx;
+            let ly = (py % s) - s * 0.5 - jy;
+            if lx.abs() < 3.2 && ly.abs() < 2.2 {
+                if hash2i(cx, cy, 761) > 0.5 {
+                    0.92
+                } else {
+                    0.14
+                }
+            } else {
+                0.52
+            }
+        }
     }
 }
 
