@@ -3060,8 +3060,8 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
     let p = app.palette;
     let screen = ctx.content_rect();
     let win_size = Vec2::new(
-        (screen.width() - 36.0).clamp(420.0, 1480.0),
-        (screen.height() - 44.0).clamp(360.0, 960.0),
+        (screen.width() - 36.0).clamp(320.0, 1440.0),
+        (screen.height() - 44.0).clamp(280.0, 920.0),
     );
     let mut open = app.code_workspace.marketplace_open;
     let mut close_now = false;
@@ -3075,10 +3075,14 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
         .collapsible(false)
         .resizable(false)
         .movable(false)
+        .constrain(true)
         .order(egui::Order::Foreground)
         .fixed_size(win_size)
+        .max_size(win_size)
         .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&ctx, |ui| {
+            ui.set_max_width((win_size.x - 24.0).max(280.0));
+            ui.set_max_height((win_size.y - 44.0).max(220.0));
             // Top Store header bar
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(8.0, 4.0);
@@ -3445,13 +3449,14 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                                 );
                             } else {
                                 let gap = 10.0;
-                                let cols = ((avail_w + gap) / (260.0 + gap))
+                                let usable_w = (avail_w - 8.0).max(220.0);
+                                let cols = ((usable_w + gap) / (250.0 + gap))
                                     .floor()
                                     .clamp(1.0, 4.0)
                                     as usize;
-                                let card_w = ((avail_w - gap * (cols.saturating_sub(1)) as f32)
+                                let card_w = ((usable_w - gap * (cols.saturating_sub(1)) as f32)
                                     / cols as f32)
-                                    .max(210.0);
+                                    .max(190.0);
                                 for row in matching.chunks(cols) {
                                     ui.horizontal_top(|ui| {
                                         ui.spacing_mut().item_spacing = Vec2::new(gap, gap);
@@ -3468,9 +3473,9 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                                                 .corner_radius(6.0)
                                                 .inner_margin(egui::Margin::symmetric(12, 10))
                                                 .show(ui, |ui| {
-                                                    ui.set_min_width(card_w - 26.0);
-                                                    ui.set_max_width(card_w - 26.0);
-                                                    ui.set_min_height(112.0);
+                                                    ui.set_min_width((card_w - 26.0).max(150.0));
+                                                    ui.set_max_width((card_w - 26.0).max(150.0));
+                                                    ui.set_min_height(118.0);
                                                     ui.horizontal(|ui| {
                                                         ui.label(
                                                             RichText::new(ext.category.label())
@@ -3499,25 +3504,35 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                                                             },
                                                         );
                                                     });
-                                                    ui.add_space(2.0);
-                                                    ui.label(
-                                                        RichText::new(&ext.name)
-                                                            .strong()
-                                                            .color(p.text),
+                                                    ui.add_space(3.0);
+                                                    ui.add(
+                                                        egui::Label::new(
+                                                            RichText::new(&ext.name)
+                                                                .strong()
+                                                                .color(p.text),
+                                                        )
+                                                        .wrap(),
                                                     );
-                                                    ui.label(
-                                                        RichText::new(format!(
-                                                            "v{} · {}",
-                                                            ext.version, ext.author
-                                                        ))
-                                                        .small()
-                                                        .color(p.text_dim),
-                                                    );
-                                                    ui.add_space(4.0);
-                                                    ui.label(
-                                                        RichText::new(&ext.description)
+                                                    ui.add_space(1.0);
+                                                    ui.add(
+                                                        egui::Label::new(
+                                                            RichText::new(format!(
+                                                                "v{} · {}",
+                                                                ext.version, ext.author
+                                                            ))
                                                             .small()
                                                             .color(p.text_dim),
+                                                        )
+                                                        .wrap(),
+                                                    );
+                                                    ui.add_space(4.0);
+                                                    ui.add(
+                                                        egui::Label::new(
+                                                            RichText::new(&ext.description)
+                                                                .small()
+                                                                .color(p.text_dim),
+                                                        )
+                                                        .wrap(),
                                                     );
                                                     ui.add_space(8.0);
                                                     ui.horizontal(|ui| {

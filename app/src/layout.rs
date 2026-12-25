@@ -283,6 +283,8 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     // nested panel re-measures its content.
     if app.show_bottom_inspector {
         if app.bottom_floating {
+            let screen = ui.ctx().content_rect();
+            let default_w = (screen.width() - 32.0).clamp(360.0, 980.0);
             let mut open = true;
             egui::Window::new("Properties")
                 .id(egui::Id::unique("properties_floating_window"))
@@ -290,7 +292,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                 .resizable(true)
                 .movable(true)
                 .collapsible(true)
-                .default_size(Vec2::new(760.0, app.bottom_height.clamp(124.0, 260.0)))
+                .default_size(Vec2::new(default_w, app.bottom_height.clamp(124.0, 260.0)))
                 .min_size(Vec2::new(340.0, 116.0))
                 .max_size(Vec2::new(1280.0, 460.0))
                 .show(ui.ctx(), |ui| chrome::bottom_properties_dock(ui, app));
