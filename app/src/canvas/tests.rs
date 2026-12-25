@@ -1366,3 +1366,77 @@ fn textured_shape_draws_without_reentrant_context_lock() {
     );
     output.textures_delta.clear();
 }
+
+#[test]
+fn ruler_strip_hit_test_separates_horizontal_vertical_and_corner() {
+    let rect = Rect::from_min_max(pos2(10.0, 20.0), pos2(510.0, 420.0));
+    let ruler = 22.0;
+
+    // Top-left corner unit badge must NOT create a guide.
+    assert_eq!(hit_test_ruler_strip(rect, ruler, pos2(15.0, 25.0)), None);
+    // Horizontal top ruler strip -> Some(true)
+    assert_eq!(
+        hit_test_ruler_strip(rect, ruler, pos2(120.0, 30.0)),
+        Some(true)
+    );
+    // Vertical left ruler strip -> Some(false)
+    assert_eq!(
+        hit_test_ruler_strip(rect, ruler, pos2(18.0, 180.0)),
+        Some(false)
+    );
+    // Canvas interior -> None
+    assert_eq!(hit_test_ruler_strip(rect, ruler, pos2(150.0, 200.0)), None);
+}
+
+#[test]
+fn guide_hit_test_and_snapping_work_for_both_axes() {
+    let content = Rect::from_min_max(pos2(22.0, 22.0), pos2(522.0, 422.0));
+    let origin = Vec2::new(22.0, 22.0);
+    let zoom = 1.0;
+    let guides_h = [120.0_f32];
+    let guides_v = [240.0_f32];
+
+    assert_eq!(
+        hit_test_guide(
+            content,
+            origin,
+            zoom,
+            &guides_h,
+            &guides_v,
+            pos2(100.0, 145.0)
+        ),
+        Some((true, 0))
+    );
+    assert_eq!(
+        hit_test_guide(
+            content,
+            origin,
+            zoom,
+            &guides_h,
+            &guides_v,
+            pos2(260.0, 80.0)
+        ),
+        Some((false, 0))
+    );
+    assert_eq!(
+        hit_test_guide(
+            content,
+            origin,
+            zoom,
+            &guides_h,
+            &guides_v,
+            pos2(100.0, 300.0)
+        ),
+        None
+    );
+
+    let mut app = FireCraft::new(None);
+    app.snap_to_grid = false;
+    app.snap_to_guides = true;
+    app.snap_tolerance = 6.0;
+    app.doc_mut().page_mut().guides_h.push(120.0);
+    app.doc_mut().page_mut().guides_v.push(240.0);
+
+    let snapped = app.snap_pos(Vec2::new(243.0, 117.0));
+    assert_eq!(snapped, Vec2::new(240.0, 120.0));
+}

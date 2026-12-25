@@ -1,4 +1,5 @@
 use super::*;
+use eframe::egui::{RichText, Ui};
 
 /// Returns `(major_step_px, optional_subdivision_step_px, show_1px_pixel_grid)`
 /// in canvas pixels for the given grid step and zoom factor.
@@ -146,20 +147,518 @@ pub(super) fn draw_smart_guides(
     }
 }
 
+/// Ephemeral UI state for interactive ruler guide creation, dragging, hover highlight,
+/// and right-click context menu. Stored in `egui::Context` temp data.
+#[derive(Clone, Debug, Default)]
+pub(super) struct GuideUiState {
+    /// Currently dragged guide: `(is_horizontal, index, created_from_ruler, start_pos)`.
+    pub dragging: Option<(bool, usize, bool, Pos2)>,
+    /// Currently hovered guide: `(is_horizontal, index)`.
+    pub hovered: Option<(bool, usize)>,
+    /// Open right-click context menu: `(is_horizontal, index, anchor_pos)`.
+    pub menu: Option<(bool, usize, Pos2)>,
+    /// Editable numeric coordinate buffer for the open context menu.
+    pub menu_pos_buf: String,
+    /// When true, existing guides cannot be dragged (still visible and snap targets).
+    pub locked: bool,
+}
+
+const GUIDE_HIT_PX: f32 = 5.0;
+
+pub(super) fn hit_test_guide(
+    content_rect: Rect,
+    origin: Vec2,
+    zoom: f32,
+    guides_h: &[f32],
+    guides_v: &[f32],
+    pointer: Pos2,
+) -> Option<(bool, usize)> {
+    if !content_rect.contains(pointer) {
+        return None;
+    }
+    let mut best: Option<(f32, bool, usize)> = None;
+    for (idx, &gy) in guides_h.iter().enumerate() {
+        let y = origin.y + gy * zoom;
+        let dist = (y - pointer.y).abs();
+        if dist <= GUIDE_HIT_PX && best.is_none_or(|(bd, ..)| dist < bd) {
+            best = Some((dist, true, idx));
+        }
+    }
+    for (idx, &gx) in guides_v.iter().enumerate() {
+        let x = origin.x + gx * zoom;
+        let dist = (x - pointer.x).abs();
+        if dist <= GUIDE_HIT_PX && best.is_none_or(|(bd, ..)| dist < bd) {
+            best = Some((dist, false, idx));
+        }
+    }
+    best.map(|(_, is_h, idx)| (is_h, idx))
+}
+
+/// Returns `Some(true)` if `pos` is on the horizontal top ruler strip (excluding corner),
+/// `Some(false)` if on the vertical left ruler strip (excluding corner), or `None`.
+pub(super) fn hit_test_ruler_strip(rect: Rect, ruler: f32, pos: Pos2) -> Option<bool> {
+    let h_strip = Rect::from_min_max(
+        pos2(rect.left() + ruler, rect.top()),
+        pos2(rect.right(), rect.top() + ruler),
+    );
+    if h_strip.contains(pos) {
+        return Some(true);
+    }
+    let v_strip = Rect::from_min_max(
+        pos2(rect.left(), rect.top() + ruler),
+        pos2(rect.left() + ruler, rect.bottom()),
+    );
+    if v_strip.contains(pos) {
+        return Some(false);
+    }
+    None
+}
+
 pub(super) fn draw_guides(painter: &Painter, rect: Rect, origin: Vec2, zoom: f32, app: &FireCraft) {
-    let stroke = Stroke::new(1.0, app.palette.guide);
-    for &gy in &app.doc().page().guides_h {
+    let state: GuideUiState = painter
+        .ctx()
+        .data(|d| d.get_temp::<GuideUiState>(egui::Id::unique("firecraft_ruler_guide_state")))
+        .unwrap_or_default();
+    let base_color = if state.locked {
+        app.palette.guide.gamma_multiply(0.75)
+    } else {
+        app.palette.guide
+    };
+    let active_color = app.palette.accent;
+    let stroke = Stroke::new(1.0, base_color);
+    let active_stroke = Stroke::new(1.8, active_color);
+    let halo_stroke = Stroke::new(3.2, active_color.gamma_multiply(0.28));
+    let clip = painter.with_clip_rect(rect);
+
+    for (idx, &gy) in app.doc().page().guides_h.iter().enumerate() {
         let y = origin.y + gy * zoom;
         if y >= rect.top() && y <= rect.bottom() {
-            painter.hline(rect.left()..=rect.right(), y, stroke);
+            let is_active = state.hovered == Some((true, idx))
+                || state.dragging.is_some_and(|(h, di, ..)| h && di == idx);
+            if is_active {
+                clip.hline(rect.left()..=rect.right(), y, halo_stroke);
+                clip.hline(rect.left()..=rect.right(), y, active_stroke);
+            } else {
+                clip.hline(rect.left()..=rect.right(), y, stroke);
+            }
         }
     }
-    for &gx in &app.doc().page().guides_v {
+    for (idx, &gx) in app.doc().page().guides_v.iter().enumerate() {
         let x = origin.x + gx * zoom;
         if x >= rect.left() && x <= rect.right() {
-            painter.vline(x, rect.top()..=rect.bottom(), stroke);
+            let is_active = state.hovered == Some((false, idx))
+                || state.dragging.is_some_and(|(h, di, ..)| !h && di == idx);
+            if is_active {
+                clip.vline(x, rect.top()..=rect.bottom(), halo_stroke);
+                clip.vline(x, rect.top()..=rect.bottom(), active_stroke);
+            } else {
+                clip.vline(x, rect.top()..=rect.bottom(), stroke);
+            }
         }
     }
+}
+
+/// Handles click/drag creation from rulers, hover/move/adjust of existing guides,
+/// dragging back onto a ruler to delete, and right-click context menu.
+/// Returns `true` when the pointer gesture was consumed by ruler/guide interaction.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn handle_ruler_and_guide_interactions(
+    ui: &mut Ui,
+    painter: &Painter,
+    rect: Rect,
+    content_rect: Rect,
+    origin: Vec2,
+    zoom: f32,
+    ruler_size: f32,
+    app: &mut FireCraft,
+) -> bool {
+    let ctx = ui.ctx().clone();
+    let state_id = egui::Id::unique("firecraft_ruler_guide_state");
+    let mut state: GuideUiState = ctx
+        .data(|d| d.get_temp::<GuideUiState>(state_id))
+        .unwrap_or_default();
+
+    let (pressed, down, released, secondary_clicked, shift, pointer_pos) = ui.input(|i| {
+        (
+            i.pointer.primary_pressed(),
+            i.pointer.primary_down(),
+            i.pointer.primary_released(),
+            i.pointer.secondary_clicked(),
+            i.modifiers.shift,
+            i.pointer
+                .interact_pos()
+                .or_else(|| i.pointer.latest_pos())
+                .unwrap_or(Pos2::ZERO),
+        )
+    });
+
+    let blocked = app.context_menu_pos.is_some()
+        || app.show_welcome
+        || app.active_menu.is_some()
+        || app.dragging_panel.is_some()
+        || app.dragging_group.is_some();
+
+    let mut consumed = false;
+
+    // 1. Continue an active guide drag (either newly created from a ruler or adjusting an existing guide).
+    if let Some((is_h, idx, from_ruler, start_pos)) = state.dragging {
+        consumed = true;
+        let doc_val = if is_h {
+            (pointer_pos.y - origin.y) / zoom.max(0.01)
+        } else {
+            (pointer_pos.x - origin.x) / zoom.max(0.01)
+        };
+        let snapped_val = if shift {
+            (doc_val / 10.0).round() * 10.0
+        } else if app.snap_to_grid && app.grid_size >= 1.0 {
+            let g = app.grid_size;
+            let nearest = (doc_val / g).round() * g;
+            if (nearest - doc_val).abs() <= app.snap_tolerance / zoom.max(0.01) {
+                nearest
+            } else {
+                doc_val.round()
+            }
+        } else {
+            doc_val.round()
+        };
+
+        let over_ruler = if is_h {
+            pointer_pos.y < content_rect.top()
+        } else {
+            pointer_pos.x < content_rect.left()
+        };
+
+        if down {
+            ctx.set_cursor_icon(if is_h {
+                egui::CursorIcon::ResizeVertical
+            } else {
+                egui::CursorIcon::ResizeHorizontal
+            });
+            let page = app.doc_mut().page_mut();
+            let list = if is_h {
+                &mut page.guides_h
+            } else {
+                &mut page.guides_v
+            };
+            if let Some(slot) = list.get_mut(idx) {
+                *slot = snapped_val;
+            }
+            // Live coordinate tooltip near pointer
+            let badge_text = if over_ruler && !from_ruler {
+                "Release on ruler to remove guide".to_string()
+            } else if is_h {
+                format!("Y: {:.0} px", snapped_val)
+            } else {
+                format!("X: {:.0} px", snapped_val)
+            };
+            let badge_bg = if over_ruler && !from_ruler {
+                Color32::from_rgb(185, 48, 48)
+            } else {
+                app.palette.panel_alt
+            };
+            let bp = pos2(pointer_pos.x + 12.0, pointer_pos.y + 12.0);
+            let font = FontId::monospace(10.5);
+            let galley = painter.layout_no_wrap(badge_text, font, app.palette.text);
+            let badge_rect = Rect::from_min_size(bp, galley.size() + Vec2::new(10.0, 6.0));
+            painter.rect_filled(badge_rect, 3.0, badge_bg);
+            painter.rect_stroke(
+                badge_rect,
+                3.0,
+                Stroke::new(1.0, app.palette.accent),
+                egui::StrokeKind::Inside,
+            );
+            painter.galley(
+                badge_rect.min + Vec2::new(5.0, 3.0),
+                galley,
+                app.palette.text,
+            );
+        }
+
+        if released {
+            let drag_dist = (pointer_pos - start_pos).length();
+            if from_ruler && drag_dist < 4.0 && over_ruler {
+                // Plain click on the ruler: place a visible guide centered on the canvas.
+                let page_w = app.doc().page().width;
+                let page_h = app.doc().page().height;
+                let center_val = if is_h {
+                    (page_h * 0.5).round()
+                } else {
+                    (page_w * 0.5).round()
+                };
+                let page = app.doc_mut().page_mut();
+                let list = if is_h {
+                    &mut page.guides_h
+                } else {
+                    &mut page.guides_v
+                };
+                if let Some(slot) = list.get_mut(idx) {
+                    *slot = center_val;
+                }
+                app.status = if is_h {
+                    format!(
+                        "Added horizontal guide at Y = {center_val:.0} px (drag to move, right-click to remove)"
+                    )
+                } else {
+                    format!(
+                        "Added vertical guide at X = {center_val:.0} px (drag to move, right-click to remove)"
+                    )
+                };
+            } else if over_ruler {
+                // Dragged back onto the ruler: remove the guide cleanly (CS6 convention).
+                let page = app.doc_mut().page_mut();
+                let list = if is_h {
+                    &mut page.guides_h
+                } else {
+                    &mut page.guides_v
+                };
+                if idx < list.len() {
+                    list.remove(idx);
+                }
+                app.status = "Guide removed".to_string();
+            } else {
+                app.status = if is_h {
+                    format!("Guide set to Y = {snapped_val:.0} px")
+                } else {
+                    format!("Guide set to X = {snapped_val:.0} px")
+                };
+            }
+            state.dragging = None;
+        }
+    } else if !blocked {
+        // 2. Hit-test rulers first for creating a new guide by clicking or dragging.
+        let ruler_hit = if app.show_rulers {
+            hit_test_ruler_strip(rect, ruler_size, pointer_pos)
+        } else {
+            None
+        };
+        let guide_hit = if app.show_guides && app.drag.is_none() && ruler_hit.is_none() {
+            let page = app.doc().page();
+            hit_test_guide(
+                content_rect,
+                origin,
+                zoom,
+                &page.guides_h,
+                &page.guides_v,
+                pointer_pos,
+            )
+        } else {
+            None
+        };
+
+        state.hovered = guide_hit;
+
+        if let Some(is_h) = ruler_hit {
+            if pressed {
+                app.push_undo("Add Guide");
+                app.show_guides = true;
+                let init_val = if is_h {
+                    ((pointer_pos.y - origin.y) / zoom.max(0.01)).round()
+                } else {
+                    ((pointer_pos.x - origin.x) / zoom.max(0.01)).round()
+                };
+                let page = app.doc_mut().page_mut();
+                let new_idx = if is_h {
+                    page.guides_h.push(init_val);
+                    page.guides_h.len() - 1
+                } else {
+                    page.guides_v.push(init_val);
+                    page.guides_v.len() - 1
+                };
+                state.dragging = Some((is_h, new_idx, true, pointer_pos));
+                state.menu = None;
+                consumed = true;
+            } else {
+                ctx.set_cursor_icon(if is_h {
+                    egui::CursorIcon::ResizeVertical
+                } else {
+                    egui::CursorIcon::ResizeHorizontal
+                });
+            }
+        } else if let Some((is_h, idx)) = guide_hit {
+            if secondary_clicked {
+                let cur_val = {
+                    let page = app.doc().page();
+                    if is_h {
+                        page.guides_h.get(idx).copied().unwrap_or(0.0)
+                    } else {
+                        page.guides_v.get(idx).copied().unwrap_or(0.0)
+                    }
+                };
+                state.menu = Some((is_h, idx, pointer_pos));
+                state.menu_pos_buf = format!("{cur_val:.0}");
+                consumed = true;
+            } else if pressed && !state.locked {
+                app.push_undo("Move Guide");
+                state.dragging = Some((is_h, idx, false, pointer_pos));
+                state.menu = None;
+                consumed = true;
+            } else if !state.locked {
+                ctx.set_cursor_icon(if is_h {
+                    egui::CursorIcon::ResizeVertical
+                } else {
+                    egui::CursorIcon::ResizeHorizontal
+                });
+            }
+        }
+    }
+
+    // 3. Right-click context menu for guide adjustment, lock, snap toggle, and removal.
+    if let Some((is_h, idx, anchor)) = state.menu {
+        let mut close_menu = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+        let p = app.palette;
+        let area_resp = egui::Area::new(egui::Id::unique("firecraft_guide_context_menu"))
+            .order(egui::Order::Foreground)
+            .fixed_pos(anchor)
+            .show(&ctx, |ui| {
+                egui::Frame::new()
+                    .fill(p.panel)
+                    .stroke(Stroke::new(1.0, p.stroke))
+                    .corner_radius(3.0)
+                    .shadow(egui::Shadow {
+                        offset: [2, 3],
+                        blur: 8,
+                        spread: 0,
+                        color: Color32::from_black_alpha(120),
+                    })
+                    .inner_margin(egui::Margin::same(6))
+                    .show(ui, |ui| {
+                        ui.set_min_width(196.0);
+                        ui.label(
+                            RichText::new(if is_h {
+                                "Horizontal Guide"
+                            } else {
+                                "Vertical Guide"
+                            })
+                            .small()
+                            .strong()
+                            .color(p.accent),
+                        );
+                        ui.horizontal(|ui| {
+                            ui.label(
+                                RichText::new(if is_h { "Y:" } else { "X:" })
+                                    .small()
+                                    .color(p.text_dim),
+                            );
+                            let te = ui.add(
+                                egui::TextEdit::singleline(&mut state.menu_pos_buf)
+                                    .desired_width(68.0)
+                                    .font(egui::TextStyle::Small),
+                            );
+                            ui.label(RichText::new("px").small().color(p.text_dim));
+                            let enter =
+                                te.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                            if (ui.small_button("Set").clicked() || enter)
+                                && let Ok(v) = state.menu_pos_buf.trim().parse::<f32>()
+                                && v.is_finite()
+                            {
+                                app.push_undo("Adjust Guide");
+                                let page = app.doc_mut().page_mut();
+                                let list = if is_h {
+                                    &mut page.guides_h
+                                } else {
+                                    &mut page.guides_v
+                                };
+                                if let Some(slot) = list.get_mut(idx) {
+                                    *slot = v;
+                                }
+                                app.status = if is_h {
+                                    format!("Moved horizontal guide to Y = {v:.0} px")
+                                } else {
+                                    format!("Moved vertical guide to X = {v:.0} px")
+                                };
+                                close_menu = true;
+                            }
+                        });
+                        ui.separator();
+                        if ui.button("Center on Canvas").clicked() {
+                            app.push_undo("Center Guide");
+                            let page_w = app.doc().page().width;
+                            let page_h = app.doc().page().height;
+                            let val = if is_h {
+                                (page_h * 0.5).round()
+                            } else {
+                                (page_w * 0.5).round()
+                            };
+                            let page = app.doc_mut().page_mut();
+                            let list = if is_h {
+                                &mut page.guides_h
+                            } else {
+                                &mut page.guides_v
+                            };
+                            if let Some(slot) = list.get_mut(idx) {
+                                *slot = val;
+                            }
+                            close_menu = true;
+                        }
+                        let lock_label = if state.locked {
+                            "✓ Lock Guides"
+                        } else {
+                            "Lock Guides"
+                        };
+                        if ui.button(lock_label).clicked() {
+                            state.locked = !state.locked;
+                            app.status = if state.locked {
+                                "Guides locked".to_string()
+                            } else {
+                                "Guides unlocked".to_string()
+                            };
+                            close_menu = true;
+                        }
+                        let snap_label = if app.snap_to_guides {
+                            "✓ Snap to Guides"
+                        } else {
+                            "Snap to Guides"
+                        };
+                        if ui.button(snap_label).clicked() {
+                            app.snap_to_guides = !app.snap_to_guides;
+                            app.status = if app.snap_to_guides {
+                                "Snap to Guides enabled".to_string()
+                            } else {
+                                "Snap to Guides disabled".to_string()
+                            };
+                            close_menu = true;
+                        }
+                        ui.separator();
+                        if ui
+                            .button(
+                                RichText::new("Remove Guide")
+                                    .color(Color32::from_rgb(245, 110, 110)),
+                            )
+                            .clicked()
+                        {
+                            app.push_undo("Remove Guide");
+                            let page = app.doc_mut().page_mut();
+                            let list = if is_h {
+                                &mut page.guides_h
+                            } else {
+                                &mut page.guides_v
+                            };
+                            if idx < list.len() {
+                                list.remove(idx);
+                            }
+                            app.status = "Guide removed".to_string();
+                            close_menu = true;
+                        }
+                        if ui.button("Clear All Guides").clicked() {
+                            app.push_undo("Clear All Guides");
+                            let page = app.doc_mut().page_mut();
+                            page.guides_h.clear();
+                            page.guides_v.clear();
+                            app.status = "Cleared all guides".to_string();
+                            close_menu = true;
+                        }
+                    });
+            });
+        if pressed && !area_resp.response.rect.contains(pointer_pos) {
+            close_menu = true;
+        }
+        if close_menu {
+            state.menu = None;
+        }
+    }
+
+    ctx.data_mut(|d| d.insert_temp(state_id, state));
+    consumed
 }
 
 /// Compact ruler thickness (14 px) in Mobile/Tablet modes or narrow viewports;
