@@ -2361,7 +2361,6 @@ fn malformed_or_unknown_paint_style_fields_behave_safely() {
 }
 
 #[test]
-=======
 fn css_gradient_html_and_editable_apply_round_trip() {
     let mut rect = Obj::new(
         Shape::Rect {
