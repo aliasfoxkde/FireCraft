@@ -15,7 +15,7 @@
   right: -80px;
   top: 40px;
   border-radius: 50%;
-  background: radial-gradient(circle, #f47b2526 0, transparent 68%);
+  background: radial-gradient(circle, rgba(156, 160, 171, 0.07) 0, transparent 68%);
   pointer-events: none;
 }
 .ext-hero h1,

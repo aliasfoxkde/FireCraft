@@ -410,22 +410,6 @@ a {
 .feature-accent {
   background: linear-gradient(135deg, #352318, #1c202a 70%);
 }
-.feature-symbol {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 46px;
-  height: 46px;
-  border-radius: 12px;
-  background: rgba(255, 139, 36, 0.12);
-  border: 1px solid rgba(255, 139, 36, 0.24);
-  font:
-    24px "DM Sans",
-    system-ui,
-    sans-serif;
-  color: #ffae45;
-  margin-bottom: 18px;
-}
 .feature-card h3 {
   font:
     600 20px "DM Sans",
@@ -576,18 +560,6 @@ a {
   flex-direction: column;
   box-shadow: inset 0 1px 0 #ffffff0e, 0 10px 26px rgba(0, 0, 0, 0.2);
   transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
-}
-.ai-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: rgba(255, 139, 36, 0.1);
-  border: 1px solid rgba(255, 139, 36, 0.2);
-  font-size: 22px;
-  margin-bottom: 16px;
 }
 .ai-card h3 {
   font:
