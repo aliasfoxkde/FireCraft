@@ -206,6 +206,24 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         }
     }
 
+    let guide_consumed = if app.view_mode == CanvasViewMode::Original {
+        handle_ruler_and_guide_interactions(
+            ui,
+            &painter,
+            rect,
+            content_rect,
+            origin,
+            zoom,
+            ruler_size,
+            app,
+        )
+    } else {
+        false
+    };
+    if guide_consumed {
+        return;
+    }
+
     let pointer = ui.input(|i| {
         (
             i.pointer.primary_pressed(),
