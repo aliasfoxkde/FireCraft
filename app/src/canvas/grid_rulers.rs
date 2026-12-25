@@ -148,19 +148,64 @@ pub(super) fn draw_smart_guides(
 }
 
 /// Ephemeral UI state for interactive ruler guide creation, dragging, hover highlight,
-/// and right-click context menu. Stored in `egui::Context` temp data.
+/// and right-click context menus. Stored in `egui::Context` temp data.
 #[derive(Clone, Debug, Default)]
 pub(super) struct GuideUiState {
     /// Currently dragged guide: `(is_horizontal, index, created_from_ruler, start_pos)`.
     pub dragging: Option<(bool, usize, bool, Pos2)>,
     /// Currently hovered guide: `(is_horizontal, index)`.
     pub hovered: Option<(bool, usize)>,
-    /// Open right-click context menu: `(is_horizontal, index, anchor_pos)`.
+    /// Open right-click context menu on an existing guide: `(is_horizontal, index, anchor_pos)`.
     pub menu: Option<(bool, usize, Pos2)>,
-    /// Editable numeric coordinate buffer for the open context menu.
+    /// Open right-click context menu on a ruler strip: `(is_top_ruler, doc_coord, anchor_pos)`.
+    pub ruler_menu: Option<(bool, f32, Pos2)>,
+    /// Editable numeric coordinate buffer for the open guide context menu.
     pub menu_pos_buf: String,
     /// When true, existing guides cannot be dragged (still visible and snap targets).
     pub locked: bool,
+}
+
+/// Clean, full-width flat popup menu row with subtle hover fill and optional danger tint.
+fn guide_menu_row(
+    ui: &mut Ui,
+    palette: crate::theme::Palette,
+    label: &str,
+    enabled: bool,
+    danger: bool,
+) -> bool {
+    let width = ui.available_width().max(188.0);
+    let (row_rect, resp) = ui.allocate_exact_size(
+        Vec2::new(width, 22.0),
+        if enabled {
+            Sense::click()
+        } else {
+            Sense::hover()
+        },
+    );
+    let danger_fg = Color32::from_rgb(245, 118, 118);
+    if enabled && resp.hovered() {
+        let bg = if danger {
+            Color32::from_rgba_unmultiplied(220, 68, 68, 48)
+        } else {
+            palette.accent.gamma_multiply(0.22)
+        };
+        ui.painter().rect_filled(row_rect, 3.0, bg);
+    }
+    let fg = if !enabled {
+        palette.text_dim.gamma_multiply(0.5)
+    } else if danger {
+        danger_fg
+    } else {
+        palette.text
+    };
+    ui.painter().text(
+        pos2(row_rect.left() + 8.0, row_rect.center().y),
+        Align2::LEFT_CENTER,
+        label,
+        FontId::proportional(11.5),
+        fg,
+    );
+    enabled && resp.clicked()
 }
 
 const GUIDE_HIT_PX: f32 = 5.0;
@@ -447,32 +492,18 @@ pub(super) fn handle_ruler_and_guide_interactions(
 
         state.hovered = guide_hit;
 
-        if let Some(is_h) = ruler_hit {
-            if pressed {
-                app.push_undo("Add Guide");
-                app.show_guides = true;
-                let init_val = if is_h {
-                    ((pointer_pos.y - origin.y) / zoom.max(0.01)).round()
-                } else {
+        if let Some(is_top_ruler) = ruler_hit {
+            if secondary_clicked {
+                // Right-clicking the top horizontal ruler places a VERTICAL guide at that exact X tick;
+                // right-clicking the left vertical ruler places a HORIZONTAL guide at that exact Y tick.
+                let doc_coord = if is_top_ruler {
                     ((pointer_pos.x - origin.x) / zoom.max(0.01)).round()
-                };
-                let page = app.doc_mut().page_mut();
-                let new_idx = if is_h {
-                    page.guides_h.push(init_val);
-                    page.guides_h.len() - 1
                 } else {
-                    page.guides_v.push(init_val);
-                    page.guides_v.len() - 1
+                    ((pointer_pos.y - origin.y) / zoom.max(0.01)).round()
                 };
-                state.dragging = Some((is_h, new_idx, true, pointer_pos));
+                state.ruler_menu = Some((is_top_ruler, doc_coord, pointer_pos));
                 state.menu = None;
                 consumed = true;
-            } else {
-                ctx.set_cursor_icon(if is_h {
-                    egui::CursorIcon::ResizeVertical
-                } else {
-                    egui::CursorIcon::ResizeHorizontal
-                });
             }
         } else if let Some((is_h, idx)) = guide_hit {
             if secondary_clicked {
@@ -485,12 +516,14 @@ pub(super) fn handle_ruler_and_guide_interactions(
                     }
                 };
                 state.menu = Some((is_h, idx, pointer_pos));
+                state.ruler_menu = None;
                 state.menu_pos_buf = format!("{cur_val:.0}");
                 consumed = true;
             } else if pressed && !state.locked {
                 app.push_undo("Move Guide");
                 state.dragging = Some((is_h, idx, false, pointer_pos));
                 state.menu = None;
+                state.ruler_menu = None;
                 consumed = true;
             } else if !state.locked {
                 ctx.set_cursor_icon(if is_h {
@@ -502,52 +535,255 @@ pub(super) fn handle_ruler_and_guide_interactions(
         }
     }
 
-    // 3. Right-click context menu for guide adjustment, lock, snap toggle, and removal.
-    if let Some((is_h, idx, anchor)) = state.menu {
+    // 3. Right-click context menu on a ruler strip to add guides intentionally (no accidental left-click guides).
+    if let Some((is_top_ruler, doc_coord, anchor)) = state.ruler_menu {
         let mut close_menu = ctx.input(|i| i.key_pressed(egui::Key::Escape));
         let p = app.palette;
-        let area_resp = egui::Area::new(egui::Id::unique("firecraft_guide_context_menu"))
+        let has_guides =
+            !app.doc().page().guides_h.is_empty() || !app.doc().page().guides_v.is_empty();
+        let screen = ctx.content_rect();
+        let safe_anchor = pos2(
+            anchor
+                .x
+                .min((screen.right() - 232.0).max(screen.left() + 4.0)),
+            anchor
+                .y
+                .min((screen.bottom() - 270.0).max(screen.top() + 4.0)),
+        );
+        let area_resp = egui::Area::new(egui::Id::unique("firecraft_ruler_context_menu"))
             .order(egui::Order::Foreground)
-            .fixed_pos(anchor)
+            .fixed_pos(safe_anchor)
             .show(&ctx, |ui| {
                 egui::Frame::new()
                     .fill(p.panel)
                     .stroke(Stroke::new(1.0, p.stroke))
-                    .corner_radius(3.0)
+                    .corner_radius(4.0)
                     .shadow(egui::Shadow {
-                        offset: [2, 3],
-                        blur: 8,
+                        offset: [2, 4],
+                        blur: 10,
                         spread: 0,
-                        color: Color32::from_black_alpha(120),
+                        color: Color32::from_black_alpha(135),
                     })
-                    .inner_margin(egui::Margin::same(6))
+                    .inner_margin(egui::Margin::symmetric(6, 7))
                     .show(ui, |ui| {
-                        ui.set_min_width(196.0);
-                        ui.label(
-                            RichText::new(if is_h {
-                                "Horizontal Guide"
-                            } else {
-                                "Vertical Guide"
-                            })
-                            .small()
-                            .strong()
-                            .color(p.accent),
-                        );
+                        ui.set_min_width(214.0);
+                        ui.set_max_width(226.0);
+                        ui.spacing_mut().item_spacing = Vec2::new(4.0, 2.0);
                         ui.horizontal(|ui| {
+                            ui.add_space(6.0);
                             ui.label(
-                                RichText::new(if is_h { "Y:" } else { "X:" })
+                                RichText::new(if is_top_ruler {
+                                    format!("TOP RULER  ·  X: {doc_coord:.0} px")
+                                } else {
+                                    format!("LEFT RULER  ·  Y: {doc_coord:.0} px")
+                                })
+                                .small()
+                                .strong()
+                                .color(p.accent),
+                            );
+                        });
+                        ui.add_space(2.0);
+                        ui.separator();
+
+                        if is_top_ruler {
+                            if guide_menu_row(
+                                ui,
+                                p,
+                                &format!("Add Vertical Guide at {doc_coord:.0} px"),
+                                true,
+                                false,
+                            ) {
+                                app.push_undo("Add Vertical Guide");
+                                app.show_guides = true;
+                                app.doc_mut().page_mut().guides_v.push(doc_coord);
+                                app.status =
+                                    format!("Added vertical guide at X = {doc_coord:.0} px");
+                                close_menu = true;
+                            }
+                            if guide_menu_row(ui, p, "Add Horizontal Guide (Center)", true, false) {
+                                app.push_undo("Add Horizontal Guide");
+                                app.show_guides = true;
+                                let cy = (app.doc().page().height * 0.5).round();
+                                app.doc_mut().page_mut().guides_h.push(cy);
+                                app.status = format!("Added horizontal guide at Y = {cy:.0} px");
+                                close_menu = true;
+                            }
+                        } else {
+                            if guide_menu_row(
+                                ui,
+                                p,
+                                &format!("Add Horizontal Guide at {doc_coord:.0} px"),
+                                true,
+                                false,
+                            ) {
+                                app.push_undo("Add Horizontal Guide");
+                                app.show_guides = true;
+                                app.doc_mut().page_mut().guides_h.push(doc_coord);
+                                app.status =
+                                    format!("Added horizontal guide at Y = {doc_coord:.0} px");
+                                close_menu = true;
+                            }
+                            if guide_menu_row(ui, p, "Add Vertical Guide (Center)", true, false) {
+                                app.push_undo("Add Vertical Guide");
+                                app.show_guides = true;
+                                let cx = (app.doc().page().width * 0.5).round();
+                                app.doc_mut().page_mut().guides_v.push(cx);
+                                app.status = format!("Added vertical guide at X = {cx:.0} px");
+                                close_menu = true;
+                            }
+                        }
+
+                        ui.separator();
+                        ui.horizontal(|ui| {
+                            ui.add_space(6.0);
+                            ui.label(RichText::new("Units:").small().color(p.text_dim));
+                            for unit in crate::app::RulerUnit::ALL {
+                                let selected = app.ruler_unit == unit;
+                                if ui.selectable_label(selected, unit.short_code()).clicked() {
+                                    app.ruler_unit = unit;
+                                    app.status = format!("Ruler units: {}", unit.label());
+                                    close_menu = true;
+                                }
+                            }
+                        });
+                        ui.separator();
+
+                        if guide_menu_row(
+                            ui,
+                            p,
+                            if app.show_guides {
+                                "✓  Show Guides"
+                            } else {
+                                "    Show Guides"
+                            },
+                            true,
+                            false,
+                        ) {
+                            app.show_guides = !app.show_guides;
+                            close_menu = true;
+                        }
+                        if guide_menu_row(
+                            ui,
+                            p,
+                            if state.locked {
+                                "✓  Lock Guides"
+                            } else {
+                                "    Lock Guides"
+                            },
+                            true,
+                            false,
+                        ) {
+                            state.locked = !state.locked;
+                            app.status = if state.locked {
+                                "Guides locked".to_string()
+                            } else {
+                                "Guides unlocked".to_string()
+                            };
+                            close_menu = true;
+                        }
+                        if guide_menu_row(
+                            ui,
+                            p,
+                            if app.snap_to_guides {
+                                "✓  Snap to Guides"
+                            } else {
+                                "    Snap to Guides"
+                            },
+                            true,
+                            false,
+                        ) {
+                            app.snap_to_guides = !app.snap_to_guides;
+                            app.status = if app.snap_to_guides {
+                                "Snap to Guides enabled".to_string()
+                            } else {
+                                "Snap to Guides disabled".to_string()
+                            };
+                            close_menu = true;
+                        }
+                        ui.separator();
+                        if guide_menu_row(ui, p, "Clear All Guides", has_guides, true) {
+                            app.push_undo("Clear All Guides");
+                            let page = app.doc_mut().page_mut();
+                            page.guides_h.clear();
+                            page.guides_v.clear();
+                            app.status = "Cleared all guides".to_string();
+                            close_menu = true;
+                        }
+                    });
+            });
+        if (pressed || secondary_clicked) && !area_resp.response.rect.contains(pointer_pos) {
+            close_menu = true;
+        }
+        if close_menu {
+            state.ruler_menu = None;
+        }
+    }
+
+    // 4. Right-click context menu on an existing guide (clean flat menu layout).
+    if let Some((is_h, idx, anchor)) = state.menu {
+        let mut close_menu = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+        let p = app.palette;
+        let has_other_guides =
+            app.doc().page().guides_h.len() + app.doc().page().guides_v.len() > 0;
+        let screen = ctx.content_rect();
+        let safe_anchor = pos2(
+            anchor
+                .x
+                .min((screen.right() - 224.0).max(screen.left() + 4.0)),
+            anchor
+                .y
+                .min((screen.bottom() - 250.0).max(screen.top() + 4.0)),
+        );
+        let area_resp = egui::Area::new(egui::Id::unique("firecraft_guide_context_menu"))
+            .order(egui::Order::Foreground)
+            .fixed_pos(safe_anchor)
+            .show(&ctx, |ui| {
+                egui::Frame::new()
+                    .fill(p.panel)
+                    .stroke(Stroke::new(1.0, p.stroke))
+                    .corner_radius(4.0)
+                    .shadow(egui::Shadow {
+                        offset: [2, 4],
+                        blur: 10,
+                        spread: 0,
+                        color: Color32::from_black_alpha(135),
+                    })
+                    .inner_margin(egui::Margin::symmetric(6, 7))
+                    .show(ui, |ui| {
+                        ui.set_min_width(208.0);
+                        ui.set_max_width(220.0);
+                        ui.spacing_mut().item_spacing = Vec2::new(4.0, 2.0);
+                        ui.horizontal(|ui| {
+                            ui.add_space(6.0);
+                            ui.label(
+                                RichText::new(if is_h {
+                                    "HORIZONTAL GUIDE"
+                                } else {
+                                    "VERTICAL GUIDE"
+                                })
+                                .small()
+                                .strong()
+                                .color(p.accent),
+                            );
+                        });
+                        ui.add_space(2.0);
+                        ui.horizontal(|ui| {
+                            ui.add_space(6.0);
+                            ui.label(
+                                RichText::new(if is_h { "Y" } else { "X" })
                                     .small()
+                                    .strong()
                                     .color(p.text_dim),
                             );
                             let te = ui.add(
                                 egui::TextEdit::singleline(&mut state.menu_pos_buf)
-                                    .desired_width(68.0)
+                                    .desired_width(74.0)
                                     .font(egui::TextStyle::Small),
                             );
                             ui.label(RichText::new("px").small().color(p.text_dim));
                             let enter =
                                 te.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                            if (ui.small_button("Set").clicked() || enter)
+                            if (ui.small_button("Apply").clicked() || enter)
                                 && let Ok(v) = state.menu_pos_buf.trim().parse::<f32>()
                                 && v.is_finite()
                             {
@@ -569,8 +805,10 @@ pub(super) fn handle_ruler_and_guide_interactions(
                                 close_menu = true;
                             }
                         });
+                        ui.add_space(2.0);
                         ui.separator();
-                        if ui.button("Center on Canvas").clicked() {
+
+                        if guide_menu_row(ui, p, "Center on Canvas", true, false) {
                             app.push_undo("Center Guide");
                             let page_w = app.doc().page().width;
                             let page_h = app.doc().page().height;
@@ -588,14 +826,40 @@ pub(super) fn handle_ruler_and_guide_interactions(
                             if let Some(slot) = list.get_mut(idx) {
                                 *slot = val;
                             }
+                            app.status = if is_h {
+                                format!("Centered horizontal guide at Y = {val:.0} px")
+                            } else {
+                                format!("Centered vertical guide at X = {val:.0} px")
+                            };
                             close_menu = true;
                         }
-                        let lock_label = if state.locked {
-                            "✓ Lock Guides"
-                        } else {
-                            "Lock Guides"
-                        };
-                        if ui.button(lock_label).clicked() {
+                        if guide_menu_row(ui, p, "Duplicate (+20 px)", true, false) {
+                            app.push_undo("Duplicate Guide");
+                            let page = app.doc_mut().page_mut();
+                            let list = if is_h {
+                                &mut page.guides_h
+                            } else {
+                                &mut page.guides_v
+                            };
+                            if let Some(&val) = list.get(idx) {
+                                let next = val + 20.0;
+                                list.push(next);
+                                app.status = format!("Duplicated guide at {next:.0} px");
+                            }
+                            close_menu = true;
+                        }
+                        ui.separator();
+                        if guide_menu_row(
+                            ui,
+                            p,
+                            if state.locked {
+                                "✓  Lock Guides"
+                            } else {
+                                "    Lock Guides"
+                            },
+                            true,
+                            false,
+                        ) {
                             state.locked = !state.locked;
                             app.status = if state.locked {
                                 "Guides locked".to_string()
@@ -604,12 +868,17 @@ pub(super) fn handle_ruler_and_guide_interactions(
                             };
                             close_menu = true;
                         }
-                        let snap_label = if app.snap_to_guides {
-                            "✓ Snap to Guides"
-                        } else {
-                            "Snap to Guides"
-                        };
-                        if ui.button(snap_label).clicked() {
+                        if guide_menu_row(
+                            ui,
+                            p,
+                            if app.snap_to_guides {
+                                "✓  Snap to Guides"
+                            } else {
+                                "    Snap to Guides"
+                            },
+                            true,
+                            false,
+                        ) {
                             app.snap_to_guides = !app.snap_to_guides;
                             app.status = if app.snap_to_guides {
                                 "Snap to Guides enabled".to_string()
@@ -619,13 +888,7 @@ pub(super) fn handle_ruler_and_guide_interactions(
                             close_menu = true;
                         }
                         ui.separator();
-                        if ui
-                            .button(
-                                RichText::new("Remove Guide")
-                                    .color(Color32::from_rgb(245, 110, 110)),
-                            )
-                            .clicked()
-                        {
+                        if guide_menu_row(ui, p, "Remove Guide", true, true) {
                             app.push_undo("Remove Guide");
                             let page = app.doc_mut().page_mut();
                             let list = if is_h {
@@ -639,7 +902,7 @@ pub(super) fn handle_ruler_and_guide_interactions(
                             app.status = "Guide removed".to_string();
                             close_menu = true;
                         }
-                        if ui.button("Clear All Guides").clicked() {
+                        if guide_menu_row(ui, p, "Clear All Guides", has_other_guides, true) {
                             app.push_undo("Clear All Guides");
                             let page = app.doc_mut().page_mut();
                             page.guides_h.clear();
