@@ -6,22 +6,77 @@ fn live_filter_context_menu(
     ui: &mut Ui,
     app: &mut FireCraft,
     effect_index: usize,
-    enabled: bool,
+    effect_count: usize,
+    effect: &LiveEffect,
     remove_index: &mut Option<usize>,
+    move_op: &mut Option<(usize, usize)>,
 ) {
-    if ui.button("Remove Live Filter").clicked() {
-        *remove_index = Some(effect_index);
+    let enabled = effect.is_enabled();
+    if ui.button("Edit Properties…").clicked() {
+        app.selected_effect_idx = Some(effect_index);
+        ui.ctx().data_mut(|d| {
+            d.insert_temp(
+                egui::Id::unique("firecraft_open_effect_dialog_idx"),
+                effect_index,
+            );
+        });
         ui.close();
     }
     if ui
         .button(if enabled {
-            "Disable Live Filter"
+            "Disable Filter"
         } else {
-            "Enable Live Filter"
+            "Enable Filter"
         })
         .clicked()
     {
         app.toggle_live_effect(effect_index, !enabled);
+        ui.close();
+    }
+    if ui.button("Duplicate Filter").clicked() {
+        app.add_live_effect(effect.clone());
+        ui.close();
+    }
+    ui.separator();
+    if ui
+        .add_enabled(effect_index > 0, egui::Button::new("Move Up"))
+        .clicked()
+    {
+        *move_op = Some((effect_index, effect_index - 1));
+        ui.close();
+    }
+    if ui
+        .add_enabled(
+            effect_index + 1 < effect_count,
+            egui::Button::new("Move Down"),
+        )
+        .clicked()
+    {
+        *move_op = Some((effect_index, effect_index + 1));
+        ui.close();
+    }
+    ui.separator();
+    if ui.button("Enable All Filters").clicked() {
+        for i in 0..effect_count {
+            app.toggle_live_effect(i, true);
+        }
+        ui.close();
+    }
+    if ui.button("Disable All Filters").clicked() {
+        for i in 0..effect_count {
+            app.toggle_live_effect(i, false);
+        }
+        ui.close();
+    }
+    if ui.button("Clear All Filters").clicked() {
+        while app.selected_object().is_some_and(|o| !o.effects.is_empty()) {
+            app.remove_live_effect(0);
+        }
+        ui.close();
+    }
+    ui.separator();
+    if ui.button("Remove Filter").clicked() {
+        *remove_index = Some(effect_index);
         ui.close();
     }
 }
@@ -837,6 +892,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             }
                             Grid::new("prop_wh_xy_grid")
                                 .num_columns(4)
+                                .min_col_width(14.0)
                                 .spacing([3.0, 3.0])
                                 .show(ui, |ui| {
                                     ui.label(RichText::new("W:").small().color(p.text_dim));
@@ -1096,12 +1152,15 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         // Row 2: Edge (Hard / Anti-Alias / Feather) + Feather Radius
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
-                            ui.label(RichText::new("Edge:").small().color(p.text_dim));
+                            ui.add_sized(
+                                [46.0, 18.0],
+                                egui::Label::new(RichText::new("Edge:").small().color(p.text_dim)),
+                            );
                             let mut cur_edge = obj.fill_edge;
                             let mut cur_feather = obj.fill_feather;
                             let mut edge_changed = false;
                             egui::ComboBox::from_id_salt("prop_fill_edge")
-                                .width(76.0)
+                                .width(82.0)
                                 .selected_text(cur_edge.label())
                                 .show_ui(ui, |ui| {
                                     for edge in crate::doc::FillEdge::ALL {
@@ -1142,13 +1201,18 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         // Row 3: Texture dropdown + Amount % + Transparent
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
-                            ui.label(RichText::new("Texture:").small().color(p.text_dim));
+                            ui.add_sized(
+                                [46.0, 18.0],
+                                egui::Label::new(
+                                    RichText::new("Texture:").small().color(p.text_dim),
+                                ),
+                            );
                             let mut cur_tex = obj.fill_texture;
                             let mut cur_amt = obj.fill_texture_amount;
                             let mut cur_trans = obj.fill_texture_transparent;
                             let mut tex_changed = false;
                             egui::ComboBox::from_id_salt("prop_fill_texture")
-                                .width(72.0)
+                                .width(82.0)
                                 .selected_text(cur_tex.label())
                                 .show_ui(ui, |ui| {
                                     for tex in crate::doc::FillTexture::ALL {
@@ -2049,8 +2113,60 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 }
                             }
                             _ => {
+                                ui.menu_button("Edit Stroke", |ui| {
+                                    ui.set_min_width(210.0);
+                                    ui.label(
+                                        RichText::new("Stroke Options")
+                                            .small()
+                                            .strong()
+                                            .color(p.text),
+                                    );
+                                    ui.separator();
+                                    let mut sw = obj.width;
+                                    if ui
+                                        .add(
+                                            egui::Slider::new(&mut sw, 0.0..=64.0)
+                                                .text("Tip Size")
+                                                .suffix(" px"),
+                                        )
+                                        .changed()
+                                    {
+                                        app.set_selected_width(sw);
+                                    }
+                                    let mut se = obj.stroke_edge;
+                                    if ui
+                                        .add(
+                                            egui::Slider::new(&mut se, 0.0..=100.0)
+                                                .text("Edge Softness")
+                                                .suffix("%"),
+                                        )
+                                        .changed()
+                                    {
+                                        app.set_selected_stroke_edge(se);
+                                    }
+                                    ui.horizontal(|ui| {
+                                        ui.label(RichText::new("Position:").small().color(p.text_dim));
+                                        for (pos, lbl) in [
+                                            (crate::doc::StrokePosition::Inside, "Inside"),
+                                            (crate::doc::StrokePosition::Center, "Center"),
+                                            (crate::doc::StrokePosition::Outside, "Outside"),
+                                        ] {
+                                            if ui
+                                                .selectable_label(obj.stroke_position == pos, lbl)
+                                                .clicked()
+                                            {
+                                                app.set_selected_stroke_position(pos);
+                                            }
+                                        }
+                                    });
+                                    ui.separator();
+                                    if ui.button("Remove Stroke").clicked() {
+                                        app.set_selected_stroke(None);
+                                        ui.close();
+                                    }
+                                });
                                 ui.label(
-                                    RichText::new(format!("Layer: {}", app.selected_layer + 1))
+                                    RichText::new(format!("Layer {}", app.selected_layer + 1))
                                         .small()
                                         .color(p.text_dim),
                                 );
@@ -2133,7 +2249,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         let mut op = obj.opacity * 100.0;
                         let op_resp = ui
                             .add_sized(
-                                Vec2::new(48.0, 18.0),
+                                Vec2::new(46.0, 18.0),
                                 egui::DragValue::new(&mut op)
                                     .speed(1.0)
                                     .range(0.0..=100.0)
@@ -2148,7 +2264,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         }
                         if !matches!(obj.kind, Shape::Slice { .. }) {
                             egui::ComboBox::from_id_salt("prop_blend_mode")
-                                .width(158.0)
+                                .width(120.0)
                                 .height(320.0)
                                 .selected_text(obj.blend_mode.label())
                                 .show_ui(ui, |ui| {
@@ -2171,11 +2287,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     }
                                 });
                         }
-                    });
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
-                        ui.label(RichText::new("Filters:").small().strong().color(p.text));
-                        ui.menu_button(" + ", |ui| {
+                        let add_resp = ui.menu_button(" + ", |ui| {
                             if ui.button("None").clicked() {
                                 while !obj.effects.is_empty() && app.selected_object().is_some_and(|o| !o.effects.is_empty()) {
                                     app.remove_live_effect(0);
@@ -2468,12 +2580,29 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 }
                             });
                         });
+                        // Paint Fireworks CS6 bottom-right flyout corner triangle on `+` button.
+                        {
+                            let br = add_resp.response.rect.right_bottom();
+                            ui.painter().add(egui::Shape::convex_polygon(
+                                vec![
+                                    egui::pos2(br.x - 5.5, br.y - 1.5),
+                                    egui::pos2(br.x - 1.5, br.y - 1.5),
+                                    egui::pos2(br.x - 1.5, br.y - 5.5),
+                                ],
+                                p.text_dim,
+                                Stroke::NONE,
+                            ));
+                        }
+                        add_resp.response.on_hover_text("Add Live Filter");
                         let target_remove = app
                             .selected_effect_idx
                             .filter(|&i| i < obj.effects.len())
                             .or_else(|| obj.effects.len().checked_sub(1));
                         if ui
-                            .add_enabled(target_remove.is_some(), egui::Button::new(" - ").small())
+                            .add_enabled(
+                                target_remove.is_some(),
+                                egui::Button::new(" − ").min_size(Vec2::new(22.0, 18.0)),
+                            )
                             .on_hover_text("Remove selected live filter")
                             .clicked()
                             && let Some(ri) = target_remove
@@ -2598,18 +2727,36 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                                     let label_color =
                                                         if enabled { p.text } else { p.text_dim };
                                                     let chk_resp = ui
-                                                        .checkbox(
-                                                            &mut enabled,
-                                                            RichText::new(eff.label())
-                                                                .small()
-                                                                .color(label_color),
+                                                        .checkbox(&mut enabled, "")
+                                                        .on_hover_text(if enabled {
+                                                            "Disable filter"
+                                                        } else {
+                                                            "Enable filter"
+                                                        });
+                                                    if chk_resp.changed() {
+                                                        app.selected_effect_idx = Some(ei);
+                                                        app.toggle_live_effect(ei, enabled);
+                                                    }
+                                                    let lbl_resp = ui
+                                                        .add(
+                                                            egui::Label::new(
+                                                                RichText::new(eff.label())
+                                                                    .small()
+                                                                    .color(label_color),
+                                                            )
+                                                            .sense(Sense::click()),
                                                         )
                                                         .on_hover_text(format!(
-                                                            "{} — {} (double-click to edit properties)",
+                                                            "{} — {} (double-click to edit, right-click for options)",
                                                             eff.label(),
                                                             eff.summary()
                                                         ));
-                                                    if chk_resp.double_clicked() {
+                                                    if lbl_resp.clicked()
+                                                        || lbl_resp.secondary_clicked()
+                                                    {
+                                                        app.selected_effect_idx = Some(ei);
+                                                    }
+                                                    if lbl_resp.double_clicked() {
                                                         app.selected_effect_idx = Some(ei);
                                                         ui.ctx().data_mut(|d| {
                                                             d.insert_temp(
@@ -2620,22 +2767,17 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                                             );
                                                         });
                                                     }
-                                                    if chk_resp.secondary_clicked() {
-                                                        app.selected_effect_idx = Some(ei);
-                                                    }
-                                                    chk_resp.context_menu(|ui| {
+                                                    lbl_resp.context_menu(|ui| {
                                                         live_filter_context_menu(
                                                             ui,
                                                             app,
                                                             ei,
-                                                            eff.is_enabled(),
+                                                            eff_count,
+                                                            eff,
                                                             &mut remove_idx,
+                                                            &mut move_op,
                                                         );
                                                     });
-                                                    if chk_resp.changed() {
-                                                        app.selected_effect_idx = Some(ei);
-                                                        app.toggle_live_effect(ei, enabled);
-                                                    }
                                                     ui.with_layout(
                                                         egui::Layout::right_to_left(
                                                             egui::Align::Center,
@@ -2643,13 +2785,6 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                                         |ui| {
                                                             ui.spacing_mut().item_spacing =
                                                                 Vec2::new(2.0, 0.0);
-                                                            if ui
-                                                                .small_button("×")
-                                                                .on_hover_text("Remove filter")
-                                                                .clicked()
-                                                            {
-                                                                remove_idx = Some(ei);
-                                                            }
                                                             ui.menu_button("⚙", |ui| {
                                                                 let mut edited = eff.clone();
                                                                 if edit_live_effect_ui(ui, p, &mut edited) {
@@ -2679,8 +2814,10 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                                     ui,
                                                     app,
                                                     ei,
-                                                    eff.is_enabled(),
+                                                    eff_count,
+                                                    eff,
                                                     &mut remove_idx,
+                                                    &mut move_op,
                                                 );
                                             });
                                             row_rects.push(row_resp.response.rect);
@@ -4344,13 +4481,25 @@ mod tests {
         ));
 
         click_text(&ctx, &mut app, "Gaussian Blur");
+        assert_eq!(
+            app.selected_effect_idx,
+            Some(0),
+            "clicking filter name selects the row without toggling its enabled state"
+        );
+        let selected = app.selected_object().unwrap();
+        assert!(matches!(
+            selected.effects.as_slice(),
+            [LiveEffect::GaussianBlur { enabled: true, .. }]
+        ));
+
+        app.toggle_live_effect(0, false);
         let selected = app.selected_object().unwrap();
         assert!(matches!(
             selected.effects.as_slice(),
             [LiveEffect::GaussianBlur { enabled: false, .. }]
         ));
 
-        click_text(&ctx, &mut app, " - ");
+        click_text(&ctx, &mut app, " − ");
         assert!(app.selected_object().unwrap().effects.is_empty());
     }
 
@@ -4428,7 +4577,15 @@ mod tests {
         assert_eq!(app.selected_effect_idx, Some(0));
         assert!(
             menu.iter()
-                .any(|shape| shape_contains_text(&shape.shape, "Remove Live Filter"))
+                .any(|shape| shape_contains_text(&shape.shape, "Edit Properties…"))
+        );
+        assert!(
+            menu.iter()
+                .any(|shape| shape_contains_text(&shape.shape, "Duplicate Filter"))
+        );
+        assert!(
+            menu.iter()
+                .any(|shape| shape_contains_text(&shape.shape, "Remove Filter"))
         );
     }
 
