@@ -148,7 +148,13 @@ pub enum Tool {
     PathScrubberAdd,
     PathScrubberSub,
     Knife,
+    FreehandKnife,
+    Scissors,
+    PathEraser,
     Text,
+    VerticalText,
+    TextOnPath,
+    AreaText,
     Slice,
     Hotspot,
     Picker,
@@ -200,7 +206,13 @@ impl Tool {
             Tool::PathScrubberAdd => "Path Scrubber (Additive)",
             Tool::PathScrubberSub => "Path Scrubber (Subtractive)",
             Tool::Knife => "Knife",
+            Tool::FreehandKnife => "Freehand Knife",
+            Tool::Scissors => "Scissors",
+            Tool::PathEraser => "Path Eraser",
             Tool::Text => "Text",
+            Tool::VerticalText => "Vertical Text",
+            Tool::TextOnPath => "Text on Path",
+            Tool::AreaText => "Area Text",
             Tool::Slice => "Slice",
             Tool::Hotspot => "Hotspot",
             Tool::Picker => "Color Picker",
@@ -4499,14 +4511,25 @@ impl FireCraft {
                     self.pen_add_node(doc_pos);
                 }
             }
-            Tool::Knife => {
+            Tool::Knife | Tool::FreehandKnife | Tool::PathEraser => {
                 self.drag = Some(Drag {
                     kind: DragKind::KnifeCut,
                     start: doc_pos,
                     current: doc_pos,
                     orig_bounds: None,
-                    path: vec![],
+                    path: vec![doc_pos],
                 });
+            }
+            Tool::Scissors => {
+                if let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) {
+                    self.selected_layer = layer;
+                    self.select_single(Some(index));
+                    self.split_selected_path();
+                    self.status = "Scissors: split selected path at clicked point".to_string();
+                } else {
+                    self.status =
+                        "Scissors: click on a vector shape or path to split it".to_string();
+                }
             }
             Tool::Mirror => {
                 if let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) {
@@ -4521,12 +4544,32 @@ impl FireCraft {
                     path: vec![],
                 });
             }
-            Tool::Text => {
-                self.push_undo("Add Text");
-                let obj = Obj::new(
+            Tool::Text | Tool::VerticalText | Tool::TextOnPath | Tool::AreaText => {
+                let text_tool = self.tool;
+                let clicked_path_pts = if text_tool == Tool::TextOnPath {
+                    canvas::hit_test(self, raw_doc_pos).and_then(|(li, oi)| {
+                        let target = &self.doc().page().layers[li].objects[oi];
+                        let pts = Self::obj_to_polygon_points(target);
+                        if pts.len() >= 2 { Some(pts) } else { None }
+                    })
+                } else {
+                    None
+                };
+                self.push_undo(match text_tool {
+                    Tool::VerticalText => "Add Vertical Text",
+                    Tool::TextOnPath => "Add Text on Path",
+                    Tool::AreaText => "Add Area Text",
+                    _ => "Add Text",
+                });
+                let mut obj = Obj::new(
                     Shape::Text {
                         at: doc_pos,
-                        text: String::new(),
+                        text: match text_tool {
+                            Tool::TextOnPath => "Text on Path".to_string(),
+                            Tool::VerticalText => "Vertical".to_string(),
+                            Tool::AreaText => "Area text\nSecond line".to_string(),
+                            _ => String::new(),
+                        },
                         size: 24.0,
                         bold: false,
                         italic: false,
@@ -4535,13 +4578,54 @@ impl FireCraft {
                     Some(self.fill),
                     None,
                 );
+                if text_tool == Tool::VerticalText {
+                    obj.effects.push(LiveEffect::TextOnPath {
+                        points: vec![doc_pos, doc_pos + Vec2::new(0.0, 320.0)],
+                        offset: 0.0,
+                        orientation: 1,
+                        enabled: true,
+                    });
+                } else if text_tool == Tool::TextOnPath {
+                    let spine = clicked_path_pts.unwrap_or_else(|| {
+                        // Smooth 240px curved arc when clicking empty canvas.
+                        (0..=16)
+                            .map(|i| {
+                                let t = i as f32 / 16.0;
+                                let x = doc_pos.x + t * 240.0;
+                                let y = doc_pos.y - (t * std::f32::consts::PI).sin() * 44.0;
+                                Vec2::new(x, y)
+                            })
+                            .collect()
+                    });
+                    obj.effects.push(LiveEffect::TextOnPath {
+                        points: spine,
+                        offset: 0.0,
+                        orientation: 0,
+                        enabled: true,
+                    });
+                }
                 let index = self.push_object(obj);
                 self.select_single(Some(index));
                 self.inline_text_edit_obj = Some(index);
                 self.inline_text_edit_just_opened = true;
                 self.textures.clear();
-                self.status =
-                    "Type text directly on canvas (Esc or click outside to finish)".to_string();
+                self.status = match text_tool {
+                    Tool::VerticalText => {
+                        "Vertical Text: type directly on canvas (Esc or click outside to finish)"
+                            .to_string()
+                    }
+                    Tool::TextOnPath => {
+                        "Text on Path: type directly on canvas (Esc or click outside to finish)"
+                            .to_string()
+                    }
+                    Tool::AreaText => {
+                        "Area Text: type multi-line text (Enter for new line, Esc to finish)"
+                            .to_string()
+                    }
+                    _ => {
+                        "Type text directly on canvas (Esc or click outside to finish)".to_string()
+                    }
+                };
             }
             Tool::ReplaceColor => {
                 if let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) {
@@ -6739,6 +6823,12 @@ impl FireCraft {
                 }
             }
             DragKind::KnifeCut => {
+                let before_count = self
+                    .doc()
+                    .page()
+                    .layers
+                    .get(self.selected_layer)
+                    .map_or(0, |l| l.objects.len());
                 if (doc_pos - drag.start).length() >= 4.0 {
                     self.knife_cut_along_segment(drag.start, doc_pos);
                 } else {
@@ -6749,6 +6839,24 @@ impl FireCraft {
                         self.select_single(Some(index));
                     }
                     self.split_selected_path();
+                }
+                if self.tool == Tool::PathEraser {
+                    let after_count = self
+                        .doc()
+                        .page()
+                        .layers
+                        .get(self.selected_layer)
+                        .map_or(0, |l| l.objects.len());
+                    if after_count > before_count {
+                        // Path Eraser removes the newly severed piece cleanly.
+                        let layer_idx = self.selected_layer;
+                        if let Some(layer) =
+                            self.doc_mut().page_mut().layers.get_mut(layer_idx)
+                        {
+                            layer.objects.pop();
+                        }
+                        self.status = "Path Eraser: removed sliced segment".to_string();
+                    }
                 }
             }
             DragKind::Mirror => {

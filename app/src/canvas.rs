@@ -1389,8 +1389,10 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
     let inline_active = app.inline_text_edit_obj.is_some();
     let obj_idx = if let Some(i) = app.inline_text_edit_obj {
         i
-    } else if app.tool == Tool::Text
-        && let Some(sel) = app.selected
+    } else if matches!(
+        app.tool,
+        Tool::Text | Tool::VerticalText | Tool::TextOnPath | Tool::AreaText
+    ) && let Some(sel) = app.selected
         && app
             .doc()
             .page()
