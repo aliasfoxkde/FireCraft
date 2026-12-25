@@ -870,6 +870,15 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     dialogs::preferences_dialog(app);
     dialogs::image_preview_dialog(app);
     panels::extensions_marketplace_window(app);
+    let eye_id = egui::Id::unique("firecraft_activate_eyedropper");
+    if app
+        .ctx
+        .data(|d| d.get_temp::<bool>(eye_id).unwrap_or(false))
+    {
+        app.ctx.data_mut(|d| d.remove::<bool>(eye_id));
+        app.set_tool(crate::app::Tool::Picker);
+        app.status = "Eyedropper (I): click anywhere on the canvas to sample a color".to_string();
+    }
     dialogs::keyboard_shortcuts_dialog(app);
     dialogs::html_setup_dialog(app);
     dialogs::page_setup_dialog(app);

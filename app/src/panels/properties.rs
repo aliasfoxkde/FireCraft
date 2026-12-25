@@ -133,6 +133,35 @@ fn filter_color_picker_ui(
         {
             expanded = !expanded;
         }
+        let (eye_r, eye_resp) = ui.allocate_exact_size(Vec2::splat(18.0), Sense::click());
+        ui.painter().rect_stroke(
+            eye_r,
+            2.0,
+            Stroke::new(
+                1.0,
+                if eye_resp.hovered() {
+                    p.accent
+                } else {
+                    p.stroke
+                },
+            ),
+            egui::StrokeKind::Inside,
+        );
+        icons::draw(
+            ui.painter(),
+            eye_r.shrink(2.0),
+            icons::Icon::Picker,
+            if eye_resp.hovered() { p.accent } else { p.text },
+            1.2,
+        );
+        if eye_resp
+            .on_hover_text("Eyedropper (I) — sample color from canvas")
+            .clicked()
+        {
+            ui.ctx().data_mut(|d| {
+                d.insert_temp(egui::Id::unique("firecraft_activate_eyedropper"), true);
+            });
+        }
     });
     // Quick-pick swatches row
     ui.horizontal(|ui| {
@@ -1297,20 +1326,39 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             let mut tex_changed = false;
                             egui::ComboBox::from_id_salt("prop_fill_texture")
                                 .width(82.0)
+                                .height(360.0)
                                 .selected_text(cur_tex.label())
                                 .show_ui(ui, |ui| {
-                                    for tex in crate::doc::FillTexture::ALL {
-                                        if ui
-                                            .selectable_label(cur_tex == tex, tex.label())
-                                            .clicked()
-                                        {
-                                            cur_tex = tex;
-                                            if tex != crate::doc::FillTexture::None
-                                                && cur_amt <= 0.0
+                                    ui.set_min_width(160.0);
+                                    if ui
+                                        .selectable_label(
+                                            cur_tex == crate::doc::FillTexture::None,
+                                            "None",
+                                        )
+                                        .clicked()
+                                    {
+                                        cur_tex = crate::doc::FillTexture::None;
+                                        tex_changed = true;
+                                    }
+                                    for &(cat_name, items) in crate::doc::FillTexture::CATEGORIES {
+                                        ui.separator();
+                                        ui.label(
+                                            RichText::new(cat_name)
+                                                .small()
+                                                .strong()
+                                                .color(p.accent),
+                                        );
+                                        for &tex in items {
+                                            if ui
+                                                .selectable_label(cur_tex == tex, tex.label())
+                                                .clicked()
                                             {
-                                                cur_amt = 50.0;
+                                                cur_tex = tex;
+                                                if cur_amt <= 0.0 {
+                                                    cur_amt = 50.0;
+                                                }
+                                                tex_changed = true;
                                             }
-                                            tex_changed = true;
                                         }
                                     }
                                 });
