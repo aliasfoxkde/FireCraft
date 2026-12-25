@@ -41,6 +41,7 @@ mod session;
 mod shell_windows;
 mod text_on_path;
 mod text_outline;
+mod textures;
 mod theme;
 
 #[cfg(not(target_arch = "wasm32"))]
