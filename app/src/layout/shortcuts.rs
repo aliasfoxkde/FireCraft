@@ -586,7 +586,7 @@ pub(super) fn shortcuts_with_deferred_close(
                 app.active_menu = None;
             } else {
                 app.active_menu = Some(idx);
-                app.active_menu_item = 0;
+                app.active_menu_item = usize::MAX;
             }
         }
         Some(Shortcut::ToggleFullScreenCanvas) => app.toggle_full_screen_canvas(),

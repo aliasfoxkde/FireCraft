@@ -627,7 +627,9 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
         if collapsed {
             None
         } else if app.bottom_floating {
-            Some((ui.available_height() - 34.0).clamp(80.0, 480.0))
+            // Subtract strictly more than `panel_impl`'s chrome overhead (~39px) so the
+            // resizable floating egui::Window never enters a frame-over-frame growth loop.
+            Some((ui.available_height() - 48.0).clamp(64.0, 380.0))
         } else {
             Some((app.bottom_height - 42.0).clamp(58.0, 300.0))
         },

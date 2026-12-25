@@ -136,6 +136,7 @@ fn normalized_documents(docs: &[Document], active_doc: usize) -> (Vec<Document>,
     }
     let mut kept = Vec::with_capacity(docs.len());
     let mut new_active = 0;
+    let mut seen_untitled: std::collections::HashSet<String> = std::collections::HashSet::new();
     for (idx, doc) in docs.iter().enumerate() {
         if is_untouched_blank_doc(doc) {
             continue;
@@ -143,7 +144,22 @@ fn normalized_documents(docs: &[Document], active_doc: usize) -> (Vec<Document>,
         if idx == clamped_active {
             new_active = kept.len();
         }
-        kept.push(doc.clone());
+        let mut cloned = doc.clone();
+        if cloned.name.starts_with("Untitled-") && !seen_untitled.insert(cloned.name.clone()) {
+            let mut n = 1usize;
+            loop {
+                let candidate = format!("Untitled-{n}.fw.png");
+                if !seen_untitled.contains(&candidate)
+                    && !kept.iter().any(|d: &Document| d.name == candidate)
+                {
+                    seen_untitled.insert(candidate.clone());
+                    cloned.name = candidate;
+                    break;
+                }
+                n += 1;
+            }
+        }
+        kept.push(cloned);
     }
     (kept, new_active)
 }
@@ -932,6 +948,32 @@ mod tests {
         assert_eq!(restored.sessions.len(), 1);
         assert_eq!(restored.active_session, 0);
         assert_eq!(restored.doc().name, "Untitled-1.fw.png");
+    }
+
+    #[test]
+    fn restore_deduplicates_duplicate_untitled_dirty_tabs() {
+        let mut d1 = Document::new(800.0, 600.0);
+        d1.dirty = true;
+        d1.name = "Untitled-1.fw.png".to_string();
+        let mut d2 = Document::new(800.0, 600.0);
+        d2.dirty = true;
+        d2.name = "Untitled-1.fw.png".to_string();
+        let mut d3 = Document::new(800.0, 600.0);
+        d3.dirty = true;
+        d3.name = "Untitled-1.fw.png".to_string();
+
+        let (kept, active) = normalized_documents(&[d1, d2, d3], 2);
+        assert_eq!(kept.len(), 3);
+        assert_eq!(active, 2);
+        let names: Vec<&str> = kept.iter().map(|d| d.name.as_str()).collect();
+        assert_eq!(
+            names,
+            vec![
+                "Untitled-1.fw.png",
+                "Untitled-2.fw.png",
+                "Untitled-3.fw.png"
+            ]
+        );
     }
 
     #[test]
