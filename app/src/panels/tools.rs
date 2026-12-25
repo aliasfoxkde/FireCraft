@@ -130,7 +130,11 @@ static SECTIONS: &[ToolSection] = &[
             },
             ToolGroup {
                 name: "Pencil",
-                members: &[spec(icons::Icon::Pencil, Tool::Pencil, "Pencil (B)")],
+                members: &[spec(
+                    icons::Icon::Pencil,
+                    Tool::Pencil,
+                    "Pencil (B — cycles with Brush)",
+                )],
             },
             ToolGroup {
                 name: "Eraser",
@@ -219,8 +223,15 @@ static SECTIONS: &[ToolSection] = &[
                 ],
             },
             ToolGroup {
-                name: "Text",
-                members: &[spec(icons::Icon::Text, Tool::Text, "Text (T)")],
+                name: "Knife / Text",
+                members: &[
+                    spec(icons::Icon::Text, Tool::Text, "Text (T)"),
+                    spec(
+                        icons::Icon::Knife,
+                        Tool::Knife,
+                        "Knife — split the selected path",
+                    ),
+                ],
             },
             ToolGroup {
                 name: "Freeform",
@@ -246,14 +257,6 @@ static SECTIONS: &[ToolSection] = &[
                         "Path Scrubber tool - subtractive (O) — narrow stroke along path",
                     ),
                 ],
-            },
-            ToolGroup {
-                name: "Knife",
-                members: &[spec(
-                    icons::Icon::Knife,
-                    Tool::Knife,
-                    "Knife — split the selected path",
-                )],
             },
         ],
     },
@@ -604,10 +607,11 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                     let (response, rect) =
                         palette_tool_button(ui, shown, active, flyout, compact);
                     let tip = if flyout {
+                        let n = group.members.len();
+                        let noun = if n == 1 { "tool" } else { "tools" };
                         format!(
-                            "{} — {} tools. Click the corner triangle, right-click, or press and hold for the group.",
-                            group.name,
-                            group.members.len()
+                            "{} — {n} {noun}. Click the corner triangle, right-click, or press and hold for the group.",
+                            group.name
                         )
                     } else {
                         format!("{} · {}", shown.tip, group.name)
@@ -864,6 +868,29 @@ fn ai_tools_section(
             } else {
                 "Closed Markdown editor".to_string()
             };
+        }
+        // Diagram Studio is absent from the default Tools rail. Explicitly enabling
+        // the bundled extension adds its tool entry without auto-enabling on click.
+        if app.code_workspace.extension_enabled("core.diagram-studio") {
+            let diagram_open = app.code_workspace.diagram_studio.open;
+            let (diagram_resp, _) = draw_rail_btn(
+                ui,
+                icons::Icon::Group,
+                diagram_open,
+                false,
+                "Diagram Studio — flowcharts, org charts, mind maps, network diagrams, UML, floor plans and more",
+            );
+            diagram_resp.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::Role::Button, true, "Diagram Studio")
+            });
+            if diagram_resp.clicked() {
+                app.code_workspace.diagram_studio.open = !diagram_open;
+                app.status = if app.code_workspace.diagram_studio.open {
+                    "Opened Diagram Studio".to_string()
+                } else {
+                    "Closed Diagram Studio".to_string()
+                };
+            }
         }
     };
     if columns == 1 {
@@ -1520,8 +1547,12 @@ fn tool_group_flyout(ui: &mut Ui, app: &mut FireCraft, opened_now: bool) {
         app.insert_auto_shape(kind);
         close = true;
     } else if let Some(tool) = chosen {
-        app.set_tool(tool);
-        app.status = format!("{} selected from {} group", tool.name(), group.name);
+        if tool == Tool::Fit {
+            app.fit_in_window();
+        } else {
+            app.set_tool(tool);
+            app.status = format!("{} selected from {} group", tool.name(), group.name);
+        }
         close = true;
     } else if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
         close = true;

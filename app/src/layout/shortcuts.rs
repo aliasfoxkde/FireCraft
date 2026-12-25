@@ -188,8 +188,10 @@ pub(super) fn shortcuts_with_deferred_close(
         if let Some(fid) = ui.ctx().memory(|m| m.focused()) {
             ui.ctx().memory_mut(|m| m.surrender_focus(fid));
         }
-        let closed_popup =
-            app.active_menu.is_some() || app.context_menu_pos.is_some() || app.has_open_modal();
+        let closed_popup = app.active_menu.is_some()
+            || app.context_menu_pos.is_some()
+            || app.has_open_modal()
+            || egui::Popup::is_any_open(ui.ctx());
         app.active_menu = None;
         app.context_menu_pos = None;
         app.show_command_palette = false;
@@ -671,7 +673,13 @@ pub(super) fn shortcuts_with_deferred_close(
         Some(Shortcut::CycleSelect(fwd)) => app.cycle_selection(fwd),
         Some(Shortcut::Group) => crate::commands::CommandRegistry::run(app, "object.group"),
         Some(Shortcut::Ungroup) => crate::commands::CommandRegistry::run(app, "object.ungroup"),
-        Some(Shortcut::CommandPalette) => app.show_command_palette = !app.show_command_palette,
+        Some(Shortcut::CommandPalette) => {
+            app.show_command_palette = !app.show_command_palette;
+            if app.show_command_palette {
+                app.active_menu = None;
+                app.context_menu_pos = None;
+            }
+        }
         Some(Shortcut::Print) => app.print_document(),
         Some(Shortcut::Copy) => crate::commands::CommandRegistry::run(app, "edit.copy"),
         Some(Shortcut::CopyCss) => app.copy_selected_css(),

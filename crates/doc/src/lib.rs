@@ -19,15 +19,16 @@ pub mod library;
 pub mod model;
 pub mod registry;
 
+pub use diagram::DiagramWorkspace;
 pub use model::{
     Canvas, Cell, Clipboard, Contour, DEFAULT_FRAME_DURATION, Dither, Document, DocumentInfo,
-    Effect, EffectProperty, EffectValue, ExportOptions, Fill, FillShape, Gradient, GradientStop,
-    Grid, GroupObject, Guides, ImageObject, Layer, LayerList, MASK_STACK_MODE_KEY, MaskCombineMode,
-    NineSliceGuides, Page, PageInfo, PaintStyle, PathObject, PathPoint, PatternTile,
-    PrimitiveSource, SavedSelection, SelectionMask, SharedLayerDef, SharedLayerLink,
-    SliceBackground, SliceBehavior, SliceObject, StyleEntry, StyleText, SymbolAnimation,
-    SymbolDefinition, SymbolInstanceObject, SymbolType, TextObject, TextOnPath, TextRun, TextStyle,
-    TileBank, TileRef,
+    Effect, EffectProperty, EffectValue, ExportOptions, Fill, FillEdge, FillShape, FillTexture,
+    Gradient, GradientStop, Grid, GroupObject, Guides, ImageObject, Layer, LayerList,
+    MASK_STACK_MODE_KEY, MaskCombineMode, NineSliceGuides, Page, PageInfo, PaintStyle, PathObject,
+    PathPoint, PatternTile, PrimitiveSource, SavedSelection, SelectionMask, SharedLayerDef,
+    SharedLayerLink, SliceBackground, SliceBehavior, SliceObject, StrokePosition, StrokeStyle,
+    StyleEntry, StyleText, SymbolAnimation, SymbolDefinition, SymbolInstanceObject, SymbolType,
+    TextObject, TextOnPath, TextRun, TextStyle, TileBank, TileRef,
 };
 pub use registry::{ObjectData, ObjectId, Registry};
 // `EffectValue::Raw` exposes the node type; re-export it so consumers

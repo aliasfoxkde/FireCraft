@@ -101,6 +101,7 @@ pub fn update_dialog(app: &mut FireCraft) {
                     ui.ctx().data_mut(|d| d.insert_temp(confirm_id, true));
                 }
             });
+            ui.add_space(8.0);
             dialog_footer_rule(ui, p);
             ui.horizontal(|ui| {
                 if ui.button("Copy Version Info").clicked() {
@@ -233,13 +234,14 @@ pub fn about_dialog(app: &mut FireCraft) {
                                 ("Ctrl+P", "Print"),
                                 ("Space / middle-drag / Alt+wheel", "Pan without changing tools"),
                             ] {
-                                ui.label(RichText::new(k).monospace().color(p.selection));
+                                ui.label(RichText::new(k).monospace().color(p.accent));
                                 ui.label(RichText::new(d).color(p.text));
                                 ui.end_row();
                             }
                         });
                 });
 
+            ui.add_space(8.0);
             dialog_footer_rule(ui, p);
             ui.horizontal(|ui| {
                 ui.label(
@@ -370,6 +372,7 @@ pub fn keyboard_shortcuts_dialog(app: &mut FireCraft) {
                             }
                         });
                 });
+            ui.add_space(8.0);
             dialog_footer_rule(ui, p);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if primary_button(ui, p, "Close") {

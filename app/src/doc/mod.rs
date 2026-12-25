@@ -135,10 +135,16 @@ pub enum FillTexture {
     Wood,
     Canvas,
     Dots,
+    Crosshatch,
+    DiagonalLines,
+    Brick,
+    Hexagon,
+    Marble,
+    Checker,
 }
 
 impl FillTexture {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 14] = [
         Self::None,
         Self::Grain,
         Self::Parchment,
@@ -147,6 +153,12 @@ impl FillTexture {
         Self::Wood,
         Self::Canvas,
         Self::Dots,
+        Self::Crosshatch,
+        Self::DiagonalLines,
+        Self::Brick,
+        Self::Hexagon,
+        Self::Marble,
+        Self::Checker,
     ];
 
     pub fn label(self) -> &'static str {
@@ -159,6 +171,12 @@ impl FillTexture {
             Self::Wood => "Wood",
             Self::Canvas => "Canvas",
             Self::Dots => "Dots",
+            Self::Crosshatch => "Crosshatch",
+            Self::DiagonalLines => "Diagonal Lines",
+            Self::Brick => "Brick",
+            Self::Hexagon => "Hexagon",
+            Self::Marble => "Marble",
+            Self::Checker => "Checker",
         }
     }
 
@@ -1119,6 +1137,13 @@ pub struct Document {
     /// from the PNG's own chunks.
     #[serde(skip)]
     pub native_source: Option<NativeFireworksSource>,
+
+    /// A non-fatal notice raised while opening this document (for example a
+    /// `.fw.png` whose native tree could not be decoded, so it fell back to
+    /// the flattened raster). Transient: never serialized, cleared once the
+    /// shell has shown it.
+    #[serde(skip)]
+    pub import_warning: Option<String>,
 }
 
 impl Document {
@@ -1144,6 +1169,7 @@ impl Document {
             file_path: None,
             unknown_fields: std::collections::BTreeMap::new(),
             native_source: None,
+            import_warning: None,
         }
     }
 

@@ -1,0 +1,27 @@
+{
+  "schema_version": 0,
+  "id": "org.example.diagram-widget.approval-flow",
+  "type": "flowchart",
+  "title": "Approval Flow",
+  "nodes": [
+    {"id":"start","kind":"start","label":"Request received","position":[420,40],"size":[160,56]},
+    {"id":"review","kind":"process","label":"Review request","position":[400,150],"size":[200,64]},
+    {"id":"approved","kind":"decision","label":"Approved?","position":[420,285],"size":[160,92]},
+    {"id":"publish","kind":"subprocess","label":"Provision access","position":[690,440],"size":[190,68]},
+    {"id":"reject","kind":"process","label":"Notify requester","position":[150,440],"size":[190,68]},
+    {"id":"end","kind":"end","label":"Complete","position":[420,555],"size":[160,56]}
+  ],
+  "edges": [
+    {"id":"e1","from":"start","to":"review","label":""},
+    {"id":"e2","from":"review","to":"approved","label":""},
+    {"id":"e3","from":"approved","to":"publish","label":"Yes"},
+    {"id":"e4","from":"approved","to":"reject","label":"No"},
+    {"id":"e5","from":"publish","to":"end","label":""},
+    {"id":"e6","from":"reject","to":"end","label":""}
+  ],
+  "metadata": {
+    "description":"Declarative sample only; the host does not load this widget format yet.",
+    "data_bindings":[],
+    "child_diagrams":[]
+  }
+}

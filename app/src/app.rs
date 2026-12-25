@@ -20,6 +20,7 @@ use eframe::glow;
 
 use std::path::PathBuf;
 
+mod ai_chat;
 mod arrange;
 mod edit;
 mod files;
@@ -43,47 +44,7 @@ pub enum FileMode {
     Export,
 }
 
-/// Role of an entry in the AI chat transcript.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum AiChatRole {
-    User,
-    Assistant,
-}
-
-/// One entry in the AI chat widget transcript.
-#[derive(Clone, Debug)]
-pub struct AiChatTurn {
-    pub role: AiChatRole,
-    pub text: String,
-}
-
-/// Scope the AI assistant uses when building its editor context.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub enum AiContextScope {
-    /// Only the selected object/area, or a doc summary when nothing is selected.
-    #[default]
-    Selection,
-    /// The active page (size, dpi, layers, states).
-    Page,
-    /// The active document (page plus top-level layer names and object count).
-    Document,
-}
-
-impl AiContextScope {
-    pub const ALL: &'static [AiContextScope] = &[
-        AiContextScope::Selection,
-        AiContextScope::Page,
-        AiContextScope::Document,
-    ];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            AiContextScope::Selection => "Selection",
-            AiContextScope::Page => "Page",
-            AiContextScope::Document => "Document",
-        }
-    }
-}
+pub use ai_chat::{AiChatRole, AiChatTurn, AiContextScope};
 
 /// Find & Replace can operate on text/object names or on the color channels
 /// the editing tools depend on (flat fills, gradient stops, strokes, and live-effect colors).
@@ -816,6 +777,18 @@ pub struct FireCraft {
     pub brush_feather: f32,
     /// Brush stroke opacity in 0.0..=1.0.
     pub brush_opacity: f32,
+    /// Krita-inspired per-dab flow accumulation in 0.05..=1.0.
+    pub brush_flow: f32,
+    /// Krita-inspired dab spacing as a fraction of brush diameter (0.05..=2.0).
+    pub brush_spacing: f32,
+    /// Krita-inspired deterministic dab scatter radius factor (0.0..=2.0).
+    pub brush_scatter: f32,
+    /// Brush tip rotation angle in degrees (0.0..=360.0).
+    pub brush_angle_deg: f32,
+    /// Brush tip roundness / aspect ratio (0.1..=1.0; 1.0 = circle/square).
+    pub brush_roundness: f32,
+    /// Active brush preset label shown in the Brush Properties inspector.
+    pub brush_preset_name: String,
     pub freeform_strength: f32,
     pub brush_shape: BrushShape,
     /// Soft edge width as a fraction of the eraser radius (0 = hard edge).
@@ -823,6 +796,9 @@ pub struct FireCraft {
     pub eraser_magic_mode: bool,
     pub wand_tolerance: u8,
     pub wand_contiguous: bool,
+    pub magic_eraser_preview: bool,
+    pub magic_eraser_feather: u8,
+    pub magic_eraser_filter: u8,
     pub eraser_shape: BrushShape,
     /// Sampled clone source point for the Rubber Stamp tool (Alt+Click).
     pub stamp_source: Option<Vec2>,
@@ -1169,12 +1145,21 @@ impl FireCraft {
             brush_size: constants::BRUSH_SIZE_DEFAULT,
             brush_feather: 0.25,
             brush_opacity: 1.0,
+            brush_flow: 1.0,
+            brush_spacing: 0.25,
+            brush_scatter: 0.0,
+            brush_angle_deg: 0.0,
+            brush_roundness: 1.0,
+            brush_preset_name: "Soft Round".to_string(),
             freeform_strength: 0.75,
             brush_shape: BrushShape::Round,
             eraser_feather: 0.2,
             eraser_magic_mode: false,
             wand_tolerance: 32,
             wand_contiguous: true,
+            magic_eraser_preview: true,
+            magic_eraser_feather: 0,
+            magic_eraser_filter: 0,
             eraser_shape: BrushShape::Round,
             stamp_source: None,
             stamp_offset: None,
@@ -3207,8 +3192,8 @@ impl FireCraft {
             self.status = "Select an object first to attach a Live Filter".to_string();
             return;
         }
-        self.push_undo("Add Live Filter");
         let label = effect.label();
+        self.push_undo(&format!("Add {label}"));
         self.last_effect = Some(effect.clone());
         self.with_selection_mut(|obj| obj.effects.push(effect.clone()));
         self.status = format!("Added Live Filter: {label}");
@@ -3734,18 +3719,22 @@ impl FireCraft {
 
     pub fn snap_pos(&self, mut p: Vec2) -> Vec2 {
         let tol = self.snap_tolerance.max(0.5) / self.doc().zoom.max(0.25);
+        let page = self.doc().page();
+        let mut best_dx = tol;
+        let mut best_dy = tol;
+        let mut snap_x = p.x;
+        let mut snap_y = p.y;
+        let mut x_targets: Vec<f32> = Vec::new();
+        let mut y_targets: Vec<f32> = Vec::new();
         if self.snap_to_guides {
-            let page = self.doc().page();
-            let mut best_dx = tol;
-            let mut best_dy = tol;
-            let mut snap_x = p.x;
-            let mut snap_y = p.y;
-            let mut x_targets: Vec<f32> = page.guides_v.clone();
-            let mut y_targets: Vec<f32> = page.guides_h.clone();
-            if self.snap_to_canvas_center {
-                x_targets.extend([0.0, page.width * 0.5, page.width]);
-                y_targets.extend([0.0, page.height * 0.5, page.height]);
-            }
+            x_targets.extend(page.guides_v.clone());
+            y_targets.extend(page.guides_h.clone());
+        }
+        if self.snap_to_canvas_center {
+            x_targets.extend([0.0, page.width * 0.5, page.width]);
+            y_targets.extend([0.0, page.height * 0.5, page.height]);
+        }
+        if !x_targets.is_empty() || !y_targets.is_empty() {
             for vx in x_targets {
                 let d = (p.x - vx).abs();
                 if d < best_dx {
@@ -4761,7 +4750,11 @@ impl FireCraft {
             }
             Tool::Eraser => {
                 if self.eraser_magic_mode {
-                    self.magic_erase_at(raw_doc_pos);
+                    if self.magic_eraser_preview {
+                        self.magic_eraser_preview_at(raw_doc_pos);
+                    } else {
+                        self.magic_erase_at(raw_doc_pos);
+                    }
                 } else {
                     if self.bitmap_target_at(raw_doc_pos) {
                         self.push_undo("Erase Pixels");
@@ -5383,6 +5376,10 @@ impl FireCraft {
             .unwrap_or(self.brush_feather)
             .clamp(0.0, 1.0);
         let opacity = self.brush_opacity.clamp(0.01, 1.0);
+        let flow = self.brush_flow.clamp(0.05, 1.0);
+        let roundness = self.brush_roundness.clamp(0.1, 1.0);
+        let angle_rad = self.brush_angle_deg.to_radians();
+        let (cos_a, sin_a) = (angle_rad.cos(), angle_rad.sin());
         let shape = self.brush_shape;
         let fill = if self.tool == Tool::Pencil {
             self.stroke
@@ -5425,7 +5422,7 @@ impl FireCraft {
         let center_y = (doc_pos.y - at.y) * px_per_doc_y;
         let radius_x = (radius * px_per_doc_x).ceil() as isize;
         let radius_y = (radius * px_per_doc_y).ceil() as isize;
-        let src_a = (fill.a() as f32 / 255.0) * opacity;
+        let src_a = (fill.a() as f32 / 255.0) * opacity * flow;
         let [sr, sg, sb, _] = fill.to_srgba_unmultiplied();
         let mut changed = false;
         for y in (center_y.floor() as isize - radius_y).max(0)
@@ -5436,9 +5433,11 @@ impl FireCraft {
             {
                 let dx = (x as f32 + 0.5 - center_x) / px_per_doc_x;
                 let dy = (y as f32 + 0.5 - center_y) / px_per_doc_y;
+                let rx = dx * cos_a + dy * sin_a;
+                let ry = (-dx * sin_a + dy * cos_a) / roundness;
                 let distance = match shape {
-                    BrushShape::Round => dx.hypot(dy),
-                    BrushShape::Square => dx.abs().max(dy.abs()),
+                    BrushShape::Round => rx.hypot(ry),
+                    BrushShape::Square => rx.abs().max(ry.abs()),
                 };
                 if distance > radius {
                     continue;
@@ -5486,11 +5485,27 @@ impl FireCraft {
         feather_override: Option<f32>,
     ) {
         let distance = (to - from).length();
-        let spacing = (self.brush_size * 0.25).clamp(0.5, 8.0);
+        let spacing = (self.brush_size * self.brush_spacing.clamp(0.05, 2.0)).clamp(0.5, 48.0);
+        let scatter = self.brush_scatter.clamp(0.0, 2.0) * (self.brush_size * 0.5);
         let steps = (distance / spacing).ceil().max(1.0) as usize;
         for step in 1..=steps {
             let t = step as f32 / steps as f32;
-            self.paint_brush_at_with_feather(from + (to - from) * t, feather_override);
+            let mut pos = from + (to - from) * t;
+            if scatter > 0.01 {
+                // Deterministic pseudo-random offset derived from step & position (no RNG state needed).
+                let h1 = ((pos.x * 12.9898 + pos.y * 78.233 + step as f32 * 37.719).sin()
+                    * 43_758.547)
+                    .fract()
+                    * 2.0
+                    - 1.0;
+                let h2 = ((pos.x * 93.9898 + pos.y * 67.345 + step as f32 * 19.19).sin()
+                    * 24_634.635)
+                    .fract()
+                    * 2.0
+                    - 1.0;
+                pos += Vec2::new(h1 * scatter, h2 * scatter);
+            }
+            self.paint_brush_at_with_feather(pos, feather_override);
         }
     }
 
@@ -6305,6 +6320,20 @@ impl FireCraft {
                             )
                         };
                         self.with_selected_mut(|obj| {
+                            if let Shape::Line { a, b } = obj.kind {
+                                let segs = 8usize;
+                                let pts: Vec<Vec2> = (0..=segs)
+                                    .map(|i| a + (b - a) * (i as f32 / segs as f32))
+                                    .collect();
+                                let handles = vec![crate::doc::PathHandles::default(); pts.len()];
+                                obj.kind = Shape::Path {
+                                    points: pts,
+                                    closed: false,
+                                    handles,
+                                };
+                                obj.path_triangulation_cache =
+                                    crate::geometry::PathTriangulationCache::default();
+                            }
                             if let Shape::Path {
                                 points,
                                 closed,
@@ -6876,9 +6905,21 @@ impl FireCraft {
         self.doc_tab_history.insert(0, idx);
     }
 
+    /// Allocates the lowest unused `Untitled-N.fw.png` filename across all open tabs.
+    pub fn next_untitled_document_name(&self) -> String {
+        let mut n = 1usize;
+        loop {
+            let candidate = format!("Untitled-{n}.fw.png");
+            if !self.sessions.iter().any(|s| s.doc.name == candidate) {
+                return candidate;
+            }
+            n += 1;
+        }
+    }
+
     pub fn new_document_tab(&mut self, width: f32, height: f32) {
         let mut d = Document::new(width, height);
-        d.name = format!("Untitled-{}.fw.png", self.sessions.len() + 1);
+        d.name = self.next_untitled_document_name();
         let id = self.allocate_session_id();
         self.sessions
             .push(crate::session::DocumentSession::new(id, d));
@@ -6984,7 +7025,7 @@ impl FireCraft {
         transparent: bool,
     ) {
         let mut doc = Document::new(width, height);
-        doc.name = format!("Untitled-{}.fw.png", self.sessions.len() + 1);
+        doc.name = self.next_untitled_document_name();
         doc.dpi = dpi;
         doc.page_mut().bg_color = bg_color;
         doc.page_mut().transparent_bg = transparent;
@@ -9979,6 +10020,116 @@ impl FireCraft {
             );
         }
         erased
+    }
+
+    /// Magic Eraser preview: highlights pixels that would be erased without actually erasing them.
+    pub fn magic_eraser_preview_at(&mut self, raw_doc_pos: Vec2) {
+        let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) else {
+            self.status = "Magic Eraser: click a bitmap to erase matching color".to_string();
+            return;
+        };
+        let is_bitmap = matches!(
+            self.doc().page().layers[layer].objects[index].kind,
+            Shape::Bitmap { .. }
+        );
+        if !is_bitmap {
+            self.status =
+                "Magic Eraser operates on bitmaps — rasterize or select a bitmap first".to_string();
+            return;
+        }
+        let tol = (self.wand_tolerance as i32) * 3;
+        let contiguous = self.wand_contiguous;
+        let mut preview_count = 0usize;
+        if let Some(obj) = self
+            .doc_mut()
+            .page_mut()
+            .layers
+            .get_mut(layer)
+            .and_then(|l| l.objects.get_mut(index))
+            && let Shape::Bitmap {
+                at,
+                size,
+                pixel_size,
+                pixels,
+            } = &mut obj.kind
+        {
+            let pw = (pixel_size.x.round() as usize).max(1);
+            let ph = (pixel_size.y.round() as usize).max(1);
+            if pixels.len() >= pw * ph * 4 {
+                let rel_x =
+                    ((raw_doc_pos.x - at.x) / size.x.max(1e-3) * pw as f32).floor() as isize;
+                let rel_y =
+                    ((raw_doc_pos.y - at.y) / size.y.max(1e-3) * ph as f32).floor() as isize;
+                let sx = rel_x.clamp(0, pw as isize - 1) as usize;
+                let sy = rel_y.clamp(0, ph as isize - 1) as usize;
+                let seed_off = (sy * pw + sx) * 4;
+                let seed = [
+                    pixels[seed_off],
+                    pixels[seed_off + 1],
+                    pixels[seed_off + 2],
+                    pixels[seed_off + 3],
+                ];
+                let mut mask = vec![false; pw * ph];
+                if contiguous {
+                    let mut queue = std::collections::VecDeque::new();
+                    mask[sy * pw + sx] = true;
+                    queue.push_back((sx, sy));
+                    while let Some((x, y)) = queue.pop_front() {
+                        let neighbors = [
+                            x.checked_sub(1).map(|nx| (nx, y)),
+                            (x + 1 < pw).then_some((x + 1, y)),
+                            y.checked_sub(1).map(|ny| (x, ny)),
+                            (y + 1 < ph).then_some((x, y + 1)),
+                        ];
+                        for (nx, ny) in neighbors.into_iter().flatten() {
+                            let idx = ny * pw + nx;
+                            if mask[idx] {
+                                continue;
+                            }
+                            let off = idx * 4;
+                            let diff = (pixels[off] as i32 - seed[0] as i32).abs()
+                                + (pixels[off + 1] as i32 - seed[1] as i32).abs()
+                                + (pixels[off + 2] as i32 - seed[2] as i32).abs()
+                                + (pixels[off + 3] as i32 - seed[3] as i32).abs();
+                            if diff <= tol {
+                                mask[idx] = true;
+                                queue.push_back((nx, ny));
+                            }
+                        }
+                    }
+                } else {
+                    for (idx, m) in mask.iter_mut().enumerate() {
+                        let off = idx * 4;
+                        let diff = (pixels[off] as i32 - seed[0] as i32).abs()
+                            + (pixels[off + 1] as i32 - seed[1] as i32).abs()
+                            + (pixels[off + 2] as i32 - seed[2] as i32).abs()
+                            + (pixels[off + 3] as i32 - seed[3] as i32).abs();
+                        if diff <= tol {
+                            *m = true;
+                        }
+                    }
+                }
+                for (idx, &hit) in mask.iter().enumerate() {
+                    if hit {
+                        let off = idx * 4;
+                        pixels[off] = 255;
+                        pixels[off + 1] = 0;
+                        pixels[off + 2] = 0;
+                        pixels[off + 3] = 128;
+                        preview_count += 1;
+                    }
+                }
+            }
+        }
+        if preview_count > 0 {
+            self.doc_mut().page_mut().sync_state();
+            self.textures.clear();
+            self.status = format!(
+                "Magic Eraser preview: {preview_count} pixel(s) would be erased (tolerance {}, {})",
+                self.wand_tolerance,
+                if contiguous { "contiguous" } else { "global" }
+            );
+        }
     }
 
     pub fn trigger_pwa_install(&mut self) {

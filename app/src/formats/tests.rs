@@ -1122,6 +1122,16 @@ fn native_fw_png_decode_failure_falls_back_to_flat_raster() {
         doc.pages[0].layers[0].objects[0].kind,
         Shape::Bitmap { .. }
     ));
+    // The degraded open must not be silent: the shell needs a notice telling
+    // the user the file opened as a flat bitmap, not an editable document.
+    let warning = doc
+        .import_warning
+        .as_deref()
+        .expect("degraded open must carry an import warning");
+    assert!(
+        warning.contains("flat bitmap"),
+        "warning must explain the flat-bitmap fallback, got: {warning}"
+    );
 }
 
 #[test]
@@ -2348,6 +2358,92 @@ fn malformed_or_unknown_paint_style_fields_behave_safely() {
     assert!(serde_json::from_str::<::doc::model::PaintStyle>(bad_enum).is_err());
     let wrong_type = r#"{"stroke_raw":"oops","fill_raw":2,"fill":null}"#;
     assert!(serde_json::from_str::<::doc::model::PaintStyle>(wrong_type).is_err());
+}
+
+#[test]
+=======
+fn css_gradient_html_and_editable_apply_round_trip() {
+    let mut rect = Obj::new(
+        Shape::Rect {
+            min: Vec2::new(10.0, 20.0),
+            max: Vec2::new(110.0, 80.0),
+            corner_radius: 6.0,
+            filled: true,
+        },
+        Some(Color32::from_rgb(20, 40, 60)),
+        Some(Color32::from_rgb(0, 0, 0)),
+    );
+    let mut grad = GradientFill::new(Color32::from_rgb(255, 0, 0), Color32::from_rgb(0, 0, 255));
+    grad.add_stop(0.5, Color32::from_rgb(0, 255, 0));
+    grad.set_angle_deg(90.0);
+    rect.gradient = Some(grad);
+
+    let css = generate_css_for_object(&rect);
+    assert!(
+        css.contains("linear-gradient("),
+        "expected linear-gradient in CSS: {css}"
+    );
+    assert!(
+        css.contains("50%"),
+        "expected middle stop 50% in CSS: {css}"
+    );
+    assert!(css.contains("100%"), "expected end stop 100% in CSS: {css}");
+
+    let html = generate_html_for_object(&rect);
+    assert!(html.contains("<style>"));
+    assert!(html.contains("<div class="));
+
+    let applied = apply_css_declarations_to_object(
+        &mut rect,
+        "opacity: 0.5; border-radius: 14px; background-color: #112233; width: 200px; height: 120px;",
+    );
+    assert!(applied >= 4);
+    assert!((rect.opacity - 0.5).abs() < 1e-3);
+    assert_eq!(rect.fill, Some(Color32::from_rgb(0x11, 0x22, 0x33)));
+    if let Shape::Rect { corner_radius, .. } = rect.kind {
+        assert!((corner_radius - 14.0).abs() < 1e-3);
+    } else {
+        panic!("expected rect");
+    }
+    let (lo, hi) = rect.bounds().expect("bounds");
+    assert!((hi.x - lo.x - 200.0).abs() < 1e-2);
+    assert!((hi.y - lo.y - 120.0).abs() < 1e-2);
+}
+
+#[test]
+fn svg_export_reimport_preserves_shapes_gradients_and_shadows_e2e() {
+    let mut doc = Document::new(400.0, 300.0);
+    let mut card = Obj::new(
+        Shape::Rect {
+            min: Vec2::new(20.0, 30.0),
+            max: Vec2::new(220.0, 150.0),
+            corner_radius: 12.0,
+            filled: true,
+        },
+        Some(Color32::from_rgb(54, 125, 230)),
+        None,
+    );
+    card.gradient = Some(GradientFill::new(
+        Color32::from_rgb(54, 125, 230),
+        Color32::from_rgb(20, 40, 100),
+    ));
+    card.effects.push(LiveEffect::SolidShadow {
+        distance: 6.0,
+        angle_deg: 45.0,
+        color: Color32::BLACK,
+        enabled: true,
+    });
+    doc.page_mut().layers[0].objects.push(card);
+
+    let svg = export_svg(&doc);
+    assert!(svg.contains("<linearGradient"));
+    assert!(svg.contains("feDropShadow"));
+    assert!(svg.contains("rx=\"12\""));
+
+    let reimported = parse_svg_str(&svg);
+    assert_eq!(reimported.width, 400.0);
+    assert_eq!(reimported.height, 300.0);
+    assert!(!reimported.page().layers[0].objects.is_empty());
 }
 
 #[test]

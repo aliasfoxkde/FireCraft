@@ -218,6 +218,7 @@ impl FireCraft {
         match self.file_io.open(path) {
             Ok(mut doc) => {
                 doc.file_path = Some(path.to_path_buf());
+                let warning = doc.import_warning.take();
                 let id = self.allocate_session_id();
                 self.sessions
                     .push(crate::session::DocumentSession::new(id, doc));
@@ -234,7 +235,10 @@ impl FireCraft {
                     crate::shell_windows::update_jump_list(&self.recent_files);
                 }
                 self.focus_canvas = true;
-                self.status = format!("Opened {}", path.display());
+                self.status = match warning {
+                    Some(w) => format!("Opened {} — {w}", path.display()),
+                    None => format!("Opened {}", path.display()),
+                };
                 Ok(())
             }
             Err(e) => {
@@ -310,6 +314,7 @@ impl FireCraft {
             .and_then(|part| part.to_str())
             .unwrap_or("Untitled")
             .to_string();
+        let warning = imported.import_warning.take();
 
         match mode {
             FileMode::Open => {
@@ -325,7 +330,10 @@ impl FireCraft {
                 self.current_path = None;
                 self.focus_canvas = true;
                 self.show_welcome = false;
-                self.status = format!("Opened {name}");
+                self.status = match warning {
+                    Some(w) => format!("Opened {name} — {w}"),
+                    None => format!("Opened {name}"),
+                };
             }
             FileMode::Import => {
                 self.push_undo("Import");
@@ -342,7 +350,10 @@ impl FireCraft {
                 self.select_single(last_idx);
                 self.textures.clear();
                 self.show_welcome = false;
-                self.status = format!("Imported {name}");
+                self.status = match warning {
+                    Some(w) => format!("Imported {name} — {w}"),
+                    None => format!("Imported {name}"),
+                };
             }
             FileMode::Save | FileMode::Export => {
                 return Err("Browser file input only supports Open and Import".to_string());

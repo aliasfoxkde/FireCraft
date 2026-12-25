@@ -643,6 +643,34 @@ fn knife_tool_cuts_intersected_object_even_when_another_is_selected() {
 }
 
 #[test]
+fn new_and_duplicated_documents_get_unique_incremental_names() {
+    let mut app = FireCraft::new(None);
+    assert_eq!(app.doc().name, "Untitled-1.fw.png");
+
+    app.new_document_tab(640.0, 480.0);
+    assert_eq!(app.doc().name, "Untitled-2.fw.png");
+
+    app.duplicate_window();
+    assert_eq!(app.doc().name, "Untitled-3.fw.png");
+
+    // Closing the middle tab and opening another must not collide with Untitled-3.fw.png.
+    app.close_document_tab(1);
+    app.new_document_tab(800.0, 600.0);
+    assert_eq!(app.doc().name, "Untitled-2.fw.png");
+
+    let mut names: Vec<&str> = app.sessions.iter().map(|s| s.doc.name.as_str()).collect();
+    names.sort_unstable();
+    assert_eq!(
+        names,
+        vec![
+            "Untitled-1.fw.png",
+            "Untitled-2.fw.png",
+            "Untitled-3.fw.png"
+        ]
+    );
+}
+
+#[test]
 fn knife_cut_diagonal_through_corners_splits_rectangle() {
     let mut app = FireCraft::new(None);
     let idx = app.push_object(Obj::new(

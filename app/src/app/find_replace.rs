@@ -213,6 +213,7 @@ fn object_has_fill_color(obj: &Obj, color: Color32) -> bool {
 fn effect_has_color(effect: &LiveEffect, color: Color32) -> bool {
     match effect {
         LiveEffect::DropShadow { color: c, .. }
+        | LiveEffect::SolidShadow { color: c, .. }
         | LiveEffect::InnerShadow { color: c, .. }
         | LiveEffect::Glow { color: c, .. } => *c == color,
         LiveEffect::Bevel {
@@ -263,6 +264,7 @@ fn replace_effect_colors(
     for effect in effects {
         match effect {
             LiveEffect::DropShadow { color, .. }
+            | LiveEffect::SolidShadow { color, .. }
             | LiveEffect::InnerShadow { color, .. }
             | LiveEffect::Glow { color, .. } => {
                 if *color == from && !stroke_only {

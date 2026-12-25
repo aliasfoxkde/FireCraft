@@ -2,7 +2,7 @@
 //! gate fails when an edge points the wrong way or a crate is unregistered.
 //!
 //! ```text
-//! L0  fwpng, geom, color, raster, extensions   foundations, zero cross-deps
+//! L0  fwpng, geom, color, raster, extensions, diagram   foundations, zero cross-deps
 //! L1  doc                             document model
 //! L2  vector, filters, text           feature engines
 //! L3  compose, engine                 rendering + orchestration
@@ -23,6 +23,7 @@ const LAYERS: &[(&str, u8)] = &[
     ("color", 0),
     ("raster", 0),
     ("extensions", 0),
+    ("diagram", 0),
     ("doc", 1),
     ("vector", 2),
     ("filters", 2),

@@ -1268,6 +1268,9 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     dialogs::welcome_overlay(app);
     app.handle_dropped_files(ui.ctx());
 
+    // The window is registered in the editor shell but is gated by explicit enablement.
+    panels::diagram_studio::show_window(&ctx, app);
+
     screenshot(ui, app);
 }
 

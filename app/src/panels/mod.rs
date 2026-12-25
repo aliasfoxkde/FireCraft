@@ -23,6 +23,7 @@ use bodies::{
 pub use bodies::{intelligence_panel, start_panel};
 pub mod code_workspace;
 mod color;
+pub mod diagram_studio;
 mod properties;
 mod tools;
 pub use code_workspace::{
@@ -2419,7 +2420,7 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
             // of each other. Fit as many as the minimum width allows, keep the active tab
             // visible, and expose every tab through an overflow menu.
             let tabs_area_w = (header_rect.width() - 18.0 - ctrl_w).max(40.0);
-            let max_visible = ((tabs_area_w / 42.0).floor() as usize).max(1);
+            let max_visible = ((tabs_area_w / 64.0).floor() as usize).max(1);
             let needs_overflow = group.tabs.len() > max_visible;
             let overflow_w = if needs_overflow { 20.0 } else { 0.0 };
             let visible_count = if needs_overflow {

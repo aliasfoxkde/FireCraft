@@ -712,6 +712,27 @@ mod tests {
     }
 
     #[test]
+    fn diagram_studio_opt_in_preference_survives_workspace_restart() {
+        let mut app = FireCraft::new(None);
+        app.code_workspace
+            .set_extension_enabled("core.diagram-studio", true);
+
+        let (json, skipped) = serialize_snapshot(&app);
+        assert!(!skipped);
+        let snapshot: WorkspaceSnapshot =
+            serde_json::from_str(&json).expect("workspace snapshot parses");
+        let mut restored = FireCraft::new(None);
+        apply(&mut restored, &snapshot);
+
+        assert!(
+            restored
+                .code_workspace
+                .extension_enabled("core.diagram-studio")
+        );
+        assert!(!restored.code_workspace.diagram_studio.open);
+    }
+
+    #[test]
     fn restore_rotates_legacy_generated_api_tokens_and_keeps_api_disabled() {
         let mut app = FireCraft::new(None);
         app.api_config.enabled = true;

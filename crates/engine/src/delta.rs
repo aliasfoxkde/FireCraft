@@ -108,6 +108,11 @@ pub enum Delta {
         /// The info as it was before the command.
         before: Box<DocumentInfo>,
     },
+    /// Restore the canonical semantic diagram workspace.
+    DiagramWorkspace {
+        /// The semantic workspace as it was before the command.
+        before: Option<Box<doc::DiagramWorkspace>>,
+    },
     /// Restore bitmap tiles of one image (M7 pixel edits): every
     /// touched `TIDi` with its pre-command copy-on-write tile. Commands
     /// only touch tiles already present in the bank (absent payload is
@@ -330,6 +335,9 @@ impl Delta {
                 *slot = (**before).clone();
             }
             Delta::Info { before } => document.info = (**before).clone(),
+            Delta::DiagramWorkspace { before } => {
+                document.diagram_workspace = before.as_deref().cloned();
+            }
             Delta::Tiles { before, .. } => {
                 for (tile_id, tile) in before {
                     document.tiles.insert(*tile_id, tile.clone());

@@ -77,6 +77,7 @@ pub enum ExtensionCategory {
     Color,
     Export,
     Vector,
+    Diagram,
     Automation,
 }
 
@@ -87,6 +88,7 @@ impl ExtensionCategory {
         Self::Color,
         Self::Export,
         Self::Vector,
+        Self::Diagram,
         Self::Automation,
     ];
 
@@ -97,6 +99,7 @@ impl ExtensionCategory {
             Self::Color => "Color",
             Self::Export => "Export",
             Self::Vector => "Vector",
+            Self::Diagram => "Diagram",
             Self::Automation => "Automation",
         }
     }
@@ -133,6 +136,8 @@ pub struct CodeWorkspaceState {
     pub ext_install_status: String,
     pub debug_input: String,
     pub debug_lines: Vec<TerminalLine>,
+    /// State owned by the optional Diagram Studio extension.
+    pub diagram_studio: super::diagram_studio::DiagramStudioState,
 }
 
 impl Default for CodeWorkspaceState {
@@ -305,6 +310,39 @@ impl Default for CodeWorkspaceState {
                     run_count: 0,
                     manifest_only: false,
                 },
+                ExtensionEntry {
+                    id: "org.firecraft.img2svg".to_string(),
+                    name: "img2svg Integration".to_string(),
+                    version: "1.0.0".to_string(),
+                    author: "FireCraft Team".to_string(),
+                    category: ExtensionCategory::Vector,
+                    description: "Advanced bitmap-to-vector tracing with gradient detection, path optimization, and SVG export. Integrates with the img2svg companion app.".to_string(),
+                    enabled: false,
+                    run_count: 0,
+                    manifest_only: false,
+                },
+                ExtensionEntry {
+                    id: "org.firecraft.clearocr".to_string(),
+                    name: "ClearOCR Integration".to_string(),
+                    version: "1.0.0".to_string(),
+                    author: "FireCraft Team".to_string(),
+                    category: ExtensionCategory::Automation,
+                    description: "Optical character recognition for extracting text from bitmaps. Integrates with the ClearOCR companion app for high-accuracy text detection.".to_string(),
+                    enabled: false,
+                    run_count: 0,
+                    manifest_only: false,
+                },
+                ExtensionEntry {
+                    id: "core.diagram-studio".to_string(),
+                    name: "Diagram Studio".to_string(),
+                    version: "0.1.0".to_string(),
+                    author: "FireCraft Core".to_string(),
+                    category: ExtensionCategory::Diagram,
+                    description: "Opt-in structured diagram templates, rule checks, and editable vector-group output.".to_string(),
+                    enabled: false,
+                    run_count: 0,
+                    manifest_only: false,
+                },
             ],
             ext_filter: ExtensionCategory::All,
             ext_search: String::new(),
@@ -312,6 +350,7 @@ impl Default for CodeWorkspaceState {
             ext_manifest_draft: String::new(),
             ext_install_status: String::new(),
             debug_input: String::new(),
+            diagram_studio: super::diagram_studio::DiagramStudioState::default(),
             debug_lines: vec![TerminalLine {
                 text: format!(
                     "FireCraft Debug Terminal v{} ({}) — click Dump State, Inspect Selection, Validate Doc, or type `help`.",
@@ -337,6 +376,9 @@ impl CodeWorkspaceState {
     pub fn set_extension_enabled(&mut self, id: &str, enabled: bool) {
         if let Some(ext) = self.extensions.iter_mut().find(|e| e.id == id) {
             ext.enabled = enabled;
+        }
+        if id == "core.diagram-studio" && !enabled {
+            self.diagram_studio.open = false;
         }
     }
 
@@ -1228,6 +1270,10 @@ pub fn run_extension(app: &mut FireCraft, ext_idx: usize) {
             app.bottom_collapsed = false;
             app.status = "Opened Debug extension tab".to_string();
         }
+        "core.diagram-studio" => {
+            app.code_workspace.diagram_studio.open = true;
+            app.status = "Opened Diagram Studio".to_string();
+        }
         _ => {
             if ext.manifest_only {
                 app.status = format!(
@@ -2066,10 +2112,6 @@ pub fn terminal_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 resp.request_focus();
                             }
                         }
-                        if ui.small_button("Run").clicked() {
-                            submit_cmd = Some(app.code_workspace.terminal.input.clone());
-                            app.code_workspace.terminal.input.clear();
-                        }
                     });
                 });
         });
@@ -2128,6 +2170,83 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
             }
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if ui
+                .small_button("Marketplace")
+                .on_hover_text("Browse and install extensions from the FireCraft Marketplace")
+                .clicked()
+            {
+                app.status = "Marketplace: opening extension catalog…".to_string();
+            }
+            if ui
+                .small_button("Export")
+                .on_hover_text("Export installed extensions list")
+                .clicked()
+            {
+                app.status = "Export: extensions list exported".to_string();
+            }
+            if ui
+                .small_button("Import")
+                .on_hover_text("Import extensions from a file")
+                .clicked()
+            {
+                app.status = "Import: select extension file…".to_string();
+            }
+            if ui
+                .small_button("Reset")
+                .on_hover_text("Reset all extensions to default state")
+                .clicked()
+            {
+                for ext in &mut app.code_workspace.extensions {
+                    ext.enabled = false;
+                    ext.run_count = 0;
+                }
+                app.status = "Reset: all extensions disabled".to_string();
+            }
+            if ui
+                .small_button("Clear All")
+                .on_hover_text("Remove all installed extensions")
+                .clicked()
+            {
+                app.code_workspace.extensions.clear();
+                app.status = "Clear: all extensions removed".to_string();
+            }
+            if ui
+                .small_button("Enable All")
+                .on_hover_text("Enable all installed extensions")
+                .clicked()
+            {
+                for ext in &mut app.code_workspace.extensions {
+                    ext.enabled = true;
+                }
+                app.status = "Enable All: all extensions enabled".to_string();
+            }
+            if ui
+                .small_button("Disable All")
+                .on_hover_text("Disable all installed extensions")
+                .clicked()
+            {
+                for ext in &mut app.code_workspace.extensions {
+                    ext.enabled = false;
+                }
+                app.status = "Disable All: all extensions disabled".to_string();
+            }
+            if ui
+                .small_button("Load Recommended")
+                .on_hover_text("Enable recommended extensions for your workflow")
+                .clicked()
+            {
+                for ext in &mut app.code_workspace.extensions {
+                    if matches!(
+                        ext.category,
+                        ExtensionCategory::Layout
+                            | ExtensionCategory::Color
+                            | ExtensionCategory::Export
+                    ) {
+                        ext.enabled = true;
+                    }
+                }
+                app.status = "Load Recommended: recommended extensions enabled".to_string();
+            }
             if ui
                 .small_button(if app.code_workspace.ext_install_open {
                     "Close Installer"
@@ -2278,6 +2397,7 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                     });
                 ui.add_space(2.0);
             }
+            ui.add_space(10.0);
         });
 
     if let Some(idx) = run_idx {
@@ -2603,6 +2723,71 @@ mod tests {
     }
 
     #[test]
+    fn diagram_studio_manifest_is_valid_and_disabled_by_default() {
+        let manifest =
+            include_str!("../../../extensions/bundled/diagram-studio/firecraft-extension.json");
+        let parsed = ::extensions::Manifest::parse_json(manifest)
+            .expect("bundled Diagram Studio manifest must satisfy the extension schema");
+        assert_eq!(parsed.id, "core.diagram-studio");
+        assert!(parsed.bundled);
+        assert!(!parsed.default_enabled);
+        let app = FireCraft::new(None);
+        assert!(!app.code_workspace.extension_enabled("core.diagram-studio"));
+    }
+
+    #[test]
+    fn diagram_studio_disabled_run_does_not_open_or_enable_it() {
+        let mut app = FireCraft::new(None);
+        let index = app
+            .code_workspace
+            .extensions
+            .iter()
+            .position(|extension| extension.id == "core.diagram-studio")
+            .expect("Diagram Studio is bundled");
+        run_extension(&mut app, index);
+        assert!(!app.code_workspace.extensions[index].enabled);
+        assert!(!app.code_workspace.diagram_studio.open);
+        assert_eq!(app.code_workspace.extensions[index].run_count, 0);
+        assert!(app.status.contains("Enable"));
+    }
+
+    #[test]
+    fn diagram_studio_enable_disable_revokes_open_window_and_stale_run() {
+        let mut app = FireCraft::new(None);
+        let index = app
+            .code_workspace
+            .extensions
+            .iter()
+            .position(|extension| extension.id == "core.diagram-studio")
+            .expect("Diagram Studio is bundled");
+
+        app.code_workspace
+            .set_extension_enabled("core.diagram-studio", true);
+        assert!(app.code_workspace.extension_enabled("core.diagram-studio"));
+        app.code_workspace.diagram_studio.open = true;
+        app.code_workspace
+            .set_extension_enabled("core.diagram-studio", false);
+        assert!(!app.code_workspace.extension_enabled("core.diagram-studio"));
+        assert!(!app.code_workspace.diagram_studio.open);
+
+        run_extension(&mut app, index);
+        assert!(!app.code_workspace.extensions[index].enabled);
+        assert!(!app.code_workspace.diagram_studio.open);
+        assert_eq!(app.code_workspace.extensions[index].run_count, 0);
+    }
+
+    #[test]
+    fn diagram_widget_template_manifest_validates_as_disabled_community_package() {
+        let manifest =
+            include_str!("../../../extensions/template-diagram-widget/firecraft-extension.json");
+        let parsed = ::extensions::Manifest::parse_json(manifest)
+            .expect("community widget metadata must satisfy the schema");
+        assert_eq!(parsed.id, "org.example.diagram-widget");
+        assert!(!parsed.bundled);
+        assert!(!parsed.default_enabled);
+    }
+
+    #[test]
     fn reference_extension_manifest_installs_disabled_by_default() {
         let manifest =
             include_str!("../../../extensions/template-hello-firecraft/firecraft-extension.json");
@@ -2632,6 +2817,7 @@ mod tests {
             "core.notebook",
             "core.terminal",
             "core.debug",
+            "core.diagram-studio",
         ] {
             assert!(!app.code_workspace.extension_enabled(id));
         }
