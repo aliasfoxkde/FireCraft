@@ -10,6 +10,8 @@ use crate::doc::{Obj, Shape};
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, Vec2};
 use std::collections::{HashMap, HashSet, VecDeque};
 
+pub mod mermaid;
+
 pub const EXTENSION_ID: &str = "core.diagram-studio";
 const DESIGN_WIDTH: f32 = 1000.0;
 const DESIGN_HEIGHT: f32 = 650.0;
@@ -170,6 +172,9 @@ pub struct DiagramStudioState {
     pub child_diagrams: HashMap<String, DiagramModel>,
     pub issues: Vec<ValidationIssue>,
     pub status: String,
+    pub mermaid_open: bool,
+    pub mermaid_code: String,
+    pub mermaid_error: Option<String>,
 }
 
 impl Default for DiagramStudioState {
@@ -185,6 +190,9 @@ impl Default for DiagramStudioState {
             child_diagrams: HashMap::new(),
             issues: Vec::new(),
             status: "Choose a diagram type and create a starter template.".to_owned(),
+            mermaid_open: false,
+            mermaid_code: mermaid::SAMPLE_FLOWCHART.to_owned(),
+            mermaid_error: None,
         }
     }
 }
@@ -1652,7 +1660,111 @@ fn render_window(ui: &mut egui::Ui, app: &mut FireCraft) {
             {
                 insert_requested = true;
             }
+            if ui
+                .selectable_label(studio.mermaid_open, "Mermaid Code")
+                .on_hover_text("Toggle bidirectional Mermaid chart/code/markup editor")
+                .clicked()
+            {
+                studio.mermaid_open = !studio.mermaid_open;
+                if studio.mermaid_open
+                    && studio.mermaid_code.trim().is_empty()
+                    && let Some(model) = studio.model.as_ref()
+                {
+                    studio.mermaid_code = mermaid::export_mermaid(model);
+                }
+            }
         });
+
+        if studio.mermaid_open {
+            ui.add_space(4.0);
+            egui::Frame::new()
+                .fill(palette.well)
+                .stroke(Stroke::new(1.0, palette.stroke))
+                .corner_radius(4.0)
+                .inner_margin(egui::Margin::same(8))
+                .show(ui, |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(
+                            egui::RichText::new("Mermaid Markup")
+                                .strong()
+                                .color(palette.accent),
+                        );
+                        if ui
+                            .small_button("Apply to Diagram")
+                            .on_hover_text("Parse Mermaid markup into editable diagram nodes")
+                            .clicked()
+                        {
+                            match mermaid::parse_mermaid(&studio.mermaid_code) {
+                                Ok(parsed) => {
+                                    studio.selected_kind = parsed.kind;
+                                    studio.issues = validate_diagram(&parsed);
+                                    studio.status = format!(
+                                        "Imported Mermaid {} ({} nodes, {} edges).",
+                                        parsed.kind.label(),
+                                        parsed.nodes.len(),
+                                        parsed.edges.len()
+                                    );
+                                    studio.model = Some(parsed);
+                                    studio.selected_node = None;
+                                    studio.mermaid_error = None;
+                                }
+                                Err(err) => {
+                                    studio.mermaid_error = Some(err);
+                                }
+                            }
+                        }
+                        if ui
+                            .add_enabled(
+                                studio.model.is_some(),
+                                egui::Button::new("Generate from Diagram").small(),
+                            )
+                            .on_hover_text("Export the current diagram back into Mermaid markup")
+                            .clicked()
+                            && let Some(model) = studio.model.as_ref()
+                        {
+                            studio.mermaid_code = mermaid::export_mermaid(model);
+                            studio.mermaid_error = None;
+                            studio.status = "Generated Mermaid markup from diagram.".to_owned();
+                        }
+                        if ui.small_button("Copy").clicked() {
+                            ui.ctx().copy_text(studio.mermaid_code.clone());
+                            studio.status = "Copied Mermaid markup to clipboard.".to_owned();
+                        }
+                        ui.menu_button("Sample ▾", |ui| {
+                            for (lbl, sample) in [
+                                ("Flowchart", mermaid::SAMPLE_FLOWCHART),
+                                ("Sequence Diagram", mermaid::SAMPLE_SEQUENCE),
+                                ("State Machine", mermaid::SAMPLE_STATE),
+                                ("ER Diagram", mermaid::SAMPLE_ER),
+                                ("Class Diagram", mermaid::SAMPLE_CLASS),
+                            ] {
+                                if ui.button(lbl).clicked() {
+                                    studio.mermaid_code = sample.to_owned();
+                                    studio.mermaid_error = None;
+                                    ui.close();
+                                }
+                            }
+                        });
+                    });
+                    if let Some(err) = studio.mermaid_error.as_deref() {
+                        ui.colored_label(Color32::from_rgb(245, 118, 118), format!("Error: {err}"));
+                    }
+                    egui::ScrollArea::vertical()
+                        .id_salt("diagram_studio_mermaid_scroll")
+                        .max_height(140.0)
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            ui.add(
+                                egui::TextEdit::multiline(&mut studio.mermaid_code)
+                                    .id_salt("diagram_studio_mermaid_edit")
+                                    .code_editor()
+                                    .desired_rows(6)
+                                    .desired_width(f32::INFINITY)
+                                    .font(FontId::monospace(11.5)),
+                            );
+                        });
+                });
+        }
 
         ui.separator();
         ui.horizontal(|ui| {
