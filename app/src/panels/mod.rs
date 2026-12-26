@@ -664,12 +664,20 @@ fn cs6_color_button(
         let content_w = (max_popup_w - 2.0 * f32::from(popup_margin)).max(0.01);
         let cell = (content_w / cols as f32).clamp(0.01, 11.0);
         let grid_w = cols as f32 * cell;
-        let side_by_side = show_wheel && screen.width() >= grid_w + 250.0;
-        let inner_w = if side_by_side { grid_w + 228.0 } else { grid_w };
+        let side_by_side = show_wheel && screen.width() >= grid_w + 266.0;
+        let wheel_col_w = 228.0_f32;
+        let wheel_gap_w = 10.0_f32;
+        let inner_w = if side_by_side {
+            grid_w + wheel_gap_w + wheel_col_w + 8.0
+        } else {
+            grid_w
+        };
         let pop_w = inner_w + 2.0 * f32::from(popup_margin);
         let max_popup_h = screen.height().max(1.0);
         let pop_h = if show_wheel && !side_by_side {
-            max_popup_h.min(540.0)
+            max_popup_h.min(580.0)
+        } else if side_by_side {
+            max_popup_h.min(460.0)
         } else {
             max_popup_h.min(340.0)
         };
@@ -1219,9 +1227,9 @@ fn cs6_color_button(
                                         }
                                     }); // end left swatch column
                                     if show_wheel && side_by_side {
-                                        ui.add_space(10.0);
+                                        ui.add_space(wheel_gap_w);
                                         let col_resp = ui.vertical(|ui| {
-                                            ui.set_width(226.0);
+                                            ui.set_width(wheel_col_w);
                                             if draw_hsv_color_wheel_picker(ui, color, p)
                                                 || egui::color_picker::color_picker_color32(
                                                     ui,
