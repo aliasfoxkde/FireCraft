@@ -3636,9 +3636,24 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                     *pos += delta;
                 }
             }
+            // Reserve full body height so the Window frame paints an opaque panel background
+            // across the entire Marketplace dialog (prevents transparent bleed over the canvas).
+            let body_h = (win_size.y - title_h).max(120.0);
+            let (full_body_rect, _) =
+                ui.allocate_exact_size(Vec2::new(win_size.x, body_h), egui::Sense::hover());
+            ui.painter().rect_filled(full_body_rect, 0.0, p.panel);
+
+            // Title text & control buttons rendered on top of the painted bar so maximize/restore/close
+            // clicks are never intercepted by either `title_resp` or `full_body_rect`.
             let mut bar_ui = ui.new_child(
                 egui::UiBuilder::new()
-                    .max_rect(title_rect.shrink2(Vec2::new(10.0, 4.0)))
+                    .max_rect(Rect::from_min_max(
+                        pos2(title_rect.left() + 10.0, title_rect.top() + 4.0),
+                        pos2(
+                            (title_rect.right() - 102.0).max(title_rect.left() + 60.0),
+                            title_rect.bottom() - 4.0,
+                        ),
+                    ))
                     .layout(egui::Layout::left_to_right(egui::Align::Center)),
             );
             bar_ui.horizontal(|ui| {
@@ -3655,40 +3670,47 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                     (format!("{enabled_ext}/{total_ext} active"), p.text_dim)
                 };
                 ui.label(RichText::new(badge.0).small().color(badge.1));
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui
-                        .small_button("×")
-                        .on_hover_text("Close Marketplace (Esc)")
-                        .clicked()
-                    {
-                        close_now = true;
-                    }
-                    let max_icon = if maximized { "❐" } else { "□" };
-                    let max_tip = if maximized {
-                        "Restore floating size (or double-click title bar)"
-                    } else {
-                        "Maximize Marketplace (or double-click title bar)"
-                    };
-                    if ui.small_button(max_icon).on_hover_text(max_tip).clicked() {
-                        app.code_workspace.marketplace_maximized =
-                            !app.code_workspace.marketplace_maximized;
-                    }
-                    if ui
-                        .small_button("–")
-                        .on_hover_text("Minimize to bottom-right pill")
-                        .clicked()
-                    {
-                        app.code_workspace.marketplace_minimized = true;
-                    }
-                });
             });
 
-            // Reserve full body height so the Window frame paints an opaque panel background
-            // across the entire Marketplace dialog (prevents transparent bleed over the canvas).
-            let body_h = (win_size.y - title_h).max(120.0);
-            let (full_body_rect, _) =
-                ui.allocate_exact_size(Vec2::new(win_size.x, body_h), egui::Sense::hover());
-            ui.painter().rect_filled(full_body_rect, 0.0, p.panel);
+            // Dedicated non-overlapping top-right window controls (`–`, `□`/`❐`, `×`).
+            let ctrl_rect = Rect::from_min_max(
+                pos2(title_rect.right() - 96.0, title_rect.top() + 4.0),
+                pos2(title_rect.right() - 8.0, title_rect.bottom() - 4.0),
+            );
+            let mut ctrl_ui = ui.new_child(
+                egui::UiBuilder::new()
+                    .max_rect(ctrl_rect)
+                    .layout(egui::Layout::right_to_left(egui::Align::Center)),
+            );
+            ctrl_ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+            if ctrl_ui
+                .add(egui::Button::new(RichText::new("×").strong()).min_size(Vec2::new(24.0, 22.0)))
+                .on_hover_text("Close Marketplace (Esc)")
+                .clicked()
+            {
+                close_now = true;
+            }
+            let max_icon = if maximized { "❐" } else { "□" };
+            let max_tip = if maximized {
+                "Restore floating size (or double-click title bar)"
+            } else {
+                "Maximize Marketplace (or double-click title bar)"
+            };
+            if ctrl_ui
+                .add(egui::Button::new(max_icon).min_size(Vec2::new(24.0, 22.0)))
+                .on_hover_text(max_tip)
+                .clicked()
+            {
+                app.code_workspace.marketplace_maximized =
+                    !app.code_workspace.marketplace_maximized;
+            }
+            if ctrl_ui
+                .add(egui::Button::new("–").min_size(Vec2::new(24.0, 22.0)))
+                .on_hover_text("Minimize to bottom-right pill")
+                .clicked()
+            {
+                app.code_workspace.marketplace_minimized = true;
+            }
 
             // Inner Store body with comfortable padding.
             let body_rect = full_body_rect.shrink2(Vec2::new(10.0, 8.0));

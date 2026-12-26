@@ -61,6 +61,7 @@ pub enum Icon {
     Polygon,
     Star,
     Pen,
+    VectorPath,
     Knife,
     Text,
     Picker,
@@ -913,6 +914,45 @@ fn draw_legacy(painter: &Painter, rect: Rect, icon: Icon, color: Color32, width:
                     ],
                     stroke_of(accent_blue, width.max(1.2)),
                 );
+            }
+        }
+        Icon::VectorPath => {
+            // Smooth cubic Bezier S-curve with two hollow square anchor endpoints
+            // and a subtle handle line — clearly distinct from the bristle Brush icon.
+            let p0 = pos2(cx - u * 0.68, cy + u * 0.52);
+            let p1 = pos2(cx - u * 0.22, cy - u * 0.72);
+            let p2 = pos2(cx + u * 0.22, cy + u * 0.72);
+            let p3 = pos2(cx + u * 0.68, cy - u * 0.52);
+            let steps = 16usize;
+            let mut pts = Vec::with_capacity(steps + 1);
+            for i in 0..=steps {
+                let t = i as f32 / steps as f32;
+                let inv = 1.0 - t;
+                let x = inv * inv * inv * p0.x
+                    + 3.0 * inv * inv * t * p1.x
+                    + 3.0 * inv * t * t * p2.x
+                    + t * t * t * p3.x;
+                let y = inv * inv * inv * p0.y
+                    + 3.0 * inv * inv * t * p1.y
+                    + 3.0 * inv * t * t * p2.y
+                    + t * t * t * p3.y;
+                pts.push(pos2(x, y));
+            }
+            painter.add(egui::Shape::line(pts, stroke_of(color, width.max(1.3))));
+            // Subtle tangent handles
+            painter.line_segment(
+                [p0, pos2(cx - u * 0.30, cy - u * 0.16)],
+                stroke_of(accent, 0.9),
+            );
+            painter.line_segment(
+                [p3, pos2(cx + u * 0.30, cy + u * 0.16)],
+                stroke_of(accent, 0.9),
+            );
+            // Hollow square anchor nodes
+            for pt in [p0, p3] {
+                let nr = Rect::from_center_size(pt, Vec2::splat((u * 0.42).max(4.0)));
+                painter.rect_filled(nr, 0.5, Color32::from_rgb(38, 42, 49));
+                painter.rect_stroke(nr, 0.5, stroke_of(color, 1.1), egui::StrokeKind::Inside);
             }
         }
         Icon::Brush => {

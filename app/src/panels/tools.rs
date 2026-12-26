@@ -193,7 +193,7 @@ static SECTIONS: &[ToolSection] = &[
                         "Pen tool (P) — click points; double-click or Enter finishes",
                     ),
                     spec(
-                        icons::Icon::Brush,
+                        icons::Icon::VectorPath,
                         Tool::VectorPath,
                         "Vector Path tool (P) — freehand draw a vector path",
                     ),
@@ -257,7 +257,7 @@ static SECTIONS: &[ToolSection] = &[
                         "Reshape Area tool (O) — reshape path vertices smoothly",
                     ),
                     spec(
-                        icons::Icon::Brush,
+                        icons::Icon::Subselect,
                         Tool::PathScrubberAdd,
                         "Path Scrubber tool - additive (O) — widen stroke along path",
                     ),

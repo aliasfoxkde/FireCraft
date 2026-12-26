@@ -23,6 +23,7 @@ const ICONS: &[Icon] = &[
     Icon::Hand,
     Icon::Zoom,
     Icon::Brush,
+    Icon::VectorPath,
     Icon::Pencil,
     Icon::Eraser,
     Icon::Stamp,
