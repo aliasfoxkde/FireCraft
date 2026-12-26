@@ -3364,6 +3364,10 @@ fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.check_row(ui, p, &mut props, "Properties", "Ctrl+F3") {
         app.show_bottom_inspector = props;
     }
+    let mut brush_studio = app.show_brush_studio;
+    if nav.check_row(ui, p, &mut brush_studio, "Brush Settings…", "") {
+        app.show_brush_studio = brush_studio;
+    }
     let mut intel = app.show_bottom_inspector && !app.bottom_collapsed && app.bottom_tab == 3;
     if nav.check_row(ui, p, &mut intel, "Intelligence", "") {
         app.code_workspace
