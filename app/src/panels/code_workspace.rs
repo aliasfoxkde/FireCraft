@@ -3076,7 +3076,7 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
             let card_w = ((avail_w - gap * (cols.saturating_sub(1) as f32)) / cols as f32)
                 .max(220.0);
 
-            ui.horizontal_wrapped(|ui| {
+            ui.horizontal_top(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(gap, gap);
 
                 // Card 1: Global Controls
@@ -3610,8 +3610,15 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
         .show(&ctx, |ui| {
             // Custom draggable title bar with Minimize, Maximize/Restore, and Close controls.
             let title_h = 34.0;
-            let (title_rect, title_resp) = ui.allocate_exact_size(
-                Vec2::new(win_size.x, title_h),
+            let (title_rect, _) =
+                ui.allocate_exact_size(Vec2::new(win_size.x, title_h), egui::Sense::hover());
+            let drag_rect = Rect::from_min_max(
+                title_rect.min,
+                pos2((title_rect.right() - 96.0).max(title_rect.left() + 80.0), title_rect.bottom()),
+            );
+            let title_resp = ui.interact(
+                drag_rect,
+                ui.make_persistent_id("marketplace_title_drag"),
                 egui::Sense::click_and_drag(),
             );
             ui.painter().rect_filled(title_rect, 0.0, p.well);
@@ -3676,11 +3683,15 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                 });
             });
 
+            // Reserve full body height so the Window frame paints an opaque panel background
+            // across the entire Marketplace dialog (prevents transparent bleed over the canvas).
+            let body_h = (win_size.y - title_h).max(120.0);
+            let (full_body_rect, _) =
+                ui.allocate_exact_size(Vec2::new(win_size.x, body_h), egui::Sense::hover());
+            ui.painter().rect_filled(full_body_rect, 0.0, p.panel);
+
             // Inner Store body with comfortable padding.
-            let body_rect = Rect::from_min_max(
-                pos2(title_rect.left() + 10.0, title_rect.bottom() + 8.0),
-                pos2(title_rect.right() - 10.0, win_pos.y + win_size.y - 8.0),
-            );
+            let body_rect = full_body_rect.shrink2(Vec2::new(10.0, 8.0));
             let mut body_ui = ui.new_child(egui::UiBuilder::new().max_rect(body_rect));
             let ui = &mut body_ui;
             let inner_win_w = body_rect.width().max(280.0);
