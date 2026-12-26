@@ -889,12 +889,8 @@ pub fn export_html_with_options(doc: &Document, opts: &HtmlExportOptions) -> Str
         ""
     };
     let body_bg = if opts.export_doc_bg && !page.transparent_bg {
-        format!(
-            "rgb({},{},{})",
-            page.bg_color.r(),
-            page.bg_color.g(),
-            page.bg_color.b()
-        )
+        let [r, g, b, _] = page.bg_color.to_srgba_unmultiplied();
+        format!("rgb({r},{g},{b})")
     } else {
         "#222".to_string()
     };
@@ -992,15 +988,13 @@ pub fn generate_css_for_object(obj: &Obj) -> String {
                 let rad = angle_deg.to_radians();
                 let dx = distance * rad.cos();
                 let dy = distance * rad.sin();
+                let [r, g, b, a] = color.to_srgba_unmultiplied();
                 css.push_str(&format!(
-                    "  box-shadow: {:.0}px {:.0}px {:.0}px rgba({},{},{},{:.2});\n",
+                    "  box-shadow: {:.0}px {:.0}px {:.0}px rgba({r},{g},{b},{:.2});\n",
                     dx,
                     dy,
                     blur,
-                    color.r(),
-                    color.g(),
-                    color.b(),
-                    color.a() as f32 / 255.0
+                    a as f32 / 255.0
                 ));
             }
             LiveEffect::SolidShadow {
@@ -1012,14 +1006,12 @@ pub fn generate_css_for_object(obj: &Obj) -> String {
                 let rad = angle_deg.to_radians();
                 let dx = distance * rad.cos();
                 let dy = distance * rad.sin();
+                let [r, g, b, a] = color.to_srgba_unmultiplied();
                 css.push_str(&format!(
-                    "  box-shadow: {:.0}px {:.0}px 0px rgba({},{},{},{:.2});\n",
+                    "  box-shadow: {:.0}px {:.0}px 0px rgba({r},{g},{b},{:.2});\n",
                     dx,
                     dy,
-                    color.r(),
-                    color.g(),
-                    color.b(),
-                    color.a() as f32 / 255.0
+                    a as f32 / 255.0
                 ));
             }
             LiveEffect::Glow {
@@ -1245,12 +1237,7 @@ pub fn rasterize(doc: &Document) -> image::RgbaImage {
     let bg = if page.transparent_bg {
         image::Rgba::<u8>([0, 0, 0, 0])
     } else {
-        image::Rgba::<u8>([
-            page.bg_color.r(),
-            page.bg_color.g(),
-            page.bg_color.b(),
-            page.bg_color.a(),
-        ])
+        image::Rgba::<u8>(page.bg_color.to_srgba_unmultiplied())
     };
     let mut img = image::RgbaImage::from_pixel(w, h, bg);
     for (li, layer) in page.layers.iter().enumerate() {
@@ -1541,15 +1528,20 @@ fn draw_obj_content(
             )
         });
         let c = gradient.sample(normalized);
-        let out_a = ((c.a() as f32 / 255.0) * alpha as f32).round() as u8;
-        image::Rgba::<u8>([c.r(), c.g(), c.b(), out_a])
+        let [r, g, b, ca] = c.to_srgba_unmultiplied();
+        let out_a = ((ca as f32 / 255.0) * alpha as f32).round() as u8;
+        image::Rgba::<u8>([r, g, b, out_a])
     };
     let fill_pixel_at = |x: i32, y: i32| -> image::Rgba<u8> {
         let base = match obj.gradient.as_ref() {
             Some(g) => gradient_color(g, x as f32, y as f32).0,
             None => obj
                 .fill
-                .map(|c| [c.r(), c.g(), c.b(), alpha])
+                .map(|c| {
+                    let [r, g, b, fa] = c.to_srgba_unmultiplied();
+                    let out_a = ((fa as f32 / 255.0) * alpha as f32).round() as u8;
+                    [r, g, b, out_a]
+                })
                 .unwrap_or([0, 0, 0, 0]),
         };
         image::Rgba(crate::textures::apply_fill_texture_rgba(
@@ -1590,7 +1582,9 @@ fn draw_obj_content(
         }
         Shape::Line { a, b } => {
             if let Some(c) = obj.stroke.or(obj.fill) {
-                let color = image::Rgba::<u8>([c.r(), c.g(), c.b(), alpha]);
+                let [r, g, bl, ca] = c.to_srgba_unmultiplied();
+                let out_a = ((ca as f32 / 255.0) * alpha as f32).round() as u8;
+                let color = image::Rgba::<u8>([r, g, bl, out_a]);
                 draw_line_px(img, to_px(*a), to_px(*b), color);
             }
         }
@@ -1606,7 +1600,9 @@ fn draw_obj_content(
                 raster_shapes::fill_simple_polygon(img, &pts, fill_pixel_at);
             }
             if let Some(c) = obj.stroke {
-                let color = image::Rgba::<u8>([c.r(), c.g(), c.b(), alpha]);
+                let [r, g, bl, ca] = c.to_srgba_unmultiplied();
+                let out_a = ((ca as f32 / 255.0) * alpha as f32).round() as u8;
+                let color = image::Rgba::<u8>([r, g, bl, out_a]);
                 for i in 0..pts.len() {
                     draw_line_px(img, to_px(pts[i]), to_px(pts[(i + 1) % pts.len()]), color);
                 }
@@ -1631,7 +1627,9 @@ fn draw_obj_content(
                 }
             }
             if let Some(c) = obj.stroke {
-                let color = image::Rgba::<u8>([c.r(), c.g(), c.b(), alpha]);
+                let [r, g, bl, ca] = c.to_srgba_unmultiplied();
+                let out_a = ((ca as f32 / 255.0) * alpha as f32).round() as u8;
+                let color = image::Rgba::<u8>([r, g, bl, out_a]);
                 for w in path_points.windows(2) {
                     draw_line_px(img, to_px(w[0]), to_px(w[1]), color);
                 }
@@ -1659,7 +1657,9 @@ fn draw_obj_content(
         }
         Shape::Text { at, text, size, .. } => {
             if let Some(c) = obj.fill {
-                let color = image::Rgba::<u8>([c.r(), c.g(), c.b(), alpha]);
+                let [r, g, bl, ca] = c.to_srgba_unmultiplied();
+                let out_a = ((ca as f32 / 255.0) * alpha as f32).round() as u8;
+                let color = image::Rgba::<u8>([r, g, bl, out_a]);
                 let (bx, by) = to_px(*at);
                 let px_scale = (size / 7.0).max(1.0);
                 let adv = (6.0 * px_scale).round() as i32;
@@ -1829,7 +1829,9 @@ fn draw_obj_content(
             for y in lo_y.max(0)..=hi_y.min(img.height() as i32 - 1) {
                 let t = ((y - lo_y) as f32 / span as f32).clamp(0.0, 1.0);
                 let c = from.lerp_to_gamma(*to, t);
-                let color = image::Rgba::<u8>([c.r(), c.g(), c.b(), alpha]);
+                let [r, g, bl, ca] = c.to_srgba_unmultiplied();
+                let out_a = ((ca as f32 / 255.0) * alpha as f32).round() as u8;
+                let color = image::Rgba::<u8>([r, g, bl, out_a]);
                 for x in lo_x.max(0)..=hi_x.min(img.width() as i32 - 1) {
                     let old = img.get_pixel(x as u32, y as u32);
                     img.put_pixel(x as u32, y as u32, blend(*old, color));

@@ -1,6 +1,6 @@
 # CS6 Parity & User Request Master Ledger (2026-12-25)
 
-**Live web build verified:** `7b7575f1` (`https://aliasfoxkde.github.io/FireCraft/app/?v=7b7575f1`)
+**Live web build verified:** `dcde5aaa` (`https://aliasfoxkde.github.io/FireCraft/app/?v=dcde5aaa`)
 **Source-of-truth rubric:** [CS6-1TO1-PARITY-RUBRIC-2026-12-24.md](../audits/CS6-1TO1-PARITY-RUBRIC-2026-12-24.md)
 **GitHub issue:** [#359 — img2svg integration and full SVG import/edit/save audit](https://github.com/aliasfoxkde/FireCraft/issues/359) · [#289 — Fireworks PNG decoding / real-world compatibility](https://github.com/aliasfoxkde/FireCraft/issues/289)
 
@@ -44,6 +44,18 @@ This document records every user request, bug report, enhancement demand, shippe
 | 30 | Interactive ruler guides (click/drag from ruler, snap, move, right-click remove) | **DONE** | #364 (`7b7575f1`) | Live verified 7/7 pass |
 | 31 | GitHub issue for `img2svg` + full SVG import/edit/save audit | **DONE** | Issue #359 | Filed and tracked |
 | 32 | Audit old branches for lost/overwritten work | **DONE** | Verified via `git branch -r --no-merged origin/main` | Zero unmerged features lost |
+| 33 | Bidirectional Mermaid chart/code/markup editor & codec in Diagram Studio | **DONE** | #370 (`fcc4abe6`) | Live verified |
+| 34 | Diagram Studio overhaul (title bar, menu bar, Inspector, connector removal, UML Sequence) | **DONE** | #371 (`4f114010`) | Live verified |
+| 35 | Extensions Marketplace draggable/minimizable/maximizable + simplified 3-card dashboard | **DONE** | #372 (`c5ab53d8`), #374 (`a35f752b`), #377 (`f111c2a4`) | Live verified (opaque bg, Restore btn) |
+| 36 | Focus `Properties` on canvas click, lock Diagram Studio floating size, Version dropdown label | **DONE** | #373 (`2f6f85cc`) | Live verified |
+| 37 | Unclip floating Tools rail, HSV Color Wheel picker, smooth Pencil/Brush splines | **DONE** | #374 (`a35f752b`) | Live verified |
+| 38 | Dedicated `VectorPath` icon, 10 brush presets & pressure toggles, bg undo | **DONE** | #375 (`11ffbb62`), #377 (`f111c2a4`) | Live verified (`Ctrl+Z`/`Ctrl+Y` bg undo) |
+| 39 | Soft text shadow blur, CS6 back-to-front filter order, uniform Eraser alpha, grid color | **DONE** | #376 (`5186dad7`) | Live verified |
+| 40 | Web `File -> Exit` closes tabs, `Save As Template` feedback, Marketplace `Restore` button | **DONE** | #377 (`f111c2a4`) | Live verified |
+| 41 | Polish `Export Artwork` dialog, Color Dialog framing, PWA install modal, 5 panel spacing items | **DONE** | #378 (`498ef208`), #379 (`7f5f53ba`) | Live verified (`Layers` 2-row footer unclipped) |
+| 42 | Color-picker Eyedropper preserves selection & applies directly to Fill/Stroke/Canvas Bg | **DONE** | #380 (`0b960cb1`) | Live verified (`final_step_2049.png`) |
+| 43 | Preserve unmultiplied RGB across `Opacity:` slider drags (fix black collapse) | **DONE** | #381 (`db56d320`) | Live verified (`final_step_2063.png`) |
+| 44 | Preserve transparency under `Solid Shadow` (scale by fill alpha + 2-quad Rect extrusion) | **DONE** | #382 (`dcde5aaa`) | Live verified (`final_step_2084.png`) |
 
 ---
 
@@ -51,7 +63,7 @@ This document records every user request, bug report, enhancement demand, shippe
 
 | ID | Priority | Item | Status | Next Concrete Action |
 |---|---|---|---|---|
-| **CS6-LIVE-01** | P0 | Side-by-side live `Fireworks.exe` verification & `>= 9/10` sign-off on all rubric rows | **BLOCKED (host)** | Host Computer Use lock (`update_in_progress`, incident `4c71dfde445e13c156ad30b5`). Resume immediately once cleared; update [rubric](../audits/CS6-1TO1-PARITY-RUBRIC-2026-12-24.md). |
+| **CS6-LIVE-01** | P0 | Side-by-side live `Fireworks.exe` verification & `>= 9/10` sign-off on all rubric rows | **IN PROGRESS** | Host Computer Use unlocked and verified (`Fireworks.exe` baselines captured). Continue systematic tool-by-tool sign-off against [rubric](../audits/CS6-1TO1-PARITY-RUBRIC-2026-12-24.md). |
 | **RLS-048** | P0 | Publish `v0.4.8` release (binaries, DEB, web bundle, SBOM, checksums) | **OPEN** | Bump versions across root workspace & `app/Cargo.toml`, regenerate changelog via `xtask changelog`, tag & push `v0.4.8`, verify `.github/workflows/release.yml`. |
 | **EXT-DEF-01** | P1 | Confirm whether `Intelligence` extension should start **disabled** by default so the `AI` rail is hidden out of the box | **OPEN** | Decide default state; currently `Intelligence` starts active (`1/13 active`), keeping the `AI` section visible. |
 | **UI-PROP-05** | P2 | Floating `Properties` Col 5 (`No Style`) slightly clips at default ~980px width on 1280px viewport | **OPEN** | Tighten horizontal padding across Col 1–5 or bump floating width to fit Col 5 unclipped at 1280px. |

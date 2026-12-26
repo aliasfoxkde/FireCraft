@@ -26,9 +26,10 @@ pub struct Cmyk {
 }
 
 pub fn rgb_to_hsv(c: Color32) -> Hsv {
-    let r = c.r() as f32 / 255.0;
-    let g = c.g() as f32 / 255.0;
-    let b = c.b() as f32 / 255.0;
+    let [ri, gi, bi, _] = c.to_srgba_unmultiplied();
+    let r = ri as f32 / 255.0;
+    let g = gi as f32 / 255.0;
+    let b = bi as f32 / 255.0;
     let max = r.max(g).max(b);
     let min = r.min(g).min(b);
     let d = max - min;
@@ -69,9 +70,10 @@ pub fn hsv_to_rgb(hsv: Hsv) -> Color32 {
 }
 
 pub fn rgb_to_hls(c: Color32) -> Hls {
-    let r = c.r() as f32 / 255.0;
-    let g = c.g() as f32 / 255.0;
-    let b = c.b() as f32 / 255.0;
+    let [ri, gi, bi, _] = c.to_srgba_unmultiplied();
+    let r = ri as f32 / 255.0;
+    let g = gi as f32 / 255.0;
+    let b = bi as f32 / 255.0;
     let max = r.max(g).max(b);
     let min = r.min(g).min(b);
     let l = (max + min) / 2.0;
@@ -118,9 +120,10 @@ pub fn hls_to_rgb(hls: Hls) -> Color32 {
 }
 
 pub fn rgb_to_cmyk(c: Color32) -> Cmyk {
-    let r = c.r() as f32 / 255.0;
-    let g = c.g() as f32 / 255.0;
-    let b = c.b() as f32 / 255.0;
+    let [ri, gi, bi, _] = c.to_srgba_unmultiplied();
+    let r = ri as f32 / 255.0;
+    let g = gi as f32 / 255.0;
+    let b = bi as f32 / 255.0;
     let k = 1.0 - r.max(g).max(b);
     if (1.0 - k) <= f32::EPSILON {
         return Cmyk {
@@ -151,7 +154,8 @@ pub fn cmyk_to_rgb(v: Cmyk) -> Color32 {
 }
 
 pub fn hex_of(c: Color32) -> String {
-    format!("#{:02X}{:02X}{:02X}", c.r(), c.g(), c.b())
+    let [r, g, b, _] = c.to_srgba_unmultiplied();
+    format!("#{r:02X}{g:02X}{b:02X}")
 }
 
 pub fn from_hex(text: &str) -> Option<Color32> {
@@ -218,6 +222,27 @@ mod tests {
         assert_eq!(from_hex("990041"), Some(c));
         assert_eq!(from_hex("#f0a"), Some(Color32::from_rgb(0xFF, 0x00, 0xAA)));
         assert_eq!(from_hex("invalid"), None);
+    }
+
+    #[test]
+    fn translucent_colors_report_unmultiplied_hex_hsv_hls_cmyk() {
+        let opaque = Color32::from_rgba_unmultiplied(0x9E, 0x00, 0xB9, 255);
+        let semi = Color32::from_rgba_unmultiplied(0x9E, 0x00, 0xB9, 140);
+        let parsed = from_hex(&hex_of(semi)).expect("valid hex");
+        let [or, og, ob, _] = opaque.to_srgba_unmultiplied();
+        let [sr, sg, sb, _] = parsed.to_srgba_unmultiplied();
+        assert!((or as i16 - sr as i16).abs() <= 2);
+        assert!((og as i16 - sg as i16).abs() <= 2);
+        assert!((ob as i16 - sb as i16).abs() <= 2);
+        let hsv_o = rgb_to_hsv(opaque);
+        let hsv_s = rgb_to_hsv(semi);
+        assert!((hsv_o.v - hsv_s.v).abs() < 0.02);
+        let hls_o = rgb_to_hls(opaque);
+        let hls_s = rgb_to_hls(semi);
+        assert!((hls_o.l - hls_s.l).abs() < 0.02);
+        let cmyk_o = rgb_to_cmyk(opaque);
+        let cmyk_s = rgb_to_cmyk(semi);
+        assert!((cmyk_o.k - cmyk_s.k).abs() < 0.02);
     }
 
     #[test]
