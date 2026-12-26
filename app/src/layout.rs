@@ -874,13 +874,42 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     dialogs::image_preview_dialog(app);
     panels::extensions_marketplace_window(app);
     let eye_id = egui::Id::unique("firecraft_activate_eyedropper");
+    let eye_target_id = egui::Id::unique("firecraft_activate_eyedropper_target");
     if app
         .ctx
         .data(|d| d.get_temp::<bool>(eye_id).unwrap_or(false))
     {
-        app.ctx.data_mut(|d| d.remove::<bool>(eye_id));
+        let target_salt = app.ctx.data(|d| d.get_temp::<String>(eye_target_id));
+        app.ctx.data_mut(|d| {
+            d.remove::<bool>(eye_id);
+            d.remove::<String>(eye_target_id);
+        });
+        let target = match target_salt.as_deref() {
+            Some("prop_obj_fill_swatch" | "multi_sel_fill" | "mixer_fill_swatch") => {
+                Some(crate::app::EyedropperTarget::SelectedFill)
+            }
+            Some("prop_obj_stroke_swatch" | "multi_sel_stroke" | "mixer_stroke_swatch") => {
+                Some(crate::app::EyedropperTarget::SelectedStroke)
+            }
+            Some("prop_canvas_bg_swatch") => Some(crate::app::EyedropperTarget::CanvasBg),
+            _ => None,
+        };
+        let prev_tool = app.tool;
         app.set_tool(crate::app::Tool::Picker);
-        app.status = "Eyedropper (I): click anywhere on the canvas to sample a color".to_string();
+        app.pending_eyedropper = target.map(|t| (t, prev_tool));
+        app.status = match target {
+            Some(crate::app::EyedropperTarget::SelectedFill) => {
+                "Eyedropper: click anywhere to set Fill color (selection preserved)".to_string()
+            }
+            Some(crate::app::EyedropperTarget::SelectedStroke) => {
+                "Eyedropper: click anywhere to set Stroke color (selection preserved)".to_string()
+            }
+            Some(crate::app::EyedropperTarget::CanvasBg) => {
+                "Eyedropper: click anywhere to set Canvas Background (selection preserved)"
+                    .to_string()
+            }
+            None => "Eyedropper (I): click anywhere on the canvas to sample a color".to_string(),
+        };
     }
     dialogs::keyboard_shortcuts_dialog(app);
     dialogs::html_setup_dialog(app);

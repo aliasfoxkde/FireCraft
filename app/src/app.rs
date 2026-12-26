@@ -595,6 +595,16 @@ pub struct SavedWorkspace {
     pub bottom_floating: bool,
 }
 
+/// Remembers which color slot requested a one-shot Eyedropper sample so
+/// clicking the canvas applies the sampled color without losing selection
+/// or leaving the user stuck in `Tool::Picker`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EyedropperTarget {
+    SelectedFill,
+    SelectedStroke,
+    CanvasBg,
+}
+
 pub struct FireCraft {
     pub ctx: Context,
     /// Document I/O boundary; defaults to `FormatFileService` (real disk I/O).
@@ -889,6 +899,7 @@ pub struct FireCraft {
     pub next_support_id: u64,
     pub show_update_dialog: bool,
     pub show_pwa_install_dialog: bool,
+    pub pending_eyedropper: Option<(EyedropperTarget, Tool)>,
     pub pending_close_tab: Option<usize>,
     /// Remaining tabs in a multi-tab close, already ordered highest index first so an earlier
     /// close cannot invalidate the next target.
@@ -1251,6 +1262,7 @@ impl FireCraft {
             next_support_id: 1,
             show_update_dialog: false,
             show_pwa_install_dialog: false,
+            pending_eyedropper: None,
             pending_close_tab: None,
             pending_close_tabs: Vec::new(),
             pending_close_after_save: None,
@@ -3422,6 +3434,9 @@ impl FireCraft {
         if tool != Tool::PolygonLasso && !self.polygon_lasso_nodes.is_empty() {
             self.polygon_lasso_nodes.clear();
         }
+        if tool != Tool::Picker {
+            self.pending_eyedropper = None;
+        }
         self.tool = tool;
     }
 
@@ -4683,12 +4698,44 @@ impl FireCraft {
                 self.run_red_eye_removal();
             }
             Tool::Picker => {
-                let (picked, hit) = self.sample_color_at(raw_doc_pos);
-                if let Some((layer, index)) = hit {
-                    self.selected_layer = layer;
-                    self.select_single(Some(index));
-                }
-                if shift {
+                let (picked, _hit) = self.sample_color_at(raw_doc_pos);
+                if let Some((target, prev_tool)) = self.pending_eyedropper.take() {
+                    match target {
+                        EyedropperTarget::SelectedFill => {
+                            self.push_undo("Sample Fill Color");
+                            self.fill = picked;
+                            if self.selected.is_some() || !self.selected_set.is_empty() {
+                                self.set_selected_fill(Some(picked));
+                            }
+                            self.status = format!(
+                                "Sampled Fill color {} (selection preserved)",
+                                colors::hex_of(picked)
+                            );
+                        }
+                        EyedropperTarget::SelectedStroke => {
+                            self.push_undo("Sample Stroke Color");
+                            self.stroke = picked;
+                            if self.selected.is_some() || !self.selected_set.is_empty() {
+                                self.set_selected_stroke(Some(picked));
+                            }
+                            self.status = format!(
+                                "Sampled Stroke color {} (selection preserved)",
+                                colors::hex_of(picked)
+                            );
+                        }
+                        EyedropperTarget::CanvasBg => {
+                            self.push_undo("Canvas Background");
+                            let page = self.doc_mut().page_mut();
+                            page.bg_color = picked;
+                            page.transparent_bg = false;
+                            self.status = format!(
+                                "Set Canvas Background to {} (selection preserved)",
+                                colors::hex_of(picked)
+                            );
+                        }
+                    }
+                    self.set_tool(prev_tool);
+                } else if shift {
                     self.stroke = picked;
                     self.status = format!("Picked Stroke color {}", colors::hex_of(picked));
                 } else {
