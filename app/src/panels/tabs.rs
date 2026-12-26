@@ -630,7 +630,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                 .show(ui, |ui| {
                     egui::ScrollArea::vertical()
                         .id_salt("layers_tab_scroll")
-                        .max_height((ui.available_height() - 56.0).max(110.0))
+                        .max_height((ui.available_height() - 76.0).max(80.0))
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
                             for (li, layer) in layers.iter().enumerate().rev() {
@@ -1397,7 +1397,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                 });
             });
 
-            ui.add_space(4.0);
+            ui.add_space(2.0);
             ui.separator();
             ui.add_space(2.0);
             // Row 2: Create New Layer / Sublayer / Web Slice
