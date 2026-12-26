@@ -1440,3 +1440,30 @@ fn guide_hit_test_and_snapping_work_for_both_axes() {
     let snapped = app.snap_pos(Vec2::new(243.0, 117.0));
     assert_eq!(snapped, Vec2::new(240.0, 120.0));
 }
+
+#[test]
+fn solid_shadow_alpha_respects_fill_and_object_opacity() {
+    let rect_shape = Shape::Rect {
+        min: Vec2::ZERO,
+        max: Vec2::new(100.0, 80.0),
+        corner_radius: 0.0,
+        filled: true,
+    };
+    let opaque = Obj::new(rect_shape.clone(), Some(Color32::BLUE), None);
+    assert!((solid_shadow_alpha(&opaque, 1.0, Color32::BLACK) - 1.0).abs() < 0.01);
+    assert!((solid_shadow_alpha(&opaque, 0.5, Color32::BLACK) - 0.5).abs() < 0.01);
+
+    let translucent = Obj::new(
+        rect_shape.clone(),
+        Some(Color32::from_rgba_unmultiplied(158, 0, 185, 140)),
+        None,
+    );
+    let a = solid_shadow_alpha(&translucent, 1.0, Color32::BLACK);
+    assert!(
+        (a - (140.0 / 255.0)).abs() < 0.02,
+        "translucent fill should scale solid shadow alpha, got {a}"
+    );
+
+    let no_fill = Obj::new(rect_shape, None, Some(Color32::WHITE));
+    assert_eq!(solid_shadow_alpha(&no_fill, 1.0, Color32::BLACK), 0.0);
+}
