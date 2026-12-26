@@ -4698,7 +4698,7 @@ impl FireCraft {
                 self.run_red_eye_removal();
             }
             Tool::Picker => {
-                let (picked, _hit) = self.sample_color_at(raw_doc_pos);
+                let (picked, hit) = self.sample_color_at(raw_doc_pos);
                 if let Some((target, prev_tool)) = self.pending_eyedropper.take() {
                     match target {
                         EyedropperTarget::SelectedFill => {
@@ -4735,12 +4735,18 @@ impl FireCraft {
                         }
                     }
                     self.set_tool(prev_tool);
-                } else if shift {
-                    self.stroke = picked;
-                    self.status = format!("Picked Stroke color {}", colors::hex_of(picked));
                 } else {
-                    self.fill = picked;
-                    self.status = format!("Picked Fill color {}", colors::hex_of(picked));
+                    if let Some((layer, index)) = hit {
+                        self.selected_layer = layer;
+                        self.select_single(Some(index));
+                    }
+                    if shift {
+                        self.stroke = picked;
+                        self.status = format!("Picked Stroke color {}", colors::hex_of(picked));
+                    } else {
+                        self.fill = picked;
+                        self.status = format!("Picked Fill color {}", colors::hex_of(picked));
+                    }
                 }
             }
             Tool::Fill => {
