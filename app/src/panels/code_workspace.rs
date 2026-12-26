@@ -2986,44 +2986,70 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                     continue;
                 }
                 let ext = &mut app.code_workspace.extensions[idx];
+                let full_tip = format!(
+                    "{} v{} · {} · {}\n{}",
+                    ext.name,
+                    ext.version,
+                    ext.category.label(),
+                    ext.author,
+                    ext.description
+                );
                 Frame::new()
                     .fill(p.panel_alt)
-                    .stroke(Stroke::new(1.0, p.stroke))
+                    .stroke(Stroke::new(1.0, p.stroke.gamma_multiply(0.65)))
                     .corner_radius(2.0)
-                    .inner_margin(egui::Margin::symmetric(6, 4))
+                    .inner_margin(egui::Margin::symmetric(6, 1))
                     .show(ui, |ui| {
+                        ui.set_height(22.0);
                         ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing = Vec2::new(6.0, 0.0);
                             ui.checkbox(&mut ext.enabled, "");
-                            ui.vertical(|ui| {
-                                ui.horizontal(|ui| {
-                                    ui.label(
-                                        RichText::new(&ext.name).strong().small().color(p.text),
+                            let right_reserve = if ext.run_count > 0 { 88.0 } else { 58.0 };
+                            let text_avail = (ui.available_width() - right_reserve).max(80.0);
+                            let line_resp = ui.allocate_ui_with_layout(
+                                Vec2::new(text_avail, 18.0),
+                                egui::Layout::left_to_right(egui::Align::Center),
+                                |ui| {
+                                    ui.add(
+                                        egui::Label::new(
+                                            RichText::new(&ext.name).strong().small().color(p.text),
+                                        )
+                                        .truncate(),
                                     );
                                     ui.label(
                                         RichText::new(format!(
-                                            "v{} · {} · {}",
+                                            "v{} · {}",
                                             ext.version,
-                                            ext.category.label(),
-                                            ext.author
+                                            ext.category.label()
                                         ))
                                         .small()
-                                        .color(p.text_dim),
+                                        .color(p.accent.gamma_multiply(0.85)),
                                     );
-                                });
-                                ui.label(RichText::new(&ext.description).small().color(p.text_dim));
-                            });
+                                    ui.add(
+                                        egui::Label::new(
+                                            RichText::new(format!("— {}", ext.description))
+                                                .small()
+                                                .color(p.text_dim),
+                                        )
+                                        .truncate(),
+                                    );
+                                },
+                            );
+                            line_resp.response.on_hover_text(&full_tip);
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
+                                    ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
                                     let run_resp = ui.add_enabled(
                                         ext.enabled && !ext.manifest_only,
-                                        egui::Button::new("▶ Run").small(),
+                                        egui::Button::new(RichText::new("▶").small())
+                                            .min_size(Vec2::new(22.0, 18.0)),
                                     );
                                     if ext.manifest_only {
                                         run_resp.on_disabled_hover_text(
                                             "Manifest-only community extension (no execution handler yet)",
                                         );
-                                    } else if run_resp.clicked() {
+                                    } else if run_resp.on_hover_text("Run extension").clicked() {
                                         run_idx = Some(idx);
                                     }
                                     if ext.run_count > 0 {
@@ -3037,7 +3063,7 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                             );
                         });
                     });
-                ui.add_space(2.0);
+                ui.add_space(1.0);
             }
             ui.add_space(10.0);
         });
@@ -3045,6 +3071,206 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
     if let Some(idx) = run_idx {
         run_extension(app, idx);
     }
+}
+
+const MARKETPLACE_HERO_JPG: &[u8] = include_bytes!("../../assets/marketplace-hero.jpg");
+
+/// Lazily loads the embedded Marketplace hero banner without re-entering `ctx.data_mut`.
+fn load_marketplace_hero_texture(ctx: &egui::Context) -> Option<egui::TextureId> {
+    let key = egui::Id::unique("firecraft_marketplace_hero_tex");
+    if let Some(id) = ctx.data(|d| d.get_temp::<egui::TextureHandle>(key).map(|h| h.id())) {
+        return Some(id);
+    }
+    let img = image::load_from_memory(MARKETPLACE_HERO_JPG).ok()?;
+    let size = [img.width() as usize, img.height() as usize];
+    let rgba = img.to_rgba8();
+    let color_img = egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
+    let handle = ctx.load_texture(
+        "firecraft_marketplace_hero_banner",
+        color_img,
+        egui::TextureOptions::LINEAR,
+    );
+    let id = handle.id();
+    ctx.data_mut(|d| d.insert_temp(key, handle));
+    Some(id)
+}
+
+/// Paints a crisp miniature preview banner inside each Store Marketplace card
+/// so every card has visual identity, category color coding, and uniform height.
+fn paint_extension_card_thumb(
+    painter: &egui::Painter,
+    rect: egui::Rect,
+    category: ExtensionCategory,
+    ext_id: &str,
+    palette: crate::theme::Palette,
+) {
+    let (bg_a, bg_b, accent) = match category {
+        ExtensionCategory::Layout => (
+            Color32::from_rgb(24, 34, 52),
+            Color32::from_rgb(18, 26, 40),
+            Color32::from_rgb(56, 189, 248),
+        ),
+        ExtensionCategory::Color => (
+            Color32::from_rgb(44, 24, 48),
+            Color32::from_rgb(28, 18, 36),
+            Color32::from_rgb(244, 114, 182),
+        ),
+        ExtensionCategory::Export => (
+            Color32::from_rgb(20, 42, 36),
+            Color32::from_rgb(15, 28, 26),
+            Color32::from_rgb(52, 211, 153),
+        ),
+        ExtensionCategory::Vector => (
+            Color32::from_rgb(48, 32, 20),
+            Color32::from_rgb(30, 22, 16),
+            Color32::from_rgb(251, 191, 36),
+        ),
+        ExtensionCategory::Diagram => (
+            Color32::from_rgb(20, 38, 48),
+            Color32::from_rgb(16, 26, 36),
+            Color32::from_rgb(34, 211, 238),
+        ),
+        _ => (
+            Color32::from_rgb(32, 28, 48),
+            Color32::from_rgb(22, 20, 34),
+            Color32::from_rgb(167, 139, 250),
+        ),
+    };
+    painter.rect_filled(rect, 4.0, bg_a);
+    let bottom_half = Rect::from_min_max(pos2(rect.left(), rect.center().y), rect.right_bottom());
+    painter.rect_filled(bottom_half, 0.0, bg_b.gamma_multiply(0.55));
+    // Subtle blueprint grid
+    let grid_col = Color32::from_white_alpha(12);
+    let step = 14.0;
+    let mut gx = rect.left() + step;
+    while gx < rect.right() {
+        painter.line_segment(
+            [pos2(gx, rect.top()), pos2(gx, rect.bottom())],
+            Stroke::new(1.0, grid_col),
+        );
+        gx += step;
+    }
+    let mut gy = rect.top() + step;
+    while gy < rect.bottom() {
+        painter.line_segment(
+            [pos2(rect.left(), gy), pos2(rect.right(), gy)],
+            Stroke::new(1.0, grid_col),
+        );
+        gy += step;
+    }
+
+    let c = rect.center();
+    match category {
+        ExtensionCategory::Layout => {
+            for col in 0..3 {
+                let x = c.x - 42.0 + col as f32 * 30.0;
+                let r = Rect::from_min_size(pos2(x, c.y - 14.0), Vec2::new(24.0, 28.0));
+                painter.rect_filled(r, 2.0, accent.gamma_multiply(0.28 + col as f32 * 0.14));
+                painter.rect_stroke(r, 2.0, Stroke::new(1.0, accent), egui::StrokeKind::Inside);
+            }
+        }
+        ExtensionCategory::Color => {
+            let swatches = [
+                Color32::from_rgb(239, 68, 68),
+                Color32::from_rgb(245, 158, 11),
+                Color32::from_rgb(52, 211, 153),
+                Color32::from_rgb(56, 189, 248),
+                Color32::from_rgb(168, 85, 247),
+            ];
+            for (i, col) in swatches.iter().enumerate() {
+                let x = c.x - 40.0 + i as f32 * 20.0;
+                painter.circle_filled(pos2(x, c.y), 9.0, *col);
+                painter.circle_stroke(pos2(x, c.y), 9.0, Stroke::new(1.0, Color32::WHITE));
+            }
+        }
+        ExtensionCategory::Export => {
+            for row in 0..3 {
+                let y = c.y - 12.0 + row as f32 * 10.0;
+                let w = match row {
+                    0 => 64.0,
+                    1 => 46.0,
+                    _ => 56.0,
+                };
+                painter.rect_filled(
+                    Rect::from_min_size(pos2(c.x - 36.0, y), Vec2::new(w, 5.0)),
+                    2.0,
+                    accent.gamma_multiply(0.75 - row as f32 * 0.15),
+                );
+            }
+        }
+        ExtensionCategory::Vector => {
+            let p0 = pos2(c.x - 40.0, c.y + 10.0);
+            let p1 = pos2(c.x - 10.0, c.y - 18.0);
+            let p2 = pos2(c.x + 18.0, c.y + 18.0);
+            let p3 = pos2(c.x + 42.0, c.y - 10.0);
+            painter.line_segment([p0, p1], Stroke::new(1.0, Color32::from_white_alpha(90)));
+            painter.line_segment([p2, p3], Stroke::new(1.0, Color32::from_white_alpha(90)));
+            painter.add(egui::Shape::CubicBezier(
+                egui::epaint::CubicBezierShape::from_points_stroke(
+                    [p0, p1, p2, p3],
+                    false,
+                    Color32::TRANSPARENT,
+                    Stroke::new(2.0, accent),
+                ),
+            ));
+            for pt in [p0, p3] {
+                painter.rect_filled(
+                    Rect::from_center_size(pt, Vec2::splat(5.0)),
+                    1.0,
+                    Color32::WHITE,
+                );
+            }
+            for pt in [p1, p2] {
+                painter.circle_filled(pt, 3.0, accent);
+            }
+        }
+        ExtensionCategory::Diagram => {
+            let a = pos2(c.x - 38.0, c.y);
+            let b = pos2(c.x, c.y - 12.0);
+            let d = pos2(c.x, c.y + 12.0);
+            let e = pos2(c.x + 38.0, c.y);
+            for (from, to) in [(a, b), (a, d), (b, e), (d, e)] {
+                painter.line_segment([from, to], Stroke::new(1.4, accent.gamma_multiply(0.85)));
+            }
+            for pt in [a, b, d, e] {
+                let r = Rect::from_center_size(pt, Vec2::new(18.0, 11.0));
+                painter.rect_filled(r, 2.0, bg_a);
+                painter.rect_stroke(r, 2.0, Stroke::new(1.2, accent), egui::StrokeKind::Inside);
+            }
+        }
+        _ => {
+            let prompt = if ext_id.contains("terminal") {
+                ">_"
+            } else if ext_id.contains("notebook") {
+                "[1]"
+            } else if ext_id.contains("intel") {
+                "AI"
+            } else {
+                "EXT"
+            };
+            let box_r = Rect::from_center_size(c, Vec2::new(68.0, 28.0));
+            painter.rect_filled(box_r, 4.0, bg_b);
+            painter.rect_stroke(
+                box_r,
+                4.0,
+                Stroke::new(1.2, accent.gamma_multiply(0.8)),
+                egui::StrokeKind::Inside,
+            );
+            painter.text(
+                c,
+                Align2::CENTER_CENTER,
+                prompt,
+                FontId::monospace(12.0),
+                accent,
+            );
+        }
+    }
+    painter.rect_stroke(
+        rect,
+        4.0,
+        Stroke::new(1.0, palette.stroke.gamma_multiply(0.7)),
+        egui::StrokeKind::Inside,
+    );
 }
 
 /// Full-screen responsive Store-style Extensions & Plugins Marketplace window.
@@ -3348,77 +3574,116 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                                 if let Some(feat) =
                                     app.code_workspace.extensions.get(featured_idx).cloned()
                                 {
-                                    Frame::new()
-                                        .fill(p.well)
-                                        .stroke(Stroke::new(1.0, p.accent.gamma_multiply(0.6)))
-                                        .corner_radius(6.0)
-                                        .inner_margin(egui::Margin::symmetric(16, 12))
-                                        .show(ui, |ui| {
-                                            ui.horizontal(|ui| {
-                                                ui.vertical(|ui| {
-                                                    ui.label(
-                                                        RichText::new("FEATURED EXTENSION")
-                                                            .small()
+                                    let hero_w = (avail_w - 14.0).max(260.0);
+                                    let hero_h = 104.0;
+                                    let hero_rect = ui
+                                        .allocate_exact_size(
+                                            Vec2::new(hero_w, hero_h),
+                                            Sense::hover(),
+                                        )
+                                        .0;
+                                    if let Some(tex_id) = load_marketplace_hero_texture(&ctx) {
+                                        ui.painter().image(
+                                            tex_id,
+                                            hero_rect,
+                                            Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+                                            Color32::WHITE,
+                                        );
+                                    } else {
+                                        ui.painter().rect_filled(hero_rect, 6.0, p.well);
+                                    }
+                                    // Dark left-side gradient scrim for crisp WCAG text readability
+                                    let scrim_left = Rect::from_min_max(
+                                        hero_rect.min,
+                                        pos2(hero_rect.left() + hero_w * 0.62, hero_rect.bottom()),
+                                    );
+                                    ui.painter().rect_filled(
+                                        scrim_left,
+                                        0.0,
+                                        Color32::from_rgba_unmultiplied(16, 18, 24, 200),
+                                    );
+                                    ui.painter().rect_filled(
+                                        hero_rect,
+                                        6.0,
+                                        Color32::from_rgba_unmultiplied(16, 18, 24, 72),
+                                    );
+                                    ui.painter().rect_stroke(
+                                        hero_rect,
+                                        6.0,
+                                        Stroke::new(1.0, p.accent.gamma_multiply(0.7)),
+                                        egui::StrokeKind::Inside,
+                                    );
+                                    let hero_inner = hero_rect.shrink2(Vec2::new(18.0, 14.0));
+                                    let mut hero_ui = ui.new_child(
+                                        egui::UiBuilder::new()
+                                            .max_rect(hero_inner)
+                                            .layout(egui::Layout::left_to_right(
+                                                egui::Align::Center,
+                                            )),
+                                    );
+                                    hero_ui.vertical(|ui| {
+                                        ui.set_max_width((hero_inner.width() - 160.0).max(160.0));
+                                        ui.label(
+                                            RichText::new("FEATURED EXTENSION")
+                                                .small()
+                                                .strong()
+                                                .color(p.accent),
+                                        );
+                                        ui.label(
+                                            RichText::new(&feat.name)
+                                                .size(18.0)
+                                                .strong()
+                                                .color(Color32::WHITE),
+                                        );
+                                        ui.add(
+                                            egui::Label::new(
+                                                RichText::new(&feat.description)
+                                                    .small()
+                                                    .color(Color32::from_rgb(218, 224, 234)),
+                                            )
+                                            .wrap(),
+                                        );
+                                    });
+                                    hero_ui.with_layout(
+                                        egui::Layout::right_to_left(egui::Align::Center),
+                                        |ui| {
+                                            if feat.enabled {
+                                                if ui
+                                                    .add(
+                                                        egui::Button::new(
+                                                            RichText::new("▶ Open")
+                                                                .strong()
+                                                                .color(Color32::from_rgb(
+                                                                    20, 20, 22,
+                                                                )),
+                                                        )
+                                                        .fill(p.accent)
+                                                        .min_size(Vec2::new(96.0, 30.0)),
+                                                    )
+                                                    .clicked()
+                                                {
+                                                    run_idx = Some(featured_idx);
+                                                    close_now = true;
+                                                }
+                                            } else if ui
+                                                .add(
+                                                    egui::Button::new(
+                                                        RichText::new("Enable & Open")
                                                             .strong()
-                                                            .color(p.accent),
-                                                    );
-                                                    ui.label(
-                                                        RichText::new(&feat.name)
-                                                            .size(16.0)
-                                                            .strong()
-                                                            .color(p.text),
-                                                    );
-                                                    ui.label(
-                                                        RichText::new(&feat.description)
-                                                            .small()
-                                                            .color(p.text_dim),
-                                                    );
-                                                });
-                                                ui.with_layout(
-                                                    egui::Layout::right_to_left(
-                                                        egui::Align::Center,
-                                                    ),
-                                                    |ui| {
-                                                        if feat.enabled {
-                                                            if ui
-                                                                .add(
-                                                                    egui::Button::new(
-                                                                        RichText::new("▶ Open")
-                                                                            .strong()
-                                                                            .color(Color32::from_rgb(
-                                                                                20, 20, 22,
-                                                                            )),
-                                                                    )
-                                                                    .fill(p.accent),
-                                                                )
-                                                                .clicked()
-                                                            {
-                                                                run_idx = Some(featured_idx);
-                                                                close_now = true;
-                                                            }
-                                                        } else if ui
-                                                            .add(
-                                                                egui::Button::new(
-                                                                    RichText::new("Enable & Open")
-                                                                        .strong()
-                                                                        .color(Color32::from_rgb(
-                                                                            20, 20, 22,
-                                                                        )),
-                                                                )
-                                                                .fill(p.accent),
-                                                            )
-                                                            .clicked()
-                                                        {
-                                                            toggle_id =
-                                                                Some((feat.id.clone(), true));
-                                                            run_idx = Some(featured_idx);
-                                                            close_now = true;
-                                                        }
-                                                    },
-                                                );
-                                            });
-                                        });
-                                    ui.add_space(10.0);
+                                                            .color(Color32::from_rgb(20, 20, 22)),
+                                                    )
+                                                    .fill(p.accent)
+                                                    .min_size(Vec2::new(124.0, 30.0)),
+                                                )
+                                                .clicked()
+                                            {
+                                                toggle_id = Some((feat.id.clone(), true));
+                                                run_idx = Some(featured_idx);
+                                                close_now = true;
+                                            }
+                                        },
+                                    );
+                                    ui.add_space(12.0);
                                 }
                             }
 
@@ -3455,17 +3720,17 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                                         .color(p.text_dim),
                                 );
                             } else {
-                                let gap = 10.0;
+                                let gap = 12.0;
                                 let usable_w = (avail_w - 14.0).max(220.0);
-                                let cols = ((usable_w + gap) / (250.0 + gap))
+                                let cols = ((usable_w + gap) / (252.0 + gap))
                                     .floor()
                                     .clamp(1.0, 4.0)
                                     as usize;
                                 let card_w = ((usable_w - gap * (cols.saturating_sub(1)) as f32)
                                     / cols as f32)
-                                    .max(190.0);
-                                let card_h = 148.0;
-                                let content_w = (card_w - 24.0).max(150.0);
+                                    .max(195.0);
+                                let card_h = 204.0;
+                                let content_w = (card_w - 20.0).max(160.0);
                                 for row in matching.chunks(cols) {
                                     ui.horizontal_top(|ui| {
                                         ui.spacing_mut().item_spacing = Vec2::new(gap, gap);
@@ -3476,114 +3741,135 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                                             } else {
                                                 p.stroke
                                             };
-                                            ui.allocate_ui_with_layout(
-                                                Vec2::new(card_w, card_h),
-                                                egui::Layout::top_down(egui::Align::Min),
-                                                |ui| {
-                                                    ui.set_min_width(card_w);
-                                                    ui.set_max_width(card_w);
-                                                    Frame::new()
-                                                        .fill(p.panel_alt)
-                                                        .stroke(Stroke::new(1.0, border))
-                                                        .corner_radius(6.0)
-                                                        .inner_margin(egui::Margin::symmetric(12, 10))
-                                                        .show(ui, |ui| {
-                                                            ui.set_min_size(Vec2::new(
-                                                                content_w,
-                                                                card_h - 22.0,
-                                                            ));
-                                                            ui.set_max_width(content_w);
-                                                            ui.horizontal(|ui| {
-                                                                ui.label(
-                                                                    RichText::new(
-                                                                        ext.category.label(),
-                                                                    )
-                                                                    .small()
-                                                                    .strong()
-                                                                    .color(p.accent),
-                                                                );
-                                                                ui.label(
-                                                                    RichText::new(if ext.enabled {
-                                                                        "· Active"
-                                                                    } else {
-                                                                        "· Installed"
-                                                                    })
-                                                                    .small()
-                                                                    .color(if ext.enabled {
-                                                                        p.accent
-                                                                    } else {
-                                                                        p.text_dim
-                                                                    }),
-                                                                );
-                                                            });
-                                                            ui.add_space(4.0);
-                                                            ui.add_sized(
-                                                                [content_w, 0.0],
-                                                                egui::Label::new(
-                                                                    RichText::new(&ext.name)
-                                                                        .strong()
-                                                                        .color(p.text),
-                                                                )
-                                                                .wrap(),
-                                                            );
-                                                            ui.add_sized(
-                                                                [content_w, 0.0],
-                                                                egui::Label::new(
-                                                                    RichText::new(format!(
-                                                                        "v{} · {}",
-                                                                        ext.version, ext.author
-                                                                    ))
-                                                                    .small()
-                                                                    .color(p.text_dim),
-                                                                )
-                                                                .wrap(),
-                                                            );
-                                                            ui.add_space(4.0);
-                                                            ui.add_sized(
-                                                                [content_w, 0.0],
-                                                                egui::Label::new(
-                                                                    RichText::new(&ext.description)
-                                                                        .small()
-                                                                        .color(p.text_dim),
-                                                                )
-                                                                .wrap(),
-                                                            );
-                                                            ui.add_space(8.0);
-                                                            ui.horizontal(|ui| {
-                                                                let next = !ext.enabled;
-                                                                if ui
-                                                                    .small_button(if ext.enabled {
-                                                                        "Disable"
-                                                                    } else {
-                                                                        "Enable"
-                                                                    })
-                                                                    .clicked()
-                                                                {
-                                                                    toggle_id = Some((
-                                                                        ext.id.clone(),
-                                                                        next,
-                                                                    ));
-                                                                }
-                                                                if !ext.manifest_only
-                                                                    && ext.enabled
-                                                                    && ui
-                                                                        .small_button("▶ Run")
-                                                                        .clicked()
-                                                                {
-                                                                    run_idx = Some(idx);
-                                                                }
-                                                                if ui
-                                                                    .small_button("Details")
-                                                                    .clicked()
-                                                                {
-                                                                    app.code_workspace
-                                                                        .marketplace_selected_id =
-                                                                        Some(ext.id.clone());
-                                                                }
-                                                            });
-                                                        });
-                                                },
+                                            let card_rect = ui
+                                                .allocate_exact_size(
+                                                    Vec2::new(card_w, card_h),
+                                                    Sense::hover(),
+                                                )
+                                                .0;
+                                            ui.painter().rect_filled(card_rect, 6.0, p.panel_alt);
+                                            ui.painter().rect_stroke(
+                                                card_rect,
+                                                6.0,
+                                                Stroke::new(1.0, border),
+                                                egui::StrokeKind::Inside,
                                             );
+                                            let inner_rect =
+                                                card_rect.shrink2(Vec2::new(10.0, 10.0));
+                                            let thumb_rect = Rect::from_min_size(
+                                                inner_rect.min,
+                                                Vec2::new(content_w, 56.0),
+                                            );
+                                            paint_extension_card_thumb(
+                                                ui.painter(),
+                                                thumb_rect,
+                                                ext.category,
+                                                &ext.id,
+                                                p,
+                                            );
+                                            let body_rect = Rect::from_min_max(
+                                                pos2(inner_rect.left(), thumb_rect.bottom() + 8.0),
+                                                pos2(
+                                                    inner_rect.right(),
+                                                    inner_rect.bottom() - 28.0,
+                                                ),
+                                            );
+                                            let mut body_ui = ui.new_child(
+                                                egui::UiBuilder::new()
+                                                    .max_rect(body_rect)
+                                                    .layout(egui::Layout::top_down(
+                                                        egui::Align::Min,
+                                                    )),
+                                            );
+                                            body_ui.set_clip_rect(body_rect);
+                                            body_ui.spacing_mut().item_spacing =
+                                                Vec2::new(4.0, 2.0);
+                                            body_ui.horizontal(|ui| {
+                                                ui.label(
+                                                    RichText::new(ext.category.label())
+                                                        .small()
+                                                        .strong()
+                                                        .color(p.accent),
+                                                );
+                                                ui.label(
+                                                    RichText::new(if ext.enabled {
+                                                        "· Active"
+                                                    } else {
+                                                        "· Installed"
+                                                    })
+                                                    .small()
+                                                    .color(if ext.enabled {
+                                                        p.accent
+                                                    } else {
+                                                        p.text_dim
+                                                    }),
+                                                );
+                                            });
+                                            body_ui.add(
+                                                egui::Label::new(
+                                                    RichText::new(&ext.name)
+                                                        .strong()
+                                                        .color(p.text),
+                                                )
+                                                .truncate(),
+                                            );
+                                            body_ui.add(
+                                                egui::Label::new(
+                                                    RichText::new(format!(
+                                                        "v{} · {}",
+                                                        ext.version, ext.author
+                                                    ))
+                                                    .small()
+                                                    .color(p.text_dim),
+                                                )
+                                                .truncate(),
+                                            );
+                                            body_ui.add_space(2.0);
+                                            body_ui
+                                                .add(
+                                                    egui::Label::new(
+                                                        RichText::new(&ext.description)
+                                                            .small()
+                                                            .color(p.text_dim),
+                                                    )
+                                                    .wrap(),
+                                                )
+                                                .on_hover_text(&ext.description);
+
+                                            let footer_rect = Rect::from_min_max(
+                                                pos2(inner_rect.left(), inner_rect.bottom() - 22.0),
+                                                inner_rect.max,
+                                            );
+                                            let mut foot_ui = ui.new_child(
+                                                egui::UiBuilder::new()
+                                                    .max_rect(footer_rect)
+                                                    .layout(egui::Layout::left_to_right(
+                                                        egui::Align::Center,
+                                                    )),
+                                            );
+                                            foot_ui.spacing_mut().item_spacing =
+                                                Vec2::new(6.0, 0.0);
+                                            let next = !ext.enabled;
+                                            if foot_ui
+                                                .small_button(if ext.enabled {
+                                                    "Disable"
+                                                } else {
+                                                    "Enable"
+                                                })
+                                                .clicked()
+                                            {
+                                                toggle_id = Some((ext.id.clone(), next));
+                                            }
+                                            if !ext.manifest_only
+                                                && ext.enabled
+                                                && foot_ui.small_button("▶ Run").clicked()
+                                            {
+                                                run_idx = Some(idx);
+                                            }
+                                            if foot_ui.small_button("Details").clicked() {
+                                                app.code_workspace.marketplace_selected_id =
+                                                    Some(ext.id.clone());
+                                            }
                                         }
                                     });
                                     ui.add_space(gap);
