@@ -544,6 +544,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 {
                     app.selected_layer = li;
                     app.select_single(Some(oi));
+                    app.bottom_tab = 0;
                     app.inline_text_edit_obj = Some(oi);
                     app.inline_text_edit_just_opened = true;
                 }
@@ -571,6 +572,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 } else {
                     // CS6 context-menu pick: right-click selects hit object or clears selection on empty canvas.
                     if let Some((li, oi)) = hit_test(app, doc_pos) {
+                        app.bottom_tab = 0;
                         if app.selected_layer != li || !app.is_selected(oi) {
                             app.selected_layer = li;
                             app.select_single(Some(oi));

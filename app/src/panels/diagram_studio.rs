@@ -2211,11 +2211,25 @@ pub fn show_window(ctx: &egui::Context, app: &mut FireCraft) {
     }
 
     let fullscreen = app.code_workspace.diagram_studio.fullscreen;
+    let clamped_float_size = Vec2::new(
+        app.code_workspace
+            .diagram_studio
+            .floating_size
+            .x
+            .clamp(720.0, (screen.width() - 24.0).max(720.0)),
+        app.code_workspace
+            .diagram_studio
+            .floating_size
+            .y
+            .clamp(480.0, (screen.height() - 32.0).max(480.0)),
+    );
     let mut win = egui::Window::new("Diagram Studio")
         .id(egui::Id::unique("firecraft-diagram-studio-window"))
         .title_bar(false)
         .collapsible(false)
-        .resizable(!fullscreen)
+        .resizable(false)
+        .movable(false)
+        .constrain(true)
         .frame(
             egui::Frame::new()
                 .fill(palette.panel)
@@ -2238,30 +2252,32 @@ pub fn show_window(ctx: &egui::Context, app: &mut FireCraft) {
             .fixed_size(full_rect.size())
             .max_size(full_rect.size());
     } else {
-        let default_pos = app
+        let default_pos = Pos2::new(
+            (screen.center().x - clamped_float_size.x * 0.5).max(screen.left() + 16.0),
+            (screen.center().y - clamped_float_size.y * 0.5).max(screen.top() + 28.0),
+        );
+        let raw_pos = app
             .code_workspace
             .diagram_studio
             .floating_pos
-            .unwrap_or_else(|| {
-                Pos2::new(
-                    (screen.center().x - app.code_workspace.diagram_studio.floating_size.x * 0.5)
-                        .max(screen.left() + 24.0),
-                    (screen.center().y - app.code_workspace.diagram_studio.floating_size.y * 0.5)
-                        .max(screen.top() + 36.0),
-                )
-            });
+            .unwrap_or(default_pos);
+        let clamped_pos = Pos2::new(
+            raw_pos.x.clamp(
+                screen.left(),
+                (screen.right() - clamped_float_size.x).max(screen.left()),
+            ),
+            raw_pos
+                .y
+                .clamp(screen.top(), (screen.bottom() - 40.0).max(screen.top())),
+        );
+        app.code_workspace.diagram_studio.floating_pos = Some(clamped_pos);
         win = win
-            .current_pos(default_pos)
-            .default_size(app.code_workspace.diagram_studio.floating_size)
-            .min_size([720.0, 480.0])
-            .max_size(screen.size() - Vec2::new(12.0, 12.0));
+            .fixed_pos(clamped_pos)
+            .fixed_size(clamped_float_size)
+            .max_size(clamped_float_size);
     }
 
-    let win_resp = win.show(ctx, |ui| render_window(ui, app, screen));
-    if !fullscreen && let Some(inner) = win_resp {
-        app.code_workspace.diagram_studio.floating_pos = Some(inner.response.rect.min);
-        app.code_workspace.diagram_studio.floating_size = inner.response.rect.size();
-    }
+    let _ = win.show(ctx, |ui| render_window(ui, app, screen));
 }
 
 fn render_window(ui: &mut egui::Ui, app: &mut FireCraft, _screen: Rect) {
@@ -2372,6 +2388,12 @@ fn render_window(ui: &mut egui::Ui, app: &mut FireCraft, _screen: Rect) {
                 };
                 if ui.small_button(fs_icon).on_hover_text(fs_tip).clicked() {
                     studio.fullscreen = !studio.fullscreen;
+                    studio.status = if studio.fullscreen {
+                        "Expanded Diagram Studio to full screen (double-click bar to restore)."
+                            .to_owned()
+                    } else {
+                        "Restored Diagram Studio to floating size.".to_owned()
+                    };
                 }
                 if ui
                     .small_button("–")

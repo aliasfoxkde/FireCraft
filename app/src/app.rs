@@ -4235,6 +4235,7 @@ impl FireCraft {
                             self.selected_layer = layer;
                             self.select_single(Some(index));
                         }
+                        self.bottom_tab = 0;
                         let zoom = self.doc().zoom.max(0.1);
                         let group_path = self
                             .selected_object()
@@ -4343,6 +4344,7 @@ impl FireCraft {
                 let hit = canvas::hit_test(self, raw_doc_pos);
                 match hit {
                     Some((layer, index)) => {
+                        self.bottom_tab = 0;
                         if (shift || ctrl) && !alt {
                             // Compose the multi-selection across layers without starting a
                             // move drag: shift/ctrl+click toggles membership in place.
