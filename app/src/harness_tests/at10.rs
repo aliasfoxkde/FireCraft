@@ -560,6 +560,61 @@ fn at10_picker_samples_and_fill_paints() {
 }
 
 #[test]
+fn at10_eyedropper_from_color_picker_preserves_selection_and_applies_target() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    let red = egui::Color32::from_rgb(220, 40, 40);
+    let cyan = egui::Color32::from_rgb(0, 222, 191);
+
+    harness.app.fill = red;
+    draw_rect(
+        &mut harness,
+        Pos2::new(500.0, 320.0),
+        Pos2::new(580.0, 400.0),
+    );
+    harness.app.fill = cyan;
+    draw_rect(
+        &mut harness,
+        Pos2::new(620.0, 320.0),
+        Pos2::new(700.0, 400.0),
+    );
+    let cyan_idx = harness.app.selected.expect("cyan rect should be selected");
+    assert_eq!(cyan_idx, 1);
+
+    // 1. Sample Fill from red rect while cyan rect stays selected.
+    harness.app.set_tool(crate::app::Tool::Picker);
+    harness.app.pending_eyedropper = Some((
+        crate::app::EyedropperTarget::SelectedFill,
+        crate::app::Tool::Select,
+    ));
+    harness.click(W, H, Pos2::new(540.0, 360.0));
+    assert_eq!(
+        harness.app.selected,
+        Some(cyan_idx),
+        "eyedropper must keep focus on the originally selected object"
+    );
+    assert_eq!(
+        harness.app.selected_object().and_then(|o| o.fill),
+        Some(red),
+        "sampled fill must apply directly to the selected object"
+    );
+    assert_eq!(harness.app.tool, crate::app::Tool::Select);
+    assert_eq!(harness.app.pending_eyedropper, None);
+
+    // 2. Sample Canvas Background from the red rect without losing selection.
+    harness.app.set_tool(crate::app::Tool::Picker);
+    harness.app.pending_eyedropper = Some((
+        crate::app::EyedropperTarget::CanvasBg,
+        crate::app::Tool::Select,
+    ));
+    harness.click(W, H, Pos2::new(540.0, 360.0));
+    assert_eq!(harness.app.selected, Some(cyan_idx));
+    assert_eq!(harness.app.doc().page().bg_color, red);
+    assert!(!harness.app.doc().page().transparent_bg);
+    assert_eq!(harness.app.tool, crate::app::Tool::Select);
+}
+
+#[test]
 fn at10_gradient_tool_drag_creates_a_gradient() {
     let mut harness = Harness::new();
     blank(&mut harness);

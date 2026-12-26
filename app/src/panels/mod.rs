@@ -1150,6 +1150,12 @@ fn cs6_color_button(
                                                                 ),
                                                                 true,
                                                             );
+                                                            d.insert_temp(
+                                                                egui::Id::unique(
+                                                                    "firecraft_activate_eyedropper_target",
+                                                                ),
+                                                                id_salt.to_string(),
+                                                            );
                                                         });
                                                         close_pop = true;
                                                     }
