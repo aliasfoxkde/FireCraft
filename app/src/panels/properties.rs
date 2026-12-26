@@ -3398,6 +3398,23 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 egui::Slider::new(&mut app.brush_size, 1.0..=64.0).suffix(" px"),
                             );
                         });
+                        if matches!(app.tool, Tool::Eraser | Tool::Brush) {
+                            ui.horizontal(|ui| {
+                                ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
+                                ui.label(RichText::new("Quick:").small().color(p.text_dim));
+                                for sz in [4.0_f32, 8.0, 16.0, 32.0, 64.0] {
+                                    if ui
+                                        .selectable_label(
+                                            (app.brush_size - sz).abs() < 0.5,
+                                            RichText::new(format!("{sz:.0}")).small(),
+                                        )
+                                        .clicked()
+                                    {
+                                        app.brush_size = sz;
+                                    }
+                                }
+                            });
+                        }
                         if matches!(app.tool, Tool::Freeform | Tool::ReshapeArea) {
                             draw_freeform_tool_controls(ui, app, p, false);
                         }

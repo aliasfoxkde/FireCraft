@@ -163,7 +163,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 zoom,
                 app.grid_size,
                 app.grid_subdivisions,
-                app.palette.stroke,
+                app.grid_color,
             );
         }
     }
@@ -3225,13 +3225,24 @@ fn paint_silhouette(
             } else {
                 egui::FontFamily::Proportional
             };
-            painter.text(
-                p,
-                Align2::LEFT_BOTTOM,
-                text,
-                FontId::new((size * zoom).max(6.0), family),
-                color,
-            );
+            let align = match obj.text_style.align {
+                crate::doc::TextAlign::Left => Align2::LEFT_BOTTOM,
+                crate::doc::TextAlign::Center => Align2::CENTER_BOTTOM,
+                crate::doc::TextAlign::Right => Align2::RIGHT_BOTTOM,
+            };
+            let font_id = FontId::new((size * zoom).max(6.0), family);
+            if expand_screen > 0.4 {
+                // Fan blurred text shadow passes radially around `offset` so Drop Shadow
+                // blur works cleanly on text instead of stamping a hard duplicate.
+                let rad_r = expand_screen * 0.55;
+                let ring_alpha = color.gamma_multiply(0.28);
+                for i in 0..8 {
+                    let ang = (i as f32 / 8.0) * std::f32::consts::TAU;
+                    let dp = Vec2::new(ang.cos() * rad_r, ang.sin() * rad_r);
+                    painter.text(p + dp, align, text, font_id.clone(), ring_alpha);
+                }
+            }
+            painter.text(p, align, text, font_id, color);
         }
         Shape::Group { children } => {
             for ch in children {
@@ -3882,10 +3893,10 @@ fn draw_obj(
         .unwrap_or(Color32::TRANSPARENT);
     let sw = (obj.width * zoom).max(0.6);
 
-    // Draw Live Effects (Drop Shadow, Outer Glow) underneath the object, following the actual
-    // silhouette instead of always painting a rectangle.
+    // Draw Live Effects back-to-front (bottom of list furthest back, top of list closest
+    // to the object) to match Adobe Fireworks CS6 filter stack ordering.
     if obj.bounds().is_some() {
-        for eff in &obj.effects {
+        for eff in obj.effects.iter().rev() {
             if !eff.is_enabled() {
                 continue;
             }
