@@ -421,6 +421,8 @@ pub struct Obj {
     pub fill_texture_amount: f32,
     #[serde(default, skip_serializing_if = "is_false")]
     pub fill_texture_transparent: bool,
+    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    pub fill_texture_angle: f32,
     pub stroke: Option<Color32>,
     pub width: f32,
     #[serde(default, skip_serializing_if = "StrokePosition::is_default")]
@@ -531,6 +533,7 @@ impl Obj {
             fill_texture: FillTexture::None,
             fill_texture_amount: 0.0,
             fill_texture_transparent: false,
+            fill_texture_angle: 0.0,
             stroke,
             width: 1.0,
             stroke_position: StrokePosition::Center,
