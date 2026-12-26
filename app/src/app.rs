@@ -603,6 +603,7 @@ pub enum EyedropperTarget {
     SelectedFill,
     SelectedStroke,
     CanvasBg,
+    LiveEffectColor { effect_idx: usize, secondary: bool },
 }
 
 pub struct FireCraft {
@@ -4732,6 +4733,59 @@ impl FireCraft {
                                 "Set Canvas Background to {} (selection preserved)",
                                 colors::hex_of(picked)
                             );
+                        }
+                        EyedropperTarget::LiveEffectColor {
+                            effect_idx,
+                            secondary,
+                        } => {
+                            let [pr, pg, pb, _] = picked.to_srgba_unmultiplied();
+                            let applied = if let Some(obj) = self.selected_object()
+                                && let Some(eff) = obj.effects.get(effect_idx).cloned()
+                            {
+                                let mut updated = eff;
+                                let set_rgb = |c: &mut Color32| {
+                                    *c = Color32::from_rgba_unmultiplied(pr, pg, pb, c.a());
+                                };
+                                let matched = match &mut updated {
+                                    LiveEffect::SolidShadow { color, .. }
+                                    | LiveEffect::DropShadow { color, .. }
+                                    | LiveEffect::InnerShadow { color, .. }
+                                    | LiveEffect::Glow { color, .. } => {
+                                        set_rgb(color);
+                                        true
+                                    }
+                                    LiveEffect::Bevel {
+                                        highlight, shadow, ..
+                                    } => {
+                                        if secondary {
+                                            set_rgb(shadow);
+                                        } else {
+                                            set_rgb(highlight);
+                                        }
+                                        true
+                                    }
+                                    _ => false,
+                                };
+                                if matched {
+                                    self.push_undo("Sample Filter Color");
+                                    self.update_live_effect(effect_idx, updated);
+                                    true
+                                } else {
+                                    false
+                                }
+                            } else {
+                                false
+                            };
+                            if applied {
+                                self.status = format!(
+                                    "Sampled Filter color {} (selection preserved)",
+                                    colors::hex_of(picked)
+                                );
+                            } else {
+                                self.fill = picked;
+                                self.status =
+                                    format!("Picked Fill color {}", colors::hex_of(picked));
+                            }
                         }
                     }
                     self.set_tool(prev_tool);
