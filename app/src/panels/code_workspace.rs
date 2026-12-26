@@ -3592,16 +3592,27 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                                     } else {
                                         ui.painter().rect_filled(hero_rect, 6.0, p.well);
                                     }
-                                    // Dark left-side gradient scrim for crisp WCAG text readability
-                                    let scrim_left = Rect::from_min_max(
-                                        hero_rect.min,
-                                        pos2(hero_rect.left() + hero_w * 0.62, hero_rect.bottom()),
-                                    );
-                                    ui.painter().rect_filled(
-                                        scrim_left,
-                                        0.0,
-                                        Color32::from_rgba_unmultiplied(16, 18, 24, 200),
-                                    );
+                                    // Smooth horizontal left-side gradient scrim for seamless blend & WCAG contrast
+                                    let fade_steps = 16usize;
+                                    let fade_w = hero_w * 0.72;
+                                    let slice_w = fade_w / fade_steps as f32;
+                                    for i in 0..fade_steps {
+                                        let t = i as f32 / fade_steps as f32;
+                                        let alpha = ((1.0 - t) * (1.0 - t) * 215.0)
+                                            .round()
+                                            .clamp(0.0, 255.0)
+                                            as u8;
+                                        let x0 = hero_rect.left() + i as f32 * slice_w;
+                                        let x1 = x0 + slice_w + 0.5;
+                                        ui.painter().rect_filled(
+                                            Rect::from_min_max(
+                                                pos2(x0, hero_rect.top()),
+                                                pos2(x1, hero_rect.bottom()),
+                                            ),
+                                            0.0,
+                                            Color32::from_rgba_unmultiplied(16, 18, 24, alpha),
+                                        );
+                                    }
                                     ui.painter().rect_filled(
                                         hero_rect,
                                         6.0,
@@ -3781,7 +3792,9 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                                                         egui::Align::Min,
                                                     )),
                                             );
-                                            body_ui.set_clip_rect(body_rect);
+                                            body_ui.set_clip_rect(
+                                                ui.clip_rect().intersect(body_rect),
+                                            );
                                             body_ui.spacing_mut().item_spacing =
                                                 Vec2::new(4.0, 2.0);
                                             body_ui.horizontal(|ui| {
