@@ -3104,6 +3104,41 @@ fn paint_bitmap_alpha_shadow(
     }
 }
 
+/// Returns the screen-space extrusion vectors of enabled `SolidShadow` effects
+/// that appear above `eff_idx` in the filter stack, so a later `DropShadow` casts
+/// around the combined `[object + SolidShadow]` silhouette instead of only the object.
+fn preceding_solid_shadows(effects: &[LiveEffect], eff_idx: usize, zoom: f32) -> Vec<Vec2> {
+    effects[..eff_idx]
+        .iter()
+        .filter_map(|e| match e {
+            LiveEffect::SolidShadow {
+                distance,
+                angle_deg,
+                enabled: true,
+                ..
+            } => {
+                let rad = angle_deg.to_radians();
+                Some(Vec2::new(distance * rad.cos(), distance * rad.sin()) * zoom)
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// Computes the 6-vertex convex hull of an axis-aligned rectangle `r` and `r` translated by `d`.
+fn rect_extrusion_hull(r: Rect, d: Vec2) -> Vec<Pos2> {
+    let tl = r.left_top();
+    let tr = r.right_top();
+    let br = r.right_bottom();
+    let bl = r.left_bottom();
+    match (d.x >= 0.0, d.y >= 0.0) {
+        (true, true) => vec![tl, tr, tr + d, br + d, bl + d, bl],
+        (true, false) => vec![bl, tl, tl + d, tr + d, br + d, br],
+        (false, true) => vec![tr, br, br + d, bl + d, tl + d, tl],
+        (false, false) => vec![br, bl, bl + d, tl + d, tr + d, tr],
+    }
+}
+
 /// Computes the effective opacity multiplier for a `SolidShadow` so semi-transparent
 /// objects (whether via object `opacity` or fill alpha) keep their transparency
 /// instead of rendering a 100% opaque extruded block underneath.
@@ -3914,7 +3949,7 @@ fn draw_obj(
     // Draw Live Effects back-to-front (bottom of list furthest back, top of list closest
     // to the object) to match Adobe Fireworks CS6 filter stack ordering.
     if obj.bounds().is_some() {
-        for eff in obj.effects.iter().rev() {
+        for (eff_idx, eff) in obj.effects.iter().enumerate().rev() {
             if !eff.is_enabled() {
                 continue;
             }
@@ -3928,6 +3963,7 @@ fn draw_obj(
                 } => {
                     let rad = angle_deg.to_radians();
                     let offset = Vec2::new(distance * rad.cos(), distance * rad.sin()) * zoom;
+                    let solid_exts = preceding_solid_shadows(&obj.effects, eff_idx, zoom);
                     if let Shape::Bitmap {
                         at,
                         pixels,
@@ -3935,20 +3971,46 @@ fn draw_obj(
                         pixel_size,
                     } = &obj.kind
                     {
-                        paint_bitmap_alpha_shadow(
-                            painter,
-                            app,
-                            *at,
-                            pixels.as_slice(),
-                            *size,
-                            *pixel_size,
-                            origin,
-                            zoom,
-                            *blur,
-                            *color,
-                            alpha,
-                            offset,
-                        );
+                        if solid_exts.is_empty() {
+                            paint_bitmap_alpha_shadow(
+                                painter,
+                                app,
+                                *at,
+                                pixels.as_slice(),
+                                *size,
+                                *pixel_size,
+                                origin,
+                                zoom,
+                                *blur,
+                                *color,
+                                alpha,
+                                offset,
+                            );
+                        } else {
+                            let mut total_ext = Vec2::ZERO;
+                            for ext in &solid_exts {
+                                total_ext += *ext;
+                            }
+                            let steps = total_ext.length().ceil().clamp(1.0, 64.0) as usize;
+                            let step_alpha = (alpha / (steps as f32).sqrt()).clamp(0.02, alpha);
+                            for s in 0..=steps {
+                                let t = s as f32 / steps as f32;
+                                paint_bitmap_alpha_shadow(
+                                    painter,
+                                    app,
+                                    *at,
+                                    pixels.as_slice(),
+                                    *size,
+                                    *pixel_size,
+                                    origin,
+                                    zoom,
+                                    *blur,
+                                    *color,
+                                    step_alpha,
+                                    offset + total_ext * t,
+                                );
+                            }
+                        }
                     } else {
                         let steps = (*blur * 1.5).ceil().clamp(6.0, 12.0) as i32;
                         let weights: Vec<f32> = (1..=steps)
@@ -3958,11 +4020,49 @@ fn draw_obj(
                             })
                             .collect();
                         let w_sum: f32 = weights.iter().sum::<f32>().max(0.001);
+                        let rect_ext = if solid_exts.len() == 1 {
+                            match &obj.kind {
+                                Shape::Rect { min, max, .. } => {
+                                    let a = to_screen(origin, zoom, *min) + offset;
+                                    let b = to_screen(origin, zoom, *max) + offset;
+                                    Some((Rect::from_min_max(a.min(b), a.max(b)), solid_exts[0]))
+                                }
+                                _ => None,
+                            }
+                        } else {
+                            None
+                        };
                         for idx in (0..steps as usize).rev() {
                             let s = idx + 1;
                             let expand = (s as f32 / steps as f32) * blur * zoom * 0.65;
                             let c = color.gamma_multiply((alpha * weights[idx] / w_sum) * 1.35);
-                            paint_silhouette(painter, app, obj, origin, zoom, c, expand, offset);
+                            if let Some((base_r, ext)) = rect_ext {
+                                let hull = rect_extrusion_hull(base_r.expand(expand), ext);
+                                painter.add(egui::Shape::convex_polygon(hull, c, Stroke::NONE));
+                            } else if solid_exts.is_empty() {
+                                paint_silhouette(
+                                    painter, app, obj, origin, zoom, c, expand, offset,
+                                );
+                            } else {
+                                // Fallback for non-Rect shapes with preceding Solid Shadow(s):
+                                // draw silhouettes along each preceding extrusion vector.
+                                for ext in &solid_exts {
+                                    let sub = (ext.length() / 6.0).ceil().clamp(1.0, 24.0) as usize;
+                                    for j in 0..=sub {
+                                        let t = j as f32 / sub as f32;
+                                        paint_silhouette(
+                                            painter,
+                                            app,
+                                            obj,
+                                            origin,
+                                            zoom,
+                                            c,
+                                            expand,
+                                            offset + *ext * t,
+                                        );
+                                    }
+                                }
+                            }
                         }
                     }
                 }

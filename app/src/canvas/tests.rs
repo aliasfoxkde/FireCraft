@@ -1467,3 +1467,36 @@ fn solid_shadow_alpha_respects_fill_and_object_opacity() {
     let no_fill = Obj::new(rect_shape, None, Some(Color32::WHITE));
     assert_eq!(solid_shadow_alpha(&no_fill, 1.0, Color32::BLACK), 0.0);
 }
+
+#[test]
+fn drop_shadow_wraps_preceding_solid_shadow_only() {
+    let effects = vec![
+        LiveEffect::SolidShadow {
+            distance: 20.0,
+            angle_deg: 45.0,
+            color: Color32::BLACK,
+            enabled: true,
+        },
+        LiveEffect::DropShadow {
+            distance: 8.0,
+            angle_deg: 90.0,
+            blur: 6.0,
+            color: Color32::BLACK,
+            enabled: true,
+        },
+    ];
+    // Solid Shadow above Drop Shadow is included.
+    let exts_after = preceding_solid_shadows(&effects, 1, 1.0);
+    assert_eq!(exts_after.len(), 1);
+    assert!((exts_after[0].x - 14.14).abs() < 0.2);
+    assert!((exts_after[0].y - 14.14).abs() < 0.2);
+    // Nothing precedes index 0.
+    assert!(preceding_solid_shadows(&effects, 0, 1.0).is_empty());
+
+    // Extrusion hull has 6 vertices extending to rect + d.
+    let r = Rect::from_min_max(pos2(10.0, 10.0), pos2(110.0, 90.0));
+    let hull = rect_extrusion_hull(r, Vec2::new(20.0, 20.0));
+    assert_eq!(hull.len(), 6);
+    assert!(hull.contains(&pos2(130.0, 110.0)));
+    assert!(hull.contains(&pos2(10.0, 10.0)));
+}
