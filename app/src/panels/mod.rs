@@ -1219,10 +1219,7 @@ fn cs6_color_button(
                                         }
                                     }); // end left swatch column
                                     if show_wheel && side_by_side {
-                                        ui.add_space(6.0);
-                                        let sep_x = ui.cursor().left();
-                                        let sep_top = ui.cursor().top();
-                                        ui.add_space(6.0);
+                                        ui.add_space(10.0);
                                         let col_resp = ui.vertical(|ui| {
                                             ui.set_width(226.0);
                                             if draw_hsv_color_wheel_picker(ui, color, p)
@@ -1238,13 +1235,7 @@ fn cs6_color_button(
                                                 changed = true;
                                             }
                                         });
-                                        ui.painter().line_segment(
-                                            [
-                                                pos2(sep_x, sep_top),
-                                                pos2(sep_x, col_resp.response.rect.bottom()),
-                                            ],
-                                            Stroke::new(1.0, p.stroke),
-                                        );
+                                        let _ = col_resp;
                                     }
                                 }); // end horizontal_top
                             });

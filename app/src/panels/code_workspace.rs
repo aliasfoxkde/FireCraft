@@ -3672,9 +3672,9 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                 ui.label(RichText::new(badge.0).small().color(badge.1));
             });
 
-            // Dedicated non-overlapping top-right window controls (`–`, `□`/`❐`, `×`).
+            // Dedicated non-overlapping top-right window controls (`–`, `Restore`/`□`, `×`).
             let ctrl_rect = Rect::from_min_max(
-                pos2(title_rect.right() - 96.0, title_rect.top() + 4.0),
+                pos2(title_rect.right() - 128.0, title_rect.top() + 4.0),
                 pos2(title_rect.right() - 8.0, title_rect.bottom() - 4.0),
             );
             let mut ctrl_ui = ui.new_child(
@@ -3684,20 +3684,26 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
             );
             ctrl_ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
             if ctrl_ui
-                .add(egui::Button::new(RichText::new("×").strong()).min_size(Vec2::new(24.0, 22.0)))
+                .add(
+                    egui::Button::new(RichText::new("×").strong())
+                        .min_size(Vec2::new(26.0, 22.0)),
+                )
                 .on_hover_text("Close Marketplace (Esc)")
                 .clicked()
             {
                 close_now = true;
             }
-            let max_icon = if maximized { "❐" } else { "□" };
+            let max_label = if maximized { "Restore" } else { "□" };
             let max_tip = if maximized {
                 "Restore floating size (or double-click title bar)"
             } else {
                 "Maximize Marketplace (or double-click title bar)"
             };
             if ctrl_ui
-                .add(egui::Button::new(max_icon).min_size(Vec2::new(24.0, 22.0)))
+                .add(
+                    egui::Button::new(RichText::new(max_label).small())
+                        .min_size(Vec2::new(if maximized { 52.0 } else { 26.0 }, 22.0)),
+                )
                 .on_hover_text(max_tip)
                 .clicked()
             {
@@ -3705,7 +3711,7 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                     !app.code_workspace.marketplace_maximized;
             }
             if ctrl_ui
-                .add(egui::Button::new("–").min_size(Vec2::new(24.0, 22.0)))
+                .add(egui::Button::new("–").min_size(Vec2::new(26.0, 22.0)))
                 .on_hover_text("Minimize to bottom-right pill")
                 .clicked()
             {

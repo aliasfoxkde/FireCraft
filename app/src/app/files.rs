@@ -626,8 +626,28 @@ impl FireCraft {
             self.allow_close = false;
         } else {
             self.allow_close = true;
+            #[cfg(target_arch = "wasm32")]
+            self.close_all_tabs_on_web_exit();
+            #[cfg(not(target_arch = "wasm32"))]
             self.ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
+    }
+
+    /// On the web build, browsers ignore `ViewportCommand::Close`, so Exit closes
+    /// all open document tabs and returns cleanly to a fresh blank document.
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    fn close_all_tabs_on_web_exit(&mut self) {
+        self.sessions.clear();
+        self.active_session = 0;
+        let mut fresh = Document::new(800.0, 600.0);
+        fresh.name = self.next_untitled_document_name();
+        let id = self.allocate_session_id();
+        self.sessions
+            .push(crate::session::DocumentSession::new(id, fresh));
+        self.clear_selection();
+        self.current_path = None;
+        self.show_welcome = true;
+        self.status = "Closed all documents (close the browser tab to exit).".to_string();
     }
 
     /// Whether a close request must be stopped for the Unsaved Changes prompt. A discard
@@ -644,6 +664,8 @@ impl FireCraft {
         self.pending_quit_after_save = false;
         self.quit_save_error = None;
         self.allow_close = true;
+        #[cfg(target_arch = "wasm32")]
+        self.close_all_tabs_on_web_exit();
     }
 
     /// One step of the Save All & Quit flow. Returns `Ok(true)` when a Save As browser was opened
