@@ -791,6 +791,7 @@ pub struct FireCraft {
     pub brush_opacity: f32,
     /// Krita-inspired per-dab flow accumulation in 0.05..=1.0.
     pub brush_flow: f32,
+    pub stroke_smoothing: f32,
     /// Krita-inspired dab spacing as a fraction of brush diameter (0.05..=2.0).
     pub brush_spacing: f32,
     /// Krita-inspired deterministic dab scatter radius factor (0.0..=2.0).
@@ -1158,6 +1159,7 @@ impl FireCraft {
             brush_feather: 0.25,
             brush_opacity: 1.0,
             brush_flow: 1.0,
+            stroke_smoothing: 0.35,
             brush_spacing: 0.25,
             brush_scatter: 0.0,
             brush_angle_deg: 0.0,
@@ -2206,6 +2208,20 @@ impl FireCraft {
     pub(crate) fn clear_nested_selection(&mut self) {
         self.selected_path_nodes.clear();
         self.selected_group_path.clear();
+    }
+
+    /// Samples a quadratic Bezier curve from `p0` to `p2` guided by `p1` into closely spaced
+    /// points so fast freehand Pencil/Brush sweeps render as smooth curves instead of straight lines.
+    pub fn quad_bezier_points(p0: Vec2, p1: Vec2, p2: Vec2, step_px: f32) -> Vec<Vec2> {
+        let approx_len = (p1 - p0).length() + (p2 - p1).length();
+        let steps = ((approx_len / step_px.max(0.5)).ceil() as usize).clamp(2, 64);
+        let mut out = Vec::with_capacity(steps + 1);
+        for i in 0..=steps {
+            let t = i as f32 / steps as f32;
+            let inv = 1.0 - t;
+            out.push(p0 * (inv * inv) + p1 * (2.0 * inv * t) + p2 * (t * t));
+        }
+        out
     }
 
     pub fn select_single(&mut self, idx: Option<usize>) {
@@ -6380,21 +6396,46 @@ impl FireCraft {
             DragKind::Paint | DragKind::Lasso => {
                 // Freehand painting, erasing, retouching, and lasso strokes must
                 // follow raw pointer coordinates without snapping to the grid.
-                let pt = raw_doc_pos;
+                let prev_last = drag.path.last().copied().unwrap_or(raw_doc_pos);
+                let is_smooth_tool = matches!(self.tool, Tool::Brush | Tool::Pencil);
+                let smooth = if is_smooth_tool {
+                    self.stroke_smoothing.clamp(0.0, 0.9)
+                } else {
+                    0.0
+                };
+                let pt = if is_smooth_tool && smooth > 0.0 && !drag.path.is_empty() {
+                    prev_last + (raw_doc_pos - prev_last) * (1.0 - smooth)
+                } else {
+                    raw_doc_pos
+                };
                 drag.current = pt;
-                if (pt - drag.path.last().copied().unwrap_or(pt)).length() > 2.0 {
-                    let previous = drag.path.last().copied().unwrap_or(pt);
+                let min_step = if is_smooth_tool { 0.75 } else { 2.0 };
+                if (pt - prev_last).length() > min_step {
+                    let previous = prev_last;
+                    let prev_prev = if drag.path.len() >= 2 {
+                        Some(drag.path[drag.path.len() - 2])
+                    } else {
+                        None
+                    };
                     drag.path.push(pt);
                     if self.tool == Tool::Eraser {
-                        self.erase_segment(previous, pt);
-                    } else if matches!(self.tool, Tool::Brush | Tool::Pencil) {
-                        self.paint_brush_segment_with_feather(
-                            previous,
-                            pt,
-                            (self.tool == Tool::Pencil).then_some(0.0),
-                        );
+                        self.erase_segment(prev_last, pt);
+                    } else if is_smooth_tool {
+                        let feather = (self.tool == Tool::Pencil).then_some(0.0);
+                        if let Some(p0) = prev_prev {
+                            // Quadratic midpoint spline keeps fast cursor sweeps silky smooth
+                            // instead of producing jagged straight polygon segments.
+                            let m0 = (p0 + prev_last) * 0.5;
+                            let m1 = (prev_last + pt) * 0.5;
+                            let curve = Self::quad_bezier_points(m0, prev_last, m1, 2.0);
+                            for seg in curve.windows(2) {
+                                self.paint_brush_segment_with_feather(seg[0], seg[1], feather);
+                            }
+                        } else {
+                            self.paint_brush_segment_with_feather(prev_last, pt, feather);
+                        }
                     } else if self.tool == Tool::Smudge {
-                        self.smudge_segment(previous, pt);
+                        self.smudge_segment(prev_last, pt);
                     } else if matches!(self.tool, Tool::Freeform | Tool::ReshapeArea) {
                         let base_strength = self.freeform_strength.clamp(0.1, 1.0);
                         let (radius, strength) = if self.tool == Tool::Freeform {

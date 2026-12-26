@@ -3425,6 +3425,24 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 );
                             });
                         }
+                        if matches!(app.tool, Tool::Brush | Tool::Pencil) {
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new("Smoothing:").small().color(p.text_dim));
+                                ui.add(
+                                    egui::Slider::new(&mut app.stroke_smoothing, 0.0..=0.9)
+                                        .custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
+                                        .custom_parser(|t| {
+                                            t.trim_end_matches('%')
+                                                .parse::<f64>()
+                                                .ok()
+                                                .map(|v| v / 100.0)
+                                        }),
+                                )
+                                .on_hover_text(
+                                    "Smooths fast freehand Pencil and Brush strokes into clean curves",
+                                );
+                            });
+                        }
                         if app.tool == Tool::Brush {
                             ui.horizontal(|ui| {
                                 ui.label(RichText::new("Opacity:").small().color(p.text_dim));

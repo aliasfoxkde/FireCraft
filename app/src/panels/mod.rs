@@ -1099,55 +1099,42 @@ fn cs6_color_button(
                                                 egui::Layout::right_to_left(egui::Align::Center),
                                                 |ui| {
                                                     ui.spacing_mut().item_spacing =
-                                                        Vec2::new(4.0, 0.0);
+                                                        Vec2::new(6.0, 0.0);
                                                     let (wh_r, wh_resp) = ui.allocate_exact_size(
-                                                        Vec2::splat(18.0),
+                                                        Vec2::new(22.0, 22.0),
                                                         Sense::click(),
                                                     );
-                                                    let (eye_r, eye_resp) = ui.allocate_exact_size(
-                                                        Vec2::splat(18.0),
-                                                        Sense::click(),
-                                                    );
-                                                    if eye_resp.hovered() {
-                                                        ui.painter().rect_filled(
-                                                            eye_r,
-                                                            2.0,
-                                                            p.well,
-                                                        );
-                                                    }
-                                                    ui.painter().rect_stroke(
-                                                        eye_r,
-                                                        2.0,
-                                                        Stroke::new(
-                                                            1.0,
-                                                            if eye_resp.hovered() {
-                                                                p.accent
-                                                            } else {
-                                                                p.stroke
-                                                            },
-                                                        ),
-                                                        egui::StrokeKind::Inside,
-                                                    );
-                                                    icons::draw(
-                                                        ui.painter(),
-                                                        eye_r.shrink(2.0),
-                                                        icons::Icon::Picker,
-                                                        if eye_resp.hovered() {
-                                                            p.accent
-                                                        } else {
-                                                            p.text
-                                                        },
-                                                        1.2,
-                                                    );
-                                                    if eye_resp
+                                                    let eye_resp = ui
+                                                        .add(
+                                                            egui::Button::new(
+                                                                egui::RichText::new("Sample")
+                                                                    .small()
+                                                                    .color(p.text),
+                                                            )
+                                                            .min_size(Vec2::new(56.0, 22.0))
+                                                            .fill(p.well)
+                                                            .stroke(Stroke::new(1.0, p.stroke)),
+                                                        )
                                                         .on_hover_cursor(
                                                             egui::CursorIcon::PointingHand,
                                                         )
                                                         .on_hover_text(
-                                                            "Eyedropper (I) — sample color from canvas",
-                                                        )
-                                                        .clicked()
-                                                    {
+                                                            "Eyedropper (I) — sample a color anywhere on the canvas",
+                                                        );
+                                                    icons::draw(
+                                                        ui.painter(),
+                                                        Rect::from_center_size(
+                                                            pos2(
+                                                                eye_resp.rect.left() + 8.0,
+                                                                eye_resp.rect.center().y,
+                                                            ),
+                                                            Vec2::splat(10.0),
+                                                        ),
+                                                        icons::Icon::Picker,
+                                                        p.accent,
+                                                        1.1,
+                                                    );
+                                                    if eye_resp.clicked() {
                                                         ui.ctx().data_mut(|d| {
                                                             d.insert_temp(
                                                                 egui::Id::unique(
@@ -1161,7 +1148,7 @@ fn cs6_color_button(
                                                     let wp = ui.painter();
                                                     let c = wh_r.center();
                                                     if show_wheel || wh_resp.hovered() {
-                                                        wp.circle_filled(c, 8.5, p.well);
+                                                        wp.circle_filled(c, 10.5, p.well);
                                                     }
                                                     for seg in 0..12 {
                                                         let a0 = (seg as f32 / 12.0)
@@ -1177,12 +1164,12 @@ fn cs6_color_button(
                                                             vec![
                                                                 c,
                                                                 pos2(
-                                                                    c.x + a0.cos() * 6.5,
-                                                                    c.y + a0.sin() * 6.5,
+                                                                    c.x + a0.cos() * 8.0,
+                                                                    c.y + a0.sin() * 8.0,
                                                                 ),
                                                                 pos2(
-                                                                    c.x + a1.cos() * 6.5,
-                                                                    c.y + a1.sin() * 6.5,
+                                                                    c.x + a1.cos() * 8.0,
+                                                                    c.y + a1.sin() * 8.0,
                                                                 ),
                                                             ],
                                                             col,
@@ -1191,9 +1178,9 @@ fn cs6_color_button(
                                                     }
                                                     wp.circle_stroke(
                                                         c,
-                                                        6.5,
+                                                        8.0,
                                                         Stroke::new(
-                                                            1.0,
+                                                            if show_wheel { 1.6 } else { 1.0 },
                                                             if show_wheel {
                                                                 p.accent
                                                             } else {
@@ -1206,7 +1193,7 @@ fn cs6_color_button(
                                                             egui::CursorIcon::PointingHand,
                                                         )
                                                         .on_hover_text(
-                                                            "Show advanced HSV/RGBA color controls",
+                                                            "Toggle interactive Color Wheel & HSV/RGBA controls",
                                                         )
                                                         .clicked()
                                                     {
@@ -1216,12 +1203,14 @@ fn cs6_color_button(
                                             );
                                         });
                                         if show_wheel && !side_by_side {
-                                            ui.add_space(4.0);
-                                            if egui::color_picker::color_picker_color32(
-                                                ui,
-                                                color,
-                                                egui::color_picker::Alpha::OnlyBlend,
-                                            ) {
+                                            ui.add_space(6.0);
+                                            if draw_hsv_color_wheel_picker(ui, color, p)
+                                                || egui::color_picker::color_picker_color32(
+                                                    ui,
+                                                    color,
+                                                    egui::color_picker::Alpha::OnlyBlend,
+                                                )
+                                            {
                                                 ui.ctx().data_mut(|d| {
                                                     d.insert_temp(hex_id, colors::hex_of(*color))
                                                 });
@@ -1232,12 +1221,14 @@ fn cs6_color_button(
                                     if show_wheel && side_by_side {
                                         ui.separator();
                                         ui.vertical(|ui| {
-                                            ui.set_width(214.0);
-                                            if egui::color_picker::color_picker_color32(
-                                                ui,
-                                                color,
-                                                egui::color_picker::Alpha::OnlyBlend,
-                                            ) {
+                                            ui.set_width(226.0);
+                                            if draw_hsv_color_wheel_picker(ui, color, p)
+                                                || egui::color_picker::color_picker_color32(
+                                                    ui,
+                                                    color,
+                                                    egui::color_picker::Alpha::OnlyBlend,
+                                                )
+                                            {
                                                 ui.ctx().data_mut(|d| {
                                                     d.insert_temp(hex_id, colors::hex_of(*color))
                                                 });
@@ -1276,6 +1267,100 @@ fn cs6_color_button(
         }
     }
     ui.ctx().data_mut(|d| d.insert_temp(open_id, is_open));
+    changed
+}
+
+/// Interactive circular HSV Color Wheel picker rendered inside the Fill & Stroke color dialog.
+fn draw_hsv_color_wheel_picker(ui: &mut Ui, color: &mut Color32, p: crate::theme::Palette) -> bool {
+    let mut changed = false;
+    let mut hsv = colors::rgb_to_hsv(*color);
+    let wheel_size = 132.0_f32;
+    let radius = wheel_size * 0.5 - 4.0;
+    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(wheel_size), Sense::click_and_drag());
+    let center = rect.center();
+    let painter = ui.painter();
+
+    let segs = 48usize;
+    for s in 0..segs {
+        let a0 = (s as f32 / segs as f32) * std::f32::consts::TAU;
+        let a1 = ((s + 1) as f32 / segs as f32) * std::f32::consts::TAU;
+        let hue = (s as f32 / segs as f32) * 360.0;
+        let rim = colors::hsv_to_rgb(colors::Hsv {
+            h: hue,
+            s: 1.0,
+            v: hsv.v.max(0.2),
+        });
+        let mid_col = colors::hsv_to_rgb(colors::Hsv {
+            h: hue,
+            s: 0.5,
+            v: hsv.v.max(0.2),
+        });
+        let core_col = colors::hsv_to_rgb(colors::Hsv {
+            h: hue,
+            s: 0.0,
+            v: hsv.v.max(0.2),
+        });
+        let p_in0 = pos2(
+            center.x + a0.cos() * radius * 0.5,
+            center.y + a0.sin() * radius * 0.5,
+        );
+        let p_in1 = pos2(
+            center.x + a1.cos() * radius * 0.5,
+            center.y + a1.sin() * radius * 0.5,
+        );
+        let p_out0 = pos2(center.x + a0.cos() * radius, center.y + a0.sin() * radius);
+        let p_out1 = pos2(center.x + a1.cos() * radius, center.y + a1.sin() * radius);
+        let mut mesh = egui::Mesh::default();
+        let i_c = mesh.vertices.len() as u32;
+        mesh.colored_vertex(center, core_col);
+        mesh.colored_vertex(p_in0, mid_col);
+        mesh.colored_vertex(p_in1, mid_col);
+        mesh.colored_vertex(p_out0, rim);
+        mesh.colored_vertex(p_out1, rim);
+        mesh.add_triangle(i_c, i_c + 1, i_c + 2);
+        mesh.add_triangle(i_c + 1, i_c + 3, i_c + 4);
+        mesh.add_triangle(i_c + 1, i_c + 4, i_c + 2);
+        painter.add(egui::Shape::mesh(mesh));
+    }
+    painter.circle_stroke(center, radius, Stroke::new(1.0, p.stroke));
+
+    if (resp.clicked() || resp.dragged())
+        && let Some(pos) = resp.interact_pointer_pos()
+    {
+        let dv = pos - center;
+        let dist = dv.length().min(radius);
+        let mut ang = dv.y.atan2(dv.x).to_degrees();
+        if ang < 0.0 {
+            ang += 360.0;
+        }
+        hsv.h = ang;
+        hsv.s = (dist / radius).clamp(0.0, 1.0);
+        let c = colors::hsv_to_rgb(hsv);
+        *color = Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), color.a());
+        changed = true;
+    }
+
+    let rad = hsv.h.to_radians();
+    let dot = pos2(
+        center.x + rad.cos() * radius * hsv.s,
+        center.y + rad.sin() * radius * hsv.s,
+    );
+    painter.circle_filled(dot, 5.0, *color);
+    painter.circle_stroke(dot, 5.5, Stroke::new(1.5, Color32::WHITE));
+    painter.circle_stroke(dot, 6.5, Stroke::new(0.8, Color32::BLACK));
+
+    ui.horizontal(|ui| {
+        ui.label(egui::RichText::new("Bright").small().color(p.text_dim));
+        if ui
+            .add(egui::Slider::new(&mut hsv.v, 0.0..=1.0).show_value(false))
+            .changed()
+        {
+            let c = colors::hsv_to_rgb(hsv);
+            *color = Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), color.a());
+            changed = true;
+        }
+    });
+    ui.add_space(4.0);
     changed
 }
 
