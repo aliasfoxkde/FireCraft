@@ -612,6 +612,37 @@ fn at10_eyedropper_from_color_picker_preserves_selection_and_applies_target() {
     assert_eq!(harness.app.doc().page().bg_color, red);
     assert!(!harness.app.doc().page().transparent_bg);
     assert_eq!(harness.app.tool, crate::app::Tool::Select);
+
+    // 3. Sample a Live Effect (Solid Shadow) color while keeping the object selected.
+    harness
+        .app
+        .add_live_effect(crate::doc::LiveEffect::SolidShadow {
+            distance: 24.0,
+            angle_deg: 45.0,
+            color: egui::Color32::from_rgb(245, 158, 11),
+            enabled: true,
+        });
+    harness.app.set_tool(crate::app::Tool::Picker);
+    harness.app.pending_eyedropper = Some((
+        crate::app::EyedropperTarget::LiveEffectColor {
+            effect_idx: 0,
+            secondary: false,
+        },
+        crate::app::Tool::Select,
+    ));
+    harness.click(W, H, Pos2::new(540.0, 360.0));
+    assert_eq!(harness.app.selected, Some(cyan_idx));
+    assert_eq!(harness.app.tool, crate::app::Tool::Select);
+    match harness
+        .app
+        .selected_object()
+        .and_then(|o| o.effects.first().cloned())
+    {
+        Some(crate::doc::LiveEffect::SolidShadow { color, .. }) => {
+            assert_eq!(color, red, "Solid Shadow color must update to sampled red");
+        }
+        other => panic!("expected SolidShadow effect, got {other:?}"),
+    }
 }
 
 #[test]

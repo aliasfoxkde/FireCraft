@@ -892,6 +892,16 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                 Some(crate::app::EyedropperTarget::SelectedStroke)
             }
             Some("prop_canvas_bg_swatch") => Some(crate::app::EyedropperTarget::CanvasBg),
+            Some(s) if s.starts_with("effect:") => {
+                let mut parts = s.split(':');
+                let _ = parts.next();
+                let effect_idx = parts.next().and_then(|v| v.parse::<usize>().ok());
+                let secondary = parts.next().is_some_and(|v| v == "1");
+                effect_idx.map(|idx| crate::app::EyedropperTarget::LiveEffectColor {
+                    effect_idx: idx,
+                    secondary,
+                })
+            }
             _ => None,
         };
         let prev_tool = app.tool;
@@ -907,6 +917,9 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
             Some(crate::app::EyedropperTarget::CanvasBg) => {
                 "Eyedropper: click anywhere to set Canvas Background (selection preserved)"
                     .to_string()
+            }
+            Some(crate::app::EyedropperTarget::LiveEffectColor { .. }) => {
+                "Eyedropper: click anywhere to set Filter color (selection preserved)".to_string()
             }
             None => "Eyedropper (I): click anywhere on the canvas to sample a color".to_string(),
         };

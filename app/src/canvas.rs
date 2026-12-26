@@ -1041,10 +1041,20 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     {
         if app.tool == Tool::Picker {
             let (sampled, _) = app.sample_color_at(dp);
+            let [sr, sg, sb, _] = sampled.to_srgba_unmultiplied();
             let hex = crate::colors::hex_of(sampled);
+            let hint = match app.pending_eyedropper {
+                Some((crate::app::EyedropperTarget::SelectedFill, _)) => "Click to set Fill",
+                Some((crate::app::EyedropperTarget::SelectedStroke, _)) => "Click to set Stroke",
+                Some((crate::app::EyedropperTarget::CanvasBg, _)) => "Click to set Canvas BG",
+                Some((crate::app::EyedropperTarget::LiveEffectColor { .. }, _)) => {
+                    "Click to set Filter"
+                }
+                None => "Shift = Stroke",
+            };
             let badge_pos = pos2(cp.x + 14.0, cp.y + 12.0);
             let galley = painter.layout_no_wrap(
-                format!("{hex}  (Shift = Stroke)"),
+                format!("{hex}  ({hint})"),
                 FontId::proportional(11.0),
                 Color32::WHITE,
             );
@@ -1066,7 +1076,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 pos2(bg.left() + 4.0, bg.center().y - 6.0),
                 Vec2::splat(12.0),
             );
-            painter.rect_filled(sw_rect, 1.5, sampled);
+            painter.rect_filled(sw_rect, 1.5, Color32::from_rgb(sr, sg, sb));
             painter.rect_stroke(
                 sw_rect,
                 1.5,
