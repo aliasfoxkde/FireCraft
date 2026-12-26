@@ -2355,7 +2355,7 @@ fn tools_dock_contents(ui: &mut Ui, app: &mut FireCraft, scroll_id: &str) {
 /// application viewport. Docked rails still fill their column; detached rails stop after the
 /// last tool and pinned color controls.
 fn tools_floating_contents(ui: &mut Ui, app: &mut FireCraft, scroll_id: &str) {
-    let max_h = (ui.ctx().content_rect().height() - 160.0).clamp(420.0, 860.0);
+    let max_h = (ui.ctx().content_rect().height() - 220.0).clamp(420.0, 820.0);
     egui::ScrollArea::vertical()
         .id_salt(scroll_id)
         .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
