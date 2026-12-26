@@ -825,6 +825,9 @@ pub struct FireCraft {
     pub grid_size: f32,
     /// Minor lines drawn between two grid cells (the CS6 subdivisions).
     pub grid_subdivisions: u32,
+    pub grid_color: Color32,
+    pub eraser_stroke_orig_alpha: Vec<u8>,
+    pub eraser_stroke_max_strength: Vec<f32>,
     pub polygon_sides: u32,
     pub star_ratio: f32,
     /// Active shape variant for newly drawn Hotspots (Rectangle / Circle / Polygon).
@@ -1186,6 +1189,9 @@ impl FireCraft {
             stamp_aligned: true,
             grid_size: 20.0,
             grid_subdivisions: 4,
+            grid_color: Color32::from_rgb(138, 146, 160),
+            eraser_stroke_orig_alpha: Vec::new(),
+            eraser_stroke_max_strength: Vec::new(),
             polygon_sides: 5,
             star_ratio: 0.48,
             hotspot_shape: HotspotShape::Rectangle,
@@ -4864,8 +4870,11 @@ impl FireCraft {
                         self.magic_erase_at(raw_doc_pos);
                     }
                 } else {
+                    self.eraser_stroke_orig_alpha.clear();
+                    self.eraser_stroke_max_strength.clear();
                     if self.bitmap_target_at(raw_doc_pos) {
                         self.push_undo("Erase Pixels");
+                        self.snapshot_eraser_stroke(raw_doc_pos);
                         self.erase_at(raw_doc_pos);
                     }
                     self.drag = Some(Drag {
@@ -5365,6 +5374,8 @@ impl FireCraft {
         let radius = (self.brush_size / 2.0).max(0.5);
         let feather = self.eraser_feather.clamp(0.0, 1.0);
         let shape = self.eraser_shape;
+        let orig_alphas = std::mem::take(&mut self.eraser_stroke_orig_alpha);
+        let mut max_strengths = std::mem::take(&mut self.eraser_stroke_max_strength);
         let layer = self.selected_layer;
         let page = self.doc_mut().page_mut();
         let Some(layer_ref) = page.layers.get_mut(layer) else {
@@ -5427,8 +5438,21 @@ impl FireCraft {
                     1.0 - t * t * (3.0 - 2.0 * t)
                 };
                 let idx = (y as usize * pixel_w + x as usize) * 4 + 3;
+                let px_idx = y as usize * pixel_w + x as usize;
                 if let Some(alpha) = pixels.get_mut(idx) {
-                    let next = (*alpha as f32 * (1.0 - strength)).round() as u8;
+                    let next = if let (Some(orig), Some(max_s)) = (
+                        orig_alphas.get(px_idx).copied(),
+                        max_strengths.get_mut(px_idx),
+                    ) {
+                        if strength <= *max_s {
+                            *alpha
+                        } else {
+                            *max_s = strength;
+                            (orig as f32 * (1.0 - *max_s)).round() as u8
+                        }
+                    } else {
+                        (*alpha as f32 * (1.0 - strength)).round() as u8
+                    };
                     changed |= next != *alpha;
                     *alpha = next;
                 }
@@ -5438,7 +5462,37 @@ impl FireCraft {
             page.sync_state();
             self.textures.remove(&old_key);
         }
+        self.eraser_stroke_orig_alpha = orig_alphas;
+        self.eraser_stroke_max_strength = max_strengths;
         changed
+    }
+
+    fn snapshot_eraser_stroke(&mut self, doc_pos: Vec2) {
+        let layer = self.selected_layer;
+        let page = self.doc().page();
+        let Some(layer_ref) = page.layers.get(layer) else {
+            return;
+        };
+        let Some(obj) = layer_ref.objects.iter().rev().find(|obj| {
+            matches!(obj.kind, Shape::Bitmap { .. })
+                && obj.bounds().is_some_and(|(lo, hi)| {
+                    doc_pos.x >= lo.x && doc_pos.x <= hi.x && doc_pos.y >= lo.y && doc_pos.y <= hi.y
+                })
+                && !obj.locked
+                && obj.visible
+        }) else {
+            return;
+        };
+        if let Shape::Bitmap {
+            pixels, pixel_size, ..
+        } = &obj.kind
+        {
+            let count = (pixel_size.x as usize) * (pixel_size.y as usize);
+            self.eraser_stroke_orig_alpha = (0..count)
+                .map(|i| pixels.get(i * 4 + 3).copied().unwrap_or(255))
+                .collect();
+            self.eraser_stroke_max_strength = vec![0.0; count];
+        }
     }
 
     fn erase_segment(&mut self, from: Vec2, to: Vec2) {

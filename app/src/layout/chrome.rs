@@ -916,6 +916,41 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
                 }
             });
             ui.separator();
+            ui.label(RichText::new("Grid Color:").small().color(p.text_dim));
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
+                for (name, col) in [
+                    ("Slate", egui::Color32::from_rgb(138, 146, 160)),
+                    ("Blue", egui::Color32::from_rgb(72, 138, 224)),
+                    ("Cyan", egui::Color32::from_rgb(56, 189, 218)),
+                    ("Green", egui::Color32::from_rgb(68, 190, 122)),
+                    ("Amber", egui::Color32::from_rgb(228, 168, 56)),
+                    ("Red", egui::Color32::from_rgb(220, 88, 88)),
+                    ("White", egui::Color32::from_rgb(235, 238, 244)),
+                ] {
+                    let (r, resp) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::click());
+                    ui.painter().rect_filled(r, 2.0, col);
+                    ui.painter().rect_stroke(
+                        r,
+                        2.0,
+                        egui::Stroke::new(
+                            if app.grid_color == col { 1.8 } else { 1.0 },
+                            if app.grid_color == col {
+                                p.accent
+                            } else {
+                                p.stroke
+                            },
+                        ),
+                        egui::StrokeKind::Inside,
+                    );
+                    if resp.on_hover_text(name).clicked() {
+                        app.grid_color = col;
+                        app.show_grid = true;
+                    }
+                }
+                ui.color_edit_button_srgba(&mut app.grid_color);
+            });
+            ui.separator();
             if ui.button("Grid Settings…").clicked() {
                 app.open_preferences_tab(2);
                 ui.close();

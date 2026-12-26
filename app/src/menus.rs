@@ -692,6 +692,10 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                     );
                 });
                 ui.horizontal(|ui| {
+                    ui.label("Grid color:");
+                    ui.color_edit_button_srgba(&mut app.grid_color);
+                });
+                ui.horizontal(|ui| {
                     ui.label("Snap tolerance:");
                     ui.add(
                         egui::DragValue::new(&mut app.snap_tolerance)
