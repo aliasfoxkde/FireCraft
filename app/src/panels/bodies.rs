@@ -442,10 +442,11 @@ pub(super) fn path_icon_btn(
 pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
     let has_sel = app.selected.is_some() || !app.selected_set.is_empty();
-    ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
+    ui.spacing_mut().item_spacing = Vec2::new(4.0, 3.0);
 
-    // Top row: Relative To Object / Relative To Canvas right-aligned toggle with CS6 icon
+    // Top row: Relative To Object / Relative To Canvas toggle aligned with panel width
     ui.horizontal(|ui| {
+        ui.label(RichText::new("Align:").small().color(p.text_dim));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let rel_icon = if app.align_to_canvas {
                 icons::AlignIcon::RelativeToCanvas
@@ -488,9 +489,7 @@ pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
         });
     });
 
-    ui.add_space(2.0);
     // Align row: [Left, Center H, Right]   [Top, Center V, Bottom]
-    ui.label(RichText::new("Align:").small().color(p.text_dim));
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing = Vec2::new(6.0, 4.0);
         for (icon, mode, tip) in [
@@ -506,7 +505,8 @@ pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
                 app.align_selected_to_canvas(mode);
             }
         }
-        ui.add_space(16.0);
+        let gap = ((ui.available_width() - 88.0).clamp(16.0, 44.0)).round();
+        ui.add_space(gap);
         for (icon, mode, tip) in [
             (icons::AlignIcon::AlignTop, "top", "Align Top Edge"),
             (
@@ -522,7 +522,7 @@ pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
         }
     });
 
-    ui.add_space(3.0);
+    ui.add_space(4.0);
     // Distribute row: [Top, Center V, Bottom]   [Left, Center H, Right]
     ui.label(RichText::new("Distribute:").small().color(p.text_dim));
     ui.horizontal(|ui| {
@@ -548,7 +548,8 @@ pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
                 app.distribute_selected(mode);
             }
         }
-        ui.add_space(16.0);
+        let gap = ((ui.available_width() - 88.0).clamp(16.0, 44.0)).round();
+        ui.add_space(gap);
         for (icon, mode, tip) in [
             (
                 icons::AlignIcon::DistributeLeft,
@@ -572,7 +573,7 @@ pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
         }
     });
 
-    ui.add_space(3.0);
+    ui.add_space(4.0);
     // Match Size & Space 2-column row
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing = Vec2::new(14.0, 4.0);

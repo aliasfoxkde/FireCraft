@@ -1397,9 +1397,12 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                 });
             });
 
+            ui.add_space(4.0);
+            ui.separator();
+            ui.add_space(2.0);
             // Row 2: Create New Layer / Sublayer / Web Slice
             ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(4.0, 2.0);
+                ui.spacing_mut().item_spacing = Vec2::new(6.0, 2.0);
                 if ui
                     .small_button("+ Layer")
                     .on_hover_text("Add new layer")

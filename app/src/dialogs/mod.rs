@@ -19,7 +19,7 @@ mod mcp_cli;
 mod setup;
 mod splash;
 
-pub use about::{about_dialog, keyboard_shortcuts_dialog, update_dialog};
+pub use about::{about_dialog, keyboard_shortcuts_dialog, pwa_install_dialog, update_dialog};
 pub use ai::{ai_chat_widget, ai_settings_dialog, custom_theme_dialog};
 pub use color_management::color_management_dialog;
 pub use commands::{command_palette_dialog, saved_commands_dialog};

@@ -32,8 +32,8 @@ pub fn file_dialog(app: &mut FireCraft) {
     let is_export = app.file_mode == FileMode::Export;
     let dialog_size = if browser_save_form {
         Vec2::new(
-            560.0_f32.min((available.x - 48.0).max(420.0)),
-            (if is_export { 440.0_f32 } else { 280.0_f32 }).min((available.y - 48.0).max(220.0)),
+            540.0_f32.min((available.x - 48.0).max(420.0)),
+            (if is_export { 300.0_f32 } else { 250.0_f32 }).min((available.y - 48.0).max(200.0)),
         )
     } else {
         Vec2::new(
@@ -81,7 +81,6 @@ pub fn file_dialog(app: &mut FireCraft) {
         dialog = dialog.fixed_pos(center);
     }
     dialog.show(&app.ctx.clone(), |ui| {
-        ui.set_min_width(dialog_size.x);
         file_dialog_body(ui, app, &mut close_now);
     });
     app.file_dialog_needs_position = false;
@@ -115,25 +114,26 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
         app.ctx.data_mut(|d| d.insert_temp(html_snap_id, current));
     }
 
-    let (hdr_title, hdr_subtitle) = match app.file_mode {
-        FileMode::Open => (
-            "Open Document",
-            "Open an editable Fireworks PNG (.fw.png), raster image, or vector file in a new tab.",
-        ),
-        FileMode::Import => (
-            "Import Image or Vector",
-            "Place an external image or vector onto the active layer of the current canvas.",
-        ),
-        FileMode::Save => (
-            "Save Document As",
-            "Save the full editable document. Use .fw.png to preserve all layers, vectors, and effects.",
-        ),
-        FileMode::Export => (
-            "Export Artwork",
-            "Export flattened images, SVG vectors, or sliced HTML/CSS for web, mobile, and print.",
-        ),
+    let hdr_subtitle = match app.file_mode {
+        FileMode::Open => {
+            "Open an editable Fireworks PNG (.fw.png), raster image, or vector file in a new tab."
+        }
+        FileMode::Import => {
+            "Place an external image or vector onto the active layer of the current canvas."
+        }
+        FileMode::Save => {
+            "Save the full editable document. Use .fw.png to preserve all layers, vectors, and effects."
+        }
+        FileMode::Export => {
+            "Export flattened images, SVG vectors, or sliced HTML/CSS for web, mobile, and print."
+        }
     };
-    dialog_header(ui, p, hdr_title, hdr_subtitle);
+    let (rule, _) =
+        ui.allocate_exact_size(Vec2::new(ui.available_width(), 2.0), egui::Sense::hover());
+    ui.painter().rect_filled(rule, 0.0, p.accent);
+    ui.add_space(6.0);
+    ui.label(RichText::new(hdr_subtitle).small().color(p.text_dim));
+    ui.add_space(8.0);
 
     if !cfg!(target_arch = "wasm32") {
         // Address bar: editable, Enter/Go navigates, Up and Refresh are always available.
@@ -503,7 +503,7 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
         ui.horizontal(|ui| {
             ui.add_sized(
                 Vec2::new(96.0, 20.0),
-                egui::Label::new(RichText::new("File name:").strong()),
+                egui::Label::new(RichText::new("File name:").small().strong().color(p.text)),
             );
             let name_edit = ui.add(
                 egui::TextEdit::singleline(&mut app.file_dialog_name).desired_width(f32::INFINITY),
@@ -638,32 +638,33 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
             ui.horizontal(|ui| {
                 ui.add_sized(
                     Vec2::new(96.0, 20.0),
-                    egui::Label::new(RichText::new("Scale:").small().color(p.text_dim)),
+                    egui::Label::new(RichText::new("Scale:").small().strong().color(p.text)),
                 );
+                let prev_slider_w = ui.spacing().slider_width;
+                ui.spacing_mut().slider_width = 180.0;
                 ui.add(
                     egui::Slider::new(&mut app.file_dialog_export_scale, 25..=400)
                         .step_by(25.0)
                         .suffix("%"),
                 );
-                ui.separator();
-                if app.file_dialog_export_scale != 100 {
-                    ui.label(
-                        RichText::new(format!(
-                            "{:.0}×{:.0} px",
-                            app.doc().page().width * app.file_dialog_export_scale as f32 / 100.0,
-                            app.doc().page().height * app.file_dialog_export_scale as f32 / 100.0
-                        ))
-                        .small()
-                        .color(p.text_dim),
-                    );
-                }
+                ui.spacing_mut().slider_width = prev_slider_w;
+                ui.add_space(6.0);
+                ui.label(
+                    RichText::new(format!(
+                        "{:.0}×{:.0} px",
+                        app.doc().page().width * app.file_dialog_export_scale as f32 / 100.0,
+                        app.doc().page().height * app.file_dialog_export_scale as f32 / 100.0
+                    ))
+                    .small()
+                    .color(p.text_dim),
+                );
             });
         }
         if is_raster {
             ui.horizontal(|ui| {
                 ui.add_sized(
                     Vec2::new(96.0, 20.0),
-                    egui::Label::new(RichText::new("Options:").small().color(p.text_dim)),
+                    egui::Label::new(RichText::new("Options:").small().strong().color(p.text)),
                 );
                 // Quality applies to JPEG and WebP.
                 if matches!(

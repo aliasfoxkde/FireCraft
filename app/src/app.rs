@@ -888,6 +888,7 @@ pub struct FireCraft {
     pub notifications: Vec<AppNotification>,
     pub next_support_id: u64,
     pub show_update_dialog: bool,
+    pub show_pwa_install_dialog: bool,
     pub pending_close_tab: Option<usize>,
     /// Remaining tabs in a multi-tab close, already ordered highest index first so an earlier
     /// close cannot invalidate the next target.
@@ -1249,6 +1250,7 @@ impl FireCraft {
             notifications: Vec::new(),
             next_support_id: 1,
             show_update_dialog: false,
+            show_pwa_install_dialog: false,
             pending_close_tab: None,
             pending_close_tabs: Vec::new(),
             pending_close_after_save: None,
@@ -2318,6 +2320,7 @@ impl FireCraft {
             || self.show_mcp_dialog
             || self.show_about_dialog
             || self.show_update_dialog
+            || self.show_pwa_install_dialog
             || self.show_quit_confirm
             || self.pending_close_tab.is_some()
             || self.show_file_dialog
@@ -10369,17 +10372,16 @@ impl FireCraft {
                     &wasm_bindgen::JsValue::from_str("__firecraftInstallPwa"),
                 ) && let Some(func) = f.dyn_ref::<js_sys::Function>()
                 {
-                    let _ = func.call0(&w);
-                    // The prompt only appears when the browser offers one; say
-                    // what to do when it does not, so the action never looks dead.
-                    self.status =
-                        "Requested the browser install prompt - if it did not appear, use the browser's Install App / Add to Home Screen menu"
-                            .to_string();
-                    return;
+                    let res = func.call0(&w);
+                    if res.ok().and_then(|v| v.as_bool()).unwrap_or(false) {
+                        self.status = "Opened browser install prompt for FireCraft".to_string();
+                        return;
+                    }
                 }
             }
         }
-        self.status = "Install FireCraft via your browser's Add to Home Screen / Install App menu"
+        self.show_pwa_install_dialog = true;
+        self.status = "Install FireCraft via your browser's Install App / Add to Home Screen menu"
             .to_string();
     }
 

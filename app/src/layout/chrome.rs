@@ -392,8 +392,14 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                     menu.response
                         .on_hover_text(format!("{hidden_count} hidden tab(s) — click to switch"));
                 }
+                ui.add_space(4.0);
                 if ui
-                    .small_button("+")
+                    .add(
+                        egui::Button::new(RichText::new("+").small().color(p.text))
+                            .min_size(Vec2::new(22.0, 20.0))
+                            .fill(p.well)
+                            .stroke(egui::Stroke::new(1.0, p.stroke)),
+                    )
                     .on_hover_text("New Document Tab (1920×1080 @ 144 ppi)")
                     .clicked()
                 {
@@ -402,7 +408,12 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                 if !app.sessions.is_empty()
                     && !app.floating_doc_tabs.contains(&app.active_session)
                     && ui
-                        .small_button("⧉")
+                        .add(
+                            egui::Button::new(RichText::new("⧉").small().color(p.text))
+                                .min_size(Vec2::new(22.0, 20.0))
+                                .fill(p.well)
+                                .stroke(egui::Stroke::new(1.0, p.stroke)),
+                        )
                         .on_hover_text(if ui.ctx().embed_viewports() {
                             "Open active canvas in a movable window in this workspace"
                         } else {
@@ -646,13 +657,14 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
     );
     // Pop-out / Dock button on the right edge of the Properties tab bar
     if collapse_rect.is_positive() {
-        let btn_w = if app.bottom_floating { 38.0 } else { 20.0 };
+        let btn_w = if app.bottom_floating { 42.0 } else { 22.0 };
+        let btn_h = 18.0;
         let btn_r = egui::Rect::from_min_size(
             egui::pos2(
-                (ui.max_rect().right() - btn_w - 6.0).max(collapse_rect.right() + 4.0),
-                collapse_rect.top() + 1.0,
+                (ui.max_rect().right() - btn_w - 6.0).max(collapse_rect.right() + 6.0),
+                collapse_rect.center().y - btn_h * 0.5,
             ),
-            Vec2::new(btn_w, 18.0),
+            Vec2::new(btn_w, btn_h),
         );
         let mut pop_ui = ui.new_child(egui::UiBuilder::new().max_rect(btn_r));
         let label = if app.bottom_floating { "Dock" } else { "⧉" };
@@ -661,8 +673,14 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
         } else {
             "Pop out Properties into a movable floating window"
         };
+        let p = app.palette;
         if pop_ui
-            .add(egui::Button::new(RichText::new(label).small()).frame(false))
+            .add(
+                egui::Button::new(RichText::new(label).small().color(p.text))
+                    .min_size(Vec2::new(btn_w, btn_h))
+                    .fill(p.well)
+                    .stroke(egui::Stroke::new(1.0, p.stroke)),
+            )
             .on_hover_cursor(egui::CursorIcon::PointingHand)
             .on_hover_text(tip)
             .clicked()

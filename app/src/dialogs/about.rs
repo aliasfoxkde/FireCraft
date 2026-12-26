@@ -265,6 +265,84 @@ pub fn about_dialog(app: &mut FireCraft) {
     app.show_about_dialog = open && !close_now;
 }
 
+/// Concise instructions modal shown when the browser's `beforeinstallprompt`
+/// event is unavailable (Safari, Firefox, already installed, or desktop app).
+pub fn pwa_install_dialog(app: &mut FireCraft) {
+    if !app.show_pwa_install_dialog {
+        return;
+    }
+    let mut open = app.show_pwa_install_dialog;
+    let mut close_now = app.ctx.input(|i| i.key_pressed(egui::Key::Escape));
+    let p = app.palette;
+    let response = egui::Window::new("Install FireCraft App")
+        .open(&mut open)
+        .collapsible(false)
+        .resizable(false)
+        .movable(true)
+        .default_width(440.0)
+        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+        .show(&app.ctx.clone(), |ui| {
+            dialog_header(
+                ui,
+                p,
+                "Install FireCraft App (PWA)",
+                "Run FireCraft in its own standalone window with offline caching.",
+            );
+            ui.label(
+                RichText::new("Your browser did not provide an automatic install prompt. You can install FireCraft manually:")
+                    .color(p.text),
+            );
+            ui.add_space(8.0);
+            egui::Frame::new()
+                .fill(p.well)
+                .stroke(egui::Stroke::new(1.0, p.stroke))
+                .inner_margin(egui::Margin::same(10))
+                .show(ui, |ui| {
+                    ui.label(RichText::new("Chrome / Edge / Brave").strong().color(p.accent));
+                    ui.label(
+                        RichText::new("Click the Install icon in the right side of the address bar, or open the browser menu → Apps → Install FireCraft.")
+                            .small()
+                            .color(p.text_dim),
+                    );
+                    ui.add_space(6.0);
+                    ui.label(RichText::new("Safari (macOS / iOS)").strong().color(p.accent));
+                    ui.label(
+                        RichText::new("Click Share → Add to Dock (macOS) or Add to Home Screen (iOS).")
+                            .small()
+                            .color(p.text_dim),
+                    );
+                    ui.add_space(6.0);
+                    ui.label(RichText::new("Firefox").strong().color(p.accent));
+                    ui.label(
+                        RichText::new("Firefox does not support native PWA install on desktop. Download the native installer from GitHub Releases instead.")
+                            .small()
+                            .color(p.text_dim),
+                    );
+                });
+            ui.add_space(10.0);
+            dialog_footer_rule(ui, p);
+            ui.horizontal(|ui| {
+                if ui.button("Open Releases Page").clicked() {
+                    app.open_update_release_page();
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if primary_button(ui, p, "Close") {
+                        close_now = true;
+                    }
+                });
+            });
+        });
+    if let Some(resp) = response {
+        crate::dialogs::popup_outside_click_closes(
+            &app.ctx,
+            "pwa_install_dialog_popup",
+            resp.response.rect,
+            &mut open,
+        );
+    }
+    app.show_pwa_install_dialog = open && !close_now;
+}
+
 /// Searchable Keyboard Shortcuts reference modal (Help > Keyboard Shortcuts… / F1).
 pub fn keyboard_shortcuts_dialog(app: &mut FireCraft) {
     if !app.show_shortcuts_dialog {
