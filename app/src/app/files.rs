@@ -635,15 +635,12 @@ impl FireCraft {
 
     /// On the web build, browsers ignore `ViewportCommand::Close`, so Exit closes
     /// all open document tabs and returns cleanly to a fresh blank document.
-    #[cfg(target_arch = "wasm32")]
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     fn close_all_tabs_on_web_exit(&mut self) {
         self.sessions.clear();
-        self.active = 0;
-        let fresh = crate::doc::Document::new(
-            self.next_untitled_document_name(),
-            self.doc_default_width.max(1.0),
-            self.doc_default_height.max(1.0),
-        );
+        self.active_session = 0;
+        let mut fresh = Document::new(800.0, 600.0);
+        fresh.name = self.next_untitled_document_name();
         let id = self.allocate_session_id();
         self.sessions
             .push(crate::session::DocumentSession::new(id, fresh));
