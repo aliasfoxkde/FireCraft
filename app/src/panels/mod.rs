@@ -509,6 +509,22 @@ pub fn render_panel_by_id(ui: &mut Ui, app: &mut FireCraft, id: PanelId) {
     }
 }
 
+/// Replace only the alpha channel of a `Color32`, preserving unmultiplied sRGB
+/// (or a cached `base_rgb` so dragging opacity down to 0% and back stays lossless).
+fn with_unmultiplied_alpha(color: Color32, base_rgb: [u8; 3], a: u8) -> Color32 {
+    let rgb = if color.a() == 0 {
+        base_rgb
+    } else {
+        let [r, g, b, _] = color.to_srgba_unmultiplied();
+        if [r, g, b] == [0, 0, 0] && base_rgb != [0, 0, 0] {
+            base_rgb
+        } else {
+            [r, g, b]
+        }
+    };
+    Color32::from_rgba_unmultiplied(rgb[0], rgb[1], rgb[2], a)
+}
+
 fn cs6_color_button(
     ui: &mut Ui,
     id_salt: &str,
@@ -628,6 +644,7 @@ fn cs6_color_button(
     let open_id = ui.make_persistent_id((id_salt, "open"));
     let wheel_id = ui.make_persistent_id((id_salt, "wheel"));
     let hex_id = ui.make_persistent_id((id_salt, "hex"));
+    let rgb_id = ui.make_persistent_id((id_salt, "base_rgb"));
     let mut is_open: bool = ui.ctx().data(|d| d.get_temp(open_id).unwrap_or(false));
     let mut just_opened = false;
     let force_open_id = egui::Id::unique("firecraft_force_gradient_stop_color_open");
@@ -637,9 +654,11 @@ fn cs6_color_button(
     if force_open && id_salt == "pop_grad_stop_col" {
         is_open = true;
         just_opened = true;
+        let [r, g, b, _] = color.to_srgba_unmultiplied();
         ui.ctx().data_mut(|data| {
             data.remove::<bool>(force_open_id);
             data.insert_temp(hex_id, colors::hex_of(*color));
+            data.insert_temp(rgb_id, [r, g, b]);
         });
     }
     if well_resp
@@ -649,8 +668,11 @@ fn cs6_color_button(
         is_open = !is_open;
         just_opened = is_open;
         if is_open {
-            ui.ctx()
-                .data_mut(|d| d.insert_temp(hex_id, colors::hex_of(*color)));
+            let [r, g, b, _] = color.to_srgba_unmultiplied();
+            ui.ctx().data_mut(|d| {
+                d.insert_temp(hex_id, colors::hex_of(*color));
+                d.insert_temp(rgb_id, [r, g, b]);
+            });
         }
     }
 
@@ -793,7 +815,11 @@ fn cs6_color_button(
                                                 }),
                                             );
                                             ui.ctx().data_mut(|d| {
-                                                d.insert_temp(hex_id, colors::hex_of(*color))
+                                                d.insert_temp(hex_id, colors::hex_of(*color));
+                                                d.insert_temp(
+                                                    rgb_id,
+                                                    [picked.r(), picked.g(), picked.b()],
+                                                );
                                             });
                                             changed = true;
                                             close_pop = true;
@@ -907,7 +933,11 @@ fn cs6_color_button(
                                                 }),
                                             );
                                             ui.ctx().data_mut(|d| {
-                                                d.insert_temp(hex_id, colors::hex_of(*color))
+                                                d.insert_temp(hex_id, colors::hex_of(*color));
+                                                d.insert_temp(
+                                                    rgb_id,
+                                                    [picked.r(), picked.g(), picked.b()],
+                                                );
                                             });
                                             changed = true;
                                             close_pop = true;
@@ -956,6 +986,16 @@ fn cs6_color_button(
                                                             parsed.b(),
                                                             color.a(),
                                                         );
+                                                        ui.ctx().data_mut(|d| {
+                                                            d.insert_temp(
+                                                                rgb_id,
+                                                                [
+                                                                    parsed.r(),
+                                                                    parsed.g(),
+                                                                    parsed.b(),
+                                                                ],
+                                                            );
+                                                        });
                                                         changed = true;
                                                     }
                                                     ui.ctx().data_mut(|d| {
@@ -970,10 +1010,22 @@ fn cs6_color_button(
                                                     }
                                                 });
                                                 ui.horizontal(|ui| {
+                                                    let cur_rgb = {
+                                                        let [cr, cg, cb, ca] =
+                                                            color.to_srgba_unmultiplied();
+                                                        if ca == 0 {
+                                                            ui.ctx().data(|d| {
+                                                                d.get_temp(rgb_id)
+                                                                    .unwrap_or([cr, cg, cb])
+                                                            })
+                                                        } else {
+                                                            [cr, cg, cb]
+                                                        }
+                                                    };
                                                     let (mut r, mut g, mut b) = (
-                                                        color.r() as i32,
-                                                        color.g() as i32,
-                                                        color.b() as i32,
+                                                        cur_rgb[0] as i32,
+                                                        cur_rgb[1] as i32,
+                                                        cur_rgb[2] as i32,
                                                     );
                                                     ui.label(
                                                         RichText::new("RGB:")
@@ -1002,17 +1054,20 @@ fn cs6_color_button(
                                                         )
                                                         .changed();
                                                     if rc || gc || bc {
+                                                        let new_rgb =
+                                                            [r as u8, g as u8, b as u8];
                                                         *color = Color32::from_rgba_unmultiplied(
-                                                            r as u8,
-                                                            g as u8,
-                                                            b as u8,
+                                                            new_rgb[0],
+                                                            new_rgb[1],
+                                                            new_rgb[2],
                                                             color.a(),
                                                         );
                                                         ui.ctx().data_mut(|d| {
                                                             d.insert_temp(
                                                                 hex_id,
                                                                 colors::hex_of(*color),
-                                                            )
+                                                            );
+                                                            d.insert_temp(rgb_id, new_rgb);
                                                         });
                                                         changed = true;
                                                     }
@@ -1023,9 +1078,7 @@ fn cs6_color_button(
                                                     {
                                                         ui.ctx().copy_text(format!(
                                                             "rgb({}, {}, {})",
-                                                            color.r(),
-                                                            color.g(),
-                                                            color.b()
+                                                            cur_rgb[0], cur_rgb[1], cur_rgb[2]
                                                         ));
                                                     }
                                                 });
@@ -1048,12 +1101,20 @@ fn cs6_color_button(
                                                 let a =
                                                     (pct / 100.0 * 255.0).round().clamp(0.0, 255.0)
                                                         as u8;
-                                                *color = Color32::from_rgba_unmultiplied(
-                                                    color.r(),
-                                                    color.g(),
-                                                    color.b(),
-                                                    a,
-                                                );
+                                                let base_rgb = ui.ctx().data(|d| {
+                                                    let [cr, cg, cb, _] =
+                                                        color.to_srgba_unmultiplied();
+                                                    d.get_temp(rgb_id).unwrap_or([cr, cg, cb])
+                                                });
+                                                *color =
+                                                    with_unmultiplied_alpha(*color, base_rgb, a);
+                                                let [nr, ng, nb, na] =
+                                                    color.to_srgba_unmultiplied();
+                                                if na > 0 {
+                                                    ui.ctx().data_mut(|d| {
+                                                        d.insert_temp(rgb_id, [nr, ng, nb]);
+                                                    });
+                                                }
                                                 changed = true;
                                             }
                                         });
@@ -1225,8 +1286,11 @@ fn cs6_color_button(
                                                     egui::color_picker::Alpha::OnlyBlend,
                                                 )
                                             {
+                                                let [nr, ng, nb, _] =
+                                                    color.to_srgba_unmultiplied();
                                                 ui.ctx().data_mut(|d| {
-                                                    d.insert_temp(hex_id, colors::hex_of(*color))
+                                                    d.insert_temp(hex_id, colors::hex_of(*color));
+                                                    d.insert_temp(rgb_id, [nr, ng, nb]);
                                                 });
                                                 changed = true;
                                             }
@@ -1243,8 +1307,11 @@ fn cs6_color_button(
                                                     egui::color_picker::Alpha::OnlyBlend,
                                                 )
                                             {
+                                                let [nr, ng, nb, _] =
+                                                    color.to_srgba_unmultiplied();
                                                 ui.ctx().data_mut(|d| {
-                                                    d.insert_temp(hex_id, colors::hex_of(*color))
+                                                    d.insert_temp(hex_id, colors::hex_of(*color));
+                                                    d.insert_temp(rgb_id, [nr, ng, nb]);
                                                 });
                                                 changed = true;
                                             }
@@ -3080,5 +3147,26 @@ mod registry_tests {
             width <= 40.0,
             "short Auto Shape Properties tab is {width:.1}px wide; default dock only allocates about 40px"
         );
+    }
+
+    #[test]
+    fn with_unmultiplied_alpha_preserves_rgb_across_opacity_drags() {
+        let base_rgb = [0x57, 0x00, 0x66];
+        let mut c = Color32::from_rgba_unmultiplied(base_rgb[0], base_rgb[1], base_rgb[2], 255);
+        for a in [240u8, 200, 166, 120, 64, 16, 0, 128, 204] {
+            c = with_unmultiplied_alpha(c, base_rgb, a);
+            assert_eq!(c.a(), a);
+            if a > 0 {
+                let [r, g, b, _] = c.to_srgba_unmultiplied();
+                // Allow ±1–3 rounding from 8-bit premultiplied storage at very low alpha.
+                let tol = if a < 32 { 24 } else { 3 };
+                assert!(
+                    (r as i16 - base_rgb[0] as i16).abs() <= tol
+                        && (g as i16 - base_rgb[1] as i16).abs() <= tol
+                        && (b as i16 - base_rgb[2] as i16).abs() <= tol,
+                    "opacity a={a} drifted RGB from {base_rgb:?} to [{r}, {g}, {b}]"
+                );
+            }
+        }
     }
 }
