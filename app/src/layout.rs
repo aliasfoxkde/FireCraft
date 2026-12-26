@@ -2355,11 +2355,12 @@ fn tools_dock_contents(ui: &mut Ui, app: &mut FireCraft, scroll_id: &str) {
 /// application viewport. Docked rails still fill their column; detached rails stop after the
 /// last tool and pinned color controls.
 fn tools_floating_contents(ui: &mut Ui, app: &mut FireCraft, scroll_id: &str) {
+    let max_h = (ui.ctx().content_rect().height() - 220.0).clamp(420.0, 820.0);
     egui::ScrollArea::vertical()
         .id_salt(scroll_id)
-        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
         .auto_shrink([false, true])
-        .max_height(520.0)
+        .max_height(max_h)
         .show(ui, |ui| panels::tools_panel_body(ui, app));
     ui.separator();
     panels::tools_panel_footer(ui, app);
@@ -2478,5 +2479,66 @@ mod floating_tools_tests {
         let floating_inner_width = FLOATING_TOOLS_OUTER_WIDTH - FLOATING_TOOLS_FRAME_INSET;
         assert_eq!(floating_inner_width, 50.0);
         assert_eq!(DOCKED_TOOLS_OUTER_WIDTH, 66.0);
+    }
+
+    #[test]
+    fn detached_tools_palette_shows_enabled_extension_sections_without_520px_clip() {
+        let measure = |enable_exts: bool| -> f32 {
+            let ctx = egui::Context::default();
+            crate::icons::install_phosphor_font(&ctx);
+            let mut app = FireCraft::new(None);
+            if enable_exts {
+                app.code_workspace
+                    .set_extension_enabled("core.intelligence", true);
+                app.code_workspace
+                    .set_extension_enabled("core.notebook", true);
+                app.code_workspace
+                    .set_extension_enabled("core.diagram-studio", true);
+                app.code_workspace
+                    .set_extension_enabled("core.terminal", true);
+            }
+            let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(1280.0, 960.0));
+            let mut height = 0.0;
+            for _ in 0..3 {
+                let mut output = ctx.run_ui(
+                    egui::RawInput {
+                        screen_rect: Some(viewport),
+                        ..Default::default()
+                    },
+                    |ui| {
+                        let response =
+                            egui::Area::new(ui.make_persistent_id("floating_tools_ext_test"))
+                                .order(egui::Order::Middle)
+                                .fixed_pos(egui::Pos2::new(12.0, 48.0))
+                                .show(ui.ctx(), |ui| {
+                                    egui::Frame::new()
+                                        .inner_margin(egui::Margin::symmetric(4, 3))
+                                        .show(ui, |ui| {
+                                            ui.set_width(
+                                                FLOATING_TOOLS_OUTER_WIDTH
+                                                    - FLOATING_TOOLS_FRAME_INSET,
+                                            );
+                                            tools_top_bar(ui, &mut app);
+                                            tools_floating_contents(
+                                                ui,
+                                                &mut app,
+                                                "floating_tools_ext_test_scroll",
+                                            );
+                                        });
+                                });
+                        height = response.response.rect.height();
+                    },
+                );
+                output.textures_delta.clear();
+            }
+            height
+        };
+
+        let base_h = measure(false);
+        let ext_h = measure(true);
+        assert!(
+            ext_h > base_h,
+            "floating Tools should grow to reveal enabled extension sections: base={base_h}, with_ext={ext_h}"
+        );
     }
 }
