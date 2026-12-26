@@ -1881,9 +1881,9 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
 
             let cur_ver = crate::product_copy::display_version();
             egui::ComboBox::from_id_salt("web_version_selector")
-                .width(66.0)
+                .width(108.0)
                 .height(360.0)
-                .selected_text(format!("v{cur_ver}"))
+                .selected_text(format!("Version: v{cur_ver}"))
                 .show_ui(ui, |ui| {
                     ui.set_min_width(235.0);
                     ui.label(
