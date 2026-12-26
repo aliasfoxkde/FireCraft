@@ -792,6 +792,9 @@ pub struct FireCraft {
     /// Krita-inspired per-dab flow accumulation in 0.05..=1.0.
     pub brush_flow: f32,
     pub stroke_smoothing: f32,
+    pub brush_pressure_size: bool,
+    pub brush_pressure_opacity: bool,
+    pub brush_pressure_flow: bool,
     /// Krita-inspired dab spacing as a fraction of brush diameter (0.05..=2.0).
     pub brush_spacing: f32,
     /// Krita-inspired deterministic dab scatter radius factor (0.0..=2.0).
@@ -1160,6 +1163,9 @@ impl FireCraft {
             brush_opacity: 1.0,
             brush_flow: 1.0,
             stroke_smoothing: 0.35,
+            brush_pressure_size: true,
+            brush_pressure_opacity: false,
+            brush_pressure_flow: false,
             brush_spacing: 0.25,
             brush_scatter: 0.0,
             brush_angle_deg: 0.0,

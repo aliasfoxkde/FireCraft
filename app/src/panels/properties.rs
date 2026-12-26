@@ -3291,6 +3291,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             &mut bg_c,
                             Some(&mut opaque_bg),
                         ) {
+                            app.push_undo("Canvas Background");
                             let page = app.doc_mut().page_mut();
                             page.bg_color = bg_c;
                             page.transparent_bg = !opaque_bg;
@@ -3524,12 +3525,18 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     scatter,
                                     angle,
                                     round,
+                                    smooth,
                                 ) in [
-                                    ("Soft Round", 20.0, 0.55, 1.0, 0.85, 0.18, 0.0, 0.0, 1.0),
-                                    ("Hard Ink", 8.0, 0.0, 1.0, 1.0, 0.10, 0.0, 0.0, 1.0),
-                                    ("Calligraphy", 18.0, 0.05, 1.0, 0.95, 0.08, 0.0, 42.0, 0.25),
-                                    ("Charcoal", 22.0, 0.45, 0.9, 0.45, 0.22, 0.65, 15.0, 0.6),
-                                    ("Airbrush", 42.0, 0.95, 0.75, 0.18, 0.12, 0.35, 0.0, 1.0),
+                                    ("Soft Round", 20.0, 0.55, 1.0, 0.85, 0.18, 0.0, 0.0, 1.0, 0.35),
+                                    ("Hard Ink", 8.0, 0.0, 1.0, 1.0, 0.10, 0.0, 0.0, 1.0, 0.50),
+                                    ("Calligraphy", 18.0, 0.05, 1.0, 0.95, 0.08, 0.0, 42.0, 0.25, 0.55),
+                                    ("Charcoal", 22.0, 0.45, 0.9, 0.45, 0.22, 0.65, 15.0, 0.6, 0.25),
+                                    ("Airbrush", 42.0, 0.95, 0.75, 0.18, 0.12, 0.35, 0.0, 1.0, 0.40),
+                                    ("Dry Ink", 12.0, 0.10, 0.95, 0.70, 0.16, 0.25, 10.0, 0.85, 0.45),
+                                    ("Bristle Oil", 28.0, 0.35, 0.92, 0.55, 0.14, 0.45, 25.0, 0.45, 0.35),
+                                    ("Watercolor", 34.0, 0.85, 0.45, 0.22, 0.15, 0.30, 0.0, 0.95, 0.50),
+                                    ("Pixel", 4.0, 0.0, 1.0, 1.0, 0.10, 0.0, 0.0, 1.0, 0.0),
+                                    ("Sketch", 6.0, 0.15, 0.70, 0.60, 0.12, 0.18, 0.0, 0.80, 0.40),
                                 ] {
                                     let active = app.brush_preset_name == name;
                                     if ui
@@ -3545,9 +3552,29 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                         app.brush_scatter = scatter;
                                         app.brush_angle_deg = angle;
                                         app.brush_roundness = round;
+                                        app.stroke_smoothing = smooth;
                                         app.status = format!("Brush preset: {name}");
                                     }
                                 }
+                            });
+                            ui.horizontal_wrapped(|ui| {
+                                ui.spacing_mut().item_spacing = Vec2::new(6.0, 2.0);
+                                ui.label(RichText::new("Pressure:").small().color(p.text_dim));
+                                ui.checkbox(
+                                    &mut app.brush_pressure_size,
+                                    RichText::new("Size").small(),
+                                )
+                                .on_hover_text("Scale brush size with pen/stylus pressure");
+                                ui.checkbox(
+                                    &mut app.brush_pressure_opacity,
+                                    RichText::new("Opacity").small(),
+                                )
+                                .on_hover_text("Modulate brush opacity with pen/stylus pressure");
+                                ui.checkbox(
+                                    &mut app.brush_pressure_flow,
+                                    RichText::new("Flow").small(),
+                                )
+                                .on_hover_text("Modulate brush flow with pen/stylus pressure");
                             });
                         }
                         if matches!(

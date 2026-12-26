@@ -42,6 +42,8 @@ pub(super) fn glyph(icon: Icon) -> Option<&'static str> {
         Icon::Polygon => "\u{E2AE}",
         Icon::Star => "\u{E46A}",
         Icon::Pen => "\u{E3AC}",
+        // Custom vector Bezier curve with anchor squares reads cleanly vs Brush.
+        Icon::VectorPath => return None,
         Icon::Knife => "\u{E636}",
         Icon::Text => "\u{E48A}",
         Icon::Picker => "\u{E568}",
