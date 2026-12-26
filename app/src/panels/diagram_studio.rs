@@ -158,12 +158,56 @@ pub struct ValidationIssue {
     pub message: String,
 }
 
+impl DiagramNodeKind {
+    pub const ALL: [Self; 13] = [
+        Self::Start,
+        Self::Process,
+        Self::Decision,
+        Self::End,
+        Self::Subprocess,
+        Self::Person,
+        Self::Service,
+        Self::DataStore,
+        Self::Entity,
+        Self::Class,
+        Self::Topic,
+        Self::Device,
+        Self::Room,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Start => "Start",
+            Self::Process => "Process",
+            Self::Decision => "Decision",
+            Self::End => "End",
+            Self::Subprocess => "Subprocess",
+            Self::Person => "Person",
+            Self::Topic => "Topic",
+            Self::Device => "Device",
+            Self::Class => "Class",
+            Self::Entity => "Entity",
+            Self::Room => "Room",
+            Self::DataStore => "Data store",
+            Self::Service => "Service",
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct DiagramStudioState {
     pub open: bool,
+    pub fullscreen: bool,
+    pub minimized: bool,
+    pub floating_pos: Option<Pos2>,
+    pub floating_size: Vec2,
+    pub inspector_open: bool,
+    pub show_grid: bool,
+    pub show_numbers: bool,
     pub selected_kind: DiagramKind,
     pub model: Option<DiagramModel>,
     pub selected_node: Option<u64>,
+    pub selected_edge: Option<u64>,
     pub connector_target: Option<u64>,
     pub connector_label: String,
     /// Parent diagrams and the selected subprocess node used for in-memory drill-down.
@@ -181,9 +225,17 @@ impl Default for DiagramStudioState {
     fn default() -> Self {
         Self {
             open: false,
+            fullscreen: false,
+            minimized: false,
+            floating_pos: None,
+            floating_size: Vec2::new(1080.0, 720.0),
+            inspector_open: true,
+            show_grid: true,
+            show_numbers: true,
             selected_kind: DiagramKind::Flowchart,
             model: None,
             selected_node: None,
+            selected_edge: None,
             connector_target: None,
             connector_label: String::new(),
             parent_models: Vec::new(),
@@ -767,37 +819,37 @@ pub fn starter_template(kind: DiagramKind) -> DiagramModel {
                     1,
                     DiagramNodeKind::Person,
                     "Customer",
-                    120.0,
-                    70.0,
-                    150.0,
-                    64.0,
+                    40.0,
+                    50.0,
+                    170.0,
+                    58.0,
                 ),
                 node(
                     2,
                     DiagramNodeKind::Service,
                     "Web app",
-                    420.0,
-                    70.0,
-                    160.0,
-                    64.0,
+                    285.0,
+                    50.0,
+                    170.0,
+                    58.0,
                 ),
-                node(3, DiagramNodeKind::Service, "API", 720.0, 70.0, 160.0, 64.0),
+                node(3, DiagramNodeKind::Service, "API", 530.0, 50.0, 170.0, 58.0),
                 node(
                     4,
                     DiagramNodeKind::DataStore,
                     "Database",
-                    720.0,
-                    470.0,
-                    160.0,
-                    64.0,
+                    775.0,
+                    50.0,
+                    170.0,
+                    58.0,
                 ),
             ],
             vec![
-                edge(1, 1, 2, "1. Submit"),
-                edge(2, 2, 3, "2. Request"),
-                edge(3, 3, 4, "3. Query"),
-                edge(4, 4, 3, "4. Result"),
-                edge(5, 3, 2, "5. Response"),
+                edge(1, 1, 2, "Submit"),
+                edge(2, 2, 3, "Request"),
+                edge(3, 3, 4, "Query"),
+                edge(4, 4, 3, "Result"),
+                edge(5, 3, 2, "Response"),
             ],
         ),
         DiagramKind::StateMachine => (
@@ -1402,6 +1454,246 @@ fn node_border(kind: DiagramNodeKind) -> Color32 {
     }
 }
 
+fn node_display_index(model: &DiagramModel, id: u64) -> Option<usize> {
+    model.nodes.iter().position(|n| n.id == id).map(|i| i + 1)
+}
+
+fn node_display_label(model: &DiagramModel, id: u64) -> String {
+    let Some(node) = find_node(model, id) else {
+        return "Missing".to_owned();
+    };
+    let idx = node_display_index(model, id).unwrap_or(0);
+    format!("#{idx} {}", node.label)
+}
+
+fn has_reverse_edge(model: &DiagramModel, current: &DiagramEdge) -> bool {
+    model
+        .edges
+        .iter()
+        .any(|other| other.id != current.id && other.from == current.to && other.to == current.from)
+}
+
+fn dist_to_segment(p: Pos2, a: Pos2, b: Pos2) -> f32 {
+    let ab = b - a;
+    let len_sq = ab.length_sq();
+    if len_sq <= f32::EPSILON {
+        return p.distance(a);
+    }
+    let t = ((p - a).dot(ab) / len_sq).clamp(0.0, 1.0);
+    p.distance(a + ab * t)
+}
+
+fn sequence_message_y(index: usize, total: usize, top: f32, bottom: f32) -> f32 {
+    if total == 0 {
+        return top;
+    }
+    let span = (bottom - top).max(60.0);
+    let step = (span / (total as f32 + 1.0)).clamp(30.0, 74.0);
+    (top + step * (index as f32 + 1.0)).min(bottom - 10.0)
+}
+
+fn remove_connector(model: &mut DiagramModel, edge_id: u64) -> bool {
+    let before = model.edges.len();
+    model.edges.retain(|e| e.id != edge_id);
+    model.edges.len() != before
+}
+
+fn reverse_connector(model: &mut DiagramModel, edge_id: u64) -> bool {
+    let Some(edge) = model.edges.iter_mut().find(|e| e.id == edge_id) else {
+        return false;
+    };
+    std::mem::swap(&mut edge.from, &mut edge.to);
+    true
+}
+
+fn remove_node(model: &mut DiagramModel, node_id: u64) -> bool {
+    let before = model.nodes.len();
+    model.nodes.retain(|n| n.id != node_id);
+    if model.nodes.len() == before {
+        return false;
+    }
+    model.edges.retain(|e| e.from != node_id && e.to != node_id);
+    true
+}
+
+fn duplicate_node(model: &mut DiagramModel, node_id: u64) -> Option<u64> {
+    let source = model.nodes.iter().find(|n| n.id == node_id)?.clone();
+    let id = model
+        .nodes
+        .iter()
+        .map(|n| n.id)
+        .max()
+        .unwrap_or(0)
+        .saturating_add(1);
+    let mut copy = source;
+    copy.id = id;
+    copy.label = format!("{} (copy)", copy.label);
+    copy.position = Vec2::new(
+        (copy.position.x + 32.0).clamp(0.0, DESIGN_WIDTH - copy.size.x),
+        (copy.position.y + 32.0).clamp(0.0, DESIGN_HEIGHT - copy.size.y),
+    );
+    copy.child_diagram_id = None;
+    model.nodes.push(copy);
+    Some(id)
+}
+
+fn add_node_of_kind(model: &mut DiagramModel, kind: DiagramNodeKind) -> u64 {
+    let id = model
+        .nodes
+        .iter()
+        .map(|n| n.id)
+        .max()
+        .unwrap_or(0)
+        .saturating_add(1);
+    let (w, h) = match kind {
+        DiagramNodeKind::Decision => (168.0, 92.0),
+        DiagramNodeKind::Start | DiagramNodeKind::End => (140.0, 56.0),
+        DiagramNodeKind::Room => (220.0, 140.0),
+        DiagramNodeKind::Class => (210.0, 88.0),
+        _ => (180.0, 62.0),
+    };
+    let y = if model.kind == DiagramKind::UmlSequence {
+        50.0
+    } else {
+        let max_y = model
+            .nodes
+            .iter()
+            .map(|n| n.position.y + n.size.y)
+            .fold(40.0_f32, f32::max);
+        (max_y + 28.0).min(DESIGN_HEIGHT - h - 16.0)
+    };
+    let x = if model.kind == DiagramKind::UmlSequence {
+        let max_x = model
+            .nodes
+            .iter()
+            .map(|n| n.position.x + n.size.x)
+            .fold(20.0_f32, f32::max);
+        (max_x + 28.0).min(DESIGN_WIDTH - w - 16.0)
+    } else {
+        ((DESIGN_WIDTH - w) * 0.5).clamp(20.0, DESIGN_WIDTH - w - 20.0)
+    };
+    let default_label = match kind {
+        DiagramNodeKind::Process => "New step",
+        other => other.label(),
+    };
+    model.nodes.push(node(id, kind, default_label, x, y, w, h));
+    if model.kind == DiagramKind::UmlSequence {
+        apply_sequence_layout(model);
+    }
+    id
+}
+
+fn draw_dashed_vertical_line(
+    painter: &egui::Painter,
+    x: f32,
+    y_start: f32,
+    y_end: f32,
+    stroke: Stroke,
+) {
+    let dash = 6.0_f32;
+    let gap = 5.0_f32;
+    let mut y = y_start;
+    while y < y_end {
+        let y2 = (y + dash).min(y_end);
+        painter.line_segment([Pos2::new(x, y), Pos2::new(x, y2)], stroke);
+        y += dash + gap;
+    }
+}
+
+fn draw_edge_pill(
+    painter: &egui::Painter,
+    center: Pos2,
+    label: &str,
+    step_badge: Option<usize>,
+    selected: bool,
+    hovered: bool,
+    palette: crate::theme::Palette,
+) {
+    let text = if let Some(n) = step_badge {
+        if label.is_empty() {
+            format!("{n}")
+        } else {
+            format!("{n}. {label}")
+        }
+    } else {
+        label.to_owned()
+    };
+    if text.is_empty() {
+        return;
+    }
+    let font = FontId::proportional(11.0);
+    let galley = painter.layout_no_wrap(text, font, palette.text);
+    let pad = Vec2::new(7.0, 3.0);
+    let pill_rect = Rect::from_center_size(center, galley.size() + pad * 2.0);
+    let bg = if selected {
+        palette.accent.linear_multiply(0.32)
+    } else if hovered {
+        palette.well.gamma_multiply(1.35)
+    } else {
+        Color32::from_rgba_unmultiplied(palette.well.r(), palette.well.g(), palette.well.b(), 238)
+    };
+    let border = if selected {
+        palette.accent
+    } else if hovered {
+        palette.accent.linear_multiply(0.7)
+    } else {
+        palette.stroke
+    };
+    painter.rect_filled(pill_rect, 8.0, bg);
+    painter.rect_stroke(
+        pill_rect,
+        8.0,
+        Stroke::new(if selected { 1.4 } else { 0.8 }, border),
+        egui::StrokeKind::Inside,
+    );
+    painter.galley(
+        pill_rect.center() - galley.size() * 0.5,
+        galley,
+        palette.text,
+    );
+}
+
+fn edge_screen_geometry(
+    model: &DiagramModel,
+    edge_idx: usize,
+    item: &DiagramEdge,
+    canvas: Rect,
+    scale: f32,
+    offset: Vec2,
+) -> Option<(Pos2, Pos2, Pos2)> {
+    let from = find_node(model, item.from)?;
+    let to = find_node(model, item.to)?;
+    if model.kind == DiagramKind::UmlSequence {
+        let from_rect = design_rect(from.position, from.size, canvas);
+        let to_rect = design_rect(to.position, to.size, canvas);
+        let top = from_rect.bottom().max(to_rect.bottom()) + 14.0;
+        let bottom = (canvas.bottom() - 22.0).max(top + 80.0);
+        let y = sequence_message_y(edge_idx, model.edges.len(), top, bottom);
+        let x1 = from_rect.center().x;
+        let x2 = to_rect.center().x;
+        let s = Pos2::new(x1, y);
+        let e = Pos2::new(x2, y);
+        let label_pos = Pos2::new((x1 + x2) * 0.5, y - 12.0);
+        return Some((s, e, label_pos));
+    }
+    let (start_d, end_d) = edge_intersection(from, to);
+    let mut s = Pos2::new(offset.x + start_d.x * scale, offset.y + start_d.y * scale);
+    let mut e = Pos2::new(offset.x + end_d.x * scale, offset.y + end_d.y * scale);
+    let dir = (e - s).normalized();
+    let normal = Vec2::new(-dir.y, dir.x);
+    let bidir_shift = if has_reverse_edge(model, item) {
+        11.0
+    } else {
+        0.0
+    };
+    if bidir_shift != 0.0 {
+        s += normal * bidir_shift;
+        e += normal * bidir_shift;
+    }
+    let label_pos = s.lerp(e, 0.5) + normal * (if bidir_shift != 0.0 { 11.0 } else { -12.0 });
+    Some((s, e, label_pos))
+}
+
 fn design_rect(position: Vec2, size: Vec2, canvas: Rect) -> Rect {
     let scale = (canvas.width() / DESIGN_WIDTH).min(canvas.height() / DESIGN_HEIGHT);
     let offset =
@@ -1412,77 +1704,289 @@ fn design_rect(position: Vec2, size: Vec2, canvas: Rect) -> Rect {
     )
 }
 
-fn draw_diagram_canvas(ui: &mut egui::Ui, studio: &mut DiagramStudioState) {
-    let (response, painter) = ui.allocate_painter(
-        Vec2::new(ui.available_width().max(420.0), 430.0),
-        Sense::hover(),
+fn draw_diagram_canvas(
+    ui: &mut egui::Ui,
+    studio: &mut DiagramStudioState,
+    palette: crate::theme::Palette,
+    canvas_size: Vec2,
+) {
+    let (response, painter) = ui.allocate_painter(canvas_size, Sense::click());
+    let canvas = response.rect.shrink(4.0);
+    let canvas_bg = Color32::from_rgb(
+        palette.bg.r().saturating_sub(6),
+        palette.bg.g().saturating_sub(6),
+        palette.bg.b().saturating_sub(5),
     );
-    let canvas = response.rect.shrink(12.0);
-    painter.rect_filled(canvas, 2.0, ui.visuals().extreme_bg_color);
+    painter.rect_filled(canvas, 6.0, canvas_bg);
     painter.rect_stroke(
         canvas,
-        2.0,
-        Stroke::new(1.0, ui.visuals().widgets.noninteractive.bg_stroke.color),
+        6.0,
+        Stroke::new(1.0, palette.stroke),
         egui::StrokeKind::Inside,
     );
 
+    if studio.show_grid {
+        let dot_color = Color32::from_rgba_unmultiplied(
+            palette.text_dim.r(),
+            palette.text_dim.g(),
+            palette.text_dim.b(),
+            42,
+        );
+        let spacing = 22.0_f32;
+        let mut x = canvas.left() + spacing;
+        while x < canvas.right() - 8.0 {
+            let mut y = canvas.top() + spacing;
+            while y < canvas.bottom() - 8.0 {
+                painter.circle_filled(Pos2::new(x, y), 1.0, dot_color);
+                y += spacing;
+            }
+            x += spacing;
+        }
+    }
+
     let Some(model) = studio.model.as_mut() else {
         painter.text(
-            canvas.center(),
+            canvas.center() - Vec2::new(0.0, 10.0),
             Align2::CENTER_CENTER,
-            "Choose a diagram type and create a starter template.",
-            FontId::proportional(15.0),
-            ui.visuals().text_color(),
+            "No diagram loaded yet",
+            FontId::proportional(16.0),
+            palette.text,
+        );
+        painter.text(
+            canvas.center() + Vec2::new(0.0, 14.0),
+            Align2::CENTER_CENTER,
+            "Pick a diagram type and click Template, or open Mermaid Code to import markup.",
+            FontId::proportional(12.0),
+            palette.text_dim,
         );
         return;
     };
 
-    for item in &model.edges {
-        let (Some(from), Some(to)) = (find_node(model, item.from), find_node(model, item.to))
+    let scale = (canvas.width() / DESIGN_WIDTH).min(canvas.height() / DESIGN_HEIGHT);
+    let offset =
+        canvas.center() - Vec2::new(DESIGN_WIDTH * scale * 0.5, DESIGN_HEIGHT * scale * 0.5);
+
+    // Draw Sequence Diagram dashed vertical lifelines behind edges & nodes.
+    if model.kind == DiagramKind::UmlSequence {
+        let lifeline_stroke = Stroke::new(
+            1.2,
+            Color32::from_rgba_unmultiplied(
+                palette.text_dim.r(),
+                palette.text_dim.g(),
+                palette.text_dim.b(),
+                125,
+            ),
+        );
+        for item in &model.nodes {
+            let rect = design_rect(item.position, item.size, canvas);
+            let y_top = rect.bottom() + 2.0;
+            let y_bottom = (canvas.bottom() - 18.0).max(y_top + 40.0);
+            draw_dashed_vertical_line(&painter, rect.center().x, y_top, y_bottom, lifeline_stroke);
+        }
+    }
+
+    // Hit-test edges for hover, click-select, and right-click context menu.
+    let pointer_pos = ui.input(|i| i.pointer.hover_pos());
+    let mut hovered_edge: Option<u64> = None;
+    let mut best_dist = 10.0_f32;
+    let edge_geoms: Vec<(u64, Pos2, Pos2, Pos2)> = model
+        .edges
+        .iter()
+        .enumerate()
+        .filter_map(|(idx, item)| {
+            let (s, e, lp) =
+                edge_screen_geometry(model, idx, item, canvas, scale, offset.to_vec2())?;
+            Some((item.id, s, e, lp))
+        })
+        .collect();
+
+    if let Some(p) = pointer_pos
+        && canvas.contains(p)
+    {
+        let over_node = model
+            .nodes
+            .iter()
+            .any(|n| design_rect(n.position, n.size, canvas).contains(p));
+        if !over_node {
+            for &(edge_id, s, e, lp) in &edge_geoms {
+                let d_line = dist_to_segment(p, s, e);
+                let d_lbl = p.distance(lp).min(f32::MAX);
+                let d = if d_lbl < 26.0 {
+                    d_line.min(6.0)
+                } else {
+                    d_line
+                };
+                if d < best_dist {
+                    best_dist = d;
+                    hovered_edge = Some(edge_id);
+                }
+            }
+        }
+    }
+
+    // Handle edge clicks on the canvas background response.
+    let mut pending_edge_action: Option<(u64, &'static str)> = None;
+    if response.clicked() {
+        if let Some(eid) = hovered_edge {
+            studio.selected_edge = Some(eid);
+            studio.selected_node = None;
+        } else {
+            studio.selected_edge = None;
+            studio.selected_node = None;
+        }
+    }
+
+    // Draw edges & pill labels.
+    let show_numbers = studio.show_numbers;
+    for (idx, item) in model.edges.iter().enumerate() {
+        let Some(&(edge_id, screen_start, screen_end, label_pos)) =
+            edge_geoms.iter().find(|g| g.0 == item.id)
         else {
             continue;
         };
-        let (start, end) = edge_intersection(from, to);
-        let screen_start = design_rect(start, Vec2::ZERO, canvas).min;
-        let screen_end = design_rect(end, Vec2::ZERO, canvas).min;
-        let stroke = Stroke::new(1.5, ui.visuals().widgets.inactive.fg_stroke.color);
+        let is_selected = studio.selected_edge == Some(edge_id);
+        let is_hovered = hovered_edge == Some(edge_id);
+        let color = if is_selected {
+            palette.accent
+        } else if is_hovered {
+            Color32::from_rgb(138, 190, 255)
+        } else {
+            Color32::from_rgb(148, 160, 178)
+        };
+        if is_selected || is_hovered {
+            painter.line_segment(
+                [screen_start, screen_end],
+                Stroke::new(
+                    if is_selected { 6.5 } else { 5.0 },
+                    Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 48),
+                ),
+            );
+        }
+        let stroke = Stroke::new(if is_selected { 2.4 } else { 1.6 }, color);
         painter.line_segment([screen_start, screen_end], stroke);
         let direction = (screen_end - screen_start).normalized();
         if direction.length_sq() > 0.0 {
             let normal = Vec2::new(-direction.y, direction.x);
-            let base = screen_end - direction * 9.0;
+            let arrow_len = if is_selected { 10.5 } else { 9.0 };
+            let arrow_half = if is_selected { 4.8 } else { 4.2 };
+            let base = screen_end - direction * arrow_len;
             painter.add(egui::Shape::convex_polygon(
-                vec![screen_end, base + normal * 4.0, base - normal * 4.0],
-                stroke.color,
+                vec![
+                    screen_end,
+                    base + normal * arrow_half,
+                    base - normal * arrow_half,
+                ],
+                color,
                 Stroke::NONE,
             ));
         }
-        if !item.label.is_empty() {
-            painter.text(
-                screen_start.lerp(screen_end, 0.5) + Vec2::new(5.0, -9.0),
-                Align2::LEFT_CENTER,
-                &item.label,
-                FontId::proportional(11.0),
-                ui.visuals().text_color(),
-            );
+        let step_badge = if show_numbers { Some(idx + 1) } else { None };
+        draw_edge_pill(
+            &painter,
+            label_pos,
+            &item.label,
+            step_badge,
+            is_selected,
+            is_hovered,
+            palette,
+        );
+    }
+
+    if let Some(eid) = hovered_edge
+        && response.hovered()
+    {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        if ui.input(|i| i.pointer.secondary_clicked()) {
+            studio.selected_edge = Some(eid);
+            studio.selected_node = None;
         }
     }
 
-    let scale = (canvas.width() / DESIGN_WIDTH).min(canvas.height() / DESIGN_HEIGHT);
-    let offset =
-        canvas.center() - Vec2::new(DESIGN_WIDTH * scale * 0.5, DESIGN_HEIGHT * scale * 0.5);
-    for item in &mut model.nodes {
+    // Right-click context menu on the canvas / selected edge.
+    let sel_edge = studio.selected_edge;
+    response.context_menu(|ui| {
+        if let Some(eid) = sel_edge {
+            if let Some(edge) = model.edges.iter().find(|e| e.id == eid) {
+                let title = if edge.label.trim().is_empty() {
+                    format!(
+                        "{} → {}",
+                        node_display_label(model, edge.from),
+                        node_display_label(model, edge.to)
+                    )
+                } else {
+                    edge.label.clone()
+                };
+                ui.label(egui::RichText::new(title).strong().small());
+                ui.separator();
+            }
+            if ui.button("Reverse Direction").clicked() {
+                pending_edge_action = Some((eid, "reverse"));
+                ui.close();
+            }
+            if ui.button("Delete Connector").clicked() {
+                pending_edge_action = Some((eid, "delete"));
+                ui.close();
+            }
+        } else {
+            ui.label(egui::RichText::new("Canvas").strong().small());
+            ui.separator();
+            if ui.button("Add Process Node").clicked() {
+                let new_id = add_node_of_kind(model, DiagramNodeKind::Process);
+                studio.selected_node = Some(new_id);
+                studio.selected_edge = None;
+                studio.issues = validate_diagram(model);
+                studio.status = "Added new process node.".to_owned();
+                ui.close();
+            }
+            if ui.button("Add Decision Node").clicked() {
+                let new_id = add_node_of_kind(model, DiagramNodeKind::Decision);
+                studio.selected_node = Some(new_id);
+                studio.selected_edge = None;
+                studio.issues = validate_diagram(model);
+                studio.status = "Added new decision node.".to_owned();
+                ui.close();
+            }
+            if ui.button("Auto Layout").clicked() {
+                apply_layered_layout(model);
+                studio.status = "Applied auto layout.".to_owned();
+                ui.close();
+            }
+        }
+    });
+
+    if let Some((eid, act)) = pending_edge_action {
+        match act {
+            "reverse" => {
+                if reverse_connector(model, eid) {
+                    studio.issues = validate_diagram(model);
+                    studio.status = "Reversed connector direction.".to_owned();
+                }
+            }
+            "delete" if remove_connector(model, eid) => {
+                studio.selected_edge = None;
+                studio.issues = validate_diagram(model);
+                studio.status = "Removed connector.".to_owned();
+            }
+            _ => {}
+        }
+    }
+
+    // Draw & interact with nodes.
+    let mut pending_node_action: Option<(u64, &'static str)> = None;
+    let node_ids_in_order: Vec<u64> = model.nodes.iter().map(|n| n.id).collect();
+    for (order_idx, item) in model.nodes.iter_mut().enumerate() {
         let rect = design_rect(item.position, item.size, canvas);
-        let response = ui.interact(
+        let node_resp = ui.interact(
             rect,
             ui.make_persistent_id(("diagram-studio-node", item.id)),
             Sense::click_and_drag(),
         );
-        if response.clicked() {
+        if node_resp.clicked() {
             studio.selected_node = Some(item.id);
+            studio.selected_edge = None;
         }
-        if response.dragged()
-            && let Some(pointer) = response.interact_pointer_pos()
+        if node_resp.dragged()
+            && let Some(pointer) = node_resp.interact_pointer_pos()
         {
             item.position = Vec2::new(
                 ((pointer.x - offset.x) / scale - item.size.x * 0.5)
@@ -1491,22 +1995,77 @@ fn draw_diagram_canvas(ui: &mut egui::Ui, studio: &mut DiagramStudioState) {
                     .clamp(0.0, DESIGN_HEIGHT - item.size.y),
             );
             studio.selected_node = Some(item.id);
+            studio.selected_edge = None;
+        }
+        if node_resp.hovered() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
         }
 
+        let is_subprocess = item.kind == DiagramNodeKind::Subprocess;
+        let node_id = item.id;
+        let node_label = item.label.clone();
+        node_resp.context_menu(|ui| {
+            ui.label(
+                egui::RichText::new(format!("#{} {}", order_idx + 1, node_label))
+                    .strong()
+                    .small(),
+            );
+            ui.separator();
+            if ui.button("Duplicate Node").clicked() {
+                pending_node_action = Some((node_id, "duplicate"));
+                ui.close();
+            }
+            if is_subprocess && ui.button("Open / Create Subprocess").clicked() {
+                pending_node_action = Some((node_id, "subprocess"));
+                ui.close();
+            }
+            ui.separator();
+            if ui.button("Delete Node").clicked() {
+                pending_node_action = Some((node_id, "delete"));
+                ui.close();
+            }
+        });
+
         let selected = studio.selected_node == Some(item.id);
+        let hovered = node_resp.hovered();
         let fill = node_color(item.kind);
         let border = if selected {
-            ui.visuals().selection.bg_fill
+            palette.accent
+        } else if hovered {
+            Color32::from_rgb(104, 158, 232)
         } else {
             node_border(item.kind)
         };
-        let stroke = Stroke::new(if selected { 2.5 } else { 1.2 }, border);
+        let stroke = Stroke::new(
+            if selected {
+                2.5
+            } else if hovered {
+                1.8
+            } else {
+                1.2
+            },
+            border,
+        );
+        let shadow_rect = rect.translate(Vec2::new(0.0, 2.5));
+        let shadow_fill = Color32::from_rgba_unmultiplied(0, 0, 0, 62);
         match item.kind {
             DiagramNodeKind::Start | DiagramNodeKind::End | DiagramNodeKind::Topic => {
+                painter.rect_filled(shadow_rect, rect.height() * 0.45, shadow_fill);
                 painter.rect_filled(rect, rect.height() * 0.45, fill);
                 painter.rect_stroke(rect, rect.height() * 0.45, stroke, egui::StrokeKind::Inside);
             }
             DiagramNodeKind::Decision => {
+                let pts_shadow = vec![
+                    shadow_rect.center_top(),
+                    shadow_rect.right_center(),
+                    shadow_rect.center_bottom(),
+                    shadow_rect.left_center(),
+                ];
+                painter.add(egui::Shape::convex_polygon(
+                    pts_shadow,
+                    shadow_fill,
+                    Stroke::NONE,
+                ));
                 painter.add(egui::Shape::convex_polygon(
                     vec![
                         rect.center_top(),
@@ -1519,14 +2078,16 @@ fn draw_diagram_canvas(ui: &mut egui::Ui, studio: &mut DiagramStudioState) {
                 ));
             }
             DiagramNodeKind::Person => {
-                painter.rect_filled(rect, 6.0, fill);
-                painter.rect_stroke(rect, 6.0, stroke, egui::StrokeKind::Inside);
+                painter.rect_filled(shadow_rect, 7.0, shadow_fill);
+                painter.rect_filled(rect, 7.0, fill);
+                painter.rect_stroke(rect, 7.0, stroke, egui::StrokeKind::Inside);
             }
             _ => {
-                painter.rect_filled(rect, 2.0, fill);
-                painter.rect_stroke(rect, 2.0, stroke, egui::StrokeKind::Inside);
+                painter.rect_filled(shadow_rect, 4.0, shadow_fill);
+                painter.rect_filled(rect, 4.0, fill);
+                painter.rect_stroke(rect, 4.0, stroke, egui::StrokeKind::Inside);
                 if item.kind == DiagramNodeKind::Subprocess {
-                    painter.rect_stroke(rect.shrink(5.0), 0.0, stroke, egui::StrokeKind::Inside);
+                    painter.rect_stroke(rect.shrink(5.0), 1.0, stroke, egui::StrokeKind::Inside);
                 }
             }
         }
@@ -1535,10 +2096,53 @@ fn draw_diagram_canvas(ui: &mut egui::Ui, studio: &mut DiagramStudioState) {
             Align2::CENTER_CENTER,
             &item.label,
             FontId::proportional(12.0),
-            Color32::from_rgb(35, 39, 46),
+            Color32::from_rgb(28, 32, 39),
         );
+        if show_numbers {
+            let badge_center = Pos2::new(rect.left() + 8.0, rect.top() + 8.0);
+            painter.circle_filled(badge_center, 8.5, border);
+            painter.text(
+                badge_center,
+                Align2::CENTER_CENTER,
+                format!("{}", order_idx + 1),
+                FontId::proportional(9.5),
+                Color32::WHITE,
+            );
+        }
     }
-    ui.label("Drag nodes to reposition them. Select a node to edit its label below.");
+
+    if let Some((nid, act)) = pending_node_action {
+        match act {
+            "duplicate" => {
+                if let Some(new_id) = duplicate_node(model, nid) {
+                    studio.selected_node = Some(new_id);
+                    studio.selected_edge = None;
+                    studio.issues = validate_diagram(model);
+                    studio.status = "Duplicated node.".to_owned();
+                }
+            }
+            "delete" => {
+                if remove_node(model, nid) {
+                    if studio.selected_node == Some(nid) {
+                        studio.selected_node = None;
+                    }
+                    if let Some(se) = studio.selected_edge
+                        && !model.edges.iter().any(|e| e.id == se)
+                    {
+                        studio.selected_edge = None;
+                    }
+                    studio.issues = validate_diagram(model);
+                    studio.status = "Deleted node and its connected edges.".to_owned();
+                }
+            }
+            "subprocess" => {
+                studio.selected_node = Some(nid);
+                open_selected_subprocess(studio);
+            }
+            _ => {}
+        }
+    }
+    let _ = node_ids_in_order;
 }
 
 pub fn show_window(ctx: &egui::Context, app: &mut FireCraft) {
@@ -1546,142 +2150,619 @@ pub fn show_window(ctx: &egui::Context, app: &mut FireCraft) {
         app.code_workspace.diagram_studio.open = false;
         return;
     }
-    let mut open = app.code_workspace.diagram_studio.open;
-    egui::Window::new("Diagram Studio")
+    if !app.code_workspace.diagram_studio.open {
+        return;
+    }
+
+    let palette = app.palette;
+    let screen = ctx.content_rect();
+
+    // Minimized floating bar anchored bottom-right.
+    if app.code_workspace.diagram_studio.minimized {
+        let mut restore = false;
+        let mut close = false;
+        let title = app
+            .code_workspace
+            .diagram_studio
+            .model
+            .as_ref()
+            .map_or("Diagram Studio", |m| m.title.as_str())
+            .to_owned();
+        egui::Window::new("diagram-studio-minimized")
+            .id(egui::Id::unique("firecraft-diagram-studio-min"))
+            .title_bar(false)
+            .resizable(false)
+            .collapsible(false)
+            .fixed_pos(Pos2::new(
+                (screen.right() - 340.0).max(16.0),
+                screen.bottom() - 62.0,
+            ))
+            .frame(
+                egui::Frame::new()
+                    .fill(palette.panel)
+                    .stroke(Stroke::new(1.0, palette.accent))
+                    .corner_radius(8.0)
+                    .inner_margin(egui::Margin::symmetric(10, 6)),
+            )
+            .show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    ui.colored_label(palette.accent, "◈");
+                    ui.label(
+                        egui::RichText::new(format!("Diagram Studio · {title}"))
+                            .strong()
+                            .small(),
+                    );
+                    if ui.small_button("Restore").clicked() {
+                        restore = true;
+                    }
+                    if ui.small_button("×").on_hover_text("Close").clicked() {
+                        close = true;
+                    }
+                });
+            });
+        if restore {
+            app.code_workspace.diagram_studio.minimized = false;
+        }
+        if close {
+            app.code_workspace.diagram_studio.minimized = false;
+            app.code_workspace.diagram_studio.open = false;
+        }
+        return;
+    }
+
+    let fullscreen = app.code_workspace.diagram_studio.fullscreen;
+    let mut win = egui::Window::new("Diagram Studio")
         .id(egui::Id::unique("firecraft-diagram-studio-window"))
-        .open(&mut open)
-        .default_size([980.0, 680.0])
-        .resizable(true)
-        .show(ctx, |ui| render_window(ui, app));
-    app.code_workspace.diagram_studio.open = open;
+        .title_bar(false)
+        .collapsible(false)
+        .resizable(!fullscreen)
+        .frame(
+            egui::Frame::new()
+                .fill(palette.panel)
+                .stroke(Stroke::new(
+                    1.0,
+                    if fullscreen {
+                        palette.accent
+                    } else {
+                        palette.stroke
+                    },
+                ))
+                .corner_radius(if fullscreen { 2.0 } else { 8.0 })
+                .inner_margin(egui::Margin::same(0)),
+        );
+
+    if fullscreen {
+        let full_rect = screen.shrink(6.0);
+        win = win
+            .fixed_pos(full_rect.min)
+            .fixed_size(full_rect.size())
+            .max_size(full_rect.size());
+    } else {
+        let default_pos = app
+            .code_workspace
+            .diagram_studio
+            .floating_pos
+            .unwrap_or_else(|| {
+                Pos2::new(
+                    (screen.center().x - app.code_workspace.diagram_studio.floating_size.x * 0.5)
+                        .max(screen.left() + 24.0),
+                    (screen.center().y - app.code_workspace.diagram_studio.floating_size.y * 0.5)
+                        .max(screen.top() + 36.0),
+                )
+            });
+        win = win
+            .current_pos(default_pos)
+            .default_size(app.code_workspace.diagram_studio.floating_size)
+            .min_size([720.0, 480.0])
+            .max_size(screen.size() - Vec2::new(12.0, 12.0));
+    }
+
+    let win_resp = win.show(ctx, |ui| render_window(ui, app, screen));
+    if !fullscreen && let Some(inner) = win_resp {
+        app.code_workspace.diagram_studio.floating_pos = Some(inner.response.rect.min);
+        app.code_workspace.diagram_studio.floating_size = inner.response.rect.size();
+    }
 }
 
-fn render_window(ui: &mut egui::Ui, app: &mut FireCraft) {
+fn render_window(ui: &mut egui::Ui, app: &mut FireCraft, _screen: Rect) {
     let mut insert_requested = false;
     let palette = app.palette;
 
+    // Keyboard Delete / Backspace deletes selected connector or node when no text field is focused.
+    let wants_kb = ui.ctx().egui_wants_keyboard_input();
+    if !wants_kb
+        && ui.input(|i| i.key_pressed(egui::Key::Delete) || i.key_pressed(egui::Key::Backspace))
     {
         let studio = &mut app.code_workspace.diagram_studio;
-        ui.horizontal_wrapped(|ui| {
-            ui.label("Diagram type");
-            egui::ComboBox::from_id_salt("diagram-studio-kind")
-                .selected_text(studio.selected_kind.label())
-                .show_ui(ui, |ui| {
-                    for kind in DiagramKind::ALL {
-                        ui.selectable_value(&mut studio.selected_kind, kind, kind.label());
-                    }
-                });
-            if ui.button("Create template").clicked() {
-                studio.model = Some(starter_template(studio.selected_kind));
-                studio.parent_models.clear();
-                studio.child_diagrams.clear();
-                studio.selected_node = None;
-                studio.connector_target = None;
-                studio.connector_label.clear();
-                studio.issues = studio
-                    .model
-                    .as_ref()
-                    .map_or_else(Vec::new, validate_diagram);
-                studio.status =
-                    format!("Created {} starter template.", studio.selected_kind.label());
+        if let Some(eid) = studio.selected_edge
+            && let Some(model) = studio.model.as_mut()
+            && remove_connector(model, eid)
+        {
+            studio.selected_edge = None;
+            studio.issues = validate_diagram(model);
+            studio.status = "Removed selected connector.".to_owned();
+        } else if let Some(nid) = studio.selected_node
+            && let Some(model) = studio.model.as_mut()
+            && remove_node(model, nid)
+        {
+            studio.selected_node = None;
+            studio.issues = validate_diagram(model);
+            studio.status = "Deleted selected node and connected edges.".to_owned();
+        }
+    }
+
+    {
+        let studio = &mut app.code_workspace.diagram_studio;
+
+        // ── Custom Title Bar (double-click toggles fullscreen, drag moves when floating) ──
+        let title_height = 34.0;
+        let (title_rect, title_resp) = ui.allocate_exact_size(
+            Vec2::new(ui.available_width(), title_height),
+            Sense::click_and_drag(),
+        );
+        ui.painter().rect_filled(title_rect, 0.0, palette.well);
+        ui.painter().line_segment(
+            [title_rect.left_bottom(), title_rect.right_bottom()],
+            Stroke::new(1.0, palette.stroke),
+        );
+        if title_resp.double_clicked() {
+            studio.fullscreen = !studio.fullscreen;
+            studio.status = if studio.fullscreen {
+                "Expanded Diagram Studio to full screen (double-click bar to restore).".to_owned()
+            } else {
+                "Restored Diagram Studio to floating size.".to_owned()
+            };
+        }
+        if !studio.fullscreen && title_resp.dragged() {
+            let delta = title_resp.drag_delta();
+            if let Some(pos) = studio.floating_pos.as_mut() {
+                *pos += delta;
             }
-            if ui
-                .add_enabled(
-                    studio.model.is_some(),
-                    egui::Button::new("Add process node"),
-                )
-                .clicked()
-                && let Some(model) = studio.model.as_mut()
-            {
-                let id = model
-                    .nodes
+        }
+
+        let mut bar_ui = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(title_rect.shrink2(Vec2::new(10.0, 4.0)))
+                .layout(egui::Layout::left_to_right(egui::Align::Center)),
+        );
+        bar_ui.horizontal(|ui| {
+            ui.colored_label(palette.accent, egui::RichText::new("◈").size(15.0));
+            ui.label(egui::RichText::new("Diagram Studio").strong().size(13.0));
+            if let Some(model) = studio.model.as_ref() {
+                ui.colored_label(palette.text_dim, "·");
+                ui.label(
+                    egui::RichText::new(&model.title)
+                        .color(palette.text_dim)
+                        .small(),
+                );
+                let err_count = studio
+                    .issues
                     .iter()
-                    .map(|n| n.id)
-                    .max()
-                    .unwrap_or(0)
-                    .saturating_add(1);
-                let y = model
-                    .nodes
-                    .iter()
-                    .map(|n| n.position.y + n.size.y)
-                    .fold(50.0_f32, f32::max)
-                    + 28.0;
-                model.nodes.push(node(
-                    id,
-                    DiagramNodeKind::Process,
-                    "New process",
-                    410.0,
-                    y.min(560.0),
-                    180.0,
-                    64.0,
-                ));
-                studio.selected_node = Some(id);
-                studio.issues = validate_diagram(model);
-                studio.status =
-                    "Added a process node. Select it and use Connect to to add an edge.".to_owned();
-            }
-            if ui
-                .add_enabled(studio.model.is_some(), egui::Button::new("Validate"))
-                .clicked()
-                && let Some(model) = studio.model.as_ref()
-            {
-                studio.issues = validate_diagram(model);
-                studio.status = format!("Validation found {} issue(s).", studio.issues.len());
-            }
-            if ui
-                .add_enabled(
-                    studio
-                        .model
-                        .as_ref()
-                        .is_some_and(|model| !model.edges.is_empty()),
-                    egui::Button::new("Auto layout"),
-                )
-                .clicked()
-                && let Some(model) = studio.model.as_mut()
-            {
-                if apply_layered_layout(model) {
-                    studio.status = "Applied deterministic layered layout.".to_owned();
+                    .filter(|i| i.severity == ValidationSeverity::Error)
+                    .count();
+                let (badge_text, badge_color) = if err_count > 0 {
+                    (
+                        format!("{err_count} error(s)"),
+                        Color32::from_rgb(235, 110, 110),
+                    )
+                } else if !studio.issues.is_empty() {
+                    (
+                        format!("{} warn", studio.issues.len()),
+                        Color32::from_rgb(228, 178, 84),
+                    )
                 } else {
-                    studio.status =
-                        "Auto layout requires a connected acyclic graph with valid endpoints."
-                            .to_owned();
-                }
+                    ("Valid".to_owned(), Color32::from_rgb(92, 198, 132))
+                };
+                ui.colored_label(badge_color, egui::RichText::new(badge_text).small());
             }
-            let has_errors = studio
-                .issues
-                .iter()
-                .any(|i| i.severity == ValidationSeverity::Error);
-            if ui
-                .add_enabled(
-                    studio.model.is_some() && !has_errors,
-                    egui::Button::new("Insert as vector group"),
-                )
-                .clicked()
-            {
-                insert_requested = true;
-            }
-            if ui
-                .selectable_label(studio.mermaid_open, "Mermaid Code")
-                .on_hover_text("Toggle bidirectional Mermaid chart/code/markup editor")
-                .clicked()
-            {
-                studio.mermaid_open = !studio.mermaid_open;
-                if studio.mermaid_open
-                    && studio.mermaid_code.trim().is_empty()
-                    && let Some(model) = studio.model.as_ref()
+
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui
+                    .small_button("×")
+                    .on_hover_text("Close Diagram Studio")
+                    .clicked()
                 {
-                    studio.mermaid_code = mermaid::export_mermaid(model);
+                    studio.open = false;
                 }
-            }
+                let fs_icon = if studio.fullscreen { "❐" } else { "□" };
+                let fs_tip = if studio.fullscreen {
+                    "Restore floating size (or double-click title bar)"
+                } else {
+                    "Maximize to full screen (or double-click title bar)"
+                };
+                if ui.small_button(fs_icon).on_hover_text(fs_tip).clicked() {
+                    studio.fullscreen = !studio.fullscreen;
+                }
+                if ui
+                    .small_button("–")
+                    .on_hover_text("Minimize to bottom-right pill")
+                    .clicked()
+                {
+                    studio.minimized = true;
+                }
+            });
         });
 
+        // ── Menu Bar ──
+        let menu_frame = egui::Frame::new()
+            .fill(palette.panel)
+            .inner_margin(egui::Margin::symmetric(10, 3));
+        menu_frame.show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 6.0;
+                ui.menu_button("File", |ui| {
+                    ui.menu_button("New from Template", |ui| {
+                        for kind in DiagramKind::ALL {
+                            if ui.button(kind.label()).clicked() {
+                                studio.selected_kind = kind;
+                                studio.model = Some(starter_template(kind));
+                                studio.parent_models.clear();
+                                studio.child_diagrams.clear();
+                                studio.selected_node = None;
+                                studio.selected_edge = None;
+                                studio.issues = studio
+                                    .model
+                                    .as_ref()
+                                    .map_or_else(Vec::new, validate_diagram);
+                                studio.status = format!("Created {} template.", kind.label());
+                                ui.close();
+                            }
+                        }
+                    });
+                    ui.menu_button("Import Mermaid Sample", |ui| {
+                        for (lbl, sample) in [
+                            ("Flowchart", mermaid::SAMPLE_FLOWCHART),
+                            ("Sequence Diagram", mermaid::SAMPLE_SEQUENCE),
+                            ("State Machine", mermaid::SAMPLE_STATE),
+                            ("ER Diagram", mermaid::SAMPLE_ER),
+                            ("Class Diagram", mermaid::SAMPLE_CLASS),
+                        ] {
+                            if ui.button(lbl).clicked() {
+                                studio.mermaid_code = sample.to_owned();
+                                studio.mermaid_open = true;
+                                match mermaid::parse_mermaid(sample) {
+                                    Ok(parsed) => {
+                                        studio.selected_kind = parsed.kind;
+                                        studio.issues = validate_diagram(&parsed);
+                                        studio.status = format!(
+                                            "Imported Mermaid {lbl} ({} nodes, {} edges).",
+                                            parsed.nodes.len(),
+                                            parsed.edges.len()
+                                        );
+                                        studio.model = Some(parsed);
+                                        studio.selected_node = None;
+                                        studio.selected_edge = None;
+                                        studio.mermaid_error = None;
+                                    }
+                                    Err(err) => studio.mermaid_error = Some(err),
+                                }
+                                ui.close();
+                            }
+                        }
+                    });
+                    ui.separator();
+                    if ui
+                        .add_enabled(
+                            studio.model.is_some(),
+                            egui::Button::new("Copy Mermaid Markup"),
+                        )
+                        .clicked()
+                        && let Some(model) = studio.model.as_ref()
+                    {
+                        let code = mermaid::export_mermaid(model);
+                        ui.ctx().copy_text(code);
+                        studio.status = "Copied Mermaid markup to clipboard.".to_owned();
+                        ui.close();
+                    }
+                    let has_errors = studio
+                        .issues
+                        .iter()
+                        .any(|i| i.severity == ValidationSeverity::Error);
+                    if ui
+                        .add_enabled(
+                            studio.model.is_some() && !has_errors,
+                            egui::Button::new("Insert as Vector Group"),
+                        )
+                        .clicked()
+                    {
+                        insert_requested = true;
+                        ui.close();
+                    }
+                    ui.separator();
+                    if ui
+                        .add_enabled(studio.model.is_some(), egui::Button::new("Clear Diagram"))
+                        .clicked()
+                    {
+                        studio.model = None;
+                        studio.selected_node = None;
+                        studio.selected_edge = None;
+                        studio.issues.clear();
+                        studio.status = "Cleared diagram.".to_owned();
+                        ui.close();
+                    }
+                });
+
+                ui.menu_button("Edit", |ui| {
+                    ui.menu_button("Add Node", |ui| {
+                        for kind in DiagramNodeKind::ALL {
+                            if ui
+                                .add_enabled(
+                                    studio.model.is_some(),
+                                    egui::Button::new(kind.label()),
+                                )
+                                .clicked()
+                                && let Some(model) = studio.model.as_mut()
+                            {
+                                let nid = add_node_of_kind(model, kind);
+                                studio.selected_node = Some(nid);
+                                studio.selected_edge = None;
+                                studio.issues = validate_diagram(model);
+                                studio.status = format!("Added {} node.", kind.label());
+                                ui.close();
+                            }
+                        }
+                    });
+                    if ui
+                        .add_enabled(
+                            studio.selected_node.is_some(),
+                            egui::Button::new("Duplicate Selected Node"),
+                        )
+                        .clicked()
+                        && let Some(nid) = studio.selected_node
+                        && let Some(model) = studio.model.as_mut()
+                        && let Some(new_id) = duplicate_node(model, nid)
+                    {
+                        studio.selected_node = Some(new_id);
+                        studio.issues = validate_diagram(model);
+                        studio.status = "Duplicated selected node.".to_owned();
+                        ui.close();
+                    }
+                    ui.separator();
+                    if ui
+                        .add_enabled(
+                            studio.selected_edge.is_some(),
+                            egui::Button::new("Reverse Selected Connector"),
+                        )
+                        .clicked()
+                        && let Some(eid) = studio.selected_edge
+                        && let Some(model) = studio.model.as_mut()
+                        && reverse_connector(model, eid)
+                    {
+                        studio.issues = validate_diagram(model);
+                        studio.status = "Reversed connector direction.".to_owned();
+                        ui.close();
+                    }
+                    if ui
+                        .add_enabled(
+                            studio.selected_edge.is_some(),
+                            egui::Button::new("Delete Selected Connector (Del)"),
+                        )
+                        .clicked()
+                        && let Some(eid) = studio.selected_edge
+                        && let Some(model) = studio.model.as_mut()
+                        && remove_connector(model, eid)
+                    {
+                        studio.selected_edge = None;
+                        studio.issues = validate_diagram(model);
+                        studio.status = "Removed selected connector.".to_owned();
+                        ui.close();
+                    }
+                    if ui
+                        .add_enabled(
+                            studio.selected_node.is_some(),
+                            egui::Button::new("Delete Selected Node (Del)"),
+                        )
+                        .clicked()
+                        && let Some(nid) = studio.selected_node
+                        && let Some(model) = studio.model.as_mut()
+                        && remove_node(model, nid)
+                    {
+                        studio.selected_node = None;
+                        studio.issues = validate_diagram(model);
+                        studio.status = "Deleted selected node.".to_owned();
+                        ui.close();
+                    }
+                    ui.separator();
+                    if ui.button("Clear Selection").clicked() {
+                        studio.selected_node = None;
+                        studio.selected_edge = None;
+                        ui.close();
+                    }
+                });
+
+                ui.menu_button("Layout", |ui| {
+                    if ui
+                        .add_enabled(
+                            studio.model.is_some(),
+                            egui::Button::new("Smart Auto Layout"),
+                        )
+                        .clicked()
+                        && let Some(model) = studio.model.as_mut()
+                    {
+                        if apply_layered_layout(model) {
+                            studio.status = "Applied smart auto layout.".to_owned();
+                        } else {
+                            apply_grid_layout(model);
+                            studio.status =
+                                "Applied grid layout (graph contains cycles or no edges)."
+                                    .to_owned();
+                        }
+                        ui.close();
+                    }
+                    if ui
+                        .add_enabled(studio.model.is_some(), egui::Button::new("Horizontal Row"))
+                        .clicked()
+                        && let Some(model) = studio.model.as_mut()
+                    {
+                        apply_sequence_layout(model);
+                        studio.status = "Arranged nodes in a horizontal row.".to_owned();
+                        ui.close();
+                    }
+                    if ui
+                        .add_enabled(studio.model.is_some(), egui::Button::new("Even Grid"))
+                        .clicked()
+                        && let Some(model) = studio.model.as_mut()
+                    {
+                        apply_grid_layout(model);
+                        studio.status = "Arranged nodes in an even grid.".to_owned();
+                        ui.close();
+                    }
+                });
+
+                ui.menu_button("View", |ui| {
+                    ui.checkbox(&mut studio.mermaid_open, "Mermaid Code Editor");
+                    ui.checkbox(&mut studio.inspector_open, "Inspector Sidebar");
+                    ui.checkbox(&mut studio.show_grid, "Grid Dots");
+                    ui.checkbox(&mut studio.show_numbers, "Step & Node Numbers");
+                    ui.separator();
+                    if ui
+                        .button(if studio.fullscreen {
+                            "Exit Full Screen"
+                        } else {
+                            "Full Screen"
+                        })
+                        .clicked()
+                    {
+                        studio.fullscreen = !studio.fullscreen;
+                        ui.close();
+                    }
+                    if ui.button("Minimize").clicked() {
+                        studio.minimized = true;
+                        ui.close();
+                    }
+                });
+            });
+        });
+
+        ui.separator();
+
+        // ── Compact Action Toolbar ──
+        egui::Frame::new()
+            .fill(palette.well)
+            .inner_margin(egui::Margin::symmetric(10, 5))
+            .show(ui, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    egui::ComboBox::from_id_salt("diagram-studio-kind")
+                        .width(132.0)
+                        .selected_text(studio.selected_kind.label())
+                        .show_ui(ui, |ui| {
+                            for kind in DiagramKind::ALL {
+                                ui.selectable_value(&mut studio.selected_kind, kind, kind.label());
+                            }
+                        });
+                    if ui.button("Template").clicked() {
+                        studio.model = Some(starter_template(studio.selected_kind));
+                        studio.parent_models.clear();
+                        studio.child_diagrams.clear();
+                        studio.selected_node = None;
+                        studio.selected_edge = None;
+                        studio.connector_target = None;
+                        studio.connector_label.clear();
+                        studio.issues = studio
+                            .model
+                            .as_ref()
+                            .map_or_else(Vec::new, validate_diagram);
+                        studio.status =
+                            format!("Created {} starter template.", studio.selected_kind.label());
+                    }
+                    ui.separator();
+                    if ui
+                        .add_enabled(studio.model.is_some(), egui::Button::new("+ Step"))
+                        .clicked()
+                        && let Some(model) = studio.model.as_mut()
+                    {
+                        let id = add_node_of_kind(model, DiagramNodeKind::Process);
+                        studio.selected_node = Some(id);
+                        studio.selected_edge = None;
+                        studio.issues = validate_diagram(model);
+                        studio.status = "Added new step node.".to_owned();
+                    }
+                    if ui
+                        .add_enabled(studio.model.is_some(), egui::Button::new("+ Decision"))
+                        .clicked()
+                        && let Some(model) = studio.model.as_mut()
+                    {
+                        let id = add_node_of_kind(model, DiagramNodeKind::Decision);
+                        studio.selected_node = Some(id);
+                        studio.selected_edge = None;
+                        studio.issues = validate_diagram(model);
+                        studio.status = "Added decision node.".to_owned();
+                    }
+                    ui.separator();
+                    if ui
+                        .add_enabled(studio.model.is_some(), egui::Button::new("Auto Layout"))
+                        .clicked()
+                        && let Some(model) = studio.model.as_mut()
+                    {
+                        if apply_layered_layout(model) {
+                            studio.status = "Applied deterministic layout.".to_owned();
+                        } else {
+                            apply_grid_layout(model);
+                            studio.status = "Applied grid layout.".to_owned();
+                        }
+                    }
+                    if ui
+                        .add_enabled(studio.model.is_some(), egui::Button::new("Validate"))
+                        .clicked()
+                        && let Some(model) = studio.model.as_ref()
+                    {
+                        studio.issues = validate_diagram(model);
+                        studio.status =
+                            format!("Validation found {} issue(s).", studio.issues.len());
+                    }
+                    ui.separator();
+                    if ui
+                        .selectable_label(studio.mermaid_open, "Mermaid Code")
+                        .on_hover_text("Toggle bidirectional Mermaid chart/code/markup editor")
+                        .clicked()
+                    {
+                        studio.mermaid_open = !studio.mermaid_open;
+                        if studio.mermaid_open
+                            && studio.mermaid_code.trim().is_empty()
+                            && let Some(model) = studio.model.as_ref()
+                        {
+                            studio.mermaid_code = mermaid::export_mermaid(model);
+                        }
+                    }
+                    if ui
+                        .selectable_label(studio.inspector_open, "Inspector")
+                        .on_hover_text("Toggle right-side node, connector, and outline inspector")
+                        .clicked()
+                    {
+                        studio.inspector_open = !studio.inspector_open;
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let has_errors = studio
+                            .issues
+                            .iter()
+                            .any(|i| i.severity == ValidationSeverity::Error);
+                        if ui
+                            .add_enabled(
+                                studio.model.is_some() && !has_errors,
+                                egui::Button::new(
+                                    egui::RichText::new("Insert Vectors")
+                                        .strong()
+                                        .color(Color32::WHITE),
+                                )
+                                .fill(palette.accent),
+                            )
+                            .on_hover_text(
+                                "Insert this diagram onto the canvas as an editable vector group",
+                            )
+                            .clicked()
+                        {
+                            insert_requested = true;
+                        }
+                    });
+                });
+            });
+
+        // ── Optional Inline Mermaid Markup Editor ──
         if studio.mermaid_open {
-            ui.add_space(4.0);
             egui::Frame::new()
                 .fill(palette.well)
                 .stroke(Stroke::new(1.0, palette.stroke))
-                .corner_radius(4.0)
-                .inner_margin(egui::Margin::same(8))
+                .inner_margin(egui::Margin::symmetric(10, 6))
                 .show(ui, |ui| {
                     ui.horizontal_wrapped(|ui| {
                         ui.label(
@@ -1706,6 +2787,7 @@ fn render_window(ui: &mut egui::Ui, app: &mut FireCraft) {
                                     );
                                     studio.model = Some(parsed);
                                     studio.selected_node = None;
+                                    studio.selected_edge = None;
                                     studio.mermaid_error = None;
                                 }
                                 Err(err) => {
@@ -1751,14 +2833,14 @@ fn render_window(ui: &mut egui::Ui, app: &mut FireCraft) {
                     }
                     egui::ScrollArea::vertical()
                         .id_salt("diagram_studio_mermaid_scroll")
-                        .max_height(140.0)
+                        .max_height(126.0)
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
                             ui.add(
                                 egui::TextEdit::multiline(&mut studio.mermaid_code)
                                     .id_salt("diagram_studio_mermaid_edit")
                                     .code_editor()
-                                    .desired_rows(6)
+                                    .desired_rows(5)
                                     .desired_width(f32::INFINITY)
                                     .font(FontId::monospace(11.5)),
                             );
@@ -1766,87 +2848,91 @@ fn render_window(ui: &mut egui::Ui, app: &mut FireCraft) {
                 });
         }
 
-        ui.separator();
-        ui.horizontal(|ui| {
-            if let Some(model) = studio.model.as_ref() {
-                ui.heading(&model.title);
-                ui.label(format!(
-                    "{} nodes · {} connectors",
-                    model.nodes.len(),
-                    model.edges.len()
-                ));
-            } else {
-                ui.heading("Template library");
-            }
-        });
-        ui.horizontal(|ui| {
-            ui.label(studio.selected_kind.description());
-            ui.label(format!("{} starter types", DiagramKind::ALL.len()));
-        });
-        draw_diagram_canvas(ui, studio);
+        // ── Main Workspace: Canvas + Optional Right Inspector ──
+        let status_height = 28.0;
+        let main_h = (ui.available_height() - status_height - 4.0).max(260.0);
+        let inspector_w = if studio.inspector_open { 256.0 } else { 0.0 };
+        let gap = if studio.inspector_open { 8.0 } else { 0.0 };
+        let canvas_w = (ui.available_width() - inspector_w - gap - 16.0).max(320.0);
 
-        ui.horizontal_wrapped(|ui| {
-            if !studio.parent_models.is_empty() {
-                ui.label(format!("Subprocess depth: {}", studio.parent_models.len()));
-                if ui.button("Back to parent").clicked() {
-                    return_to_parent(studio);
+        ui.horizontal_top(|ui| {
+            ui.add_space(8.0);
+            ui.vertical(|ui| {
+                if !studio.parent_models.is_empty() {
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            egui::RichText::new(format!(
+                                "Subprocess depth: {}",
+                                studio.parent_models.len()
+                            ))
+                            .small()
+                            .color(palette.accent),
+                        );
+                        if ui.small_button("← Back to parent").clicked() {
+                            return_to_parent(studio);
+                        }
+                    });
                 }
-            }
-            let selected_is_subprocess = studio
-                .model
-                .as_ref()
-                .and_then(|model| {
-                    studio
-                        .selected_node
-                        .and_then(|id| model.nodes.iter().find(|node| node.id == id))
-                })
-                .is_some_and(|node| node.kind == DiagramNodeKind::Subprocess);
-            if selected_is_subprocess && ui.button("Open / create subprocess").clicked() {
-                open_selected_subprocess(studio);
+                let canvas_h = if !studio.parent_models.is_empty() {
+                    (main_h - 24.0).max(220.0)
+                } else {
+                    main_h
+                };
+                draw_diagram_canvas(ui, studio, palette, Vec2::new(canvas_w, canvas_h));
+            });
+
+            if studio.inspector_open {
+                ui.add_space(gap);
+                ui.allocate_ui_with_layout(
+                    Vec2::new(inspector_w, main_h),
+                    egui::Layout::top_down(egui::Align::Min),
+                    |ui| {
+                        egui::Frame::new()
+                            .fill(palette.well)
+                            .stroke(Stroke::new(1.0, palette.stroke))
+                            .corner_radius(6.0)
+                            .inner_margin(egui::Margin::same(10))
+                            .show(ui, |ui| {
+                                ui.set_min_height((main_h - 22.0).max(200.0));
+                                egui::ScrollArea::vertical()
+                                    .id_salt("diagram_studio_inspector_scroll")
+                                    .auto_shrink([false, false])
+                                    .show(ui, |ui| {
+                                        draw_inspector(ui, studio, palette);
+                                    });
+                            });
+                    },
+                );
             }
         });
 
-        if let Some(model) = studio.model.as_mut()
-            && let Some(selected_id) = studio.selected_node
-            && let Some(selected) = model.nodes.iter_mut().find(|node| node.id == selected_id)
-        {
-            ui.horizontal(|ui| {
-                ui.label(format!("Node {}:", selected.id));
-                ui.add(egui::TextEdit::singleline(&mut selected.label).desired_width(260.0));
-                ui.label(format!("{:?}", selected.kind));
-            });
-        }
-
-        draw_connector_controls(ui, studio);
-
-        if !studio.status.is_empty() {
-            ui.label(
-                egui::RichText::new(&studio.status)
-                    .color(palette.text_dim)
-                    .small(),
-            );
-        }
-        if !studio.issues.is_empty() {
-            ui.separator();
-            ui.label(egui::RichText::new("Validation").strong());
-            egui::ScrollArea::vertical()
-                .max_height(100.0)
-                .show(ui, |ui| {
-                    for issue in &studio.issues {
-                        let color = match issue.severity {
-                            ValidationSeverity::Error => Color32::from_rgb(190, 65, 65),
-                            ValidationSeverity::Warning => Color32::from_rgb(178, 126, 42),
-                        };
-                        ui.colored_label(color, format!("{} · {}", issue.code, issue.message));
-                    }
+        // ── Bottom Status Bar ──
+        ui.separator();
+        egui::Frame::new()
+            .fill(palette.well)
+            .inner_margin(egui::Margin::symmetric(10, 4))
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(
+                        egui::RichText::new(&studio.status)
+                            .color(palette.text_dim)
+                            .small(),
+                    );
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if let Some(model) = studio.model.as_ref() {
+                            ui.label(
+                                egui::RichText::new(format!(
+                                    "{} nodes · {} connectors · Click connector to edit/remove · Del deletes",
+                                    model.nodes.len(),
+                                    model.edges.len()
+                                ))
+                                .color(palette.text_dim)
+                                .small(),
+                            );
+                        }
+                    });
                 });
-        } else if studio.model.is_some() {
-            ui.label(
-                egui::RichText::new("No issues found by the current starter rule set.")
-                    .color(palette.text_dim)
-                    .small(),
-            );
-        }
+            });
     }
 
     if insert_requested {
@@ -1854,8 +2940,433 @@ fn render_window(ui: &mut egui::Ui, app: &mut FireCraft) {
     }
 }
 
+fn draw_inspector(
+    ui: &mut egui::Ui,
+    studio: &mut DiagramStudioState,
+    palette: crate::theme::Palette,
+) {
+    let Some(model) = studio.model.as_mut() else {
+        ui.label(egui::RichText::new("Inspector").strong());
+        ui.separator();
+        ui.label(
+            egui::RichText::new(studio.selected_kind.description())
+                .color(palette.text_dim)
+                .small(),
+        );
+        ui.add_space(6.0);
+        ui.label(
+            egui::RichText::new(format!(
+                "{} starter types available.",
+                DiagramKind::ALL.len()
+            ))
+            .color(palette.text_dim)
+            .small(),
+        );
+        return;
+    };
+
+    // ── Selected Connector Inspector ──
+    if let Some(edge_id) = studio.selected_edge {
+        if let Some(idx) = model.edges.iter().position(|e| e.id == edge_id) {
+            let (cur_from, cur_to) = (model.edges[idx].from, model.edges[idx].to);
+            let node_options: Vec<(u64, String)> = model
+                .nodes
+                .iter()
+                .map(|n| (n.id, node_display_label(model, n.id)))
+                .collect();
+
+            ui.label(
+                egui::RichText::new(format!("Connector #{}", idx + 1))
+                    .strong()
+                    .color(palette.accent),
+            );
+            ui.separator();
+            ui.label(egui::RichText::new("Label").small().color(palette.text_dim));
+            ui.add(
+                egui::TextEdit::singleline(&mut model.edges[idx].label)
+                    .hint_text("Connector label")
+                    .desired_width(f32::INFINITY),
+            );
+            ui.add_space(4.0);
+            ui.label(egui::RichText::new("From").small().color(palette.text_dim));
+            let mut new_from = cur_from;
+            egui::ComboBox::from_id_salt("ds-edge-from")
+                .width(ui.available_width())
+                .selected_text(node_display_label(model, cur_from))
+                .show_ui(ui, |ui| {
+                    for (id, lbl) in &node_options {
+                        ui.selectable_value(&mut new_from, *id, lbl);
+                    }
+                });
+            if new_from != cur_from && new_from != cur_to {
+                model.edges[idx].from = new_from;
+                studio.issues = validate_diagram(model);
+            }
+            ui.add_space(2.0);
+            ui.label(egui::RichText::new("To").small().color(palette.text_dim));
+            let mut new_to = cur_to;
+            egui::ComboBox::from_id_salt("ds-edge-to")
+                .width(ui.available_width())
+                .selected_text(node_display_label(model, cur_to))
+                .show_ui(ui, |ui| {
+                    for (id, lbl) in &node_options {
+                        ui.selectable_value(&mut new_to, *id, lbl);
+                    }
+                });
+            if new_to != cur_to && new_to != model.edges[idx].from {
+                model.edges[idx].to = new_to;
+                studio.issues = validate_diagram(model);
+            }
+            ui.add_space(8.0);
+            if ui.button("⇄ Reverse Direction").clicked() {
+                reverse_connector(model, edge_id);
+                studio.issues = validate_diagram(model);
+                studio.status = "Reversed connector direction.".to_owned();
+            }
+            ui.add_space(4.0);
+            if ui
+                .add(
+                    egui::Button::new(
+                        egui::RichText::new("× Remove Connector")
+                            .color(Color32::from_rgb(255, 196, 196)),
+                    )
+                    .fill(Color32::from_rgb(104, 42, 42)),
+                )
+                .clicked()
+            {
+                remove_connector(model, edge_id);
+                studio.selected_edge = None;
+                studio.issues = validate_diagram(model);
+                studio.status = "Removed connector.".to_owned();
+            }
+            return;
+        }
+        studio.selected_edge = None;
+    }
+
+    // ── Selected Node Inspector ──
+    if let Some(selected_id) = studio.selected_node {
+        if let Some(order_idx) = model.nodes.iter().position(|n| n.id == selected_id) {
+            let total_nodes = model.nodes.len();
+            let node_kind = model.nodes[order_idx].kind;
+            ui.label(
+                egui::RichText::new(format!(
+                    "Node #{} of {} · {}",
+                    order_idx + 1,
+                    total_nodes,
+                    node_kind.label()
+                ))
+                .strong()
+                .color(palette.accent),
+            );
+            ui.separator();
+            ui.label(egui::RichText::new("Label").small().color(palette.text_dim));
+            ui.add(
+                egui::TextEdit::singleline(&mut model.nodes[order_idx].label)
+                    .desired_width(f32::INFINITY),
+            );
+            ui.add_space(4.0);
+            ui.label(egui::RichText::new("Shape").small().color(palette.text_dim));
+            let mut new_kind = node_kind;
+            egui::ComboBox::from_id_salt("ds-node-kind")
+                .width(ui.available_width())
+                .selected_text(node_kind.label())
+                .show_ui(ui, |ui| {
+                    for k in DiagramNodeKind::ALL {
+                        ui.selectable_value(&mut new_kind, k, k.label());
+                    }
+                });
+            if new_kind != node_kind {
+                model.nodes[order_idx].kind = new_kind;
+                studio.issues = validate_diagram(model);
+            }
+            ui.add_space(6.0);
+            let mut deleted_node = false;
+            ui.horizontal(|ui| {
+                if ui.small_button("Duplicate").clicked()
+                    && let Some(new_id) = duplicate_node(model, selected_id)
+                {
+                    studio.selected_node = Some(new_id);
+                    studio.issues = validate_diagram(model);
+                    studio.status = "Duplicated node.".to_owned();
+                }
+                if ui
+                    .add(
+                        egui::Button::new(
+                            egui::RichText::new("Delete").color(Color32::from_rgb(255, 196, 196)),
+                        )
+                        .fill(Color32::from_rgb(104, 42, 42))
+                        .small(),
+                    )
+                    .clicked()
+                {
+                    remove_node(model, selected_id);
+                    studio.selected_node = None;
+                    studio.issues = validate_diagram(model);
+                    studio.status = "Deleted node.".to_owned();
+                    deleted_node = true;
+                }
+            });
+            if deleted_node {
+                return;
+            }
+            if node_kind == DiagramNodeKind::Subprocess {
+                ui.add_space(4.0);
+                if ui.button("Open / create subprocess").clicked() {
+                    open_selected_subprocess(studio);
+                    return;
+                }
+            }
+
+            ui.separator();
+            ui.label(egui::RichText::new("Add Connector").strong().small());
+            let default_target = model
+                .nodes
+                .iter()
+                .find(|n| n.id != selected_id)
+                .map(|n| n.id);
+            if studio.connector_target.is_none()
+                || studio.connector_target == Some(selected_id)
+                || !model
+                    .nodes
+                    .iter()
+                    .any(|n| Some(n.id) == studio.connector_target)
+            {
+                studio.connector_target = default_target;
+            }
+            if model.nodes.len() >= 2 {
+                egui::ComboBox::from_id_salt("diagram-studio-connector-target")
+                    .width(ui.available_width())
+                    .selected_text(
+                        studio
+                            .connector_target
+                            .map(|id| node_display_label(model, id))
+                            .unwrap_or_else(|| "Choose target".to_owned()),
+                    )
+                    .show_ui(ui, |ui| {
+                        for n in &model.nodes {
+                            if n.id != selected_id {
+                                ui.selectable_value(
+                                    &mut studio.connector_target,
+                                    Some(n.id),
+                                    node_display_label(model, n.id),
+                                );
+                            }
+                        }
+                    });
+                ui.add(
+                    egui::TextEdit::singleline(&mut studio.connector_label)
+                        .hint_text("Optional label")
+                        .desired_width(f32::INFINITY),
+                );
+                let can_connect = studio.connector_target.is_some_and(|t| t != selected_id);
+                if ui
+                    .add_enabled(can_connect, egui::Button::new("+ Connect").small())
+                    .clicked()
+                    && let Some(target) = studio.connector_target
+                    && add_connector(model, selected_id, target, &studio.connector_label)
+                {
+                    studio.issues = validate_diagram(model);
+                    studio.status = format!(
+                        "Connected {} → {}.",
+                        node_display_label(model, selected_id),
+                        node_display_label(model, target)
+                    );
+                    studio.connector_label.clear();
+                }
+            }
+
+            // Connected edges with instant inline remove button.
+            ui.separator();
+            ui.label(egui::RichText::new("Connected Edges").strong().small());
+            let touched: Vec<(u64, String)> = model
+                .edges
+                .iter()
+                .filter(|e| e.from == selected_id || e.to == selected_id)
+                .map(|e| {
+                    let text = if e.from == selected_id {
+                        let lbl = if e.label.is_empty() {
+                            ""
+                        } else {
+                            e.label.as_str()
+                        };
+                        format!("→ {} {lbl}", node_display_label(model, e.to))
+                    } else {
+                        let lbl = if e.label.is_empty() {
+                            ""
+                        } else {
+                            e.label.as_str()
+                        };
+                        format!("← {} {lbl}", node_display_label(model, e.from))
+                    };
+                    (e.id, text.trim().to_owned())
+                })
+                .collect();
+            if touched.is_empty() {
+                ui.label(
+                    egui::RichText::new("No connectors attached.")
+                        .color(palette.text_dim)
+                        .small(),
+                );
+            } else {
+                let mut remove_edge_id: Option<u64> = None;
+                for (eid, desc) in touched {
+                    ui.horizontal(|ui| {
+                        if ui
+                            .small_button("×")
+                            .on_hover_text("Remove connector")
+                            .clicked()
+                        {
+                            remove_edge_id = Some(eid);
+                        }
+                        if ui.selectable_label(false, desc).clicked() {
+                            studio.selected_edge = Some(eid);
+                            studio.selected_node = None;
+                        }
+                    });
+                }
+                if let Some(eid) = remove_edge_id
+                    && remove_connector(model, eid)
+                {
+                    studio.issues = validate_diagram(model);
+                    studio.status = "Removed connector.".to_owned();
+                }
+            }
+            return;
+        }
+        studio.selected_node = None;
+    }
+
+    // ── Diagram Overview (nothing selected) ──
+    ui.label(egui::RichText::new("Diagram Overview").strong());
+    ui.separator();
+    ui.label(egui::RichText::new("Title").small().color(palette.text_dim));
+    ui.add(egui::TextEdit::singleline(&mut model.title).desired_width(f32::INFINITY));
+
+    ui.add_space(8.0);
+    ui.label(
+        egui::RichText::new(format!("Nodes ({})", model.nodes.len()))
+            .strong()
+            .small(),
+    );
+    let node_rows: Vec<(u64, String)> = model
+        .nodes
+        .iter()
+        .enumerate()
+        .map(|(i, n)| (n.id, format!("#{} {}", i + 1, n.label)))
+        .collect();
+    for (nid, lbl) in node_rows {
+        if ui.selectable_label(false, lbl).clicked() {
+            studio.selected_node = Some(nid);
+            studio.selected_edge = None;
+        }
+    }
+
+    ui.add_space(8.0);
+    ui.label(
+        egui::RichText::new(format!("Connectors ({})", model.edges.len()))
+            .strong()
+            .small(),
+    );
+    let edge_rows: Vec<(u64, String)> = model
+        .edges
+        .iter()
+        .enumerate()
+        .map(|(i, e)| {
+            let from_i = node_display_index(model, e.from).unwrap_or(0);
+            let to_i = node_display_index(model, e.to).unwrap_or(0);
+            let lbl = if e.label.trim().is_empty() {
+                format!("{}. #{from_i} → #{to_i}", i + 1)
+            } else {
+                format!("{}. #{from_i} → #{to_i}: {}", i + 1, e.label)
+            };
+            (e.id, lbl)
+        })
+        .collect();
+    let mut remove_edge_id: Option<u64> = None;
+    for (eid, lbl) in edge_rows {
+        ui.horizontal(|ui| {
+            if ui
+                .small_button("×")
+                .on_hover_text("Remove connector")
+                .clicked()
+            {
+                remove_edge_id = Some(eid);
+            }
+            if ui.selectable_label(false, lbl).clicked() {
+                studio.selected_edge = Some(eid);
+                studio.selected_node = None;
+            }
+        });
+    }
+    if let Some(eid) = remove_edge_id
+        && remove_connector(model, eid)
+    {
+        studio.issues = validate_diagram(model);
+        studio.status = "Removed connector.".to_owned();
+    }
+
+    if !studio.issues.is_empty() {
+        ui.add_space(8.0);
+        ui.separator();
+        ui.label(egui::RichText::new("Validation").strong().small());
+        for issue in &studio.issues {
+            let color = match issue.severity {
+                ValidationSeverity::Error => Color32::from_rgb(235, 110, 110),
+                ValidationSeverity::Warning => Color32::from_rgb(228, 178, 84),
+            };
+            ui.colored_label(
+                color,
+                egui::RichText::new(format!("{} · {}", issue.code, issue.message)).small(),
+            );
+        }
+    }
+}
+
+fn apply_sequence_layout(model: &mut DiagramModel) {
+    let count = model.nodes.len();
+    if count == 0 {
+        return;
+    }
+    let margin_x = 36.0;
+    let gap = 24.0;
+    let usable_w =
+        (DESIGN_WIDTH - margin_x * 2.0 - gap * (count.saturating_sub(1) as f32)).max(120.0);
+    let node_w = (usable_w / count as f32).clamp(112.0, 190.0);
+    let total_w = node_w * count as f32 + gap * (count.saturating_sub(1) as f32);
+    let start_x = ((DESIGN_WIDTH - total_w) * 0.5).max(16.0);
+    for (idx, item) in model.nodes.iter_mut().enumerate() {
+        item.size = Vec2::new(node_w, 56.0);
+        item.position = Vec2::new(start_x + idx as f32 * (node_w + gap), 44.0);
+    }
+}
+
+fn apply_grid_layout(model: &mut DiagramModel) {
+    let cols = ((model.nodes.len() as f32).sqrt().ceil() as usize).max(1);
+    let cell_w = (DESIGN_WIDTH - 80.0) / cols as f32;
+    let rows = model.nodes.len().div_ceil(cols).max(1);
+    let cell_h = (DESIGN_HEIGHT - 80.0) / rows as f32;
+    for (i, item) in model.nodes.iter_mut().enumerate() {
+        let col = i % cols;
+        let row = i / cols;
+        let x = 40.0 + col as f32 * cell_w + (cell_w - item.size.x) * 0.5;
+        let y = 40.0 + row as f32 * cell_h + (cell_h - item.size.y) * 0.5;
+        item.position = Vec2::new(
+            x.clamp(0.0, DESIGN_WIDTH - item.size.x),
+            y.clamp(0.0, DESIGN_HEIGHT - item.size.y),
+        );
+    }
+}
+
 fn apply_layered_layout(model: &mut DiagramModel) -> bool {
-    if model.nodes.is_empty() || model.edges.is_empty() {
+    if model.nodes.is_empty() {
+        return false;
+    }
+    if model.kind == DiagramKind::UmlSequence {
+        apply_sequence_layout(model);
+        return true;
+    }
+    if model.edges.is_empty() {
         return false;
     }
 
@@ -1974,74 +3485,6 @@ fn add_connector(model: &mut DiagramModel, source_id: u64, target_id: u64, label
     true
 }
 
-fn draw_connector_controls(ui: &mut egui::Ui, studio: &mut DiagramStudioState) {
-    let Some(source_id) = studio.selected_node else {
-        return;
-    };
-    let Some(model) = studio.model.as_mut() else {
-        return;
-    };
-    if model.nodes.len() < 2 || !model.nodes.iter().any(|node| node.id == source_id) {
-        return;
-    }
-
-    let default_target = model
-        .nodes
-        .iter()
-        .find(|node| node.id != source_id)
-        .map(|node| node.id);
-    if studio.connector_target.is_none()
-        || studio.connector_target == Some(source_id)
-        || !model
-            .nodes
-            .iter()
-            .any(|node| Some(node.id) == studio.connector_target)
-    {
-        studio.connector_target = default_target;
-    }
-
-    ui.horizontal_wrapped(|ui| {
-        ui.label("Connect to");
-        egui::ComboBox::from_id_salt("diagram-studio-connector-target")
-            .selected_text(
-                studio
-                    .connector_target
-                    .and_then(|id| model.nodes.iter().find(|node| node.id == id))
-                    .map(|node| format!("{} · {}", node.id, node.label))
-                    .unwrap_or_else(|| "Choose target".to_owned()),
-            )
-            .show_ui(ui, |ui| {
-                for node in &model.nodes {
-                    if node.id != source_id {
-                        ui.selectable_value(
-                            &mut studio.connector_target,
-                            Some(node.id),
-                            format!("{} · {}", node.id, node.label),
-                        );
-                    }
-                }
-            });
-        ui.add(
-            egui::TextEdit::singleline(&mut studio.connector_label)
-                .hint_text("Connector label")
-                .desired_width(150.0),
-        );
-        let can_connect = studio
-            .connector_target
-            .is_some_and(|target| target != source_id);
-        if ui
-            .add_enabled(can_connect, egui::Button::new("Add connector"))
-            .clicked()
-            && let Some(target) = studio.connector_target
-            && add_connector(model, source_id, target, &studio.connector_label)
-        {
-            studio.issues = validate_diagram(model);
-            studio.status = format!("Added connector {source_id} → {target}.");
-            studio.connector_label.clear();
-        }
-    });
-}
-
 fn edge_intersection(from: &DiagramNode, to: &DiagramNode) -> (Vec2, Vec2) {
     let a = node_center(from);
     let b = node_center(to);
@@ -2066,14 +3509,48 @@ fn diagram_to_vector_group(model: &DiagramModel, page_size: Vec2) -> Obj {
     let mut children = Vec::new();
     let connector_color = Color32::from_rgb(80, 89, 104);
 
-    for item in &model.edges {
+    if model.kind == DiagramKind::UmlSequence {
+        let lifeline_color = Color32::from_rgb(120, 128, 142);
+        for item in &model.nodes {
+            let x = transform(Vec2::new(item.position.x + item.size.x * 0.5, 0.0)).x;
+            let y1 = transform(Vec2::new(0.0, item.position.y + item.size.y)).y;
+            let y2 = transform(Vec2::new(0.0, DESIGN_HEIGHT - 30.0)).y;
+            children.push(Obj::new(
+                Shape::Line {
+                    a: Vec2::new(x, y1),
+                    b: Vec2::new(x, y2),
+                },
+                None,
+                Some(lifeline_color),
+            ));
+        }
+    }
+
+    for (edge_idx, item) in model.edges.iter().enumerate() {
         let (Some(from), Some(to)) = (find_node(model, item.from), find_node(model, item.to))
         else {
             continue;
         };
-        let (from_point, to_point) = edge_intersection(from, to);
-        let start = transform(from_point);
-        let end = transform(to_point);
+        let (start, end, label_at) = if model.kind == DiagramKind::UmlSequence {
+            let y_top = (from.position.y + from.size.y).max(to.position.y + to.size.y) + 20.0;
+            let y_bot = DESIGN_HEIGHT - 40.0;
+            let y = sequence_message_y(edge_idx, model.edges.len(), y_top, y_bot);
+            let s = transform(Vec2::new(from.position.x + from.size.x * 0.5, y));
+            let e = transform(Vec2::new(to.position.x + to.size.x * 0.5, y));
+            (s, e, (s + e) * 0.5 + Vec2::new(0.0, -12.0 * scale))
+        } else {
+            let (from_point, to_point) = edge_intersection(from, to);
+            let mut s = transform(from_point);
+            let mut e = transform(to_point);
+            let dir = (e - s).normalized();
+            let normal = Vec2::new(-dir.y, dir.x);
+            if has_reverse_edge(model, item) {
+                s += normal * 10.0 * scale;
+                e += normal * 10.0 * scale;
+            }
+            let lat = (s + e) * 0.5 + Vec2::new(5.0, -10.0) * scale;
+            (s, e, lat)
+        };
         children.push(Obj::new(
             Shape::Line { a: start, b: end },
             None,
@@ -2099,10 +3576,9 @@ fn diagram_to_vector_group(model: &DiagramModel, page_size: Vec2) -> Obj {
             ));
         }
         if !item.label.is_empty() {
-            let at = (start + end) * 0.5 + Vec2::new(5.0, -10.0) * scale;
             children.push(Obj::new(
                 Shape::Text {
-                    at,
+                    at: label_at,
                     text: item.label.clone(),
                     size: 11.0 * scale,
                     bold: false,
@@ -2408,5 +3884,75 @@ mod tests {
             objects.last().map(|object| &object.kind),
             Some(Shape::Group { .. })
         ));
+    }
+
+    #[test]
+    fn sequence_layout_places_participants_in_one_horizontal_row() {
+        let mut model = mermaid::parse_mermaid(mermaid::SAMPLE_SEQUENCE).expect("sequence parses");
+        assert!(apply_layered_layout(&mut model));
+        let first_y = model.nodes[0].position.y;
+        for n in &model.nodes {
+            assert!(
+                (n.position.y - first_y).abs() < 0.5,
+                "participant '{}' wrapped to y={} instead of y={}",
+                n.label,
+                n.position.y,
+                first_y
+            );
+        }
+        assert!(model.nodes[0].position.x < model.nodes[1].position.x);
+        assert!(model.nodes[1].position.x < model.nodes[2].position.x);
+    }
+
+    #[test]
+    fn connector_remove_reverse_and_node_delete_clean_up_edges() {
+        let mut model = starter_template(DiagramKind::Flowchart);
+        let initial_edges = model.edges.len();
+        let first_edge = model.edges[0].clone();
+        assert!(reverse_connector(&mut model, first_edge.id));
+        assert_eq!(model.edges[0].from, first_edge.to);
+        assert_eq!(model.edges[0].to, first_edge.from);
+        assert!(remove_connector(&mut model, first_edge.id));
+        assert_eq!(model.edges.len(), initial_edges - 1);
+        assert!(!remove_connector(&mut model, 9999));
+
+        let dup_id = duplicate_node(&mut model, 2).expect("duplicates node");
+        assert!(model.nodes.iter().any(|n| n.id == dup_id));
+        assert!(remove_node(&mut model, 3));
+        assert!(!model.edges.iter().any(|e| e.from == 3 || e.to == 3));
+    }
+
+    #[test]
+    fn hit_testing_bidirectional_detection_and_display_index() {
+        let model = starter_template(DiagramKind::UmlSequence);
+        assert_eq!(node_display_index(&model, 1), Some(1));
+        assert_eq!(node_display_index(&model, 4), Some(4));
+        assert_eq!(node_display_index(&model, 999), None);
+
+        let e2 = model
+            .edges
+            .iter()
+            .find(|e| e.from == 2 && e.to == 3)
+            .unwrap();
+        assert!(has_reverse_edge(&model, e2));
+        let e1 = model
+            .edges
+            .iter()
+            .find(|e| e.from == 1 && e.to == 2)
+            .unwrap();
+        assert!(!has_reverse_edge(&model, e1));
+
+        let d_on = dist_to_segment(
+            Pos2::new(50.0, 2.0),
+            Pos2::new(0.0, 0.0),
+            Pos2::new(100.0, 0.0),
+        );
+        assert!((d_on - 2.0).abs() < 0.001);
+        let d_end = dist_to_segment(
+            Pos2::new(110.0, 0.0),
+            Pos2::new(0.0, 0.0),
+            Pos2::new(100.0, 0.0),
+        );
+        assert!((d_end - 10.0).abs() < 0.001);
     }
 }
