@@ -3104,6 +3104,24 @@ fn paint_bitmap_alpha_shadow(
     }
 }
 
+/// Computes the effective opacity multiplier for a `SolidShadow` so semi-transparent
+/// objects (whether via object `opacity` or fill alpha) keep their transparency
+/// instead of rendering a 100% opaque extruded block underneath.
+fn solid_shadow_alpha(obj: &Obj, obj_alpha: f32, shadow_color: Color32) -> f32 {
+    let base = (shadow_color.a() as f32 / 255.0) * obj_alpha.clamp(0.0, 1.0);
+    let fill_factor = match obj.fill {
+        Some(f) => f.a() as f32 / 255.0,
+        None => {
+            if matches!(obj.kind, Shape::Bitmap { .. }) {
+                1.0
+            } else {
+                0.0
+            }
+        }
+    };
+    (base * fill_factor).clamp(0.0, 1.0)
+}
+
 /// Paints a solid, optionally expanded silhouette of `obj` for shadows and glows. Expansion is
 /// applied in document space so the falloff stays proportional at every zoom level.
 #[allow(clippy::too_many_arguments)]
@@ -3956,47 +3974,109 @@ fn draw_obj(
                 } => {
                     // Fireworks CS6 Solid Shadow extrudes continuously from the
                     // object edge out to `distance` along `angle_deg` (solid 3D block).
-                    let rad = angle_deg.to_radians();
-                    let full_offset = Vec2::new(distance * rad.cos(), distance * rad.sin()) * zoom;
-                    let steps = full_offset.length().ceil().clamp(1.0, 256.0) as usize;
-                    if let Shape::Bitmap {
-                        at,
-                        pixels,
-                        size,
-                        pixel_size,
-                    } = &obj.kind
-                    {
-                        for s in (1..=steps).rev() {
-                            let t = s as f32 / steps as f32;
-                            paint_bitmap_alpha_shadow(
-                                painter,
-                                app,
-                                *at,
-                                pixels.as_slice(),
-                                *size,
-                                *pixel_size,
-                                origin,
-                                zoom,
-                                0.0,
-                                *color,
-                                alpha,
-                                full_offset * t,
+                    let target_a = solid_shadow_alpha(obj, alpha, *color);
+                    if target_a > 0.004 {
+                        let rad = angle_deg.to_radians();
+                        let full_offset =
+                            Vec2::new(distance * rad.cos(), distance * rad.sin()) * zoom;
+                        let steps = full_offset.length().ceil().clamp(1.0, 256.0) as usize;
+                        let step_a = if target_a >= 0.99 || steps <= 1 {
+                            target_a
+                        } else {
+                            (1.0 - (1.0 - target_a).powf(1.0 / steps as f32)).clamp(0.0, 1.0)
+                        };
+                        let [sr, sg, sb, _] = color.to_srgba_unmultiplied();
+                        let exact_c = Color32::from_rgba_unmultiplied(
+                            sr,
+                            sg,
+                            sb,
+                            (target_a * 255.0).round() as u8,
+                        );
+                        if let Shape::Bitmap {
+                            at,
+                            pixels,
+                            size,
+                            pixel_size,
+                        } = &obj.kind
+                        {
+                            for s in (1..=steps).rev() {
+                                let t = s as f32 / steps as f32;
+                                paint_bitmap_alpha_shadow(
+                                    painter,
+                                    app,
+                                    *at,
+                                    pixels.as_slice(),
+                                    *size,
+                                    *pixel_size,
+                                    origin,
+                                    zoom,
+                                    0.0,
+                                    *color,
+                                    step_a,
+                                    full_offset * t,
+                                );
+                            }
+                        } else if target_a < 0.99
+                            && let Shape::Rect {
+                                min,
+                                max,
+                                corner_radius,
+                                ..
+                            } = &obj.kind
+                            && *corner_radius <= 0.5
+                        {
+                            // For semi-transparent axis-aligned rectangles, draw only
+                            // the two non-overlapping outer extrusion quads so the
+                            // object interior stays truly transparent and the shadow
+                            // has uniform opacity with zero stacking darkening.
+                            let a = to_screen(origin, zoom, *min);
+                            let b = to_screen(origin, zoom, *max);
+                            let r = Rect::from_min_max(a.min(b), a.max(b));
+                            let d = full_offset;
+                            if d.y.abs() > 0.01 {
+                                let (p0, p1) = if d.y > 0.0 {
+                                    (r.left_bottom(), r.right_bottom())
+                                } else {
+                                    (r.left_top(), r.right_top())
+                                };
+                                painter.add(egui::Shape::convex_polygon(
+                                    vec![p0, p1, p1 + d, p0 + d],
+                                    exact_c,
+                                    Stroke::NONE,
+                                ));
+                            }
+                            if d.x.abs() > 0.01 {
+                                let (p0, p1) = if d.x > 0.0 {
+                                    (r.right_top(), r.right_bottom())
+                                } else {
+                                    (r.left_top(), r.left_bottom())
+                                };
+                                painter.add(egui::Shape::convex_polygon(
+                                    vec![p0, p1, p1 + d, p0 + d],
+                                    exact_c,
+                                    Stroke::NONE,
+                                ));
+                            }
+                        } else {
+                            let c = Color32::from_rgba_unmultiplied(
+                                sr,
+                                sg,
+                                sb,
+                                (step_a * 255.0).round() as u8,
                             );
-                        }
-                    } else {
-                        let c = color.gamma_multiply(alpha);
-                        for s in (1..=steps).rev() {
-                            let t = s as f32 / steps as f32;
-                            paint_silhouette(
-                                painter,
-                                app,
-                                obj,
-                                origin,
-                                zoom,
-                                c,
-                                0.0,
-                                full_offset * t,
-                            );
+                            for s in (1..=steps).rev() {
+                                let t = s as f32 / steps as f32;
+                                paint_silhouette(
+                                    painter,
+                                    app,
+                                    obj,
+                                    origin,
+                                    zoom,
+                                    c,
+                                    0.0,
+                                    full_offset * t,
+                                );
+                            }
                         }
                     }
                 }
