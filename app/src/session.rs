@@ -202,4 +202,28 @@ mod tests {
         assert_eq!(session.undo.len(), 3);
         assert!(session.is_dirty());
     }
+
+    #[test]
+    fn canvas_background_color_and_transparency_undo_and_redo() {
+        let mut session = DocumentSession::new(SessionId(1), Document::new(128.0, 128.0));
+        let orig_bg = session.doc.page().bg_color;
+        let orig_trans = session.doc.page().transparent_bg;
+
+        session.push_undo_coalesced("Canvas Background", false);
+        session.doc.page_mut().bg_color = eframe::egui::Color32::from_rgb(0, 220, 120);
+        session.doc.page_mut().transparent_bg = !orig_trans;
+
+        let undone = session.step_undo().expect("undo background change");
+        assert_eq!(undone, "Canvas Background");
+        assert_eq!(session.doc.page().bg_color, orig_bg);
+        assert_eq!(session.doc.page().transparent_bg, orig_trans);
+
+        let redone = session.step_redo().expect("redo background change");
+        assert_eq!(redone, "Canvas Background");
+        assert_eq!(
+            session.doc.page().bg_color,
+            eframe::egui::Color32::from_rgb(0, 220, 120)
+        );
+        assert_eq!(session.doc.page().transparent_bg, !orig_trans);
+    }
 }

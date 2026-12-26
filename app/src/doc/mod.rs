@@ -1360,6 +1360,8 @@ pub struct Snapshot {
     pub layers: Vec<Layer>,
     pub width: f32,
     pub height: f32,
+    pub bg_color: Color32,
+    pub transparent_bg: bool,
     /// Whole page list, captured only for structural page edits (add, delete,
     /// duplicate). Regular object edits leave this `None` so they stay cheap.
     pub pages: Option<Vec<Page>>,
@@ -1367,12 +1369,15 @@ pub struct Snapshot {
 
 impl Document {
     pub fn snapshot(&self, label: &str) -> Snapshot {
+        let p = self.page();
         Snapshot {
             label: label.to_string(),
             page: self.current_page,
-            layers: self.page().layers.clone(),
-            width: self.page().width,
-            height: self.page().height,
+            layers: p.layers.clone(),
+            width: p.width,
+            height: p.height,
+            bg_color: p.bg_color,
+            transparent_bg: p.transparent_bg,
             pages: None,
         }
     }
@@ -1403,6 +1408,8 @@ impl Document {
         self.pages[idx].layers = snap.layers.clone();
         self.pages[idx].width = snap.width;
         self.pages[idx].height = snap.height;
+        self.pages[idx].bg_color = snap.bg_color;
+        self.pages[idx].transparent_bg = snap.transparent_bg;
         self.pages[idx].sync_state();
         self.width = snap.width;
         self.height = snap.height;

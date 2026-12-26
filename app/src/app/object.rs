@@ -2412,7 +2412,7 @@ impl FireCraft {
     }
 
     /// File > Save As Template: keeps a session copy of the current document
-    /// in the New from Template submenu.
+    /// in the New from Template submenu and shows a clear confirmation notice.
     pub fn save_current_as_template(&mut self) {
         let name = self
             .doc()
@@ -2428,7 +2428,10 @@ impl FireCraft {
         let doc = self.doc().clone();
         self.user_templates.retain(|(n, _)| n != &name);
         self.user_templates.push((name.clone(), doc));
-        self.status = format!("Saved '{name}' as a template (this session)");
+        let count = self.user_templates.len();
+        self.status =
+            format!("Saved template '{name}' ({count} saved) — open via File → New from Template");
+        self.ctx.request_repaint();
     }
 
     /// Opens a user template saved this session in a new tab.
