@@ -1622,6 +1622,54 @@ fn draw_hsv_color_wheel_picker(ui: &mut Ui, color: &mut Color32, p: crate::theme
             }
         }
     });
+
+    // Fireworks CS6-inspired Custom Colors strip (shared across all pickers in session)
+    let custom_id = egui::Id::unique("firecraft_custom_color_slots");
+    let mut slots: Vec<Color32> = ui
+        .ctx()
+        .data(|d| d.get_temp(custom_id))
+        .unwrap_or_else(|| vec![Color32::WHITE; 6]);
+    ui.add_space(4.0);
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("Custom").size(10.0).color(p.text_dim));
+        ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
+        for slot in &slots {
+            let (cr, cresp) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::click());
+            ui.painter().rect_filled(cr, 2.0, *slot);
+            ui.painter().rect_stroke(
+                cr,
+                2.0,
+                Stroke::new(1.0, if cresp.hovered() { p.accent } else { p.stroke }),
+                egui::StrokeKind::Inside,
+            );
+            if cresp
+                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                .on_hover_text(format!("Apply custom color {}", colors::hex_of(*slot)))
+                .clicked()
+            {
+                let [r, g, b, _] = slot.to_srgba_unmultiplied();
+                *color = Color32::from_rgba_unmultiplied(r, g, b, color.a());
+                changed = true;
+            }
+        }
+        if ui
+            .add(
+                egui::Button::new(RichText::new("+").size(11.0).strong().color(p.text))
+                    .min_size(Vec2::new(18.0, 16.0))
+                    .fill(p.well)
+                    .stroke(Stroke::new(1.0, p.stroke)),
+            )
+            .on_hover_text("Add current color to Custom Colors")
+            .clicked()
+        {
+            let [r, g, b, _] = color.to_srgba_unmultiplied();
+            let saved = Color32::from_rgb(r, g, b);
+            slots.retain(|c| *c != saved);
+            slots.insert(0, saved);
+            slots.truncate(6);
+            ui.ctx().data_mut(|d| d.insert_temp(custom_id, slots));
+        }
+    });
     changed
 }
 

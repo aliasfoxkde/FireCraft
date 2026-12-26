@@ -4928,12 +4928,12 @@ fn percent_slider(
 /// tip + stroke previews, thumbnail Preset dropdown, and quick Brush Studio button).
 fn draw_brush_properties_bar(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette) {
     let prev_slider_w = ui.spacing().slider_width;
-    ui.spacing_mut().slider_width = 86.0;
+    ui.spacing_mut().slider_width = 62.0;
     ui.horizontal_top(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(8.0, 3.0);
+        ui.spacing_mut().item_spacing = Vec2::new(6.0, 3.0);
         // Zone 1: Live Tip Preview + Preset Dropdown + Stroke Preview
         ui.vertical(|ui| {
-            ui.set_width(172.0);
+            ui.set_width(164.0);
             ui.spacing_mut().item_spacing = Vec2::new(5.0, 4.0);
             ui.horizontal(|ui| {
                 let (tip_r, tip_resp) = ui.allocate_exact_size(Vec2::splat(40.0), Sense::click());
@@ -4971,7 +4971,7 @@ fn draw_brush_properties_bar(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::
                     }
                 });
             });
-            let (str_r, _) = ui.allocate_exact_size(Vec2::new(172.0, 26.0), Sense::hover());
+            let (str_r, _) = ui.allocate_exact_size(Vec2::new(164.0, 26.0), Sense::hover());
             paint_brush_stroke_preview(
                 ui.painter(),
                 str_r,
@@ -4993,7 +4993,7 @@ fn draw_brush_properties_bar(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::
 
         // Zone 2: Size, Quick sizes, Feather, Tip Shape
         ui.vertical(|ui| {
-            ui.set_width(172.0);
+            ui.set_width(152.0);
             ui.spacing_mut().item_spacing = Vec2::new(4.0, 3.0);
             ui.horizontal(|ui| {
                 ui.add_sized(
@@ -5040,7 +5040,7 @@ fn draw_brush_properties_bar(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::
 
         // Zone 3: Opacity, Flow, Smoothing
         ui.vertical(|ui| {
-            ui.set_width(168.0);
+            ui.set_width(148.0);
             ui.spacing_mut().item_spacing = Vec2::new(4.0, 3.0);
             percent_slider(ui, "Opacity:", &mut app.brush_opacity, 0.05..=1.0, p);
             percent_slider(ui, "Flow:", &mut app.brush_flow, 0.05..=1.0, p);
@@ -5215,7 +5215,7 @@ pub fn brush_studio_window(app: &mut FireCraft) {
                                     Align2::LEFT_CENTER,
                                     preset.name,
                                     FontId::proportional(11.0),
-                                    if selected { p.accent } else { p.text },
+                                    if selected { Color32::WHITE } else { p.text },
                                 );
                                 ui.painter().text(
                                     pos2(thumb_r.right() + 6.0, card_r.center().y + 6.0),
