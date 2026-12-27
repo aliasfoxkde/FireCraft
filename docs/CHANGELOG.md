@@ -6,7 +6,7 @@ git log order (newest first). The generation is additive: the
 entries already in this file are kept, because a squash merge
 leaves a branch's own commits unreachable from the log.
 
-Current version: **0.4.7**.
+Current version: **0.4.8**.
 
 ## 0.3.0
 
@@ -2058,5 +2058,83 @@ Current version: **0.4.7**.
 
 - **repo**: move Dockerfiles and DESIGN.md, fold notices into LICENSE (#331) (5380deb9)
 - **ci**: disable macOS builds due to runner queue timeouts (#330) (0163ef2d)
+## 0.4.8
+
+### Features
+
+- **ui**: CS6 parity pass — tools, Extensions/Intelligence/Palette/Path/Properties/Pages/States, Solid Shadow & texture space (#389) (b698d616)
+- **animation**: add floating Animation Studio window (#390) (27b9306a)
+- **color,brush**: add Custom Colors strip and polish Brush contrast/fit (#388) (525d85df)
+- **brush**: revamp Brush Properties and add Brush Settings studio (#387) (e2a2cab9)
+- **color**: redesign Color Wheel column and fix Sample button (#384) (7146a8e3)
+- **tools,ui**: VectorPath icon, brush presets & pressure, bg undo, polish (#375) (11ffbb62)
+- **ui**: unclip floating Tools, add color wheel picker, smooth Pencil/Brush (#374) (a35f752b)
+- **extensions**: add Marketplace window controls and simplify Extensions tab (#372) (c5ab53d8)
+- **diagram-studio**: overhaul chrome, menus, inspector, and sequence layout (#371) (4f114010)
+- **diagram-studio**: add bidirectional Mermaid markup editor and codec (#370) (fcc4abe6)
+- **marketplace**: add hero banner, even-height preview cards, and single-line extension rows (#368) (36e610d8)
+- **textures,canvas**: add fill texture angle control and align ruler menu toggles (#367) (6f635c3e)
+- **canvas**: add interactive ruler guides with snapping and context menu (#364) (7b7575f1)
+- **ui**: overhaul Markdown editor, Notebook editor, and Extensions tab (#362) (cf7cc87c)
+- **textures,tools,panels**: GPU adaptive textures, Text/Knife groups, context menus, and live Image Preview (#357) (99509dd0)
+- **app**: CS6 compatibility and feature completeness — Properties polish, panel audit, merge integration (#342) (c5a47a65)
+- **app**: expand FillTexture to 14 and add Krita-inspired brush dynamics & presets (#348) (d1a3352d)
+- **css**: editable CSS Properties, multi-stop gradient CSS/HTML, and SVG e2e test (#349) (f496faeb)
+- add opt-in Diagram Studio extension (#344) (e86e3ebf)
+- **formats,app**: CM-03 loss-aware conversion, CM-04 verification, gradient clipboard, and dead-code cleanup (#343) (edc0dc69)
+
+### Fixes
+
+- **web**: clamp wgpu limits for tablets and match mobile orientation (#393) (b4758b42)
+- **windows,canvas**: rounded Bevel, portable data dir, x64 MSI & signing (#391) (7f1662e4)
+- **picker**: wire Eyedropper inside Live Effect Properties dialogs (#386) (ef131dc5)
+- **effects**: wrap Drop Shadow around preceding Solid Shadow (#385) (5c792127)
+- **color,export**: use unmultiplied RGB in conversions and exports (#383) (67cdaffd)
+- **effects**: preserve transparency under Solid Shadow (#382) (dcde5aaa)
+- **color**: preserve unmultiplied RGB across opacity drags (#381) (db56d320)
+- **picker**: preserve selection and apply eyedropper target (#380) (0b960cb1)
+- **layers**: reserve height for 2-row footer to prevent clipping (#379) (7f5f53ba)
+- **ui**: polish Export Artwork, Color Dialog, PWA install, and panels (#378) (498ef208)
+- **undo,file,ui**: snapshot bg_color, web Exit, Save As Template, Marketplace Restore (#377) (f111c2a4)
+- **effects,eraser,grid**: text shadow blur, filter order, uniform eraser, grid color (#376) (5186dad7)
+- **ui**: focus Properties on canvas click, lock Diagram Studio floating size, label Version dropdown (#373) (2f6f85cc)
+- **marketplace**: intersect card body clip rect and smooth hero scrim fade (#369) (da517a72)
+- **canvas**: add ruler guides via right-click at pointer coordinate and redesign menus (#366) (d2925eed)
+- **ui**: center Marketplace window, fix card wrapping, reset floating Properties default width (#363) (b63b138f)
+- **wasm**: avoid re-entrant ctx.load_texture inside ctx.data_mut (#361) (d7b6dc85)
+- **ui**: gate tools extensions, CS6 symbol grid, gradient rotation, and floating properties (#360) (77389024)
+- **properties**: show Edit Stroke on all vector shapes and prevent narrow clipping (#358) (22f01edb)
+- **ui**: fix Filter double-click ID, gradient hex icon, color wheel, and split Knife/Text (#356) (3fae8ec1)
+- **app**: resolve compilation errors and polish clipboard gradient cursor (#355) (5bbc1351)
+- **fwpng**: reconstruct half-stated bezier control points from anchor (#353) (fb04c0e7)
+- **app**: warn when a .fw.png falls back to flat raster on decode failure (#352) (4293e02d)
+- **ui**: side-by-side color picker, scrollable Chars grid, and Extensions padding (#347) (894691e0)
+- **tools**: deform Line with Freeform/Reshape and clear menus on Command Palette (#346) (bc511417)
+- **ui**: CS6 parity fixes — SolidShadow, texture clipping, Layers alignment, and dialogs (#345) (22e021b0)
+- **app**: polish CS6 Properties inspector and record panel/window audit (#341) (0ee73492)
+- **web**: declare 128x128 manifest icon and handle hashchange imports (#334) (cf2340ce)
+
+### Documentation
+
+- record all user requests, PRs #356-#364 receipts, and open roadmap items (#365) (fe42e718)
+- index SVG fidelity audit and code-quality audit workstreams (#354) (f33d89a5)
+- **ms-01**: add baseline ownership map for app source modularization (#350) (9bd5a137)
+- **release**: add tracked release notes for v0.4.7 (#335) (da53f8bd)
+
+### Refactoring
+
+- **app**: extract AI chat state to dedicated module (CT-31) (#351) (3056102c)
+
+### Build
+
+- **deps**: bump usvg from 0.45.1 to 0.51.0 in /app (#336) (f6505d77)
+- **deps**: bump jpeg-encoder from 0.6.1 to 0.7.1 in /app (#338) (f8d9394d)
+- **deps**: bump color_quant from 1.1.0 to 2.0.0 in /app (#337) (8bac16a6)
+- **deps**: bump kurbo from 0.13.1 to 0.13.2 in /app (#340) (4fb77f48)
+
+### Chores
+
+- **deps**: regenerate app lockfile for base64 0.23.1 (#339) (340ef991)
+- **release**: bump version to 0.4.7 and cut changelog (#333) (c636fc5f)
 
 ## Unreleased
