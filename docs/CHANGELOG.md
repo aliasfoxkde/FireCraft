@@ -2138,3 +2138,12 @@ Current version: **0.4.8**.
 - **release**: bump version to 0.4.7 and cut changelog (#333) (c636fc5f)
 
 ## Unreleased
+
+### Fixes
+
+- **ui**: update the stable release selector (ca4af2fd)
+- **ui**: clamp floating windows and add full Animation Studio chrome (#396) (e3c81e2d)
+
+### Chores
+
+- **release**: prepare FireCraft v0.4.8 (6d342b7b)
