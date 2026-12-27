@@ -249,7 +249,7 @@ impl Default for CodeWorkspaceState {
                     enabled: false,
                     run_count: 0,
                     manifest_only: false,
-8318planned: false,
+planned: false,
                 },
                 ExtensionEntry {
                     id: "core.css-tokens".to_string(),
@@ -261,7 +261,7 @@ impl Default for CodeWorkspaceState {
                     enabled: false,
                     run_count: 0,
                     manifest_only: false,
-8911planned: false,
+planned: false,
                 },
                 ExtensionEntry {
                     id: "core.artboard-pack".to_string(),
@@ -273,7 +273,7 @@ impl Default for CodeWorkspaceState {
                     enabled: false,
                     run_count: 0,
                     manifest_only: false,
-9500planned: false,
+planned: false,
                 },
                 ExtensionEntry {
                     id: "core.vector-cleanup".to_string(),
@@ -285,7 +285,7 @@ impl Default for CodeWorkspaceState {
                     enabled: false,
                     run_count: 0,
                     manifest_only: false,
-10087planned: false,
+planned: false,
                 },
                 ExtensionEntry {
                     id: "core.lorem-filler".to_string(),
@@ -297,7 +297,7 @@ impl Default for CodeWorkspaceState {
                     enabled: false,
                     run_count: 0,
                     manifest_only: false,
-10675planned: false,
+planned: false,
                 },
                 ExtensionEntry {
                     id: "core.intelligence".to_string(),
@@ -309,7 +309,7 @@ impl Default for CodeWorkspaceState {
                     enabled: false,
                     run_count: 0,
                     manifest_only: false,
-11268planned: false,
+planned: false,
                 },
                 ExtensionEntry {
                     id: "core.notebook".to_string(),
@@ -321,7 +321,7 @@ impl Default for CodeWorkspaceState {
                     enabled: false,
                     run_count: 0,
                     manifest_only: false,
-11815planned: false,
+planned: false,
                 },
                 ExtensionEntry {
                     id: "core.terminal".to_string(),
@@ -333,7 +333,7 @@ impl Default for CodeWorkspaceState {
                     enabled: false,
                     run_count: 0,
                     manifest_only: false,
-12348planned: false,
+planned: false,
                 },
                 ExtensionEntry {
                     id: "core.debug".to_string(),
@@ -345,7 +345,7 @@ impl Default for CodeWorkspaceState {
                     enabled: false,
                     run_count: 0,
                     manifest_only: false,
-12896planned: false,
+planned: false,
                 },
                 ExtensionEntry {
                     id: "org.firecraft.img2svg".to_string(),
@@ -357,7 +357,7 @@ impl Default for CodeWorkspaceState {
                     enabled: false,
                     run_count: 0,
                     manifest_only: false,
-13532planned: false,
+planned: false,
                 },
                 ExtensionEntry {
                     id: "org.firecraft.clearocr".to_string(),
@@ -369,7 +369,7 @@ impl Default for CodeWorkspaceState {
                     enabled: false,
                     run_count: 0,
                     manifest_only: false,
-14178planned: false,
+planned: false,
                 },
                 ExtensionEntry {
                     id: "core.diagram-studio".to_string(),
@@ -381,7 +381,7 @@ impl Default for CodeWorkspaceState {
                     enabled: false,
                     run_count: 0,
                     manifest_only: false,
-14755planned: false,
+planned: false,
                 },
                 ExtensionEntry {
                     id: "planned.intuitive-3d-viewer".to_string(),
