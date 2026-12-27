@@ -52,7 +52,7 @@
 
 
 - [audits/RESPONSIVE-MOBILE-TABLET-AUDIT-2026-12-27.md](audits/RESPONSIVE-MOBILE-TABLET-AUDIT-2026-12-27.md) — source-backed audit of current mobile/tablet shell, prior mobile branch, portrait/landscape gaps and performance/resource evidence gaps.
-- [audits/responsive-mobile-tablet-2026-12-27/](audits/responsive-mobile-tablet-2026-12-27/) — before-state screenshot and approved phone/tablet concept graphics.
+- [audits/responsive-mobile-tablet-2026-12-27/](audits/responsive-mobile-tablet-2026-12-27/) — approved phone and tablet concept graphics (SVG); the original before-state screenshot was reviewed but not checked in.
 - [planning/RESPONSIVE-MOBILE-TABLET-PLAN-2026-12-27.md](planning/RESPONSIVE-MOBILE-TABLET-PLAN-2026-12-27.md) — canvas-first phone/tablet design, responsive architecture, performance budgets, device lifecycle and phased acceptance.
 - [tasks/RESPONSIVE-MOBILE-TABLET-TASKS-2026-12-27.md](tasks/RESPONSIVE-MOBILE-TABLET-TASKS-2026-12-27.md) — atomic RMT task ledger with dependencies and acceptance evidence.
 - [history/RESPONSIVE-MOBILE-TABLET-HANDOFF-2026-12-27.md](history/RESPONSIVE-MOBILE-TABLET-HANDOFF-2026-12-27.md) — concise agent execution handoff.
