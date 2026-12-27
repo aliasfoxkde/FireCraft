@@ -149,6 +149,10 @@ Dockerfiles for web and desktop containers live under [`packaging/docker/`](pack
 
 ---
 
+## Next Release Milestones
+
+The proposed sequence is **v0.4.9 Extensions & Integrations**, **v0.4.10 Code Quality & Audit**, **v0.4.11 Windows/Linux Qualification**, and **v0.4.12 Performance Overhaul**. See the [detailed release plan](docs/planning/RELEASE-ROADMAP-v0.4.9-to-v0.4.12-2026-12-27.md) and [creative extension MVP library](docs/extensions/README.md).
+
 ## Navigation
 
 | Area | Links |
