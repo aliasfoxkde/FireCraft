@@ -2085,6 +2085,7 @@ Current version: **0.4.8**.
 
 ### Fixes
 
+- **ui**: update the stable release selector (50dd4d06)
 - **web**: clamp wgpu limits for tablets and match mobile orientation (#393) (b4758b42)
 - **windows,canvas**: rounded Bevel, portable data dir, x64 MSI & signing (#391) (7f1662e4)
 - **picker**: wire Eyedropper inside Live Effect Properties dialogs (#386) (ef131dc5)
@@ -2134,6 +2135,7 @@ Current version: **0.4.8**.
 
 ### Chores
 
+- **release**: prepare FireCraft v0.4.8 (0deaf2de)
 - **deps**: regenerate app lockfile for base64 0.23.1 (#339) (340ef991)
 - **release**: bump version to 0.4.7 and cut changelog (#333) (c636fc5f)
 
