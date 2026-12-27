@@ -198,7 +198,7 @@ CURATED_DOCS: list[tuple[str, str, str, tuple[str, str] | None]] = [
     ("docs/README.md", "Roadmaps and plans", "roadmap/docs-map.html", None),
     ("docs/audits/CREATIVE-EXTENSION-LIBRARY-AUDIT-2026-12-27.md", "Roadmaps and plans", "roadmap/creative-extension-audit.html", None),
     ("docs/planning/CREATIVE-EXTENSION-LIBRARY-PLAN-2026-12-27.md", "Roadmaps and plans", "roadmap/creative-extension-plan.html", None),
-    ("docs/planning/RELEASE-ROADMAP-v0.4.9-to-v0.4.12-2026-12-27.md", "Roadmaps and plans", "roadmap/release-roadmap-v0.5.0.html", None),
+    ("docs/planning/RELEASE-ROADMAP-v0.4.9-to-v0.5.0-2026-12-27.md", "Roadmaps and plans", "roadmap/release-roadmap-v0.5.0.html", None),
     ("docs/planning/V0.4.13-DOCUMENTATION-OVERHAUL-PLAN-2026-12-27.md", "Roadmaps and plans", "roadmap/documentation-overhaul-v0.4.13.html", None),
     ("docs/planning/V0.5.0-PUBLIC-BETA-LAUNCH-PLAN-2026-12-27.md", "Roadmaps and plans", "roadmap/public-beta-launch-v0.5.0.html", None),
     ("docs/planning/V0.5.0-PUBLIC-BETA-ANNOUNCEMENT-DRAFT-2026-12-27.md", "Roadmaps and plans", "roadmap/public-beta-announcement-draft.html", None),
