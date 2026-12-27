@@ -5462,18 +5462,47 @@ impl FireCraft {
     }
 
     fn bitmap_target_at(&self, pos: Vec2) -> bool {
-        self.doc().page().layers.iter().rev().any(|layer| {
-            layer.visible
-                && !layer.locked
-                && layer.objects.iter().rev().any(|obj| {
-                    matches!(obj.kind, Shape::Bitmap { .. })
-                        && obj.bounds().is_some_and(|(lo, hi)| {
-                            pos.x >= lo.x && pos.x <= hi.x && pos.y >= lo.y && pos.y <= hi.y
-                        })
-                        && !obj.locked
-                        && obj.visible
+        let Some(layer) = self.doc().page().layers.get(self.selected_layer) else {
+            return false;
+        };
+        if layer.is_web_layer || !layer.visible || layer.locked {
+            return false;
+        }
+        layer.objects.iter().rev().any(|obj| {
+            matches!(obj.kind, Shape::Bitmap { .. })
+                && obj.bounds().is_some_and(|(lo, hi)| {
+                    pos.x >= lo.x && pos.x <= hi.x && pos.y >= lo.y && pos.y <= hi.y
                 })
+                && !obj.locked
+                && obj.visible
         })
+    }
+
+    fn resolve_paint_layer_index(&mut self) -> Option<usize> {
+        let layers = &self.doc().page().layers;
+        if let Some(layer) = layers.get(self.selected_layer)
+            && !layer.is_web_layer
+            && layer.visible
+            && !layer.locked
+        {
+            return Some(self.selected_layer);
+        }
+        let fallback = layers
+            .iter()
+            .enumerate()
+            .rev()
+            .find(|(_, layer)| !layer.is_web_layer && layer.visible && !layer.locked)
+            .map(|(i, _)| i);
+        if let Some(idx) = fallback {
+            self.selected_layer = idx;
+            let name = self.doc().page().layers[idx].name.clone();
+            self.status = format!("Switched paint target to {name}");
+            Some(idx)
+        } else {
+            self.status = "No visible unlocked paint layer available (Web Layer cannot be painted)"
+                .to_string();
+            None
+        }
     }
 
     /// Weighted average colour of the bitmap under `doc_pos`, used by Smudge.
@@ -5551,10 +5580,10 @@ impl FireCraft {
         let Some(color) = self.sample_bitmap_color(from) else {
             return false;
         };
-        let saved_fill = self.fill;
-        self.fill = color;
+        let saved_stroke = self.stroke;
+        self.stroke = color;
         let painted = self.paint_brush_at_with_feather(to, None);
-        self.fill = saved_fill;
+        self.stroke = saved_stroke;
         painted
     }
 
@@ -5866,7 +5895,35 @@ impl FireCraft {
     }
 
     fn ensure_bitmap_target_at(&mut self, doc_pos: Vec2) {
-        if self.bitmap_target_at(doc_pos) {
+        let Some(layer_idx) = self.resolve_paint_layer_index() else {
+            return;
+        };
+        let needs_new_top = {
+            let layer = &self.doc().page().layers[layer_idx];
+            let top_bitmap = layer.objects.iter().enumerate().rev().find(|(_, obj)| {
+                matches!(obj.kind, Shape::Bitmap { .. })
+                    && obj.bounds().is_some_and(|(lo, hi)| {
+                        doc_pos.x >= lo.x
+                            && doc_pos.x <= hi.x
+                            && doc_pos.y >= lo.y
+                            && doc_pos.y <= hi.y
+                    })
+                    && !obj.locked
+                    && obj.visible
+            });
+            match top_bitmap {
+                None => true,
+                Some((bmp_idx, _)) => {
+                    let explicitly_selected =
+                        self.is_selected(bmp_idx) && self.selected_set.len() == 1;
+                    let occluded_above = layer.objects[bmp_idx + 1..]
+                        .iter()
+                        .any(|obj| obj.visible && !matches!(obj.kind, Shape::Bitmap { .. }));
+                    occluded_above && !explicitly_selected
+                }
+            }
+        };
+        if !needs_new_top {
             return;
         }
         let (pw, ph) = (
@@ -5903,17 +5960,13 @@ impl FireCraft {
         let angle_rad = self.brush_angle_deg.to_radians();
         let (cos_a, sin_a) = (angle_rad.cos(), angle_rad.sin());
         let shape = self.brush_shape;
-        let fill = if self.tool == Tool::Pencil {
-            self.stroke
-        } else {
-            self.fill
-        };
+        let fill = self.stroke;
         let layer = self.selected_layer;
         let page = self.doc_mut().page_mut();
         let Some(layer_ref) = page.layers.get_mut(layer) else {
             return false;
         };
-        if !layer_ref.visible || layer_ref.locked {
+        if layer_ref.is_web_layer || !layer_ref.visible || layer_ref.locked {
             return false;
         }
         let Some(obj) = layer_ref.objects.iter_mut().rev().find(|obj| {
