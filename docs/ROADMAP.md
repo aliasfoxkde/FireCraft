@@ -2,6 +2,9 @@
 
 **To Beta and Beyond**
 
+> **Current source snapshot (2026-12-27):** main is at source version 0.4.8; the latest published release visible during this audit was v0.4.7 while the v0.4.8 release workflow was still running. See the [creative extension audit](audits/CREATIVE-EXTENSION-LIBRARY-AUDIT-2026-12-27.md) for branch/CI context. This milestone list is not a real-time release dashboard.
+
+
 This roadmap outlines the journey from the current MVP through to the 1.0 release and beyond.
 
 ---
@@ -21,7 +24,7 @@ This roadmap outlines the journey from the current MVP through to the 1.0 releas
 - [x] Initial Fireworks-inspired workflows are present; current coverage is tracked in [the CS6 parity matrix](CS6-PARITY.md), not a global percentage.
 - [x] Foundation for all modernized features
 
-### 🚧 v0.4.x — Core *(source version: 0.4.5)*
+### 🚧 v0.4.x — Core *(source version: 0.4.8; publication status tracked separately)*
 - [x] Publish v0.4.5 from the existing tag after verifying all 11 manifest assets; Linux x86_64 and WebAssembly packages are available.
 - [ ] Audit the CS6 parity matrix feature by feature; there is no verified overall parity percentage.
 - [ ] Validate API, CLI and MCP behavior against the shared integration contract; do not claim SDK parity until a supported SDK and its tests are documented.
@@ -88,6 +91,17 @@ After the v1.0.x release, the project will **freeze scope** and fork to an exper
 - **Cloud storage integration** — Optional cloud sync for projects and assets
 
 ### Optional bundled extensions
+
+The following seven concepts are **Roadmap Preview** entries, not working or installable modules. See the [MVP library](extensions/README.md), [implementation plan](planning/CREATIVE-EXTENSION-LIBRARY-PLAN-2026-12-27.md) and [task ledger](tasks/CREATIVE-EXTENSION-LIBRARY-TASKS-2026-12-27.md):
+
+- Intuitive 3D Viewer — read-only GLB/GLTF inspection.
+- Godot 3D Game Engine Integration — deterministic one-way project asset export.
+- Sprite & Character Sheet Creator — frame selection, atlas packing and metadata.
+- Storyboard Creator — sequenced shot cards and export.
+- Manga & Comic Creator — page/panel composition, balloons, reading order and print-safe output.
+- Sculta 3D Integration — separate CLI/MCP process bridge, subject to GPL-3.0 distribution review.
+- File Manager & Media Organizer — user-selected project root, media indexing and safe asset operations.
+
 
 The first extension cohort is planned to ship with FireCraft but remain disabled until enabled in the Extension Manager. Each entry needs a standard description, capability/permission summary and build-matched screenshots before it is offered:
 
