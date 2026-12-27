@@ -53,7 +53,83 @@ fn select_object_row(
     }
 }
 
+fn pages_numbering_id() -> egui::Id {
+    egui::Id::unique("pages_panel_numbering")
+}
+
+fn pages_thumb_size_id() -> egui::Id {
+    egui::Id::unique("pages_panel_thumb_size")
+}
+
+fn pages_master_idx_id() -> egui::Id {
+    egui::Id::unique("pages_panel_master_idx")
+}
+
+fn states_numbering_id() -> egui::Id {
+    egui::Id::unique("states_panel_numbering")
+}
+
+fn states_auto_crop_id() -> egui::Id {
+    egui::Id::unique("states_panel_auto_crop")
+}
+
+fn states_auto_diff_id() -> egui::Id {
+    egui::Id::unique("states_panel_auto_diff")
+}
+
+/// Draw a tiny live miniature preview of a page's objects inside `thumb`.
+fn paint_page_thumbnail(
+    painter: &egui::Painter,
+    thumb: Rect,
+    page: &crate::doc::Page,
+    selected: bool,
+    p: crate::theme::Palette,
+) {
+    painter.rect_filled(thumb, 1.0, page.bg_color);
+    let pw = page.width.max(1.0);
+    let ph = page.height.max(1.0);
+    let sx = thumb.width() / pw;
+    let sy = thumb.height() / ph;
+    let clipped = painter.with_clip_rect(thumb.shrink(1.0));
+    for layer in &page.layers {
+        if !layer.visible {
+            continue;
+        }
+        for obj in &layer.objects {
+            if !obj.visible {
+                continue;
+            }
+            if let Some((lo, hi)) = obj.bounds() {
+                let r = Rect::from_min_max(
+                    pos2(thumb.left() + lo.x * sx, thumb.top() + lo.y * sy),
+                    pos2(thumb.left() + hi.x * sx, thumb.top() + hi.y * sy),
+                );
+                if let Some(fill) = obj.fill {
+                    clipped.rect_filled(r, 0.0, fill);
+                }
+                if let Some(stroke) = obj.stroke {
+                    clipped.rect_stroke(r, 0.0, Stroke::new(0.6, stroke), egui::StrokeKind::Middle);
+                }
+            }
+        }
+    }
+    painter.rect_stroke(
+        thumb,
+        1.0,
+        Stroke::new(
+            if selected { 1.5 } else { 1.0 },
+            if selected { p.accent } else { p.stroke },
+        ),
+        egui::StrokeKind::Outside,
+    );
+}
+
 fn page_context_menu(ui: &mut Ui, app: &mut FireCraft, index: usize, page_count: usize) {
+    ui.set_min_width(180.0);
+    if ui.button("New Page").clicked() {
+        app.add_page();
+        ui.close();
+    }
     if ui.button("Duplicate Page").clicked() {
         app.duplicate_page(index);
         ui.close();
@@ -65,9 +141,70 @@ fn page_context_menu(ui: &mut Ui, app: &mut FireCraft, index: usize, page_count:
         app.delete_page(index);
         ui.close();
     }
+    if ui.button("Rename Page").clicked() {
+        let base = ui.make_persistent_id((("page", index), "rename"));
+        let cur_name = app
+            .doc()
+            .pages
+            .get(index)
+            .map(|pg| pg.name.clone())
+            .unwrap_or_default();
+        ui.ctx().data_mut(|d| d.insert_temp(base, (cur_name, true)));
+        ui.close();
+    }
+    ui.add_enabled(false, egui::Button::new("Link to Master Page"));
+    ui.separator();
+    let master_idx: Option<usize> = ui.ctx().data(|d| d.get_temp(pages_master_idx_id()));
+    if ui.button("Set As Master Page").clicked() {
+        ui.ctx()
+            .data_mut(|d| d.insert_temp(pages_master_idx_id(), index));
+        app.status = format!("Set Page {} as Master Page", index + 1);
+        ui.close();
+    }
+    if ui
+        .add_enabled(master_idx.is_some(), egui::Button::new("Reset Master Page"))
+        .clicked()
+    {
+        ui.ctx()
+            .data_mut(|d| d.remove::<usize>(pages_master_idx_id()));
+        app.status = "Master Page reset".to_string();
+        ui.close();
+    }
+    ui.separator();
+    if ui.button("Export Selected Page(s)…").clicked() {
+        app.doc_mut().current_page = index;
+        app.export_file_as_extension("png");
+        ui.close();
+    }
+    ui.separator();
+    let mut numbering = ui
+        .ctx()
+        .data(|d| d.get_temp::<bool>(pages_numbering_id()).unwrap_or(true));
+    if ui.checkbox(&mut numbering, "Numbering").changed() {
+        ui.ctx()
+            .data_mut(|d| d.insert_temp(pages_numbering_id(), numbering));
+        ui.close();
+    }
+    ui.menu_button("Thumbnail Options…", |ui| {
+        let cur_size = ui
+            .ctx()
+            .data(|d| d.get_temp::<u8>(pages_thumb_size_id()).unwrap_or(1));
+        for (idx, lbl) in [(0u8, "Small"), (1, "Medium"), (2, "Large")] {
+            if ui.selectable_label(cur_size == idx, lbl).clicked() {
+                ui.ctx()
+                    .data_mut(|d| d.insert_temp(pages_thumb_size_id(), idx));
+                ui.close();
+            }
+        }
+    });
 }
 
 fn state_context_menu(ui: &mut Ui, app: &mut FireCraft, index: usize, state_count: usize) {
+    ui.set_min_width(175.0);
+    if ui.button("Add State").clicked() {
+        app.add_state();
+        ui.close();
+    }
     if ui.button("Duplicate State").clicked() {
         app.doc_mut().page_mut().select_state(index);
         app.duplicate_state();
@@ -79,6 +216,55 @@ fn state_context_menu(ui: &mut Ui, app: &mut FireCraft, index: usize, state_coun
     {
         app.doc_mut().page_mut().select_state(index);
         app.delete_state();
+        ui.close();
+    }
+    ui.separator();
+    let has_sel = app.selected.is_some() || !app.selected_set.is_empty();
+    ui.add_enabled(false, egui::Button::new("Copy to States…"));
+    if ui
+        .add_enabled(has_sel, egui::Button::new("Distribute to States"))
+        .clicked()
+    {
+        app.tween_selected_across_states();
+        ui.close();
+    }
+    ui.separator();
+    let mut auto_crop = ui
+        .ctx()
+        .data(|d| d.get_temp::<bool>(states_auto_crop_id()).unwrap_or(true));
+    if ui.checkbox(&mut auto_crop, "Auto Crop").changed() {
+        ui.ctx()
+            .data_mut(|d| d.insert_temp(states_auto_crop_id(), auto_crop));
+        ui.close();
+    }
+    let mut numbering = ui
+        .ctx()
+        .data(|d| d.get_temp::<bool>(states_numbering_id()).unwrap_or(true));
+    if ui.checkbox(&mut numbering, "Numbering").changed() {
+        ui.ctx()
+            .data_mut(|d| d.insert_temp(states_numbering_id(), numbering));
+        ui.close();
+    }
+    let mut auto_diff = ui
+        .ctx()
+        .data(|d| d.get_temp::<bool>(states_auto_diff_id()).unwrap_or(true));
+    if ui.checkbox(&mut auto_diff, "Auto Difference").changed() {
+        ui.ctx()
+            .data_mut(|d| d.insert_temp(states_auto_diff_id(), auto_diff));
+        ui.close();
+    }
+    ui.separator();
+    if ui.button("Properties…").clicked() {
+        app.status = format!(
+            "State {} delay: {} /100s (edit in row)",
+            index + 1,
+            app.doc()
+                .page()
+                .states
+                .get(index)
+                .map(|s| s.delay_cs)
+                .unwrap_or(7)
+        );
         ui.close();
     }
 }
@@ -234,69 +420,148 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
     match app.layers_tab {
         0 => {
-            // Pages tab with CS6 page preview thumbnail box + bottom status/action bar
+            // Pages tab with live miniature preview, full-width CS6 selection band & context menu
             let count = app.doc().pages.len();
+            let numbering = ui
+                .ctx()
+                .data(|d| d.get_temp::<bool>(pages_numbering_id()).unwrap_or(true));
+            let thumb_size_mode = ui
+                .ctx()
+                .data(|d| d.get_temp::<u8>(pages_thumb_size_id()).unwrap_or(1));
+            let master_idx: Option<usize> = ui.ctx().data(|d| d.get_temp(pages_master_idx_id()));
+            let thumb_sz = match thumb_size_mode {
+                0 => Vec2::new(26.0, 18.0),
+                2 => Vec2::new(54.0, 38.0),
+                _ => Vec2::new(38.0, 26.0),
+            };
+            let row_h = (thumb_sz.y + 8.0).max(26.0);
             let list_h = (ui.available_height() - 34.0).max(40.0);
-            egui::ScrollArea::vertical()
-                .id_salt("pages_tab_scroll")
-                .max_height(list_h)
-                .auto_shrink([false, false])
+            egui::Frame::new()
+                .fill(p.well)
+                .stroke(Stroke::new(1.0, p.stroke))
+                .corner_radius(2.0)
+                .inner_margin(egui::Margin::same(2))
                 .show(ui, |ui| {
-                    for i in 0..count {
-                        let selected = app.doc().current_page == i;
-                        let (pname, pw, ph, pbg) = {
-                            let page = &app.doc().pages[i];
-                            (page.name.clone(), page.width, page.height, page.bg_color)
-                        };
-                        let row_hit = ui.interact(
-                            Rect::from_min_size(
-                                ui.cursor().min,
-                                Vec2::new(ui.available_width(), 20.0),
-                            ),
-                            ui.make_persistent_id(("page-row-hit", i)),
-                            Sense::click(),
-                        );
-                        let mut page_label_response = None;
-                        let _row = ui.horizontal(|ui| {
-                            let (thumb, _) =
-                                ui.allocate_exact_size(Vec2::new(22.0, 16.0), Sense::hover());
-                            ui.painter().rect_filled(thumb, 0.0, pbg);
-                            ui.painter().rect_stroke(
-                                thumb,
-                                0.0,
-                                Stroke::new(1.0, if selected { p.selection } else { p.stroke }),
-                                egui::StrokeKind::Middle,
-                            );
-                            let label = format!("{:02}  {} ({:.0}×{:.0})", i + 1, pname, pw, ph);
-                            let response = ui.add_sized(
-                                Vec2::new(ui.available_width(), 18.0),
-                                egui::Button::selectable(selected, RichText::new(label).small())
-                                    .frame(false),
-                            );
-                            if response.clicked() {
-                                app.doc_mut().current_page = i;
-                                app.clear_selection();
-                                app.selected_layer = 0;
+                    egui::ScrollArea::vertical()
+                        .id_salt("pages_tab_scroll")
+                        .max_height(list_h)
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            for i in 0..count {
+                                let selected = app.doc().current_page == i;
+                                let (pname, pw, ph) = {
+                                    let page = &app.doc().pages[i];
+                                    (page.name.clone(), page.width, page.height)
+                                };
+                                let row_fill = if selected {
+                                    p.selection.gamma_multiply(0.32)
+                                } else {
+                                    p.panel.gamma_multiply(0.45)
+                                };
+                                let row_resp = egui::Frame::new()
+                                    .fill(row_fill)
+                                    .inner_margin(egui::Margin::symmetric(5, 3))
+                                    .show(ui, |ui| {
+                                        ui.set_min_height(row_h - 6.0);
+                                        ui.horizontal(|ui| {
+                                            ui.spacing_mut().item_spacing = Vec2::new(8.0, 0.0);
+                                            let (thumb, _) =
+                                                ui.allocate_exact_size(thumb_sz, Sense::hover());
+                                            paint_page_thumbnail(
+                                                ui.painter(),
+                                                thumb,
+                                                &app.doc().pages[i],
+                                                selected,
+                                                p,
+                                            );
+                                            let display_name = if numbering {
+                                                format!("{:02}  {pname}", i + 1)
+                                            } else {
+                                                pname.clone()
+                                            };
+                                            let suffix = if master_idx == Some(i) {
+                                                "  [Master]"
+                                            } else {
+                                                ""
+                                            };
+                                            let (clicked, _drag, committed, name_resp) = name_cell(
+                                                ui,
+                                                ("page", i),
+                                                &display_name,
+                                                suffix,
+                                                selected,
+                                                selected,
+                                            );
+                                            if clicked && !selected {
+                                                app.doc_mut().current_page = i;
+                                                app.clear_selection();
+                                                app.selected_layer = 0;
+                                            }
+                                            if let Some(new_name) = committed {
+                                                let clean = if numbering {
+                                                    new_name
+                                                        .trim_start_matches(|c: char| {
+                                                            c.is_ascii_digit() || c.is_whitespace()
+                                                        })
+                                                        .to_string()
+                                                } else {
+                                                    new_name
+                                                };
+                                                if !clean.is_empty() {
+                                                    app.doc_mut().pages[i].name = clean;
+                                                    app.doc_mut().dirty = true;
+                                                }
+                                            }
+                                            ui.with_layout(
+                                                egui::Layout::right_to_left(egui::Align::Center),
+                                                |ui| {
+                                                    ui.label(
+                                                        RichText::new(format!("{pw:.0}×{ph:.0}"))
+                                                            .size(9.5)
+                                                            .color(p.text_dim),
+                                                    );
+                                                },
+                                            );
+                                            name_resp
+                                        })
+                                        .inner
+                                    });
+                                if selected {
+                                    let r = row_resp.response.rect;
+                                    ui.painter().rect_filled(
+                                        Rect::from_min_max(
+                                            r.left_top(),
+                                            pos2(r.left() + 2.5, r.bottom()),
+                                        ),
+                                        0.0,
+                                        p.accent,
+                                    );
+                                }
+                                let hit = row_resp.response.interact(Sense::click());
+                                let name_resp = row_resp.inner;
+                                if hit.clicked() && !selected {
+                                    app.doc_mut().current_page = i;
+                                    app.clear_selection();
+                                    app.selected_layer = 0;
+                                }
+                                if (hit.secondary_clicked()
+                                    || name_resp
+                                        .as_ref()
+                                        .is_some_and(egui::Response::secondary_clicked))
+                                    && !selected
+                                {
+                                    app.doc_mut().current_page = i;
+                                    app.clear_selection();
+                                    app.selected_layer = 0;
+                                }
+                                hit.context_menu(|ui| page_context_menu(ui, app, i, count));
+                                if let Some(nr) = name_resp {
+                                    nr.context_menu(|ui| page_context_menu(ui, app, i, count));
+                                }
                             }
-                            page_label_response = Some(response);
                         });
-                        if (row_hit.secondary_clicked()
-                            || page_label_response
-                                .as_ref()
-                                .is_some_and(egui::Response::secondary_clicked))
-                            && !selected
-                        {
-                            app.doc_mut().current_page = i;
-                            app.clear_selection();
-                            app.selected_layer = 0;
-                        }
-                        row_hit.context_menu(|ui| page_context_menu(ui, app, i, count));
-                        if let Some(response) = page_label_response {
-                            response.context_menu(|ui| page_context_menu(ui, app, i, count));
-                        }
-                    }
                 });
-            ui.separator();
+            ui.add_space(2.0);
             ui.horizontal(|ui| {
                 ui.label(
                     RichText::new(format!("{count} Page{}", if count == 1 { "" } else { "s" }))
@@ -325,98 +590,146 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
             });
         }
         1 => {
-            // States (Animation / Rollover states) tab
+            // States (Animation / Rollover states) tab — full-width selection band + unclipped 3-row footer
             let state_count = app.doc().page().states.len();
             let current_st = app.doc().page().current_state;
-            let list_h = (ui.available_height() - 56.0).max(40.0);
-            egui::ScrollArea::vertical()
-                .id_salt("states_tab_scroll")
-                .max_height(list_h)
-                .auto_shrink([false, false])
+            let numbering = ui
+                .ctx()
+                .data(|d| d.get_temp::<bool>(states_numbering_id()).unwrap_or(true));
+            let list_h = (ui.available_height() - 96.0).max(40.0);
+            egui::Frame::new()
+                .fill(p.well)
+                .stroke(Stroke::new(1.0, p.stroke))
+                .corner_radius(2.0)
+                .inner_margin(egui::Margin::same(2))
                 .show(ui, |ui| {
-                    for i in 0..state_count {
-                        let (name, delay, obj_cnt) = {
-                            let st = &app.doc().page().states[i];
-                            let cnt: usize = st.layers.iter().map(|l| l.objects.len()).sum();
-                            (st.name.clone(), st.delay_cs, cnt)
-                        };
-                        let state_row_hit = ui.interact(
-                            Rect::from_min_size(
-                                ui.cursor().min,
-                                Vec2::new(ui.available_width(), 20.0),
-                            ),
-                            ui.make_persistent_id(("state-row-hit", i)),
-                            Sense::click(),
-                        );
-                        let mut state_label_response = None;
-                        let _row = ui.horizontal(|ui| {
-                            ui.set_width(ui.available_width());
-                            ui.label(
-                                RichText::new(format!("{:02}", i + 1))
-                                    .small()
-                                    .color(p.text_dim),
-                            );
-                            // Leave room for the delay field on the right; elide the
-                            // name with the real font instead of letting it overflow.
-                            let max_label = (ui.available_width() - 74.0).max(40.0);
-                            let font = egui::FontId::proportional(11.0);
-                            let measure = |text: &str| {
-                                ui.ctx().fonts_mut(|f| {
-                                    f.layout_no_wrap(text.to_owned(), font.clone(), p.text)
-                                        .size()
-                                        .x
-                                })
-                            };
-                            let state_label =
-                                super::elide(&format!("{name} ({obj_cnt})"), max_label, measure);
-                            let response = ui.add_sized(
-                                Vec2::new((ui.available_width() - 74.0).max(40.0), 18.0),
-                                egui::Button::selectable(
-                                    current_st == i,
-                                    RichText::new(state_label).small(),
-                                )
-                                .frame(false),
-                            );
-                            if response.clicked() {
-                                app.doc_mut().page_mut().select_state(i);
-                                app.clear_selection();
-                            }
-                            state_label_response = Some(response);
-                            ui.with_layout(
-                                egui::Layout::right_to_left(egui::Align::Center),
-                                |ui| {
-                                    let mut d = delay;
-                                    let delay_resp = ui.add(
-                                        egui::DragValue::new(&mut d)
-                                            .range(1..=1000)
-                                            .suffix(" /100s"),
+                    egui::ScrollArea::vertical()
+                        .id_salt("states_tab_scroll")
+                        .max_height(list_h)
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            for i in 0..state_count {
+                                let selected = current_st == i;
+                                let (name, delay, obj_cnt) = {
+                                    let st = &app.doc().page().states[i];
+                                    let cnt: usize =
+                                        st.layers.iter().map(|l| l.objects.len()).sum();
+                                    (st.name.clone(), st.delay_cs, cnt)
+                                };
+                                let row_fill = if selected {
+                                    p.selection.gamma_multiply(0.32)
+                                } else {
+                                    p.panel.gamma_multiply(0.45)
+                                };
+                                let row_resp = egui::Frame::new()
+                                    .fill(row_fill)
+                                    .inner_margin(egui::Margin::symmetric(5, 2))
+                                    .show(ui, |ui| {
+                                        ui.horizontal(|ui| {
+                                            ui.spacing_mut().item_spacing = Vec2::new(6.0, 0.0);
+                                            if numbering {
+                                                ui.label(
+                                                    RichText::new(format!("{:02}", i + 1))
+                                                        .small()
+                                                        .strong()
+                                                        .color(if selected {
+                                                            p.text
+                                                        } else {
+                                                            p.text_dim
+                                                        }),
+                                                );
+                                            }
+                                            let max_label = (ui.available_width() - 78.0).max(40.0);
+                                            let font = egui::FontId::proportional(11.0);
+                                            let measure = |text: &str| {
+                                                ui.ctx().fonts_mut(|f| {
+                                                    f.layout_no_wrap(
+                                                        text.to_owned(),
+                                                        font.clone(),
+                                                        p.text,
+                                                    )
+                                                    .size()
+                                                    .x
+                                                })
+                                            };
+                                            let state_label = super::elide(
+                                                &format!("{name} ({obj_cnt})"),
+                                                max_label,
+                                                measure,
+                                            );
+                                            let label_text = if selected {
+                                                RichText::new(state_label).small().strong()
+                                            } else {
+                                                RichText::new(state_label).small()
+                                            };
+                                            let lbl_resp = ui
+                                                .add(
+                                                    egui::Label::new(label_text)
+                                                        .sense(Sense::click()),
+                                                )
+                                                .on_hover_cursor(egui::CursorIcon::PointingHand);
+                                            if lbl_resp.clicked() && !selected {
+                                                app.doc_mut().page_mut().select_state(i);
+                                                app.clear_selection();
+                                            }
+                                            ui.with_layout(
+                                                egui::Layout::right_to_left(egui::Align::Center),
+                                                |ui| {
+                                                    let mut d = delay;
+                                                    let delay_resp = ui
+                                                        .add(
+                                                            egui::DragValue::new(&mut d)
+                                                                .range(1..=1000)
+                                                                .suffix(" /100s"),
+                                                        )
+                                                        .on_hover_text(
+                                                            "Frame delay in hundredths of a second",
+                                                        );
+                                                    if delay_resp.drag_started()
+                                                        || delay_resp.gained_focus()
+                                                    {
+                                                        app.push_undo("State Delay");
+                                                    }
+                                                    if delay_resp.changed() {
+                                                        app.doc_mut().page_mut().states[i]
+                                                            .delay_cs = d;
+                                                    }
+                                                },
+                                            );
+                                            lbl_resp
+                                        })
+                                        .inner
+                                    });
+                                if selected {
+                                    let r = row_resp.response.rect;
+                                    ui.painter().rect_filled(
+                                        Rect::from_min_max(
+                                            r.left_top(),
+                                            pos2(r.left() + 2.5, r.bottom()),
+                                        ),
+                                        0.0,
+                                        p.accent,
                                     );
-                                    if delay_resp.drag_started() || delay_resp.gained_focus() {
-                                        app.push_undo("State Delay");
-                                    }
-                                    if delay_resp.changed() {
-                                        app.doc_mut().page_mut().states[i].delay_cs = d;
-                                    }
-                                },
-                            );
+                                }
+                                let hit = row_resp.response.interact(Sense::click());
+                                let lbl_resp = row_resp.inner;
+                                if hit.clicked() && !selected {
+                                    app.doc_mut().page_mut().select_state(i);
+                                    app.clear_selection();
+                                }
+                                if (hit.secondary_clicked() || lbl_resp.secondary_clicked())
+                                    && !selected
+                                {
+                                    app.doc_mut().page_mut().select_state(i);
+                                    app.clear_selection();
+                                }
+                                hit.context_menu(|ui| state_context_menu(ui, app, i, state_count));
+                                lbl_resp
+                                    .context_menu(|ui| state_context_menu(ui, app, i, state_count));
+                            }
                         });
-                        if (state_row_hit.secondary_clicked()
-                            || state_label_response
-                                .as_ref()
-                                .is_some_and(egui::Response::secondary_clicked))
-                            && current_st != i
-                        {
-                            app.doc_mut().page_mut().select_state(i);
-                            app.clear_selection();
-                        }
-                        state_row_hit
-                            .context_menu(|ui| state_context_menu(ui, app, i, state_count));
-                        if let Some(response) = state_label_response {
-                            response.context_menu(|ui| state_context_menu(ui, app, i, state_count));
-                        }
-                    }
                 });
-            ui.separator();
+            ui.add_space(3.0);
             ui.horizontal(|ui| {
                 ui.checkbox(&mut app.onion_skin, "Onion");
                 if ui.small_button("Tween 3x").clicked() {
@@ -454,7 +767,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                     }
                 });
             });
-            ui.add_space(3.0);
+            ui.add_space(2.0);
             ui.horizontal(|ui| {
                 ui.label(RichText::new("Frames:").small().color(p.text_dim));
                 ui.add(egui::DragValue::new(&mut app.tween_frames).range(2..=60));
