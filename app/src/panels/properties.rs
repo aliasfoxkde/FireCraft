@@ -4492,9 +4492,9 @@ fn show_gradient_editor_popover(
     (changed, keep_open)
 }
 
-struct BrushPresetSpec {
-    name: &'static str,
-    desc: &'static str,
+pub(super) struct BrushPresetSpec {
+    pub(super) name: &'static str,
+    pub(super) desc: &'static str,
     size: f32,
     feather: f32,
     opacity: f32,
@@ -4507,7 +4507,7 @@ struct BrushPresetSpec {
     shape: crate::app::BrushShape,
 }
 
-const BRUSH_PRESETS: &[BrushPresetSpec] = &[
+pub(super) const BRUSH_PRESETS: &[BrushPresetSpec] = &[
     BrushPresetSpec {
         name: "Soft Round",
         desc: "Smooth blended painting",
@@ -4650,7 +4650,7 @@ const BRUSH_PRESETS: &[BrushPresetSpec] = &[
     },
 ];
 
-fn apply_brush_preset(app: &mut FireCraft, preset: &BrushPresetSpec) {
+pub(super) fn apply_brush_preset(app: &mut FireCraft, preset: &BrushPresetSpec) {
     app.brush_preset_name = preset.name.to_string();
     app.brush_size = preset.size;
     app.brush_feather = preset.feather;
