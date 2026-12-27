@@ -17,6 +17,16 @@ FireCraft already has workspace presets named **Mobile Mode** and **Tablet Mode*
 
 The desired work should therefore be treated as a **responsive presentation layer for the existing editor**, not a document/editor-engine rewrite. Preserve the canonical `FireCraft` app state, active document/session/history, tools, command dispatch, panel registry, renderer and persistence. Adapt the shell around them.
 
+## Design reference graphics
+
+The following graphics live beside this audit under `docs/audits/responsive-mobile-tablet-2026-12-27/`:
+
+- `current-mobile-baseline.webp` — user-provided Android/phone screenshot showing the existing dense desktop-style interface.
+- `mobile-canvas-first.webp` — refined phone concept: compact header, maximum canvas, floating zoom, horizontally scrollable tool controls with a fixed overflow affordance, and persistent bottom navigation.
+- `tablet-portrait-landscape.webp` — paired tablet portrait/landscape concept; landscape demonstrates a bounded Layers overlay while preserving a dominant canvas.
+
+These are product-design references, **not** implementation screenshots, source-code evidence, final pixel specifications, or acceptance receipts. The implementation may refine exact spacing and iconography, but must preserve the interaction hierarchy and canvas-first intent. Use real app screenshots to prove the result.
+
 ## Current source findings
 
 | Area | Current source / evidence | Finding and implication |
@@ -125,6 +135,9 @@ The old branch should remain available as a source of candidate code and tests. 
 3. No recorded frame-time distribution, input-to-visible latency, scroll performance, cold/warm WASM startup, resident memory or GPU texture allocation profile is tied to a source SHA.
 4. No device-tier strategy or graceful resource-pressure behavior is defined. The existing WebGL2 texture-limit clamp handles a capability boundary but does not establish an application-level memory budget.
 5. The planned tool shelf, overlays and navigation introduce additional hit-testing, layout and repaint paths that must be measured; adding permanent animation or repeated polling/repaint loops would undermine the canvas-first goal.
+6. GPU context loss, browser background/resume, OS memory pressure and texture-cache release behavior have no mobile/tablet evidence in the reviewed mobile receipts.
+7. Sustained-workload power/thermal behavior is not measured. A layout that passes a brief interaction check may still degrade after prolonged rendering or trigger device thermal throttling.
+8. No repeatable, source-pinned benchmark harness/receipt schema is yet defined for the responsive workstream.
 
 ### Required performance strategy
 
@@ -137,7 +150,13 @@ The old branch should remain available as a source of candidate code and tests. 
 - Optimize the WASM startup path and artifact only against measured transfer/compile/initialization cost. Preserve required formats/tools and native/WASM behavior parity.
 - Define performance budgets after Phase 0 measurements. Candidate targets to evaluate—not yet certified guarantees—are p95 interactive frame time at or below one 60 Hz frame (16.7 ms) on the agreed mid-tier reference workload, with an explicit graceful 30 Hz-class fallback budget for constrained devices; p95 input-to-visible response at or below 50 ms for common tool and navigation actions. Document workload, device and methodology before enforcing numeric CI thresholds.
 - Performance changes require a correctness/visual review alongside speed: no missing pixels, stale texture, degraded vector quality, broken undo/redo, changed exports, or regressions in selection precision.
+- Include resource-lifecycle checks for document close/reopen, texture recreation after context loss, cache eviction, tab switching, background/resume, and repeated panel open/close. Memory should stabilize under repeated cycles rather than grow monotonically.
+- Include a sustained-use profile to expose thermal throttling, repaint leaks, accumulated texture allocations and battery-heavy idle repaint. Idle/closed overlays must not trigger unnecessary continuous frames.
 
 ## Audit limitations and next validation
 
 This audit does not establish the exact current rendered geometry, native touch behavior, WASM pointer-event fidelity, or PWA safe-area behavior. The implementation phase must capture the exact `main` baseline from a fresh build, record source SHA/toolchain/browser, then recapture each target viewport after every UI phase. Use physical devices where available and distinguish browser emulation from real-device acceptance.
+
+## Updated audit outcome
+
+The workstream is now explicitly **design + performance + device-lifecycle** scope. The prior mobile branch provides a useful implementation reference but does not close the canvas-first phone design, tablet orientation coverage, or the missing performance/resource evidence. The new branch retains a docs-first baseline; no implementation or runtime acceptance is implied by these reference assets.
