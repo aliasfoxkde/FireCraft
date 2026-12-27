@@ -79,6 +79,10 @@ pub enum ExtensionCategory {
     Vector,
     Diagram,
     Automation,
+    ThreeD,
+    Integration,
+    Creative,
+    Assets,
 }
 
 impl ExtensionCategory {
@@ -90,6 +94,10 @@ impl ExtensionCategory {
         Self::Vector,
         Self::Diagram,
         Self::Automation,
+        Self::ThreeD,
+        Self::Integration,
+        Self::Creative,
+        Self::Assets,
     ];
 
     fn label(self) -> &'static str {
@@ -101,6 +109,10 @@ impl ExtensionCategory {
             Self::Vector => "Vector",
             Self::Diagram => "Diagram",
             Self::Automation => "Automation",
+            Self::ThreeD => "3D",
+            Self::Integration => "Integration",
+            Self::Creative => "Creative",
+            Self::Assets => "Assets",
         }
     }
 }
@@ -116,6 +128,8 @@ pub struct ExtensionEntry {
     pub enabled: bool,
     pub run_count: usize,
     pub manifest_only: bool,
+    /// Roadmap-only catalog entry. It is visible for planning but cannot be enabled or run.
+    pub planned: bool,
 }
 
 /// All state for Notebook, Markdown Editor, Terminal, and Extensions.
@@ -223,6 +237,7 @@ impl Default for CodeWorkspaceState {
                     enabled: false,
                     run_count: 0,
                     manifest_only: false,
+                    planned: false,
                 },
                 ExtensionEntry {
                     id: "core.palette-extractor".to_string(),
@@ -356,6 +371,90 @@ impl Default for CodeWorkspaceState {
                     run_count: 0,
                     manifest_only: false,
                 },
+                ExtensionEntry {
+                    id: "planned.intuitive-3d-viewer".to_string(),
+                    name: "Intuitive 3D Viewer".to_string(),
+                    version: "0.1.0".to_string(),
+                    author: "FireCraft Core".to_string(),
+                    category: ExtensionCategory::ThreeD,
+                    description: "Open and inspect GLB/GLTF assets with orbit, pan, zoom, wireframe/material modes and a model-information panel. Roadmap preview only; not yet executable.".to_string(),
+                    enabled: false,
+                    run_count: 0,
+                    manifest_only: true,
+                    planned: true,
+                },
+                ExtensionEntry {
+                    id: "planned.godot-integration".to_string(),
+                    name: "Godot 3D Engine Integration".to_string(),
+                    version: "0.1.0".to_string(),
+                    author: "FireCraft Core".to_string(),
+                    category: ExtensionCategory::Integration,
+                    description: "Package FireCraft artwork and 3D exports for Godot 4 projects, with texture atlases, metadata and a generated import manifest. Roadmap preview only; not yet executable.".to_string(),
+                    enabled: false,
+                    run_count: 0,
+                    manifest_only: true,
+                    planned: true,
+                },
+                ExtensionEntry {
+                    id: "planned.sprite-character-sheets".to_string(),
+                    name: "Sprite & Character Sheet Creator".to_string(),
+                    version: "0.1.0".to_string(),
+                    author: "FireCraft Core".to_string(),
+                    category: ExtensionCategory::Creative,
+                    description: "Build sprite sheets from pages, states and layers with frame ordering, trimming, pivots, padding, animation preview and metadata export. Roadmap preview only; not yet executable.".to_string(),
+                    enabled: false,
+                    run_count: 0,
+                    manifest_only: true,
+                    planned: true,
+                },
+                ExtensionEntry {
+                    id: "planned.storyboard-creator".to_string(),
+                    name: "Storyboard Creator".to_string(),
+                    version: "0.1.0".to_string(),
+                    author: "FireCraft Core".to_string(),
+                    category: ExtensionCategory::Creative,
+                    description: "Arrange visual shot cards with sketches, camera and action notes, dialogue, timing, sequence ordering and PDF/PNG export. Roadmap preview only; not yet executable.".to_string(),
+                    enabled: false,
+                    run_count: 0,
+                    manifest_only: true,
+                    planned: true,
+                },
+                ExtensionEntry {
+                    id: "planned.manga-comic-creator".to_string(),
+                    name: "Manga & Comic Creator".to_string(),
+                    version: "0.1.0".to_string(),
+                    author: "FireCraft Core".to_string(),
+                    category: ExtensionCategory::Creative,
+                    description: "Compose comic pages with panel layouts, gutters, speech balloons, narration, sound effects, reading order and print-safe export. Roadmap preview only; not yet executable.".to_string(),
+                    enabled: false,
+                    run_count: 0,
+                    manifest_only: true,
+                    planned: true,
+                },
+                ExtensionEntry {
+                    id: "planned.sculta-integration".to_string(),
+                    name: "Sculta 3D Integration".to_string(),
+                    version: "0.1.0".to_string(),
+                    author: "FireCraft Core".to_string(),
+                    category: ExtensionCategory::ThreeD,
+                    description: "Connect to a separate Sculta CLI/MCP process for model generation, inspection and interchange without bundling its GPL-3.0 engine. Roadmap preview only; not yet executable.".to_string(),
+                    enabled: false,
+                    run_count: 0,
+                    manifest_only: true,
+                    planned: true,
+                },
+                ExtensionEntry {
+                    id: "planned.file-manager-media-organizer".to_string(),
+                    name: "File Manager & Media Organizer".to_string(),
+                    version: "0.1.0".to_string(),
+                    author: "FireCraft Core".to_string(),
+                    category: ExtensionCategory::Assets,
+                    description: "Organize user-selected project folders with thumbnails, metadata, tags, collections, search and safe bulk asset operations. Roadmap preview only; not yet executable.".to_string(),
+                    enabled: false,
+                    run_count: 0,
+                    manifest_only: true,
+                    planned: true,
+                },
             ],
             extensions_global_enabled: true,
             ext_allow_community_manifests: true,
@@ -407,7 +506,7 @@ impl CodeWorkspaceState {
     }
 
     pub fn set_extension_enabled(&mut self, id: &str, enabled: bool) {
-        if let Some(ext) = self.extensions.iter_mut().find(|e| e.id == id) {
+        if let Some(ext) = self.extensions.iter_mut().find(|e| e.id == id && !e.planned) {
             ext.enabled = enabled;
         }
         if id == "core.diagram-studio" && !enabled {
@@ -460,7 +559,7 @@ impl CodeWorkspaceState {
             let wanted: std::collections::HashSet<&str> =
                 ids.iter().filter_map(|v| v.as_str()).collect();
             for ext in &mut self.extensions {
-                let enable = wanted.contains(ext.id.as_str());
+                let enable = wanted.contains(ext.id.as_str()) && !ext.planned;
                 ext.enabled = enable;
                 if enable {
                     matched += 1;
@@ -500,6 +599,7 @@ impl CodeWorkspaceState {
             enabled: false,
             run_count: 0,
             manifest_only: true,
+            planned: false,
         });
         Ok(format!(
             "Installed `{name}` (disabled by default — enable in the Marketplace)"
@@ -1197,6 +1297,10 @@ pub fn run_extension(app: &mut FireCraft, ext_idx: usize) {
     let Some(ext) = app.code_workspace.extensions.get(ext_idx).cloned() else {
         return;
     };
+    if ext.planned {
+        app.status = format!("'{}' is a roadmap preview and is not available to run yet", ext.name);
+        return;
+    }
     if !ext.enabled {
         app.status = format!("Enable '{}' before running it", ext.name);
         return;
@@ -3813,7 +3917,7 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
             ui.add_space(4.0);
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(6.0, 4.0);
-                for (code, lbl) in [(0u8, "All"), (1u8, "Enabled"), (2u8, "Disabled")] {
+                for (code, lbl) in [(0u8, "All"), (1u8, "Enabled"), (2u8, "Disabled"), (3u8, "Planned")] {
                     if ui
                         .selectable_label(app.code_workspace.marketplace_status_filter == code, lbl)
                         .clicked()
@@ -3981,34 +4085,42 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                                         ui.add_space(4.0);
                                         ui.label(RichText::new(&ext.description).color(p.text));
                                         ui.add_space(6.0);
-                                        ui.horizontal(|ui| {
-                                            let next = !ext.enabled;
-                                            if ui
-                                                .button(if ext.enabled {
-                                                    "Disable Plugin"
-                                                } else {
-                                                    "Enable Plugin"
-                                                })
-                                                .clicked()
-                                            {
-                                                toggle_id = Some((ext.id.clone(), next));
-                                            }
-                                            if !ext.manifest_only
-                                                && ui
-                                                    .add_enabled(
-                                                        ext.enabled,
-                                                        egui::Button::new("▶ Launch / Run"),
-                                                    )
+                                        if ext.planned {
+                                            ui.colored_label(
+                                                p.accent,
+                                                "ROADMAP PREVIEW · metadata only · not installable",
+                                            );
+                                            ui.small("The MVP scope is documented in the FireCraft documentation hub. This listing cannot be enabled or executed.");
+                                        } else {
+                                            ui.horizontal(|ui| {
+                                                let next = !ext.enabled;
+                                                if ui
+                                                    .button(if ext.enabled {
+                                                        "Disable Plugin"
+                                                    } else {
+                                                        "Enable Plugin"
+                                                    })
                                                     .clicked()
-                                            {
-                                                run_idx = Some(sel_idx);
-                                            }
-                                            if ext.manifest_only
-                                                && ui.button("Uninstall").clicked()
-                                            {
-                                                remove_id = Some(ext.id.clone());
-                                            }
-                                        });
+                                                {
+                                                    toggle_id = Some((ext.id.clone(), next));
+                                                }
+                                                if !ext.manifest_only
+                                                    && ui
+                                                        .add_enabled(
+                                                            ext.enabled,
+                                                            egui::Button::new("▶ Launch / Run"),
+                                                        )
+                                                        .clicked()
+                                                {
+                                                    run_idx = Some(sel_idx);
+                                                }
+                                                if ext.manifest_only
+                                                    && ui.button("Uninstall").clicked()
+                                                {
+                                                    remove_id = Some(ext.id.clone());
+                                                }
+                                            });
+                                        }
                                     });
                                 ui.add_space(10.0);
                             } else if cat_filter == ExtensionCategory::All && query.is_empty() {
@@ -4155,8 +4267,9 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                                     let cat_ok = cat_filter == ExtensionCategory::All
                                         || e.category == cat_filter;
                                     let st_ok = match st_filter {
-                                        1 => e.enabled,
-                                        2 => !e.enabled,
+                                        1 => e.enabled && !e.planned,
+                                        2 => !e.enabled && !e.planned,
+                                        3 => e.planned,
                                         _ => true,
                                     };
                                     let q_ok = query.is_empty()
@@ -4253,13 +4366,15 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                                                         .color(p.accent),
                                                 );
                                                 ui.label(
-                                                    RichText::new(if ext.enabled {
+                                                    RichText::new(if ext.planned {
+                                                        "· Roadmap"
+                                                    } else if ext.enabled {
                                                         "· Active"
                                                     } else {
                                                         "· Installed"
                                                     })
                                                     .small()
-                                                    .color(if ext.enabled {
+                                                    .color(if ext.planned || ext.enabled {
                                                         p.accent
                                                     } else {
                                                         p.text_dim
@@ -4310,22 +4425,29 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                                             );
                                             foot_ui.spacing_mut().item_spacing =
                                                 Vec2::new(6.0, 0.0);
-                                            let next = !ext.enabled;
-                                            if foot_ui
-                                                .small_button(if ext.enabled {
-                                                    "Disable"
-                                                } else {
-                                                    "Enable"
-                                                })
-                                                .clicked()
-                                            {
-                                                toggle_id = Some((ext.id.clone(), next));
-                                            }
-                                            if !ext.manifest_only
-                                                && ext.enabled
-                                                && foot_ui.small_button("▶ Run").clicked()
-                                            {
-                                                run_idx = Some(idx);
+                                            if ext.planned {
+                                                if foot_ui.small_button("MVP scope").clicked() {
+                                                    app.code_workspace.marketplace_selected_id =
+                                                        Some(ext.id.clone());
+                                                }
+                                            } else {
+                                                let next = !ext.enabled;
+                                                if foot_ui
+                                                    .small_button(if ext.enabled {
+                                                        "Disable"
+                                                    } else {
+                                                        "Enable"
+                                                    })
+                                                    .clicked()
+                                                {
+                                                    toggle_id = Some((ext.id.clone(), next));
+                                                }
+                                                if !ext.manifest_only
+                                                    && ext.enabled
+                                                    && foot_ui.small_button("▶ Run").clicked()
+                                                {
+                                                    run_idx = Some(idx);
+                                                }
                                             }
                                             if foot_ui.small_button("Details").clicked() {
                                                 app.code_workspace.marketplace_selected_id =
