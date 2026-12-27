@@ -1,6 +1,7 @@
 # Agent handoff — creative extension library
 
 **Branch:** `work/creative-extension-library-2026-12-27` · **Base:** main source v0.4.8
+**Draft PR:** [#405](https://github.com/aliasfoxkde/FireCraft/pull/405) · **Current head:** `3b6e33c179dc5fe66925922d1671c87177dfa9ed`
 
 ## Read first
 
@@ -16,6 +17,7 @@
 
 - Validate this branch first: inspect the diff, run format/clippy/app tests, schema/catalogue checks, docs build/link checks and web smoke tests. Record exact SHAs; do not infer test success.
 - Preserve seven stable IDs. These entries are metadata-only roadmap previews; never enable/dispatch them, including through profile import.
+- Be explicit: the seven catalogue entries are currently roadmap placeholders/specifications, not functional tool implementations. Do not represent them as completed MVPs.
 - Implement one extension per vertical slice. Start with sprite sheets and a project-scoped media organizer; follow bounded MVP scopes.
 - Do not create a parallel document model or undo stack. Use the canonical engine session and reviewed host services.
 - Do not merge old SimpleSculpt3D wholesale: it is an external sculpting-page launcher, not Sculta. Keep Sculta separate-process/CLI/MCP and obtain license/distribution review before shipping.
