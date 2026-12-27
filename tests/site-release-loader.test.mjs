@@ -104,13 +104,14 @@ test("marketing page points to the canonical product, demos, and docs", async ()
   assert.doesNotMatch(app, /aliasfoxkde\/FireCraft-CraftAnything-Experiment/);
 });
 
-test("extension catalogue describes current status without claiming an installed marketplace", async () => {
+test("extension catalogue lists bundled extensions and community manifest path", async () => {
   const html = await readFile(
     new URL("../site/extensions.html", import.meta.url),
     "utf8",
   );
-  assert.match(html, /community extensions/i);
-  assert.match(html, /marketplace is planned/i);
+  assert.match(html, /Catalog Live — 13 bundled extensions/i);
+  assert.match(html, /extensions-catalog\.json/);
+  assert.match(html, /community manifests/i);
   assert.match(html, /aliasfoxkde\/FireCraft\/issues\/new\/choose/);
   assert.match(html, /docs\/research\/fireworks-extensions\.md/);
   assert.doesNotMatch(html, /\bInstall now\b/i);
