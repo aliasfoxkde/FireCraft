@@ -5,6 +5,8 @@ use super::*;
 use crate::doc::GradientKind;
 use eframe::egui::{Color32, Vec2};
 
+#[test]
+#[test]
 fn svg_export_uses_a_mask_for_mask_groups() {
     let mut doc = Document::new(20.0, 20.0);
     let rect = |fill: Color32| {
@@ -37,6 +39,7 @@ fn svg_export_uses_a_mask_for_mask_groups() {
     assert!(svg.contains("mask=\"url(#mask_"), "{svg:.300}");
 }
 
+#[test]
 #[test]
 fn raster_export_masks_groups_with_luminance() {
     let masked_doc = |mask_fill: Color32| {
@@ -86,6 +89,7 @@ fn raster_export_masks_groups_with_luminance() {
 }
 
 #[test]
+#[test]
 fn svg_and_html_output_match_their_golden_files() {
     let doc = golden_doc();
     assert_golden("simple.svg", &export_svg(&doc));
@@ -131,6 +135,7 @@ fn ico_export_scales_a_full_page_down_to_256() {
 }
 
 #[test]
+#[test]
 fn exporting_an_unwriteable_format_explains_the_choice() {
     let doc = Document::new(100.0, 100.0);
     let err = save(&doc, Path::new("/tmp/firecraft-x.avif")).unwrap_err();
@@ -142,12 +147,14 @@ fn exporting_an_unwriteable_format_explains_the_choice() {
 }
 
 #[test]
+#[test]
 fn saving_into_a_missing_directory_reports_the_io_error() {
     let doc = Document::new(10.0, 10.0);
     let err = save(&doc, Path::new("/nonexistent-firecraft-dir/out.png")).unwrap_err();
     assert!(err.starts_with("Could not write the file:"), "{err}");
 }
 
+#[test]
 #[test]
 fn opening_a_corrupt_png_is_an_error_not_a_panic() {
     let path = std::env::temp_dir().join(format!("firecraft-corrupt-{}.png", std::process::id()));
@@ -157,6 +164,7 @@ fn opening_a_corrupt_png_is_an_error_not_a_panic() {
     std::fs::remove_file(&path).ok();
 }
 
+#[test]
 #[test]
 fn svg_export_uses_text_path_for_attached_text() {
     let mut doc = Document::new(240.0, 120.0);
@@ -191,6 +199,7 @@ fn svg_export_uses_text_path_for_attached_text() {
 }
 
 #[test]
+#[test]
 fn svg_and_html_escape_user_text() {
     let mut doc = Document::new(120.0, 80.0);
     let mut obj = Obj::new(
@@ -220,6 +229,7 @@ fn svg_and_html_escape_user_text() {
     );
 }
 
+#[test]
 #[test]
 fn svg_roundtrip_and_css_export() {
     let mut doc = Document::new(400.0, 300.0);
@@ -259,6 +269,7 @@ fn svg_roundtrip_and_css_export() {
 }
 
 #[test]
+#[test]
 fn svg_export_preserves_the_object_gradient_axis() {
     let mut doc = Document::new(160.0, 120.0);
     let mut rect = Obj::new(
@@ -290,6 +301,7 @@ fn svg_export_preserves_the_object_gradient_axis() {
     assert!(html.contains("x1=\"10\" y1=\"55\" x2=\"110\" y2=\"55\""));
 }
 
+#[test]
 #[test]
 fn svg_selection_export_preserves_multistop_color_and_opacity_ramps() {
     let mut object = Obj::new(
@@ -346,6 +358,7 @@ fn svg_selection_export_preserves_multistop_color_and_opacity_ramps() {
 }
 
 #[test]
+#[test]
 fn svg_radial_gradient_round_trip_keeps_focal_point() {
     let mut object = Obj::new(
         Shape::Rect {
@@ -375,6 +388,7 @@ fn svg_radial_gradient_round_trip_keeps_focal_point() {
     assert!((result.third_pos.expect("focal point").x - 0.4).abs() < 0.01);
 }
 
+#[test]
 #[test]
 fn svg_linear_gradient_round_trip_keeps_maximum_independent_stop_ramps() {
     let mut object = Obj::new(
@@ -437,6 +451,7 @@ fn svg_linear_gradient_round_trip_keeps_maximum_independent_stop_ramps() {
 }
 
 #[test]
+#[test]
 fn clipboard_gradient_data_survives_layered_png_save_and_reopen() {
     let mut doc = Document::new(120.0, 90.0);
     let mut object = Obj::new(
@@ -474,6 +489,7 @@ fn clipboard_gradient_data_survives_layered_png_save_and_reopen() {
 }
 
 #[test]
+#[test]
 fn svg_selection_export_reports_custom_gradient_fallback() {
     let mut object = Obj::new(
         Shape::Rect {
@@ -493,6 +509,7 @@ fn svg_selection_export_reports_custom_gradient_fallback() {
     assert!(!svg.contains("<linearGradient"));
 }
 
+#[test]
 #[test]
 fn svg_export_gradient_ids_are_unique_across_layers() {
     let gradient_rect = || {
@@ -520,6 +537,7 @@ fn svg_export_gradient_ids_are_unique_across_layers() {
     assert!(svg.contains("id=\"obj_grad_1\""));
 }
 
+#[test]
 #[test]
 fn layered_fw_png_roundtrip_preserves_out_of_page_objects() {
     let mut doc = Document::new(64.0, 48.0);
@@ -549,6 +567,7 @@ fn layered_fw_png_roundtrip_preserves_out_of_page_objects() {
 }
 
 #[test]
+#[test]
 fn browser_safe_bytes_preserve_layered_documents_and_decode_svg() {
     let mut source = Document::new(64.0, 48.0);
     source.page_mut().layers[0].objects.push(Obj::new(
@@ -576,6 +595,7 @@ fn browser_safe_bytes_preserve_layered_documents_and_decode_svg() {
 }
 
 #[test]
+#[test]
 fn output_format_rejects_unknown_and_missing_extensions() {
     assert!(
         Format::from_output_path(Path::new("artwork.xyz"))
@@ -594,6 +614,7 @@ fn output_format_rejects_unknown_and_missing_extensions() {
 }
 
 #[test]
+#[test]
 fn rasterize_produces_expected_dimensions() {
     let mut doc = Document::new(64.0, 48.0);
     doc.page_mut().layers[0].objects.push(Obj::new(
@@ -610,6 +631,7 @@ fn rasterize_produces_expected_dimensions() {
     assert_eq!(*img.get_pixel(32, 24), image::Rgba([255, 0, 0, 255]));
 }
 
+#[test]
 #[test]
 fn raster_export_renders_enabled_drop_shadow_outside_object_bounds() {
     let mut doc = Document::new(24.0, 24.0);
@@ -656,6 +678,7 @@ fn raster_export_renders_enabled_drop_shadow_outside_object_bounds() {
 }
 
 #[test]
+#[test]
 fn raster_export_uses_the_editable_gradient_axis() {
     let mut doc = Document::new(11.0, 5.0);
     let mut rect = Obj::new(
@@ -681,6 +704,7 @@ fn raster_export_uses_the_editable_gradient_axis() {
 }
 
 #[test]
+#[test]
 fn raster_export_respects_scaled_bitmap_display_bounds() {
     let mut doc = Document::new(4.0, 2.0);
     doc.page_mut().transparent_bg = true;
@@ -703,6 +727,7 @@ fn raster_export_respects_scaled_bitmap_display_bounds() {
     assert_ne!(*image.get_pixel(3, 1), image::Rgba([0, 0, 0, 0]));
 }
 
+#[test]
 #[test]
 fn html_export_emits_slice_behaviors_and_circle_hotspot() {
     let mut doc = Document::new(200.0, 100.0);
@@ -732,6 +757,7 @@ fn html_export_emits_slice_behaviors_and_circle_hotspot() {
 }
 
 #[test]
+#[test]
 fn raster_export_applies_blend_mode_and_color_adjust() {
     let mut doc = Document::new(4.0, 4.0);
     doc.page_mut().bg_color = Color32::WHITE;
@@ -755,6 +781,7 @@ fn raster_export_applies_blend_mode_and_color_adjust() {
     assert_eq!(px, image::Rgba([55, 155, 205, 255]));
 }
 
+#[test]
 #[test]
 fn itxt_corpus_round_trip_and_malformed_cases() {
     use crate::doc::{AnimationState, CowPixels, Layer, LiveEffect, SymbolDef};
@@ -837,6 +864,7 @@ fn itxt_corpus_round_trip_and_malformed_cases() {
     assert!(open_bytes(Path::new("truncated.png"), &png_bytes[..16]).is_err());
 }
 
+#[test]
 #[test]
 fn fw_adapter_detect_and_native_fw_png_dual_read_and_opaque_preservation() {
     use super::fw_adapter::{DetectedFormat, detect_format, round_trip_fireworks_chunks};
@@ -965,6 +993,7 @@ fn fw_adapter_detect_and_native_fw_png_dual_read_and_opaque_preservation() {
 }
 
 #[test]
+#[test]
 fn json_unknown_fields_preserved_across_round_trip() {
     let mut doc = golden_doc();
     let mut json = serde_json::to_value(&doc).expect("serialize doc");
@@ -989,6 +1018,7 @@ fn json_unknown_fields_preserved_across_round_trip() {
     assert!(doc.unknown_fields.contains_key("future_schema_flag"));
 }
 
+#[test]
 #[test]
 fn hostile_input_bounds_and_malformed_fireworks_streams_are_rejected_cleanly() {
     use super::fw_adapter::{MAX_CANVAS_DIM, MAX_DOC_PAGES, validate_document_bounds};
@@ -1021,6 +1051,7 @@ fn hostile_input_bounds_and_malformed_fireworks_streams_are_rejected_cleanly() {
     assert!(open_bytes(Path::new("corrupt_mkts.fw.png"), &corrupt_fw).is_err());
 }
 
+#[test]
 #[test]
 fn native_fw_png_decode_failure_falls_back_to_flat_raster() {
     // Issue #289: a .fw.png whose mkTS node tree cannot be decoded should
@@ -1086,6 +1117,7 @@ fn native_fw_png_decode_failure_falls_back_to_flat_raster() {
     );
 }
 
+#[test]
 #[test]
 fn corpus_fw_png_edit_save_reopen_fidelity() {
     let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -1165,6 +1197,7 @@ fn corpus_fw_png_edit_save_reopen_fidelity() {
 }
 
 #[test]
+#[test]
 fn saved_fw_png_carries_native_fireworks_mkts_layers_and_text() {
     let mut doc = Document::new(320.0, 200.0);
     doc.page_mut().layers[0].name = "Artwork".to_string();
@@ -1210,6 +1243,7 @@ fn saved_fw_png_carries_native_fireworks_mkts_layers_and_text() {
     );
 }
 
+#[test]
 #[test]
 fn animated_gif_export_encodes_all_states_with_netscape_loop() {
     let mut doc = Document::new(64.0, 64.0);
@@ -1279,6 +1313,7 @@ fn mp4_export_produces_valid_video_or_clear_ffmpeg_error() {
 }
 
 #[test]
+#[test]
 fn svg_import_parses_compound_paths_transforms_and_nameless_svg_bytes() {
     let svg = r##"<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
@@ -1315,6 +1350,7 @@ fn svg_import_parses_compound_paths_transforms_and_nameless_svg_bytes() {
     assert!(matches!(objs[1].kind, Shape::Text { .. }));
 }
 
+#[test]
 #[test]
 fn symbol_instance_expands_in_svg_and_raster() {
     let mut doc = Document::new(200.0, 200.0);
@@ -1362,6 +1398,7 @@ fn symbol_instance_expands_in_svg_and_raster() {
 }
 
 #[test]
+#[test]
 fn exporting_a_document_does_not_duplicate_its_layers_into_shared_layers() {
     let doc = golden_doc();
     assert!(!doc.pages.is_empty(), "the fixture has pages");
@@ -1373,6 +1410,7 @@ fn exporting_a_document_does_not_duplicate_its_layers_into_shared_layers() {
     );
 }
 
+#[test]
 #[test]
 fn the_adapter_round_trip_keeps_a_rects_primitive() {
     let mut doc = Document::new(200.0, 120.0);
@@ -1403,6 +1441,7 @@ fn the_adapter_round_trip_keeps_a_rects_primitive() {
     }
 }
 
+#[test]
 #[test]
 fn the_adapter_round_trip_keeps_a_gradient() {
     let mut doc = Document::new(100.0, 100.0);
@@ -1435,6 +1474,7 @@ fn the_adapter_round_trip_keeps_a_gradient() {
 }
 
 #[test]
+#[test]
 fn the_adapter_round_trip_keeps_bitmap_pixels() {
     let mut doc = Document::new(200.0, 200.0);
     // 130x129 RGBA image: two tile columns and two tile rows, with a
@@ -1463,6 +1503,7 @@ fn the_adapter_round_trip_keeps_bitmap_pixels() {
     assert_eq!(&pixels[..rgba.len()], &rgba[..], "every pixel survives");
 }
 
+#[test]
 #[test]
 fn the_adapter_round_trip_keeps_symbols_and_instances() {
     let mut doc = Document::new(100.0, 100.0);
@@ -1533,6 +1574,7 @@ fn the_adapter_round_trip_keeps_symbols_and_instances() {
 // behaviour (including known lossy paths) so the parity matrix can be closed.
 
 #[test]
+#[test]
 fn adapter_round_trip_text_family() {
     let mut doc = Document::new(200.0, 100.0);
     let mut obj = Obj::new(
@@ -1578,6 +1620,7 @@ fn adapter_round_trip_text_family() {
     // assert!(restored.text_style.underline); // would fail — documented gap
 }
 
+#[test]
 #[test]
 fn adapter_round_trip_path_family() {
     let mut doc = Document::new(200.0, 200.0);
@@ -1626,6 +1669,7 @@ fn adapter_round_trip_path_family() {
 }
 
 #[test]
+#[test]
 fn adapter_round_trip_polygon_is_known_lossy() {
     let mut doc = Document::new(200.0, 200.0);
     doc.page_mut().layers[0].objects.push(Obj::new(
@@ -1653,6 +1697,7 @@ fn adapter_round_trip_polygon_is_known_lossy() {
     );
 }
 
+#[test]
 #[test]
 fn adapter_round_trip_slice_family() {
     let mut doc = Document::new(200.0, 100.0);
@@ -1687,6 +1732,7 @@ fn adapter_round_trip_slice_family() {
     // KNOWN LOSSY: target, format, and behaviors are not mapped (CM-01).
 }
 
+#[test]
 #[test]
 fn adapter_round_trip_group_family() {
     let mut doc = Document::new(200.0, 200.0);
@@ -1724,6 +1770,7 @@ fn adapter_round_trip_group_family() {
     // KNOWN LOSSY: effects, mask linkage, stack mode are not mapped (CM-01).
 }
 
+#[test]
 #[test]
 fn adapter_round_trip_line_and_ellipse() {
     let mut doc = Document::new(200.0, 200.0);
@@ -1766,6 +1813,7 @@ fn adapter_round_trip_line_and_ellipse() {
 }
 
 #[test]
+#[test]
 fn the_embedded_document_carries_its_schema_version() {
     let doc = golden_doc();
     let png = save_bytes(&doc, Path::new("versioned.fw.png")).expect("layered save");
@@ -1786,6 +1834,7 @@ fn the_embedded_document_carries_its_schema_version() {
     );
 }
 
+#[test]
 #[test]
 fn a_newer_document_schema_is_refused_not_flattened() {
     let doc = golden_doc();
@@ -1888,6 +1937,7 @@ fn concatenated_mkts(bytes: &[u8]) -> Vec<u8> {
         .collect()
 }
 
+#[test]
 #[test]
 fn native_gradient_import_keeps_full_rgb_alpha_vertices_and_handles() {
     let mut path = ::doc::model::PathObject::neutral(vec![::doc::model::Contour {
@@ -2023,6 +2073,7 @@ fn native_gradient_import_keeps_full_rgb_alpha_vertices_and_handles() {
 }
 
 #[test]
+#[test]
 fn native_single_alpha_stop_is_imported_as_constant_opacity() {
     let mut path = ::doc::model::PathObject::neutral(vec![::doc::model::Contour {
         closed: true,
@@ -2104,6 +2155,7 @@ fn native_single_alpha_stop_is_imported_as_constant_opacity() {
 }
 
 #[test]
+#[test]
 fn native_gradient_handles_normalize_to_rendered_bezier_bounds() {
     let mut path = ::doc::model::PathObject::neutral(vec![::doc::model::Contour {
         closed: false,
@@ -2171,6 +2223,7 @@ fn native_gradient_handles_normalize_to_rendered_bezier_bounds() {
 }
 
 #[test]
+#[test]
 fn app_gradient_export_keeps_multi_stops_independent_alpha_and_handles() {
     let mut doc = Document::new(120.0, 80.0);
     let mut gradient = crate::doc::GradientFill::with_stops(
@@ -2220,6 +2273,7 @@ fn app_gradient_export_keeps_multi_stops_independent_alpha_and_handles() {
 }
 
 #[test]
+#[test]
 fn native_gradient_export_preserves_unmultiplied_translucent_rgb_channels() {
     let mut doc = Document::new(100.0, 80.0);
     let gradient = crate::doc::GradientFill::with_stops(
@@ -2259,6 +2313,7 @@ fn native_gradient_export_preserves_unmultiplied_translucent_rgb_channels() {
 }
 
 #[test]
+#[test]
 fn legacy_paint_style_deserializes_with_defaults() {
     let legacy = r#"{"stroke_raw":255,"fill_raw":1234,"fill":null}"#;
     let parsed: ::doc::model::PaintStyle =
@@ -2279,6 +2334,7 @@ fn legacy_paint_style_deserializes_with_defaults() {
     assert_eq!(parsed.stroke_edge, 0.0);
 }
 
+#[test]
 #[test]
 fn current_paint_style_round_trips_all_fields() {
     let style = ::doc::model::PaintStyle {
@@ -2301,6 +2357,7 @@ fn current_paint_style_round_trips_all_fields() {
 }
 
 #[test]
+#[test]
 fn malformed_or_unknown_paint_style_fields_behave_safely() {
     let with_unknown = r#"{"stroke_raw":1,"fill_raw":2,"fill":null,"future_field":"ignored"}"#;
     let parsed: ::doc::model::PaintStyle =
@@ -2312,6 +2369,7 @@ fn malformed_or_unknown_paint_style_fields_behave_safely() {
     assert!(serde_json::from_str::<::doc::model::PaintStyle>(wrong_type).is_err());
 }
 
+#[test]
 #[test]
 fn css_gradient_html_and_editable_apply_round_trip() {
     let mut rect = Obj::new(
@@ -2398,6 +2456,7 @@ fn svg_export_reimport_preserves_shapes_gradients_and_shadows_e2e() {
 }
 
 #[test]
+#[test]
 fn fw_png_round_trips_solid_shadow_and_textures() {
     let mut doc = Document::new(320.0, 240.0);
     let mut rect = Obj::new(
@@ -2456,6 +2515,7 @@ fn fw_png_round_trips_solid_shadow_and_textures() {
 }
 
 #[test]
+#[test]
 fn solid_shadow_extrudes_continuously_from_shape_to_distance() {
     let mut doc = Document::new(100.0, 60.0);
     let mut rect = Obj::new(
@@ -2498,6 +2558,7 @@ fn solid_shadow_extrudes_continuously_from_shape_to_distance() {
 }
 
 #[test]
+#[test]
 fn rasterize_renders_fill_textures_and_transparent_knockout() {
     let mut doc = Document::new(64.0, 64.0);
     let mut rect = Obj::new(
@@ -2525,6 +2586,7 @@ fn rasterize_renders_fill_textures_and_transparent_knockout() {
 }
 
 #[test]
+#[test]
 fn native_mkts_edit_wins_over_stale_layered_payload() {
     use super::fw_adapter::{DetectedFormat, detect_format};
 
@@ -2545,6 +2607,7 @@ fn native_mkts_edit_wins_over_stale_layered_payload() {
     assert_eq!(reopened.pages[0].layers[0].name, "Fireworks Edited");
 }
 
+#[test]
 #[test]
 fn malformed_native_freshness_marker_does_not_trust_layered_payload() {
     use super::fw_adapter::{DetectedFormat, NATIVE_MKTS_MARKER_KEY, detect_format};
@@ -2573,6 +2636,7 @@ fn malformed_native_freshness_marker_does_not_trust_layered_payload() {
 }
 
 #[test]
+#[test]
 fn no_op_save_keeps_the_native_tree_byte_exact() {
     let doc = golden_doc();
     let saved = save_bytes(&doc, Path::new("noop.fw.png")).expect("layered save");
@@ -2586,6 +2650,7 @@ fn no_op_save_keeps_the_native_tree_byte_exact() {
     );
 }
 
+#[test]
 #[test]
 fn opaque_chunks_survive_an_edited_native_save() {
     let doc = golden_doc();
@@ -2622,6 +2687,7 @@ fn opaque_chunks_survive_an_edited_native_save() {
     assert_eq!(kept.data, b"opaque-native-data");
 }
 
+#[test]
 #[test]
 fn native_pre_idat_chunks_keep_png_order_without_duplicate_singletons() {
     let mut png = Vec::from(::fwpng::chunk::PNG_SIGNATURE);
@@ -2671,6 +2737,7 @@ fn native_pre_idat_chunks_keep_png_order_without_duplicate_singletons() {
     );
 }
 
+#[test]
 #[test]
 fn native_live_filter_data_survives_import_and_edited_save() {
     let mut path = ::doc::model::PathObject::neutral(vec![::doc::model::Contour {
@@ -2730,6 +2797,7 @@ fn native_live_filter_data_survives_import_and_edited_save() {
 }
 
 #[test]
+#[test]
 fn svg_import_resolves_defs_linear_gradients_and_mask() {
     let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360"><defs><linearGradient id="row-0" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1e00ff"/><stop offset="1" stop-color="#ff0d00"/></linearGradient><linearGradient id="row-1" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#00ff99"/><stop offset="1" stop-color="#fff700"/></linearGradient><linearGradient id="fade-1" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="360"><stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset="1" stop-color="#ffffff" stop-opacity="1"/></linearGradient><mask id="mask-1"><rect width="640" height="360" fill="url(#fade-1)"/></mask></defs><rect width="640" height="360" fill="url(#row-0)"/><rect y="0" width="640" height="360" fill="url(#row-1)" mask="url(#mask-1)"/></svg>"##;
     let doc = parse_svg_str(svg);
@@ -2746,6 +2814,7 @@ fn svg_import_resolves_defs_linear_gradients_and_mask() {
     assert!(objs[1].opacity < 1.0 && objs[1].opacity > 0.0);
 }
 
+#[test]
 #[test]
 fn svg_import_percentages_inheritance_forward_refs_masks_and_compound_paths() {
     let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="200" height="100" viewBox="0 0 200 100">
