@@ -17,7 +17,7 @@ The largest risk is **consolidation and evidence**, not a shortage of features. 
 - In-app extension manager with global/per-entry controls, search, filters and settings import/export.
 - Typed schema-v1 manifest parser with bounded metadata and declared capabilities.
 - Diagram Studio pilot: starter types, basic graph editing, rule checks and editable FireCraft vector-group output.
-- Markdown-based documentation pipeline, searchable portal and existing screenshots.
+- Markdown-based documentation with two generated portals: the live GitHub Pages portal is built by `scripts/build_docs_site.py` into `site/documentation/`, while `docs/site/build.py` builds an offline portal into the WASM app distribution. Each has separate navigation/build paths and must keep content, screenshots and validation synchronized.
 
 ## Material gaps
 
