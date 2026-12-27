@@ -15,12 +15,13 @@
 }
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 90px;
-  overflow-x: hidden;
+  scroll-padding-top: 84px;
+  overflow-x: clip;
 }
 body {
   margin: 0;
-  overflow-x: hidden;
+  padding-top: 64px;
+  overflow-x: clip;
   background: var(--bg);
   color: var(--text);
   font-family:
@@ -61,16 +62,18 @@ a {
 
 /* Topbar */
 .topbar {
-  height: 72px;
+  height: 64px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 max(24px, calc((100% - var(--max)) / 2));
-  border-bottom: 1px solid #ffffff0d;
+  border-bottom: 1px solid #ffffff12;
   background: #0f1117f5;
-  position: sticky;
+  position: fixed;
   top: 0;
-  z-index: 20;
+  left: 0;
+  right: 0;
+  z-index: 100;
   backdrop-filter: blur(16px);
 }
 .brand {

@@ -1,5 +1,5 @@
 .extensions-main {
-  overflow: hidden;
+  overflow-x: clip;
 }
 .ext-hero {
   padding-top: 108px;
