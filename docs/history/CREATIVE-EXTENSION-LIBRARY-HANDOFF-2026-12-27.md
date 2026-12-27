@@ -1,7 +1,7 @@
 # Agent handoff — creative extension library
 
 **Branch:** `work/creative-extension-library-2026-12-27` · **Base:** main source v0.4.8
-**Draft PR:** [#405](https://github.com/aliasfoxkde/FireCraft/pull/405) · **Current head:** `3b6e33c179dc5fe66925922d1671c87177dfa9ed`
+**Draft PR:** [#405](https://github.com/aliasfoxkde/FireCraft/pull/405) · use the live PR page for the current head and CI status.
 
 ## Read first
 
