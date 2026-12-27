@@ -80,6 +80,8 @@ def section_for(source: str) -> str:
         return "Project governance"
     if len(parts) > 1 and parts[1] == "tutorials":
         return "Tutorials"
+    if len(parts) > 1 and parts[1] == "extensions":
+        return "Extensions"
     if len(parts) > 1 and parts[1] == "features":
         return "Feature guides"
     if len(parts) > 1 and parts[1] in {"adr", "ci", "research", "integration"}:
