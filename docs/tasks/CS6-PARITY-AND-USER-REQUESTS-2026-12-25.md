@@ -95,3 +95,5 @@ Independent review (reviewer agent, 2026-12-27): no blockers. Two minor findings
 - Nit accepted as-is: marketplace guard stays ahead of menu/flyout Escape consumers because the catalog is the foreground surface.
 
 Post-review gate: fmt clean, clippy `-D warnings` clean, focused tests 5/5 pass, full app lib suite 793 passed / 0 failed / 2 ignored. Evidence PNGs recaptured at the post-review build.
+
+CI on the review-fix head `27110eb7`: fmt, wasm32, gate, Windows, Rust coverage, Analyze Rust, CodeQL, classify-change all SUCCESS; PR mergeable. **Not merged** — held for the concurrent GUI session per owner instruction.
