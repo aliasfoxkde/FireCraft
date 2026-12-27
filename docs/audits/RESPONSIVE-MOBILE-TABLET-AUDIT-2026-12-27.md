@@ -109,6 +109,35 @@ The old branch should remain available as a source of candidate code and tests. 
 - Do not use user-agent sniffing as the sole breakpoint decision. Prefer logical viewport geometry and available input capabilities, with a manual presentation override.
 - Never change an existing document's width/height because viewport orientation or layout class changed.
 
+## Performance audit findings
+
+### Evidence observed
+
+- The previous mobile branch provides a phone shell and records a release WASM build plus Chromium viewport captures, but its task ledger does **not** report frame-time, interaction-latency, memory, GPU texture/upload, scrolling smoothness or WASM cold-start measurements.
+- PR [#393](https://github.com/aliasfoxkde/FireCraft/pull/393), merged on 2026-12-27, includes a WebGL2 texture-limit clamp for tablets and changes startup orientation/workspace selection. This is important compatibility groundwork, not proof of bounded GPU memory or smooth rendering on mobile hardware.
+- The current `app/src/layout.rs` and prior `layout/mobile.rs` provide composition evidence; this audit did not profile the canvas renderer, image/texture cache lifecycle, repaint cadence, or large-layer panel performance. Those remain explicit Phase 0 profiling targets.
+- The responsive UI must not improve apparent smoothness by silently lowering document resolution, flattening editable vectors, mutating source pixels, disabling quality features without user-visible capability policy, or retaining unbounded duplicate document/texture caches.
+
+### Performance gaps to close
+
+1. No reproducible performance baseline is recorded for phone/tablet workloads or browser/native targets.
+2. No defined representative document corpus covers empty canvas, vector-heavy, raster/large-image, many-layer, text/effects, multi-page and mixed-content documents.
+3. No recorded frame-time distribution, input-to-visible latency, scroll performance, cold/warm WASM startup, resident memory or GPU texture allocation profile is tied to a source SHA.
+4. No device-tier strategy or graceful resource-pressure behavior is defined. The existing WebGL2 texture-limit clamp handles a capability boundary but does not establish an application-level memory budget.
+5. The planned tool shelf, overlays and navigation introduce additional hit-testing, layout and repaint paths that must be measured; adding permanent animation or repeated polling/repaint loops would undermine the canvas-first goal.
+
+### Required performance strategy
+
+- Establish before/after measurements on at least one representative low-tier and one mid/high-tier mobile profile, plus tablet and desktop reference profiles. Record actual hardware/browser/OS, scale factor, viewport, build SHA and workload.
+- Measure p50/p95/p99 frame time, dropped/stalled frames, input-to-visible response, tool-shelf scroll smoothness, panel-open/close latency, cold/warm WASM startup, CPU usage, resident memory and GPU texture/cache behavior where tooling permits.
+- Profile before changing rendering algorithms. Inspect canvas paint/compose paths, texture uploads and cache invalidation, egui layout/allocation/repaint behavior, panel rendering and large-list scrolling.
+- Keep the interactive canvas/input path responsive: avoid blocking work, repeated full-tree rebuilding, redundant texture uploads, per-frame heap churn, unnecessary repaint loops and duplicate document/raster buffers.
+- Bound image/texture/font/preview caches with observable eviction and lifecycle tests. Respect WebGL2 and native GPU limits; do not allocate above reported device limits. Investigate tiling/downscaled previews only where measured large-image failures justify them and preserve full-resolution export/source fidelity.
+- Render expensive panels when visible or requested, not continuously behind closed overlays. Virtualize long layer/style/tool lists only where profiling demonstrates a measurable benefit.
+- Optimize the WASM startup path and artifact only against measured transfer/compile/initialization cost. Preserve required formats/tools and native/WASM behavior parity.
+- Define performance budgets after Phase 0 measurements. Candidate targets to evaluate—not yet certified guarantees—are p95 interactive frame time at or below one 60 Hz frame (16.7 ms) on the agreed mid-tier reference workload, with an explicit graceful 30 Hz-class fallback budget for constrained devices; p95 input-to-visible response at or below 50 ms for common tool and navigation actions. Document workload, device and methodology before enforcing numeric CI thresholds.
+- Performance changes require a correctness/visual review alongside speed: no missing pixels, stale texture, degraded vector quality, broken undo/redo, changed exports, or regressions in selection precision.
+
 ## Audit limitations and next validation
 
 This audit does not establish the exact current rendered geometry, native touch behavior, WASM pointer-event fidelity, or PWA safe-area behavior. The implementation phase must capture the exact `main` baseline from a fresh build, record source SHA/toolchain/browser, then recapture each target viewport after every UI phase. Use physical devices where available and distinguish browser emulation from real-device acceptance.
