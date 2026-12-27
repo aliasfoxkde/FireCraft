@@ -1,6 +1,8 @@
 use super::*;
 
 mod at10;
+#[path = "at10_tests.rs"]
+mod at10_tests;
 mod audit;
 mod canvas;
 mod clipboard;
