@@ -88,7 +88,7 @@ fn name_cell(
 }
 
 /// Pages, States (Animation frames), and Hierarchical Layers + Objects panel (`screenshots/Fireworks-All_Window_Panels.jpg`).
-pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
+pub fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
     match app.layers_tab {
         0 => {

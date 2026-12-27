@@ -433,40 +433,40 @@ pub fn start_panel(ui: &mut Ui, app: &mut FireCraft) {
     let _ = Label::new(RichText::new("").small());
 }
 
-pub(super) fn pages_tab(ui: &mut Ui, app: &mut FireCraft) {
+pub fn pages_tab(ui: &mut Ui, app: &mut FireCraft) {
     app.layers_tab = 0;
     pages_panel(ui, app);
 }
-pub(super) fn states_tab(ui: &mut Ui, app: &mut FireCraft) {
+pub fn states_tab(ui: &mut Ui, app: &mut FireCraft) {
     app.layers_tab = 1;
     pages_panel(ui, app);
 }
-pub(super) fn layers_tab(ui: &mut Ui, app: &mut FireCraft) {
+pub fn layers_tab(ui: &mut Ui, app: &mut FireCraft) {
     app.layers_tab = 2;
     pages_panel(ui, app);
 }
-pub(super) fn special_chars_tab(ui: &mut Ui, app: &mut FireCraft) {
+pub fn special_chars_tab(ui: &mut Ui, app: &mut FireCraft) {
     app.library_tab = 0;
     library_panel(ui, app);
 }
-pub(super) fn image_editing_tab(ui: &mut Ui, app: &mut FireCraft) {
+pub fn image_editing_tab(ui: &mut Ui, app: &mut FireCraft) {
     app.library_tab = 1;
     library_panel(ui, app);
 }
-pub(super) fn auto_shapes_tab(ui: &mut Ui, app: &mut FireCraft) {
+pub fn auto_shapes_tab(ui: &mut Ui, app: &mut FireCraft) {
     app.library_tab = 2;
     library_panel(ui, app);
 }
-pub(super) fn document_library_tab(ui: &mut Ui, app: &mut FireCraft) {
+pub fn document_library_tab(ui: &mut Ui, app: &mut FireCraft) {
     app.library_tab = 3;
     library_panel(ui, app);
 }
-pub(super) fn css_properties_tab(ui: &mut Ui, app: &mut FireCraft) {
+pub fn css_properties_tab(ui: &mut Ui, app: &mut FireCraft) {
     app.library_tab = 4;
     library_panel(ui, app);
 }
 
-pub(super) fn draw_auto_shape_preview(
+pub fn draw_auto_shape_preview(
     painter: &egui::Painter,
     rect: Rect,
     kind: AutoShapeKind,

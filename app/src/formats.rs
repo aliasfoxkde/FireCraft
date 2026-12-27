@@ -1366,10 +1366,10 @@ pub fn save_bytes_with_scale(
 const FIRECRAFT_PNG_KEYWORD: &str = "FireCraft";
 
 /// Key carrying the embedded document's schema version.
-pub(crate) const DOCUMENT_SCHEMA_KEY: &str = "firecraft_schema";
+pub(super) const DOCUMENT_SCHEMA_KEY: &str = "firecraft_schema";
 
 /// The schema version this build writes (0 = files without the key).
-pub(crate) const DOCUMENT_SCHEMA_VERSION: u32 = 1;
+pub(super) const DOCUMENT_SCHEMA_VERSION: u32 = 1;
 
 fn crc32(bytes: &[u8]) -> u32 {
     let mut crc = 0xFFFF_FFFFu32;
@@ -1384,7 +1384,7 @@ fn crc32(bytes: &[u8]) -> u32 {
 }
 
 /// Appends an iTXt chunk before IEND without disturbing the image data.
-fn embed_firecraft_payload_bytes(png: &[u8], payload: &[u8]) -> Result<Vec<u8>, String> {
+pub(super) fn embed_firecraft_payload_bytes(png: &[u8], payload: &[u8]) -> Result<Vec<u8>, String> {
     if png.len() < 8 || &png[..8] != b"\x89PNG\r\n\x1a\n" {
         return Err("Layered save expected a PNG file".to_string());
     }
@@ -1428,7 +1428,7 @@ fn embed_firecraft_payload_bytes(png: &[u8], payload: &[u8]) -> Result<Vec<u8>, 
     Ok(out)
 }
 
-fn extract_firecraft_payload(png: &[u8]) -> Option<Vec<u8>> {
+pub(super) fn extract_firecraft_payload(png: &[u8]) -> Option<Vec<u8>> {
     if png.len() < 8 || &png[..8] != b"\x89PNG\r\n\x1a\n" {
         return None;
     }

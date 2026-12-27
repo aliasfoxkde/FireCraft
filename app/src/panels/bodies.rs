@@ -6,7 +6,11 @@ pub(super) use library::library_panel;
 
 #[path = "bodies/start.rs"]
 mod start;
-pub(super) use start::start_panel;
+pub use start::start_panel;
+pub(super) use start::{
+    auto_shapes_tab, css_properties_tab, document_library_tab, draw_auto_shape_preview,
+    image_editing_tab, layers_tab, pages_tab, special_chars_tab, states_tab,
+};
 
 use super::tabs::pages_panel;
 use super::*;

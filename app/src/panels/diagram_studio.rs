@@ -14,9 +14,11 @@ pub use templates::starter_template;
 
 #[path = "diagram_studio/render_window.rs"]
 mod render_window;
+pub(super) use render_window::render_window;
 
 #[path = "diagram_studio/draw_inspector.rs"]
 mod draw_inspector;
+pub(super) use draw_inspector::draw_inspector;
 
 use crate::app::FireCraft;
 use crate::doc::{Obj, Shape};

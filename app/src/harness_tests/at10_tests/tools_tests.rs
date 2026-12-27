@@ -1,0 +1,648 @@
+//! AT-10 functional audit test implementations.
+use eframe::egui::{Pos2, Vec2, Modifiers, Key};
+use super::super::*;
+use crate::doc::Shape;
+use super::super::at10::{blank, drag, drag_path, click_with, draw_rect};
+use super::helpers::*;
+
+
+#[test]
+fn at10_rectangle_tool_drag_creates_rect_at_drag_size() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(660.0, 440.0),
+    );
+    assert_eq!(harness.app.doc().total_objects_on_page(), 1);
+    let obj = harness.app.selected_object().expect("new rect selected");
+    let Shape::Rect { min, max, .. } = obj.kind else {
+        panic!("Rectangle tool must draw a Rect, got {:?}", obj.kind);
+    };
+    let zoom = harness.app.doc().zoom;
+    assert!(((max.x - min.x) - 140.0 / zoom).abs() < 1.0);
+    assert!(((max.y - min.y) - 100.0 / zoom).abs() < 1.0);
+}
+
+#[test]
+fn at10_ellipse_tool_drag_creates_ellipse_at_drag_size() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.set_tool(crate::app::Tool::Ellipse);
+    drag(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(660.0, 440.0),
+    );
+    let obj = harness.app.selected_object().expect("new ellipse selected");
+    let Shape::Ellipse { radius, .. } = obj.kind else {
+        panic!("Ellipse tool must draw an Ellipse, got {:?}", obj.kind);
+    };
+    let zoom = harness.app.doc().zoom;
+    assert!((radius.x * 2.0 - 140.0 / zoom).abs() < 1.0);
+    assert!((radius.y * 2.0 - 100.0 / zoom).abs() < 1.0);
+}
+
+#[test]
+fn at10_line_tool_drag_creates_line_between_the_drag_points() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.set_tool(crate::app::Tool::Line);
+    drag(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(620.0, 420.0),
+    );
+    let obj = harness.app.selected_object().expect("new line selected");
+    let Shape::Line { a, b } = obj.kind else {
+        panic!("Line tool must draw a Line, got {:?}", obj.kind);
+    };
+    let zoom = harness.app.doc().zoom;
+    let length = (b - a).length();
+    assert!(
+        (length - Vec2::new(100.0, 80.0).length() / zoom).abs() < 1.0,
+        "line length {length} does not match the drag"
+    );
+}
+
+#[test]
+fn at10_text_tool_click_creates_a_text_object() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.set_tool(crate::app::Tool::Text);
+    harness.click(W, H, Pos2::new(560.0, 380.0));
+    let obj = harness.app.selected_object().expect("new text selected");
+    assert!(matches!(obj.kind, Shape::Text { .. }), "got {:?}", obj.kind);
+}
+
+#[test]
+fn at10_marquee_drag_selects_every_enclosed_object() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(580.0, 400.0),
+    );
+    draw_rect(
+        &mut harness,
+        Pos2::new(620.0, 340.0),
+        Pos2::new(680.0, 400.0),
+    );
+    harness.app.set_tool(crate::app::Tool::Marquee);
+    drag(
+        &mut harness,
+        Pos2::new(500.0, 320.0),
+        Pos2::new(700.0, 420.0),
+    );
+    assert_eq!(
+        harness.app.selected_set.len(),
+        2,
+        "marquee must select both enclosed objects"
+    );
+}
+
+#[test]
+fn at10_shift_click_extends_the_selection() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(580.0, 400.0),
+    );
+    draw_rect(
+        &mut harness,
+        Pos2::new(620.0, 340.0),
+        Pos2::new(680.0, 400.0),
+    );
+    harness.app.set_tool(crate::app::Tool::Select);
+    click_with(&mut harness, Pos2::new(550.0, 370.0), Modifiers::NONE);
+    assert_eq!(harness.app.selected_set.len(), 1);
+    click_with(&mut harness, Pos2::new(650.0, 370.0), Modifiers::SHIFT);
+    assert_eq!(
+        harness.app.selected_set.len(),
+        2,
+        "shift-click must add to the selection"
+    );
+}
+
+#[test]
+fn at10_undo_and_redo_restore_drawn_objects() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(580.0, 400.0),
+    );
+    assert_eq!(harness.app.doc().total_objects_on_page(), 1);
+    harness.app.undo_action();
+    assert_eq!(harness.app.doc().total_objects_on_page(), 0);
+    harness.app.redo_action();
+    assert_eq!(harness.app.doc().total_objects_on_page(), 1);
+}
+
+#[test]
+fn at10_align_top_uses_the_selection_bounds() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(580.0, 400.0),
+    );
+    draw_rect(
+        &mut harness,
+        Pos2::new(620.0, 360.0),
+        Pos2::new(680.0, 420.0),
+    );
+    harness.app.set_tool(crate::app::Tool::Select);
+    click_with(&mut harness, Pos2::new(550.0, 370.0), Modifiers::NONE);
+    click_with(&mut harness, Pos2::new(650.0, 390.0), Modifiers::SHIFT);
+    assert_eq!(harness.app.selected_set.len(), 2);
+    harness.app.align_selected_to_canvas("top");
+    let tops: Vec<f32> = harness
+        .app
+        .doc()
+        .page()
+        .layers
+        .iter()
+        .flat_map(|layer| layer.objects.iter())
+        .filter_map(crate::doc::Obj::bounds)
+        .map(|(lo, _)| lo.y)
+        .collect();
+    assert_eq!(tops.len(), 2);
+    assert!(
+        (tops[0] - tops[1]).abs() < 0.01,
+        "align top must share one top edge: {tops:?}"
+    );
+}
+
+#[test]
+fn at10_hand_pans_and_zoom_tool_zooms() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    let pan_before = harness.app.doc().pan;
+    harness.app.set_tool(crate::app::Tool::Hand);
+    drag(
+        &mut harness,
+        Pos2::new(700.0, 450.0),
+        Pos2::new(640.0, 400.0),
+    );
+    assert_ne!(
+        harness.app.doc().pan,
+        pan_before,
+        "Hand drag must pan the canvas"
+    );
+
+    let zoom_before = harness.app.doc().zoom;
+    harness.app.set_tool(crate::app::Tool::Zoom);
+    harness.click(W, H, Pos2::new(600.0, 380.0));
+    assert!(
+        harness.app.doc().zoom > zoom_before,
+        "Zoom tool click must zoom in: {} -> {}",
+        zoom_before,
+        harness.app.doc().zoom
+    );
+}
+
+#[test]
+fn at10_rounded_rect_tool_draws_a_rect_with_corners() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.set_tool(crate::app::Tool::RoundedRect);
+    drag(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(640.0, 420.0),
+    );
+    let obj = harness
+        .app
+        .selected_object()
+        .expect("rounded rect selected");
+    let Shape::Rect { corner_radius, .. } = obj.kind else {
+        panic!("Rounded Rectangle must draw a Rect, got {:?}", obj.kind);
+    };
+    assert!(corner_radius > 0.0, "rounded rect needs a corner radius");
+}
+
+#[test]
+fn at10_polygon_and_star_tools_set_their_distinct_geometry() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.set_tool(crate::app::Tool::Polygon);
+    drag(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(600.0, 420.0),
+    );
+    let Shape::Polygon {
+        sides, star_inner, ..
+    } = harness
+        .app
+        .selected_object()
+        .expect("polygon selected")
+        .kind
+    else {
+        panic!("Polygon tool must draw a Polygon");
+    };
+    assert!(sides >= 3, "polygon needs at least 3 sides, got {sides}");
+    assert!(star_inner >= 1.0, "a plain polygon has no star inner");
+
+    blank(&mut harness);
+    harness.app.set_tool(crate::app::Tool::Star);
+    drag(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(600.0, 420.0),
+    );
+    let Shape::Polygon { star_inner, .. } =
+        harness.app.selected_object().expect("star selected").kind
+    else {
+        panic!("Star tool must draw a Polygon");
+    };
+    assert!(
+        star_inner > 0.0 && star_inner < 1.0,
+        "a star needs an inner radius ratio, got {star_inner}"
+    );
+}
+
+#[test]
+fn at10_arrow_key_nudges_the_selection() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(580.0, 400.0),
+    );
+    let before = harness
+        .app
+        .selected_object()
+        .and_then(|obj| obj.bounds())
+        .expect("rect bounds")
+        .0;
+    press(&mut harness, W, H, Key::ArrowRight, Modifiers::NONE);
+    let after = harness
+        .app
+        .selected_object()
+        .and_then(|obj| obj.bounds())
+        .expect("rect bounds")
+        .0;
+    assert!(
+        after.x > before.x,
+        "ArrowRight must nudge right: {before:?} -> {after:?}"
+    );
+}
+
+#[test]
+fn at10_copy_paste_adds_a_copy() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(580.0, 400.0),
+    );
+    press(&mut harness, W, H, Key::C, Modifiers::CTRL);
+    press(&mut harness, W, H, Key::V, Modifiers::CTRL);
+    assert_eq!(
+        harness.app.doc().total_objects_on_page(),
+        2,
+        "Ctrl+C / Ctrl+V must add one copy"
+    );
+}
+
+#[test]
+fn at10_group_and_ungroup_round_trip() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(580.0, 400.0),
+    );
+    draw_rect(
+        &mut harness,
+        Pos2::new(620.0, 340.0),
+        Pos2::new(680.0, 400.0),
+    );
+    harness.app.set_tool(crate::app::Tool::Marquee);
+    drag(
+        &mut harness,
+        Pos2::new(500.0, 320.0),
+        Pos2::new(700.0, 420.0),
+    );
+    assert_eq!(harness.app.selected_set.len(), 2);
+    press(&mut harness, W, H, Key::G, Modifiers::CTRL);
+    assert_eq!(
+        harness.app.doc().total_objects_on_page(),
+        1,
+        "group wraps both objects"
+    );
+    press(
+        &mut harness,
+        W,
+        H,
+        Key::G,
+        Modifiers {
+            ctrl: true,
+            shift: true,
+            ..Default::default()
+        },
+    );
+    assert_eq!(
+        harness.app.doc().total_objects_on_page(),
+        2,
+        "ungroup restores both"
+    );
+}
+
+#[test]
+fn at10_oval_marquee_selects_objects_inside_the_oval() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(580.0, 400.0),
+    );
+    draw_rect(
+        &mut harness,
+        Pos2::new(620.0, 340.0),
+        Pos2::new(680.0, 400.0),
+    );
+    harness.app.set_tool(crate::app::Tool::OvalMarquee);
+    drag(
+        &mut harness,
+        Pos2::new(500.0, 320.0),
+        Pos2::new(700.0, 420.0),
+    );
+    assert_eq!(
+        harness.app.selected_set.len(),
+        2,
+        "oval marquee must select both objects inside the ellipse"
+    );
+}
+
+#[test]
+fn at10_lasso_selects_objects_inside_the_loop() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(580.0, 400.0),
+    );
+    draw_rect(
+        &mut harness,
+        Pos2::new(620.0, 340.0),
+        Pos2::new(680.0, 400.0),
+    );
+    harness.app.set_tool(crate::app::Tool::Lasso);
+    drag_path(
+        &mut harness,
+        &[
+            Pos2::new(500.0, 320.0),
+            Pos2::new(700.0, 320.0),
+            Pos2::new(700.0, 420.0),
+            Pos2::new(500.0, 420.0),
+            Pos2::new(500.0, 320.0),
+        ],
+    );
+    assert_eq!(
+        harness.app.selected_set.len(),
+        2,
+        "lasso must select both objects inside the loop"
+    );
+}
+
+#[test]
+fn at10_magic_wand_selects_objects_with_the_same_fill() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.fill = egui::Color32::from_rgb(200, 40, 40);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(560.0, 380.0),
+    );
+    draw_rect(
+        &mut harness,
+        Pos2::new(600.0, 340.0),
+        Pos2::new(640.0, 380.0),
+    );
+    harness.app.fill = egui::Color32::from_rgb(40, 40, 200);
+    draw_rect(
+        &mut harness,
+        Pos2::new(680.0, 340.0),
+        Pos2::new(720.0, 380.0),
+    );
+    harness.app.set_tool(crate::app::Tool::Wand);
+    harness.click(W, H, Pos2::new(540.0, 360.0));
+    assert_eq!(
+        harness.app.selected_set.len(),
+        2,
+        "wand must select the two objects sharing the clicked fill"
+    );
+}
+
+#[test]
+fn at10_picker_samples_and_fill_paints() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    let red = egui::Color32::from_rgb(220, 30, 30);
+    harness.app.fill = red;
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(600.0, 420.0),
+    );
+    harness.app.fill = egui::Color32::from_rgb(30, 30, 220);
+    harness.app.set_tool(crate::app::Tool::Picker);
+    harness.click(W, H, Pos2::new(560.0, 380.0));
+    assert_eq!(harness.app.fill, red, "picker must sample the object fill");
+
+    let blue = egui::Color32::from_rgb(30, 30, 220);
+    harness.app.fill = blue;
+    harness.app.set_tool(crate::app::Tool::Fill);
+    harness.click(W, H, Pos2::new(560.0, 380.0));
+    let obj = harness
+        .app
+        .selected_object()
+        .expect("filled object selected");
+    assert_eq!(obj.fill, Some(blue), "paint bucket must apply the fill");
+}
+
+#[test]
+fn at10_eyedropper_from_color_picker_preserves_selection_and_applies_target() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    let red = egui::Color32::from_rgb(220, 40, 40);
+    let cyan = egui::Color32::from_rgb(0, 222, 191);
+
+    harness.app.fill = red;
+    draw_rect(
+        &mut harness,
+        Pos2::new(500.0, 320.0),
+        Pos2::new(580.0, 400.0),
+    );
+    harness.app.fill = cyan;
+    draw_rect(
+        &mut harness,
+        Pos2::new(620.0, 320.0),
+        Pos2::new(700.0, 400.0),
+    );
+    let cyan_idx = harness.app.selected.expect("cyan rect should be selected");
+    assert_eq!(cyan_idx, 1);
+
+    // 1. Sample Fill from red rect while cyan rect stays selected.
+    harness.app.set_tool(crate::app::Tool::Picker);
+    harness.app.pending_eyedropper = Some((
+        crate::app::EyedropperTarget::SelectedFill,
+        crate::app::Tool::Select,
+    ));
+    harness.click(W, H, Pos2::new(540.0, 360.0));
+    assert_eq!(
+        harness.app.selected,
+        Some(cyan_idx),
+        "eyedropper must keep focus on the originally selected object"
+    );
+    assert_eq!(
+        harness.app.selected_object().and_then(|o| o.fill),
+        Some(red),
+        "sampled fill must apply directly to the selected object"
+    );
+    assert_eq!(harness.app.tool, crate::app::Tool::Select);
+    assert_eq!(harness.app.pending_eyedropper, None);
+
+    // 2. Sample Canvas Background from the red rect without losing selection.
+    harness.app.set_tool(crate::app::Tool::Picker);
+    harness.app.pending_eyedropper = Some((
+        crate::app::EyedropperTarget::CanvasBg,
+        crate::app::Tool::Select,
+    ));
+    harness.click(W, H, Pos2::new(540.0, 360.0));
+    assert_eq!(harness.app.selected, Some(cyan_idx));
+    assert_eq!(harness.app.doc().page().bg_color, red);
+    assert!(!harness.app.doc().page().transparent_bg);
+    assert_eq!(harness.app.tool, crate::app::Tool::Select);
+
+    // 3. Sample a Live Effect (Solid Shadow) color while keeping the object selected.
+    harness
+        .app
+        .add_live_effect(crate::doc::LiveEffect::SolidShadow {
+            distance: 24.0,
+            angle_deg: 45.0,
+            color: egui::Color32::from_rgb(245, 158, 11),
+            enabled: true,
+        });
+    harness.app.set_tool(crate::app::Tool::Picker);
+    harness.app.pending_eyedropper = Some((
+        crate::app::EyedropperTarget::LiveEffectColor {
+            effect_idx: 0,
+            secondary: false,
+        },
+        crate::app::Tool::Select,
+    ));
+    harness.click(W, H, Pos2::new(540.0, 360.0));
+    assert_eq!(harness.app.selected, Some(cyan_idx));
+    assert_eq!(harness.app.tool, crate::app::Tool::Select);
+    match harness
+        .app
+        .selected_object()
+        .and_then(|o| o.effects.first().cloned())
+    {
+        Some(crate::doc::LiveEffect::SolidShadow { color, .. }) => {
+            assert_eq!(color, red, "Solid Shadow color must update to sampled red");
+        }
+        other => panic!("expected SolidShadow effect, got {other:?}"),
+    }
+}
+
+#[test]
+fn at10_gradient_tool_drag_creates_a_gradient() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.set_tool(crate::app::Tool::Gradient);
+    drag(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(680.0, 420.0),
+    );
+    let obj = harness.app.selected_object().expect("gradient selected");
+    assert!(
+        matches!(obj.kind, Shape::Gradient { .. }),
+        "Gradient tool must draw a Gradient, got {:?}",
+        obj.kind
+    );
+}
+
+#[test]
+fn at10_crop_tool_resizes_the_canvas_to_the_drag() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.set_tool(crate::app::Tool::Crop);
+    let zoom = harness.app.doc().zoom;
+    drag(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(620.0, 420.0),
+    );
+    let page = harness.app.doc().page();
+    assert!(
+        (page.width - 100.0 / zoom).abs() < 2.0,
+        "crop width {} should match the 100px drag at zoom {zoom}",
+        page.width
+    );
+    assert!(
+        (page.height - 80.0 / zoom).abs() < 2.0,
+        "crop height {} should match the 80px drag at zoom {zoom}",
+        page.height
+    );
+}
+
+#[test]
+fn at10_slice_and_hotspot_tools_create_web_objects() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.set_tool(crate::app::Tool::Slice);
+    drag(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(620.0, 420.0),
+    );
+    let obj = harness.app.selected_object().expect("slice selected");
+    let Shape::Slice { is_hotspot, .. } = obj.kind else {
+        panic!("Slice tool must draw a Slice, got {:?}", obj.kind);
+    };
+    assert!(!is_hotspot, "the Slice tool must not mark a hotspot");
+    assert!(
+        harness.app.show_slices,
+        "drawing a slice reveals the overlay"
+    );
+
+    blank(&mut harness);
+    harness.app.set_tool(crate::app::Tool::Hotspot);
+    drag(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(620.0, 420.0),
+    );
+    let Shape::Slice { is_hotspot, .. } = harness
+        .app
+        .selected_object()
+        .expect("hotspot selected")
+        .kind
+    else {
+        panic!("Hotspot tool must draw a Slice");
+    };
+    assert!(
+        is_hotspot,
+        "the Hotspot tool must mark the object as a hotspot"
+    );
+}
+
+/// Sum of the alpha channel over every bitmap object on the page.

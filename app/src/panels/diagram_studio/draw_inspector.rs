@@ -2,7 +2,7 @@
 
 use super::*;
 
-fn draw_inspector(
+pub fn draw_inspector(
     ui: &mut egui::Ui,
     studio: &mut DiagramStudioState,
     palette: crate::theme::Palette,

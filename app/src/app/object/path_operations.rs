@@ -437,8 +437,7 @@ impl FireCraft {
 /// For `"punch"` when `a` is completely inside `b` (so `a - b` is empty), falls back
 /// Polygon boolean operations backed by `geo`. `join` is handled separately because it is an
 /// endpoint operation, not an area operation.
-#[cfg(test)]
-pub(super) fn polygon_boolean(a: &[Vec2], b: &[Vec2], op: &str) -> Option<Vec<Vec2>> {
+pub fn polygon_boolean(a: &[Vec2], b: &[Vec2], op: &str) -> Option<Vec<Vec2>> {
     use geo::MultiPolygon;
     let pa = MultiPolygon::new(vec![build_oriented_polygon(a, &[])?]);
     let pb = MultiPolygon::new(vec![build_oriented_polygon(b, &[])?]);
@@ -449,5 +448,4 @@ pub(super) fn polygon_boolean(a: &[Vec2], b: &[Vec2], op: &str) -> Option<Vec<Ve
     } else {
         None
     }
-}
 }

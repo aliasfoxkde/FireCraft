@@ -11,6 +11,7 @@ mod layer_management;
 
 #[path = "object/path_operations.rs"]
 mod path_operations;
+// polygon_boolean is used in tests only
 
 use super::*;
 use crate::geometry_ops::*;
@@ -1689,8 +1690,7 @@ impl FireCraft {
         });
         self.status = "Reversed path contour direction".to_string();
     }
-
-
+}
 
 #[cfg(test)]
 #[path = "object_tests.rs"]

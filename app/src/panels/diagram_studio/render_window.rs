@@ -2,7 +2,7 @@
 
 use super::*;
 
-fn render_window(ui: &mut egui::Ui, app: &mut FireCraft, _screen: Rect) {
+pub fn render_window(ui: &mut egui::Ui, app: &mut FireCraft, _screen: Rect) {
     let mut insert_requested = false;
     let palette = app.palette;
 

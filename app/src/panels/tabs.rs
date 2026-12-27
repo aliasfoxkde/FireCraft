@@ -5,6 +5,7 @@ use super::*;
 
 #[path = "tabs/name_cell.rs"]
 mod name_cell;
+pub(super) use name_cell::pages_panel;
 
 /// Fixed column widths for the Layers tree, shared by layer and object rows so
 /// their Eye/Lock/name columns line up the way CS6's panel does.
