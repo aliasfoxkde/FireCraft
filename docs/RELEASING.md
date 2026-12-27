@@ -226,10 +226,12 @@ The workflow does **not** publish the release, bump versions, or run
 `xtask changelog`. Production tag runs deploy the exact built web bundle
 to Cloudflare Pages as described below; rehearsal runs skip deployment.
 
-> **The workflow has never produced a release.** Every recorded run of
-> the old workflow failed, and all six published releases were created
-> by hand. The repaired workflow on this branch is unproven end to end:
-> its first real run is itself the receipt this repository lacks.
+> **Release history:** workflow run [49730586539](https://github.com/aliasfoxkde/FireCraft/actions/runs/49730586539)
+> completed the v0.4.4 build, aggregate validation, draft creation, and
+> Cloudflare Pages deploy. Runs for v0.4.5 and v0.4.7 failed. The current
+> v0.4.8 candidate has not yet passed its exact-head checks or rehearsal;
+> use those receipts to confirm the repaired path before creating a
+> production tag.
 
 ### Release modes
 
