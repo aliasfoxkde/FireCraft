@@ -22,6 +22,10 @@
 - Reconcile mobile/tablet, Application Bridge, Orbit/context-menu and parity branches by exact commit/file ownership.
 - Update in-app catalogue, web catalogue, docs and screenshots together when an item changes status.
 
+## Release destination
+
+The broader target is **v0.5.0 Public Beta**, not simply completion of the seven extension cards. Follow the [v0.4.9–v0.5.0 release roadmap](../planning/RELEASE-ROADMAP-v0.4.9-to-v0.4.12-2026-12-27.md), [v0.4.13 docs overhaul](../planning/V0.4.13-DOCUMENTATION-OVERHAUL-PLAN-2026-12-27.md), [v0.5.0 launch plan](../planning/V0.5.0-PUBLIC-BETA-LAUNCH-PLAN-2026-12-27.md) and [readiness task ledger](../tasks/V0.5.0-PUBLIC-BETA-READINESS-TASKS-2026-12-27.md).
+
 ## Completion report
 
 Return exact branch/head SHA, changed files, test results, visual workflow evidence, supported/unsupported targets, known limits and the next atomic task.
