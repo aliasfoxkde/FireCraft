@@ -5177,6 +5177,7 @@ pub fn brush_studio_window(app: &mut FireCraft) {
         (screen.left() + 88.0).max(16.0),
         (screen.top() + 88.0).max(48.0),
     );
+    let default_w = 376.0_f32.min((screen.width() - 24.0).max(300.0));
     egui::Window::new("Brush Settings")
         .id(egui::Id::unique("firecraft_brush_studio_window"))
         .open(&mut open)
@@ -5184,7 +5185,8 @@ pub fn brush_studio_window(app: &mut FireCraft) {
         .resizable(false)
         .default_pos(default_pos)
         .constrain_to(screen)
-        .default_width(376.0)
+        .fixed_size(Vec2::new(default_w, 0.0))
+        .max_size(Vec2::new(default_w, (screen.height() - 48.0).max(240.0)))
         .show(&app.ctx.clone(), |ui| {
             ui.spacing_mut().item_spacing = Vec2::new(6.0, 6.0);
             // Hero live Tip + Stroke preview banner
@@ -5201,10 +5203,8 @@ pub fn brush_studio_window(app: &mut FireCraft) {
                     app.fill,
                     p,
                 );
-                let (str_r, _) = ui.allocate_exact_size(
-                    Vec2::new((ui.available_width()).max(180.0), 64.0),
-                    Sense::hover(),
-                );
+                let stroke_w = (ui.available_width()).clamp(180.0, 296.0);
+                let (str_r, _) = ui.allocate_exact_size(Vec2::new(stroke_w, 64.0), Sense::hover());
                 paint_brush_stroke_preview(
                     ui.painter(),
                     str_r,

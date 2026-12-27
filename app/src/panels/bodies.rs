@@ -1346,7 +1346,7 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 .ctx()
                                 .data(|d| d.get_temp::<bool>(key).unwrap_or(default_open));
                             let (hdr_r, hdr_resp) = ui.allocate_exact_size(
-                                Vec2::new(ui.available_width().max(120.0), 22.0),
+                                Vec2::new(ui.available_width().clamp(120.0, 360.0), 22.0),
                                 Sense::click(),
                             );
                             let hp = ui.painter();

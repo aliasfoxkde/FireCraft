@@ -286,15 +286,21 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
             let screen = ui.ctx().content_rect();
             let default_w = (screen.width() - 32.0).clamp(360.0, 980.0);
             let mut open = true;
+            let max_w = (screen.width() - 24.0).max(360.0);
+            let max_h = (screen.height() - 48.0).max(160.0);
             egui::Window::new("Properties")
                 .id(egui::Id::unique("properties_floating_window_v2"))
                 .open(&mut open)
                 .resizable(true)
                 .movable(true)
                 .collapsible(true)
-                .default_size(Vec2::new(default_w, app.bottom_height.clamp(124.0, 260.0)))
+                .constrain_to(screen)
+                .default_size(Vec2::new(
+                    default_w.min(max_w),
+                    app.bottom_height.clamp(124.0, 260.0).min(max_h),
+                ))
                 .min_size(Vec2::new(340.0, 116.0))
-                .max_size(Vec2::new(1280.0, 460.0))
+                .max_size(Vec2::new(max_w.min(1280.0), max_h.min(460.0)))
                 .show(ui.ctx(), |ui| chrome::bottom_properties_dock(ui, app));
             if !open {
                 app.bottom_floating = false;
