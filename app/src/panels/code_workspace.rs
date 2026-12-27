@@ -4824,9 +4824,15 @@ mod tests {
                 )
             })
             .collect();
-        let italic = secs.iter().find(|(t, _, _, _)| t == "italic").expect("italic");
+        let italic = secs
+            .iter()
+            .find(|(t, _, _, _)| t == "italic")
+            .expect("italic");
         assert!(italic.1, "italic span should set italics");
-        let strike = secs.iter().find(|(t, _, _, _)| t == "strike").expect("strike");
+        let strike = secs
+            .iter()
+            .find(|(t, _, _, _)| t == "strike")
+            .expect("strike");
         assert!(strike.2 > 0.0, "strike span should set strikethrough");
         let code = secs.iter().find(|(t, _, _, _)| t == "code").expect("code");
         assert!(code.3 > 0, "code span should set a background");
