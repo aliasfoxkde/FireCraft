@@ -74,10 +74,10 @@ const BUILTIN_TEMPLATES: [(&str, &str, f32, f32); 18] = [
         7200.0,
     ),
     (
-        "Poster 24×36 in (7200×10800)",
+        "Poster 24×36 in (7,200×10,800)",
         "Print_Poster_24x36",
-        7200.0,
-        10800.0,
+        7_200.0,
+        10_800.0,
     ),
     // Print — ISO (300 DPI)
     (
