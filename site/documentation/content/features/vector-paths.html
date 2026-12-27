@@ -1,0 +1,24 @@
+<p>FireCraft stores editable paths as ordered anchors plus incoming and outgoing cubic Bézier control vectors. Each control vector is relative to its anchor, so moving the whole object does not change the curve. Older <code>.fw.png</code> project payloads that have no handle field load as sharp, straight anchors.</p>
+<figure class="doc-figure"><img src="assets/screenshots/03-tool-subselect.png" alt="Subselection tool (A) displaying vector anchors and cubic Bézier control handles." loading="lazy" /><figcaption>Subselection tool (A) displaying vector anchors and cubic Bézier control handles.</figcaption></figure>
+<h2 id="current-interactions">Current interactions</h2>
+<ul><li>Choose <strong>Pen</strong> and click to add sharp anchors. Click the first anchor to close a contour, or press</li></ul>
+<p>Enter / double-click / right-click to finish an open contour.</p>
+<ul><li>Click-drag while adding an anchor to create aligned, symmetric cubic controls. The drag direction</li></ul>
+<p>establishes the outgoing direction and the opposite incoming direction.</p>
+<ul><li>Choose <strong>Subselection</strong> and drag a visible control square to adjust that incoming or outgoing</li></ul>
+<p>control. Anchor movement preserves relative control vectors. Undo and redo include control edits.</p>
+<ul><li><strong>Add Points</strong> splits each cubic segment at its midpoint with De Casteljau subdivision; it retains</li></ul>
+<p>the same geometric curve. Simplification intentionally flattens to a polyline. Reverse Path swaps incoming/outgoing vectors as it reverses anchor order.</p>
+<ul><li>Canvas painting, hit testing, PNG rasterization, and SVG export consume the same path geometry.</li></ul>
+<p>Raster and canvas renderers adaptively flatten cubics; SVG keeps cubic <code>C</code> commands.</p>
+<h2 id="current-limits">Current limits</h2>
+<ul><li>Pen drag creates symmetric handles. Independent/asymmetric handle creation and a keyboard modifier</li></ul>
+<p>to break/restore handle coupling are not provided yet.</p>
+<ul><li>Boolean path operations operate on flattened contours and can lose Bézier editability. Self-</li></ul>
+<p>intersecting/degenerate fills are rejected instead of guessing a fill.</p>
+<ul><li>Knife, join, simplify, snapping, alignment, bounds resize, and node deletion need broader curve-</li></ul>
+<p>specific acceptance coverage. Raster/SVG tests cover a cubic path, but they do not establish parity across every export format or effect.</p>
+<ul><li>Browser and native Windows/macOS interaction, zoom/high-DPI control hit testing, and a complete</li></ul>
+<p>Fireworks reference comparison remain open. Do not interpret this page as full Fireworks parity.</p>
+<h2 id="evidence">Evidence</h2>
+<p>Behavior regressions currently cover Pen drag creation, Subselection control dragging, undo/redo, De Casteljau point insertion, legacy projects without handles, adaptive flattening, cubic SVG output, and raster fill of a cubic contour. The active remaining scope is tracked as <a href="#doc=docs/TASKS.md" data-doc="docs/TASKS.md">TASK 53.4</a>.</p>

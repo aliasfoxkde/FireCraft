@@ -1,0 +1,40 @@
+<p>Conventions for code, docs, and commits in this repository. Read this before adding a file or a document; when in doubt, match the existing pattern.</p>
+<h2 id="layout">Layout</h2>
+<ul><li><strong><code>app/</code></strong> — the application crate and all Cargo commands. Code splits into focused modules</li></ul>
+<p>under <code>app/src/</code>; keep each file&#x27;s responsibility narrow.</p>
+<ul><li><strong><code>docs/</code></strong> — all user-facing and engineering documentation, organized by purpose:</li><li>Project/architecture/usage material at <code>docs/</code> root (<code>architecture.md</code>, <code>build-release.md</code>,</li></ul>
+<p><code>GLOSSARY.md</code>, <code>A11Y.md</code>, <code>README.md</code>, <code>TASKS.md</code>, <code>PROGRESS.md</code>).</p>
+<ul><li><code>docs/audits/</code> — measured state and reviews (dated evidence).</li><li><code>docs/history/</code> — dated handoffs and registers.</li><li><code>docs/planning/</code> — plans, roadmaps, and inputs.</li><li><code>docs/reports/</code> — verification receipts.</li><li><code>docs/research/</code> — reference audits and triage notes.</li><li><code>docs/testing/</code> — evidence and the workflow-evidence template.</li><li><code>docs/features/</code>, <code>docs/tutorials/</code> — behavior, how-to, and lookup pages.</li><li><code>docs/adr/</code> — architecture decisions.</li><li><code>docs/progress/</code> — dated progress receipts.</li><li><strong><code>.github/</code></strong> — community health files (<code>CONTRIBUTING.md</code>, <code>SECURITY.md</code>, <code>CODE_OF_CONDUCT.md</code>,</li></ul>
+<p>issue templates, PR template, CODEOWNERS) and the generated <code>CHANGELOG.md</code>.</p>
+<ul><li><strong><code>scripts/</code></strong> — build, release, and docs gates. <code>scripts/check-docs.sh</code> runs the documentation</li></ul>
+<p>gate; keep it fail-closed.</p>
+<h2 id="durable-vocabulary">Durable vocabulary</h2>
+<p>Use the terms in <a href="#doc=docs/GLOSSARY.md" data-doc="docs/GLOSSARY.md">GLOSSARY.md</a> — especially <strong>god view</strong>, <strong>page bounds</strong>, <strong>layered <code>.fw.png</code></strong>, <strong>flat export</strong>, and <strong>color slot</strong> — in code, UI copy, commits, and docs. Do not invent competing names.</p>
+<h2 id="documentation-rules">Documentation rules</h2>
+<ul><li><strong>Audits are dated evidence</strong>, never current-state claims. The current-state document is the</li></ul>
+<p>newest dated audit; earlier audits are kept for history.</p>
+<ul><li><strong>Reports are receipts</strong>: what was run, what was observed, what remains unverified. A static</li></ul>
+<p>screenshot proves appearance only, never interaction.</p>
+<ul><li><strong>Tasks</strong> (<code>TASKS.md</code>) are the only active checkbox list. Roadmaps describe scope and exit</li></ul>
+<p>criteria, not daily execution. Do not create a second task list.</p>
+<ul><li><strong>Roadmaps</strong> are living documents: update them when a milestone closes.</li><li><strong>Progress</strong> is grouped by date in <code>progress/YYYY-MM-DD.md</code>; the root <code>PROGRESS.md</code> is the</li></ul>
+<p>summary index. Append a dated entry when work ships — never rewrite history.</p>
+<ul><li><strong>CHANGELOG</strong> is generated from merged work; it is not edited by hand.</li><li>Every doc page is focused on a reader question. Split before adding another broad section.</li></ul>
+<h2 id="code-rules">Code rules</h2>
+<ul><li><strong>One implementation per behavior</strong> — no duplicate controls or parallel collapse logic.</li><li><strong>Dialogs own layout; app methods own effects.</strong> Replace-all, save-all-and-quit, open, and export</li></ul>
+<p>are app methods so they are testable without an egui frame.</p>
+<ul><li><strong>Platform code is isolated and optional</strong> (<code>shell_windows.rs</code> is Windows-only).</li><li><strong>No placeholders, stubs, simulated data, or fabricated integrations.</strong> Unconfigured panels say</li></ul>
+<p>so and offer setup.</p>
+<ul><li>Tests live at the behavior seam (model or app method), not on pixel output, unless the pixel</li></ul>
+<p>output <em>is</em> the behavior.</p>
+<h2 id="git-rules">Git rules</h2>
+<ul><li>Commit only when the user asks. Conventional messages: <code>feat:</code>, <code>fix:</code>, <code>docs:</code>, <code>build:</code>,</li></ul>
+<p><code>test:</code>, <code>refactor:</code>.</p>
+<ul><li>Never commit build artifacts, <code>target/</code>, <code>dist/</code>, or caches. <code>checks/</code> holds evidence and is</li></ul>
+<p>intentionally excluded from bundles.</p>
+<ul><li>Never rewrite shared-history (e.g. <code>main</code>) history. Branches are isolated and merged via PRs.</li></ul>
+<h2 id="release-and-evidence">Release and evidence</h2>
+<ul><li>Version lives in <code>app/Cargo.toml</code> only. Never embed a version literal in scripts, workflows, or</li></ul>
+<p>docs (the docs gate enforces this).</p>
+<ul><li>Release evidence is recorded in audits/reports with the source SHA, checksum, and platform</li></ul>
+<p>limits — never as an unverified claim.</p>

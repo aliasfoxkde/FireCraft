@@ -1,0 +1,27 @@
+<p>FireCraft currently supports two kinds of gradient behavior: a two-color gradient fill attached to a shape, and a standalone gradient object that can be linear or radial. Both use the active fill and stroke colors when created. The fill direction can be edited on the canvas; the standalone object has a radial toggle in Properties.</p>
+<figure class="doc-figure"><img src="assets/screenshots/09-tool-gradient.png" alt="Interactive gradient fill controls inside the FireCraft workspace." loading="lazy" /><figcaption>Interactive gradient fill controls inside the FireCraft workspace.</figcaption></figure>
+<h2 id="add-and-edit-a-shape-gradient">Add and edit a shape gradient</h2>
+<ol><li>Select a filled shape.</li><li>In the bottom <strong>Properties</strong> panel, choose <strong>+ Gradient</strong>. FireCraft uses the shape&#x27;s current</li></ol>
+<p>fill and stroke colors as the two endpoints.</p>
+<ol><li>Select either endpoint color in Properties to open the palette. Set its color through the swatches</li></ol>
+<p>or the HEX/RGB fields; the color editor also exposes opacity.</p>
+<ol><li>Press <strong>G</strong> to select the Gradient tool. FireCraft shows the endpoint handles on the selected</li></ol>
+<p>shape.</p>
+<ol><li>Drag either endpoint to change the gradient direction. The status bar reports **Gradient</li></ol>
+<p>direction updated**; Undo restores the prior axis.</p>
+<ol><li>Choose <strong>Remove</strong> beside the gradient colors to return the shape to a flat fill.</li></ol>
+<p>The 0.3.13 live browser pass exercised these steps on a Star at 800×600. The <a href="https://github.com/aliasfoxkde/FireCraft/blob/main/docs/archive/reports/browser-release-v0.3.13-hill-climb-2026-11-28.md" target="_blank" rel="noopener noreferrer">receipt</a> contains captures of the two-color fill, handles, changed direction, and color editor. That run did not export the gradient artwork; code-level renderer/export tests are separate evidence.</p>
+<h2 id="create-a-standalone-gradient-object">Create a standalone gradient object</h2>
+<p>Select the <strong>Gradient</strong> tool from the Colors group and drag on an empty canvas area. The object uses the active fill/stroke colors. Select the created object and use <strong>Radial Gradient</strong> in Properties to switch its shape between linear and radial rendering.</p>
+<h2 id="current-limits">Current limits</h2>
+<ul><li>A shape gradient has exactly two color endpoints. Users cannot add, remove, reorder, or position</li></ul>
+<p>intermediate color/opacity stops.</p>
+<ul><li>Shape fills do not yet offer a linear/radial type selector. The radial control currently applies</li></ul>
+<p>to standalone Gradient objects.</p>
+<ul><li>The canvas exposes only start/end axis handles. Midpoint, width, rotate, skew, and keyboard</li></ul>
+<p>constrained fill controls are not implemented.</p>
+<ul><li>A two-color shape fill and the standalone Gradient object have different edit controls; their</li></ul>
+<p>behavior should not be described as full Fireworks gradient parity.</p>
+<ul><li>The live browser pass verified visible editing only. Save/reopen and every export format still</li></ul>
+<p>need end-to-end visual comparison.</p>
+<p>See <a href="https://github.com/aliasfoxkde/FireCraft/blob/main/docs/planning/CANVAS-TOOLS-AND-EFFECTS-PLAN.md" target="_blank" rel="noopener noreferrer">Canvas Tools and Effects Plan</a> and task <a href="https://github.com/aliasfoxkde/FireCraft/blob/main/docs/archive/tasks/phase-37-tool-navigation.md" target="_blank" rel="noopener noreferrer">37.3</a> for the planned multi-stop model and acceptance criteria.</p>
