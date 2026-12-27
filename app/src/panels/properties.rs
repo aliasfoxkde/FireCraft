@@ -1286,157 +1286,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             }
                         });
 
-                        // Row 2: Edge (Hard / Anti-Alias / Feather) + Feather Radius
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
-                            ui.add_sized(
-                                [46.0, 18.0],
-                                egui::Label::new(RichText::new("Edge:").small().color(p.text_dim)),
-                            );
-                            let mut cur_edge = obj.fill_edge;
-                            let mut cur_feather = obj.fill_feather;
-                            let mut edge_changed = false;
-                            egui::ComboBox::from_id_salt("prop_fill_edge")
-                                .width(82.0)
-                                .selected_text(cur_edge.label())
-                                .show_ui(ui, |ui| {
-                                    for edge in crate::doc::FillEdge::ALL {
-                                        if ui
-                                            .selectable_label(cur_edge == edge, edge.label())
-                                            .clicked()
-                                        {
-                                            cur_edge = edge;
-                                            if edge == crate::doc::FillEdge::Feather
-                                                && cur_feather <= 0.0
-                                            {
-                                                cur_feather = 10.0;
-                                            }
-                                            edge_changed = true;
-                                        }
-                                    }
-                                });
-                            let feather_resp = ui
-                                .add_enabled(
-                                    cur_edge == crate::doc::FillEdge::Feather,
-                                    egui::DragValue::new(&mut cur_feather)
-                                        .speed(0.5)
-                                        .range(0.0..=100.0)
-                                        .suffix(" px"),
-                                )
-                                .on_hover_text("Feather radius");
-                            if feather_resp.drag_started() || feather_resp.gained_focus() {
-                                app.push_undo("Edit Fill Feather");
-                            }
-                            if feather_resp.changed() {
-                                edge_changed = true;
-                            }
-                            if edge_changed {
-                                app.set_selected_fill_edge(cur_edge, cur_feather);
-                            }
-                        });
-
-                        // Row 3: Texture dropdown + Amount % + Transparent
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
-                            ui.add_sized(
-                                [46.0, 18.0],
-                                egui::Label::new(
-                                    RichText::new("Texture:").small().color(p.text_dim),
-                                ),
-                            );
-                            let mut cur_tex = obj.fill_texture;
-                            let mut cur_amt = obj.fill_texture_amount;
-                            let mut cur_trans = obj.fill_texture_transparent;
-                            let mut tex_changed = false;
-                            egui::ComboBox::from_id_salt("prop_fill_texture")
-                                .width(82.0)
-                                .height(360.0)
-                                .selected_text(cur_tex.label())
-                                .show_ui(ui, |ui| {
-                                    ui.set_min_width(160.0);
-                                    if ui
-                                        .selectable_label(
-                                            cur_tex == crate::doc::FillTexture::None,
-                                            "None",
-                                        )
-                                        .clicked()
-                                    {
-                                        cur_tex = crate::doc::FillTexture::None;
-                                        tex_changed = true;
-                                    }
-                                    for &(cat_name, items) in crate::doc::FillTexture::CATEGORIES {
-                                        ui.separator();
-                                        ui.label(
-                                            RichText::new(cat_name)
-                                                .small()
-                                                .strong()
-                                                .color(p.accent),
-                                        );
-                                        for &tex in items {
-                                            if ui
-                                                .selectable_label(cur_tex == tex, tex.label())
-                                                .clicked()
-                                            {
-                                                cur_tex = tex;
-                                                if cur_amt <= 0.0 {
-                                                    cur_amt = 50.0;
-                                                }
-                                                tex_changed = true;
-                                            }
-                                        }
-                                    }
-                                });
-                            let amt_resp = ui
-                                .add_enabled(
-                                    cur_tex != crate::doc::FillTexture::None,
-                                    egui::DragValue::new(&mut cur_amt)
-                                        .speed(1.0)
-                                        .range(0.0..=100.0)
-                                        .suffix("%"),
-                                )
-                                .on_hover_text("Texture intensity");
-                            if amt_resp.drag_started() || amt_resp.gained_focus() {
-                                app.push_undo("Edit Fill Texture");
-                            }
-                            if amt_resp.changed() {
-                                tex_changed = true;
-                            }
-                            if ui
-                                .add_enabled(
-                                    cur_tex != crate::doc::FillTexture::None,
-                                    egui::Checkbox::new(
-                                        &mut cur_trans,
-                                        RichText::new("Transp.").small(),
-                                    ),
-                                )
-                                .on_hover_text("Transparent texture overlay")
-                                .changed()
-                            {
-                                tex_changed = true;
-                            }
-                            if tex_changed {
-                                app.set_selected_fill_texture(cur_tex, cur_amt, cur_trans);
-                            }
-                            if cur_tex != crate::doc::FillTexture::None {
-                                let mut cur_angle = obj.fill_texture_angle;
-                                let angle_resp = ui
-                                    .add(
-                                        egui::DragValue::new(&mut cur_angle)
-                                            .speed(1.0)
-                                            .range(-180.0..=180.0)
-                                            .suffix("°"),
-                                    )
-                                    .on_hover_text("Texture angle / orientation (-180° to 180°)");
-                                if angle_resp.drag_started() || angle_resp.gained_focus() {
-                                    app.push_undo("Edit Texture Angle");
-                                }
-                                if angle_resp.changed() {
-                                    app.set_selected_fill_texture_angle(cur_angle);
-                                }
-                            }
-                        });
-
-                        // Row 4: Compact Gradient summary bar + Floating Fireworks Gradient Editor trigger
+                        // Row 2: Gradient controls directly beneath Fill Type (when active)
                         if let Some(mut g) = obj.gradient.clone() {
                             g.normalize_stops();
                             g.normalize_opacity_stops();
@@ -1451,6 +1301,12 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
 
                             let bar_row = ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
+                                ui.add_sized(
+                                    [50.0, 18.0],
+                                    egui::Label::new(
+                                        RichText::new("Grad:").small().color(p.text_dim),
+                                    ),
+                                );
                                 egui::ComboBox::from_id_salt("prop_grad_kind")
                                     .width(74.0)
                                     .selected_text(g.kind.label())
@@ -1467,7 +1323,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     });
                                 // Clickable checkerboard-backed live gradient bar
                                 let (ramp_rect, ramp_resp) = ui.allocate_exact_size(
-                                    Vec2::new(88.0, 16.0),
+                                    Vec2::new(82.0, 16.0),
                                     egui::Sense::click(),
                                 );
                                 let painter = ui.painter();
@@ -1522,7 +1378,9 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                             .selected(grad_pop_open)
                                             .min_size(Vec2::new(30.0, 16.0)),
                                     )
-                                    .on_hover_text("Open floating Gradient Editor (color & opacity stops)")
+                                    .on_hover_text(
+                                        "Open floating Gradient Editor (color & opacity stops)",
+                                    )
                                     .clicked()
                                 {
                                     grad_pop_open = !grad_pop_open;
@@ -1572,6 +1430,209 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             if grad_changed {
                                 app.set_selected_gradient(Some(g));
                             }
+                        }
+
+                        // Row 3: Edge (Hard / Anti-Alias / Feather) + Feather Radius
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+                            ui.add_sized(
+                                [50.0, 18.0],
+                                egui::Label::new(RichText::new("Edge:").small().color(p.text_dim)),
+                            );
+                            let mut cur_edge = obj.fill_edge;
+                            let mut cur_feather = obj.fill_feather;
+                            let mut edge_changed = false;
+                            egui::ComboBox::from_id_salt("prop_fill_edge")
+                                .width(84.0)
+                                .selected_text(cur_edge.label())
+                                .show_ui(ui, |ui| {
+                                    for edge in crate::doc::FillEdge::ALL {
+                                        if ui
+                                            .selectable_label(cur_edge == edge, edge.label())
+                                            .clicked()
+                                        {
+                                            cur_edge = edge;
+                                            if edge == crate::doc::FillEdge::Feather
+                                                && cur_feather <= 0.0
+                                            {
+                                                cur_feather = 10.0;
+                                            }
+                                            edge_changed = true;
+                                        }
+                                    }
+                                });
+                            let feather_resp = ui
+                                .add_enabled(
+                                    cur_edge == crate::doc::FillEdge::Feather,
+                                    egui::DragValue::new(&mut cur_feather)
+                                        .speed(0.5)
+                                        .range(0.0..=100.0)
+                                        .suffix(" px"),
+                                )
+                                .on_hover_text("Feather radius");
+                            if feather_resp.drag_started() || feather_resp.gained_focus() {
+                                app.push_undo("Edit Fill Feather");
+                            }
+                            if feather_resp.changed() {
+                                edge_changed = true;
+                            }
+                            if edge_changed {
+                                app.set_selected_fill_edge(cur_edge, cur_feather);
+                            }
+                        });
+
+                        // Row 4: Texture dropdown + Intensity % + Transparent knockout
+                        let mut active_tex = obj.fill_texture;
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+                            ui.add_sized(
+                                [50.0, 18.0],
+                                egui::Label::new(
+                                    RichText::new("Texture:").small().color(p.text_dim),
+                                ),
+                            );
+                            let mut cur_tex = obj.fill_texture;
+                            let mut cur_amt = obj.fill_texture_amount;
+                            let mut cur_trans = obj.fill_texture_transparent;
+                            let mut tex_changed = false;
+                            egui::ComboBox::from_id_salt("prop_fill_texture")
+                                .width(84.0)
+                                .height(360.0)
+                                .selected_text(cur_tex.label())
+                                .show_ui(ui, |ui| {
+                                    ui.set_min_width(160.0);
+                                    if ui
+                                        .selectable_label(
+                                            cur_tex == crate::doc::FillTexture::None,
+                                            "None",
+                                        )
+                                        .clicked()
+                                    {
+                                        cur_tex = crate::doc::FillTexture::None;
+                                        tex_changed = true;
+                                    }
+                                    for &(cat_name, items) in crate::doc::FillTexture::CATEGORIES {
+                                        ui.separator();
+                                        ui.label(
+                                            RichText::new(cat_name)
+                                                .small()
+                                                .strong()
+                                                .color(p.accent),
+                                        );
+                                        for &tex in items {
+                                            if ui
+                                                .selectable_label(cur_tex == tex, tex.label())
+                                                .clicked()
+                                            {
+                                                cur_tex = tex;
+                                                if cur_amt <= 0.0 {
+                                                    cur_amt = 50.0;
+                                                }
+                                                tex_changed = true;
+                                            }
+                                        }
+                                    }
+                                });
+                            let amt_resp = ui
+                                .add_enabled(
+                                    cur_tex != crate::doc::FillTexture::None,
+                                    egui::DragValue::new(&mut cur_amt)
+                                        .speed(1.0)
+                                        .range(0.0..=100.0)
+                                        .suffix("%"),
+                                )
+                                .on_hover_text("Texture amount / intensity (0% to 100%)");
+                            if amt_resp.drag_started() || amt_resp.gained_focus() {
+                                app.push_undo("Edit Fill Texture");
+                            }
+                            if amt_resp.changed() {
+                                tex_changed = true;
+                            }
+                            if ui
+                                .add_enabled(
+                                    cur_tex != crate::doc::FillTexture::None,
+                                    egui::Checkbox::new(
+                                        &mut cur_trans,
+                                        RichText::new("Transp.").small(),
+                                    ),
+                                )
+                                .on_hover_text("Transparent texture alpha knockout")
+                                .changed()
+                            {
+                                tex_changed = true;
+                            }
+                            if tex_changed {
+                                active_tex = cur_tex;
+                                app.set_selected_fill_texture(cur_tex, cur_amt, cur_trans);
+                            }
+                        });
+
+                        // Row 5: Texture Coordinate Space (Object bbox vs Global canvas), Scale & Angle
+                        if active_tex != crate::doc::FillTexture::None {
+                            ui.horizontal(|ui| {
+                                ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+                                ui.add_space(50.0);
+                                let local = obj.fill_texture_local;
+                                if ui
+                                    .add(
+                                        egui::Button::new(RichText::new("Obj").small())
+                                            .selected(local)
+                                            .min_size(Vec2::new(28.0, 18.0)),
+                                    )
+                                    .on_hover_text(
+                                        "Object Space: anchor texture to this object's bounding box",
+                                    )
+                                    .clicked()
+                                    && !local
+                                {
+                                    app.set_selected_fill_texture_local(true);
+                                }
+                                if ui
+                                    .add(
+                                        egui::Button::new(RichText::new("Global").small())
+                                            .selected(!local)
+                                            .min_size(Vec2::new(38.0, 18.0)),
+                                    )
+                                    .on_hover_text(
+                                        "Global Space: anchor texture to the document canvas origin",
+                                    )
+                                    .clicked()
+                                    && local
+                                {
+                                    app.set_selected_fill_texture_local(false);
+                                }
+                                ui.add_space(3.0);
+                                let mut cur_scale = obj.fill_texture_scale;
+                                let scale_resp = ui
+                                    .add(
+                                        egui::DragValue::new(&mut cur_scale)
+                                            .speed(2.0)
+                                            .range(10.0..=400.0)
+                                            .suffix("%"),
+                                    )
+                                    .on_hover_text("Texture tile scale (10% to 400%)");
+                                if scale_resp.drag_started() || scale_resp.gained_focus() {
+                                    app.push_undo("Edit Texture Scale");
+                                }
+                                if scale_resp.changed() {
+                                    app.set_selected_fill_texture_scale(cur_scale);
+                                }
+                                let mut cur_angle = obj.fill_texture_angle;
+                                let angle_resp = ui
+                                    .add(
+                                        egui::DragValue::new(&mut cur_angle)
+                                            .speed(1.0)
+                                            .range(-180.0..=180.0)
+                                            .suffix("°"),
+                                    )
+                                    .on_hover_text("Texture angle / orientation (-180° to 180°)");
+                                if angle_resp.drag_started() || angle_resp.gained_focus() {
+                                    app.push_undo("Edit Texture Angle");
+                                }
+                                if angle_resp.changed() {
+                                    app.set_selected_fill_texture_angle(cur_angle);
+                                }
+                            });
                         }
                     });
 
@@ -2285,13 +2346,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     app.ungroup_selected();
                                 }
                             }
-                            _ => {
-                                ui.label(
-                                    RichText::new(format!("Layer {}", app.selected_layer + 1))
-                                        .small()
-                                        .color(p.text_dim),
-                                );
-                            }
+                            _ => {}
                         };
                     });
                     if !is_bitmap_or_slice && !matches!(obj.kind, Shape::Group { .. }) {
@@ -2349,6 +2404,12 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     ui.close();
                                 }
                             });
+                            ui.add_space(4.0);
+                            ui.label(
+                                RichText::new(format!("Layer {}", app.selected_layer + 1))
+                                    .small()
+                                    .color(p.text_dim),
+                            );
                         });
                     }
 
@@ -3115,10 +3176,19 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
 
                 // ── Column 5: CS6 Combine Paths, Quick Style Dropdown & Arrange/Transform ──
                 ui.vertical(|ui| {
-                    ui.spacing_mut().item_spacing = Vec2::new(4.0, 3.0);
-                    // Row 1: 5 Combine Path vector icon buttons + Combine menu
+                    ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
+                    // Row 1: PATH — 5 Combine Path vector icon buttons + Combine menu
                     ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
+                        ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
+                        ui.add_sized(
+                            [38.0, 20.0],
+                            egui::Label::new(
+                                RichText::new("PATH")
+                                    .size(9.5)
+                                    .strong()
+                                    .color(p.text_dim),
+                            ),
+                        );
                         for (op, icon, tip) in [
                             ("union", icons::PathIcon::Union, "Combine Paths: Union"),
                             (
@@ -3144,7 +3214,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     2.0,
                                     Stroke::new(
                                         1.0,
-                                        if resp.hovered() { p.selection } else { p.stroke },
+                                        if resp.hovered() { p.accent } else { p.stroke },
                                     ),
                                     egui::StrokeKind::Inside,
                                 );
@@ -3154,7 +3224,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 app.combine_paths_op(op);
                             }
                         }
-                        ui.menu_button("Combine", |ui| {
+                        ui.menu_button("⋯", |ui| {
                             for (op, label) in [
                                 ("union", "Union"),
                                 ("intersect", "Intersect"),
@@ -3176,9 +3246,18 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         });
                     });
 
-                    // Row 2: CS6 Style dropdown ("No Style" + active library styles) + Save/Clear Style
+                    // Row 2: STYLE — dropdown ("No Style" + active library styles) + Save/Clear Style
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
+                        ui.add_sized(
+                            [38.0, 20.0],
+                            egui::Label::new(
+                                RichText::new("STYLE")
+                                    .size(9.5)
+                                    .strong()
+                                    .color(p.text_dim),
+                            ),
+                        );
                         let style_text = obj.style_name.as_deref().unwrap_or("No Style");
                         let presets: Vec<crate::doc::StylePreset> =
                             if app.style_library == crate::doc::StyleLibrary::CurrentDocument {
@@ -3187,7 +3266,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 crate::doc::StylePreset::library_styles(app.style_library)
                             };
                         egui::ComboBox::from_id_salt("prop_quick_style")
-                            .width(126.0)
+                            .width(106.0)
                             .selected_text(style_text)
                             .show_ui(ui, |ui| {
                                 if ui
@@ -3228,9 +3307,18 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         }
                     });
 
-                    // Row 3: Quick Transform & Canvas Align bar
+                    // Row 3: ALIGN — Quick Transform & Canvas Align bar
                     ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
+                        ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
+                        ui.add_sized(
+                            [38.0, 20.0],
+                            egui::Label::new(
+                                RichText::new("ALIGN")
+                                    .size(9.5)
+                                    .strong()
+                                    .color(p.text_dim),
+                            ),
+                        );
                         if ui
                             .add(
                                 egui::Button::new(RichText::new("⇄").small())

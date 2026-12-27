@@ -432,17 +432,21 @@ pub fn apply_fill_texture_rgba(base: [u8; 4], obj: &Obj, x: f32, y: f32) -> [u8;
         return base;
     }
     let intensity = (obj.fill_texture_amount / 100.0).clamp(0.0, 1.0);
-    let (sx, sy) = if obj.fill_texture_angle.abs() > 1e-4 {
-        let (cx, cy) = obj
-            .bounds()
+    let scale_factor = (obj.fill_texture_scale.clamp(10.0, 400.0)) / 100.0;
+    let (cx, cy) = if obj.fill_texture_local {
+        obj.bounds()
             .map(|(lo, hi)| ((lo.x + hi.x) * 0.5, (lo.y + hi.y) * 0.5))
-            .unwrap_or((0.0, 0.0));
-        let (sin_a, cos_a) = (-obj.fill_texture_angle.to_radians()).sin_cos();
-        let dx = x - cx;
-        let dy = y - cy;
-        (cx + dx * cos_a - dy * sin_a, cy + dx * sin_a + dy * cos_a)
+            .unwrap_or((0.0, 0.0))
     } else {
-        (x, y)
+        (0.0, 0.0)
+    };
+    let dx = (x - cx) / scale_factor;
+    let dy = (y - cy) / scale_factor;
+    let (sx, sy) = if obj.fill_texture_angle.abs() > 1e-4 {
+        let (sin_a, cos_a) = (-obj.fill_texture_angle.to_radians()).sin_cos();
+        (dx * cos_a - dy * sin_a, dx * sin_a + dy * cos_a)
+    } else {
+        (dx, dy)
     };
     let h = sample_fill_texture(obj.fill_texture, sx, sy);
     if obj.fill_texture_transparent {

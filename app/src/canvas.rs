@@ -6356,17 +6356,18 @@ fn paint_fill_texture_mesh(
         id
     };
 
-    let inv_tile = 1.0 / (crate::textures::TEXTURE_TILE_SIZE_F * zoom.max(0.01));
+    let scale_factor = (obj.fill_texture_scale.clamp(10.0, 400.0)) / 100.0;
+    let inv_tile = 1.0 / (crate::textures::TEXTURE_TILE_SIZE_F * scale_factor * zoom.max(0.01));
     let angle_rad = -obj.fill_texture_angle.to_radians();
     let (sin_a, cos_a) = angle_rad.sin_cos();
     let mut center_acc = Vec2::ZERO;
-    if !points.is_empty() && obj.fill_texture_angle.abs() > 1e-4 {
+    if obj.fill_texture_local && !points.is_empty() {
         for &p in points {
             center_acc += p.to_vec2();
         }
         center_acc /= points.len() as f32;
     }
-    let uv_origin = if obj.fill_texture_angle.abs() > 1e-4 {
+    let uv_origin = if obj.fill_texture_local {
         center_acc
     } else {
         origin
