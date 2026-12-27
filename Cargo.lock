@@ -194,11 +194,11 @@ checksum = "6c7a9e344b352bef7873e51ff425c2f90d5aa2a252db2b84289c93ff30beb3d7"
 
 [[package]]
 name = "app"
-version = "0.4.7"
+version = "0.4.8"
 dependencies = [
  "app-cli",
  "base64 0.22.1",
- "color 0.4.7",
+ "color 0.4.8",
  "compose",
  "diagram",
  "doc",
@@ -220,7 +220,7 @@ dependencies = [
 
 [[package]]
 name = "app-cli"
-version = "0.4.7"
+version = "0.4.8"
 dependencies = [
  "compose",
  "doc",
@@ -883,7 +883,7 @@ dependencies = [
 
 [[package]]
 name = "color"
-version = "0.4.7"
+version = "0.4.8"
 
 [[package]]
 name = "color_quant"
@@ -899,9 +899,9 @@ checksum = "00c1c79b421ca69d94677a49b2ccf389dab3409952aed790594de8fa03b07989"
 
 [[package]]
 name = "compose"
-version = "0.4.7"
+version = "0.4.8"
 dependencies = [
- "color 0.4.7",
+ "color 0.4.8",
  "criterion",
  "doc",
  "filters",
@@ -1121,7 +1121,7 @@ checksum = "9e9de72ce2ad1f90dc62fa25f0f430ef85eb4b0d8fa0be4f30373bc40a21d28e"
 
 [[package]]
 name = "diagram"
-version = "0.4.7"
+version = "0.4.8"
 dependencies = [
  "serde",
  "serde_json",
@@ -1175,7 +1175,7 @@ dependencies = [
 
 [[package]]
 name = "doc"
-version = "0.4.7"
+version = "0.4.8"
 dependencies = [
  "diagram",
  "fwpng",
@@ -1369,7 +1369,7 @@ checksum = "66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099"
 
 [[package]]
 name = "engine"
-version = "0.4.7"
+version = "0.4.8"
 dependencies = [
  "base64 0.22.1",
  "compose",
@@ -1521,7 +1521,7 @@ dependencies = [
 
 [[package]]
 name = "extensions"
-version = "0.4.7"
+version = "0.4.8"
 dependencies = [
  "serde",
  "serde_json",
@@ -1568,9 +1568,9 @@ checksum = "f4beca3cb2444e3304ac30843cc091f44ed58932353cd492ce740067bfce6b12"
 
 [[package]]
 name = "filters"
-version = "0.4.7"
+version = "0.4.8"
 dependencies = [
- "color 0.4.7",
+ "color 0.4.8",
 ]
 
 [[package]]
@@ -1587,7 +1587,7 @@ checksum = "4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1"
 
 [[package]]
 name = "firecraft-web"
-version = "0.4.7"
+version = "0.4.8"
 dependencies = [
  "app",
  "base64 0.22.1",
@@ -1771,7 +1771,7 @@ dependencies = [
 
 [[package]]
 name = "fwpng"
-version = "0.4.7"
+version = "0.4.8"
 dependencies = [
  "crc32fast",
  "criterion",
@@ -1793,7 +1793,7 @@ dependencies = [
 
 [[package]]
 name = "geom"
-version = "0.4.7"
+version = "0.4.8"
 dependencies = [
  "kurbo 0.13.2",
 ]
@@ -2290,7 +2290,7 @@ dependencies = [
 
 [[package]]
 name = "io"
-version = "0.4.7"
+version = "0.4.8"
 dependencies = [
  "base64 0.22.1",
  "color_quant 2.0.0",
@@ -3490,7 +3490,7 @@ checksum = "29c02dfcabcb2d496f41c9cdf9d5a33e115455225c68012e1a98f589e04dbffd"
 
 [[package]]
 name = "raster"
-version = "0.4.7"
+version = "0.4.8"
 dependencies = [
  "serde",
 ]
@@ -3805,7 +3805,7 @@ checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 
 [[package]]
 name = "scripting"
-version = "0.4.7"
+version = "0.4.8"
 dependencies = [
  "boa_engine",
  "boa_gc",
@@ -4223,7 +4223,7 @@ dependencies = [
 
 [[package]]
 name = "text"
-version = "0.4.7"
+version = "0.4.8"
 dependencies = [
  "cosmic-text",
  "doc",
@@ -4657,7 +4657,7 @@ dependencies = [
 
 [[package]]
 name = "vector"
-version = "0.4.7"
+version = "0.4.8"
 dependencies = [
  "doc",
  "geom",
@@ -4990,7 +4990,7 @@ dependencies = [
 
 [[package]]
 name = "webexport"
-version = "0.4.7"
+version = "0.4.8"
 dependencies = [
  "compose",
  "doc",
@@ -5498,7 +5498,7 @@ checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
 
 [[package]]
 name = "xtask"
-version = "0.4.7"
+version = "0.4.8"
 dependencies = [
  "app",
  "base64 0.22.1",

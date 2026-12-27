@@ -640,6 +640,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         let area = egui::Area::new(ui.make_persistent_id(("floating_pg", gid)))
             .order(egui::Order::Middle)
             .movable(!stacked)
+            .constrain_to(ui.ctx().content_rect())
             .default_pos(fpos);
         let area = if stacked {
             area.current_pos(fpos)
@@ -2344,8 +2345,11 @@ fn dock_column(ui: &mut Ui, app: &mut FireCraft, zone: crate::app::DockZone) {
         }
         return;
     }
+    ui.spacing_mut().scroll.floating = false;
+    ui.spacing_mut().scroll.bar_width = 8.0;
     egui::ScrollArea::vertical()
         .id_salt(("dock_scroll", zone as u8))
+        .auto_shrink([false, false])
         .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
         .show(ui, |ui| {
             for idx in indices {
