@@ -709,7 +709,7 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
                     }
                     if ui.button("Documentation ↗").clicked() {
                         ui.ctx().open_url(egui::OpenUrl::new_tab(
-                            "https://github.com/aliasfoxkde/FireCraft/tree/main/docs",
+                            "https://aliasfoxkde.github.io/FireCraft/documentation/",
                         ));
                         ui.close();
                     }

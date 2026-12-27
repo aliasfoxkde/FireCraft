@@ -10,7 +10,7 @@ pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
     let before_opt = app.doc().optimize.clone();
     Grid::new("optimize_grid")
         .num_columns(2)
-        .spacing([8.0, 4.0])
+        .spacing([6.0, 2.0])
         .show(ui, |ui| {
             ui.label(RichText::new("Preset:").small().color(p.text_dim));
             let active_preset = match (
