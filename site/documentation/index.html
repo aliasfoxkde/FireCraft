@@ -175,6 +175,10 @@
         <a href="#getting-started">Getting Started</a>
         <a href="#workspace">Workspace &amp; Panels</a>
         <a href="#tools-fonts">Tools, Filters &amp; Fonts</a>
+        <a href="#textures">Fill Textures</a>
+        <a href="#animation-studio">Animation Studio</a>
+        <a href="#extensions">Extensions &amp; Catalog</a>
+        <a href="#portable-windows">Portable Mode &amp; Install</a>
         <a href="#web-slicing">Web Slicing &amp; Export</a>
         <a href="#shortcuts">Keyboard Shortcuts</a>
         <a href="#cli-mcp-sdk">CLI, MCP &amp; SDK</a>
@@ -230,6 +234,109 @@
               >
               loading, and include curated families from
               <code>craft-font-index</code>.
+            </li>
+          </ul>
+        </section>
+        <section id="textures">
+          <h2>Fill Textures &amp; Coordinate Space</h2>
+          <p>
+            Select any filled shape and open the <strong>Texture</strong> row in
+            the bottom <strong>Properties</strong> inspector to apply relief or
+            transparent-knockout textures.
+          </p>
+          <ul>
+            <li>
+              <strong>Obj vs Global space:</strong> <code>Obj</code> (default)
+              anchors the texture to the object's bounding box so it moves with
+              the shape at every angle including <code>0°</code>.
+              <code>Global</code> anchors it to the document canvas origin.
+            </li>
+            <li>
+              <strong>Scale &amp; Angle:</strong> Tune tile size from
+              <code>10%</code> to <code>400%</code> and rotate from
+              <code>-180°</code> to <code>180°</code>. Live GPU rendering and
+              CPU raster exports share the same coordinate math.
+            </li>
+            <li>
+              <strong>Bitmap Tool Groups:</strong> Right-click or click the
+              corner triangle (<code>◢</code>) on <strong>Magic Wand</strong>,
+              <strong>Brush</strong>, <strong>Pencil</strong>, and
+              <strong>Eraser</strong> for quick presets and
+              <strong>Brush Settings…</strong>.
+            </li>
+          </ul>
+        </section>
+        <section id="animation-studio">
+          <h2>Animation Studio &amp; Motion Tweening</h2>
+          <p>
+            Open <strong>Window → Animation Studio…</strong> to work with
+            multi-state animations in a full movable, resizable floating window
+            with <strong>Minimize</strong> (bottom-right pill),
+            <strong>Maximize / Restore</strong> (or double-click the titlebar),
+            and a menu bar (<code>Timeline</code>, <code>Tween</code>,
+            <code>Playback</code>, <code>Export</code>).
+          </p>
+          <ul>
+            <li>
+              <strong>Filmstrip Timeline:</strong> Click thumbnails to switch
+              states, edit per-frame <code>delay_cs</code> inline, reorder with
+              <code>◀ Move</code> / <code>Move ▶</code> or right-click menus,
+              reverse playback order, or sync all delays to the active FPS.
+            </li>
+            <li>
+              <strong>Eased Motion Tweening:</strong> Select an object on the
+              canvas, pick frame count, easing curve (<code>Linear</code>,
+              <code>Ease In</code>, <code>Ease Out</code>,
+              <code>Ease In-Out</code>, <code>Elastic Out</code>,
+              <code>Bounce Out</code>), movement delta, end scale, and end
+              opacity — or click one of the 5 presets (<code>Slide Right</code>,
+              <code>Fade In</code>, <code>Pop Scale</code>,
+              <code>Bounce Drop</code>, <code>Float Up</code>) — then click
+              <strong>Generate Motion Tween</strong>.
+            </li>
+            <li>
+              <strong>Export:</strong> Export animated GIF on web/desktop, or
+              MP4 video on desktop.
+            </li>
+          </ul>
+        </section>
+        <section id="extensions">
+          <h2>Extensions &amp; Web Catalog</h2>
+          <p>
+            FireCraft ships <strong>13 bundled opt-in extensions</strong> that
+            stay hidden from tool rails and menus until enabled. Open the
+            <strong>Extensions</strong> tab inside the bottom dock and click
+            <strong>Open Marketplace</strong>, or browse the live searchable
+            catalog at
+            <a href="../extensions.html">Extension Web Catalog</a> (<a
+              href="../extensions-catalog.json"
+              >JSON</a
+            >).
+          </p>
+        </section>
+        <section id="portable-windows">
+          <h2>Portable Mode &amp; Windows Installation</h2>
+          <ul>
+            <li>
+              <strong>Thumb-drive portable mode:</strong> When running the
+              extracted zip outside system install directories, FireCraft
+              creates a sibling <code>FireCraft-Data/</code> folder beside
+              <code>firecraft.exe</code> containing <code>workspace.json</code>,
+              <code>cache/</code>, <code>history/</code>, and
+              <code>presets/</code> so you can back up, move, or clear all user
+              data in one place.
+            </li>
+            <li>
+              <strong>Windows x64 MSI:</strong> Installs 64-bit binaries to
+              <code>C:\Program Files\FireCraft\</code> with
+              <code>firecraft-cli.exe</code>, <code>README.md</code>, and
+              embedded application icons; settings live in
+              <code>%APPDATA%\FireCraft\</code>.
+            </li>
+            <li>
+              <strong>Web &amp; Tablets:</strong> FireCraft Web clamps requested
+              WebGL2 texture limits to your adapter's reported capabilities and
+              defaults portrait screens to a portrait canvas.
             </li>
           </ul>
         </section>
