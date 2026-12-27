@@ -972,7 +972,23 @@ pub fn run_wasm() {
             .dyn_into::<web_sys::HtmlCanvasElement>()
             .expect("#firecraft-canvas was not a HtmlCanvasElement");
 
-        let web_options = eframe::WebOptions::default();
+        let mut web_options = eframe::WebOptions::default();
+        // Clamp requested wgpu device limits to the browser adapter's actual
+        // capabilities so tablets/mobile GPUs exposing WebGL2 max_texture_dimension_2d=4096
+        // (below wgpu's 8192 default) initialize cleanly instead of failing on startup.
+        if let eframe::egui_wgpu::WgpuSetup::CreateNew(ref mut setup) =
+            web_options.wgpu_options.wgpu_setup
+        {
+            setup.device_descriptor = std::sync::Arc::new(|adapter| {
+                let limits = eframe::wgpu::Limits::downlevel_webgl2_defaults()
+                    .using_resolution(adapter.limits());
+                eframe::wgpu::DeviceDescriptor {
+                    label: Some("firecraft-web-device"),
+                    required_limits: limits,
+                    ..Default::default()
+                }
+            });
+        }
         let runner = eframe::WebRunner::new();
         let start_result = runner
             .start(
@@ -992,6 +1008,29 @@ pub fn run_wasm() {
                     if crate::persistence::restore(&mut fc) {
                         fc.show_welcome = false;
                         fc.status = "Restored previous session".to_string();
+                    } else if let Some(win) = web_sys::window() {
+                        let vw = win
+                            .inner_width()
+                            .ok()
+                            .and_then(|v| v.as_f64())
+                            .unwrap_or(1280.0) as f32;
+                        let vh = win
+                            .inner_height()
+                            .ok()
+                            .and_then(|v| v.as_f64())
+                            .unwrap_or(800.0) as f32;
+                        if vh > vw {
+                            let page = fc.doc_mut().page_mut();
+                            if page.width > page.height {
+                                std::mem::swap(&mut page.width, &mut page.height);
+                            }
+                        }
+                        if vw < 768.0 {
+                            fc.apply_workspace_preset("Mobile");
+                        } else if vw < 1024.0 {
+                            fc.apply_workspace_preset("Tablet");
+                        }
+                        fc.pending_fit = true;
                     }
                     Ok(Box::new(fc))
                 }),
