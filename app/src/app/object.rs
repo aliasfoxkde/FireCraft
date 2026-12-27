@@ -425,12 +425,16 @@ impl FireCraft {
     }
 
     pub fn insert_auto_shape(&mut self, kind: AutoShapeKind) {
-        self.push_undo("Insert Auto Shape");
         let c = Vec2::new(
             self.doc().page().width * 0.5,
             self.doc().page().height * 0.5,
         );
-        let params = crate::doc::SmartShapeParams::default_for(kind, c);
+        self.insert_auto_shape_at(kind, c);
+    }
+
+    pub fn insert_auto_shape_at(&mut self, kind: AutoShapeKind, center: Vec2) {
+        self.push_undo("Insert Auto Shape");
+        let params = crate::doc::SmartShapeParams::default_for(kind, center);
         let shape = params.build_shape();
         let mut obj = Obj::new(shape, Some(self.fill), Some(self.stroke));
         obj.name = kind.label().to_string();

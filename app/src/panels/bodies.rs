@@ -1503,8 +1503,10 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing = Vec2::new(gap, gap);
                             for kind in row {
-                                let (r, resp) = ui
-                                    .allocate_exact_size(Vec2::new(card_w, card_h), Sense::click());
+                                let (r, resp) = ui.allocate_exact_size(
+                                    Vec2::new(card_w, card_h),
+                                    Sense::click_and_drag(),
+                                );
                                 let label = kind.label();
                                 resp.widget_info(|| {
                                     egui::WidgetInfo::labeled(
@@ -1554,10 +1556,18 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                                     FontId::proportional(11.0),
                                     p.text,
                                 );
-                                if resp
-                                    .on_hover_text(format!("Insert {} onto canvas", kind.label()))
-                                    .clicked()
-                                {
+                                let tip = format!(
+                                    "Click to insert {} or drag onto the canvas",
+                                    kind.label()
+                                );
+                                if resp.drag_started() {
+                                    ui.ctx().data_mut(|d| {
+                                        d.insert_temp(
+                                            egui::Id::unique("dragging_auto_shape"),
+                                            *kind,
+                                        );
+                                    });
+                                } else if resp.on_hover_text(tip).clicked() {
                                     app.insert_auto_shape(*kind);
                                 }
                             }
