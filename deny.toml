@@ -8,6 +8,10 @@ yanked = "deny"
 # Upstream unmaintained crates in the egui font/DBus stack have no replacement available to us;
 # only flag unmaintained crates that this workspace itself declares.
 unmaintained = "workspace"
+# Temporary upstream-only exception (review by 2027-01-31):
+# RUSTSEC-2026-0724 affects zbus 5.19.0 (Linux-only transitive via eframe -> accesskit_unix -> atspi).
+# No patched zbus 5.x exists on crates.io yet; zbus 6.x is semver-major.
+ignore = ["RUSTSEC-2026-0724"]
 
 [licenses]
 allow = [
