@@ -2928,7 +2928,7 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                 .clicked()
             {
                 ui.ctx().open_url(egui::OpenUrl::new_tab(
-                    "https://github.com/aliasfoxkde/FireCraft/tree/main/docs",
+                    "https://aliasfoxkde.github.io/FireCraft/documentation/",
                 ));
             }
         });

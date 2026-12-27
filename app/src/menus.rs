@@ -1475,7 +1475,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                             ui.separator();
                             if ui.button("Documentation & Tutorials ↗").clicked() {
                                 app.open_external_url(
-                                    "https://github.com/aliasfoxkde/FireCraft/tree/main/docs",
+                                    "https://aliasfoxkde.github.io/FireCraft/documentation/",
                                 );
                                 ui.close();
                             }
@@ -2012,7 +2012,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                     ui.separator();
                     ui.hyperlink_to(
                         "All tutorials & documentation",
-                        "https://github.com/aliasfoxkde/FireCraft/tree/main/docs/tutorials",
+                        "https://aliasfoxkde.github.io/FireCraft/documentation/",
                     );
                     if ui.button("Keyboard Shortcuts (F1)").clicked() {
                         app.open_shortcuts_dialog();
