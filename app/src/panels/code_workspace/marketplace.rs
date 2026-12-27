@@ -1,6 +1,7 @@
 //! Extensions marketplace window for Fireworks CS6 parity.
 
-use super::{load_marketplace_hero_texture, paint_extension_card_thumb, run_extension, ExtensionCategory};
+use super::{paint_extension_card_thumb, run_extension, ExtensionCategory};
+use super::notebook_terminal_ext::load_marketplace_hero_texture;
 use crate::app::FireCraft;
 use eframe::egui::{pos2, Color32, Frame, Rect, RichText, Sense, Stroke, TextEdit, Vec2};
 
