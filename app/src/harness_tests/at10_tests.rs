@@ -26,7 +26,6 @@ fn at10_rectangle_tool_drag_creates_rect_at_drag_size() {
 }
 
 #[test]
-#[test]
 fn at10_ellipse_tool_drag_creates_ellipse_at_drag_size() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -45,7 +44,6 @@ fn at10_ellipse_tool_drag_creates_ellipse_at_drag_size() {
     assert!((radius.y * 2.0 - 100.0 / zoom).abs() < 1.0);
 }
 
-#[test]
 #[test]
 fn at10_line_tool_drag_creates_line_between_the_drag_points() {
     let mut harness = Harness::new();
@@ -69,7 +67,6 @@ fn at10_line_tool_drag_creates_line_between_the_drag_points() {
 }
 
 #[test]
-#[test]
 fn at10_text_tool_click_creates_a_text_object() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -79,7 +76,6 @@ fn at10_text_tool_click_creates_a_text_object() {
     assert!(matches!(obj.kind, Shape::Text { .. }), "got {:?}", obj.kind);
 }
 
-#[test]
 #[test]
 fn at10_marquee_drag_selects_every_enclosed_object() {
     let mut harness = Harness::new();
@@ -108,7 +104,6 @@ fn at10_marquee_drag_selects_every_enclosed_object() {
 }
 
 #[test]
-#[test]
 fn at10_shift_click_extends_the_selection() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -134,7 +129,6 @@ fn at10_shift_click_extends_the_selection() {
 }
 
 #[test]
-#[test]
 fn at10_undo_and_redo_restore_drawn_objects() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -150,7 +144,6 @@ fn at10_undo_and_redo_restore_drawn_objects() {
     assert_eq!(harness.app.doc().total_objects_on_page(), 1);
 }
 
-#[test]
 #[test]
 fn at10_align_top_uses_the_selection_bounds() {
     let mut harness = Harness::new();
@@ -188,7 +181,6 @@ fn at10_align_top_uses_the_selection_bounds() {
 }
 
 #[test]
-#[test]
 fn at10_hand_pans_and_zoom_tool_zooms() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -217,7 +209,6 @@ fn at10_hand_pans_and_zoom_tool_zooms() {
 }
 
 #[test]
-#[test]
 fn at10_rounded_rect_tool_draws_a_rect_with_corners() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -237,7 +228,6 @@ fn at10_rounded_rect_tool_draws_a_rect_with_corners() {
     assert!(corner_radius > 0.0, "rounded rect needs a corner radius");
 }
 
-#[test]
 #[test]
 fn at10_polygon_and_star_tools_set_their_distinct_geometry() {
     let mut harness = Harness::new();
@@ -280,7 +270,6 @@ fn at10_polygon_and_star_tools_set_their_distinct_geometry() {
 }
 
 #[test]
-#[test]
 fn at10_arrow_key_nudges_the_selection() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -309,7 +298,6 @@ fn at10_arrow_key_nudges_the_selection() {
 }
 
 #[test]
-#[test]
 fn at10_copy_paste_adds_a_copy() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -327,7 +315,6 @@ fn at10_copy_paste_adds_a_copy() {
     );
 }
 
-#[test]
 #[test]
 fn at10_group_and_ungroup_round_trip() {
     let mut harness = Harness::new();
@@ -374,7 +361,6 @@ fn at10_group_and_ungroup_round_trip() {
 }
 
 #[test]
-#[test]
 fn at10_oval_marquee_selects_objects_inside_the_oval() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -401,7 +387,6 @@ fn at10_oval_marquee_selects_objects_inside_the_oval() {
     );
 }
 
-#[test]
 #[test]
 fn at10_lasso_selects_objects_inside_the_loop() {
     let mut harness = Harness::new();
@@ -435,7 +420,6 @@ fn at10_lasso_selects_objects_inside_the_loop() {
 }
 
 #[test]
-#[test]
 fn at10_magic_wand_selects_objects_with_the_same_fill() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -466,7 +450,6 @@ fn at10_magic_wand_selects_objects_with_the_same_fill() {
 }
 
 #[test]
-#[test]
 fn at10_picker_samples_and_fill_paints() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -493,7 +476,6 @@ fn at10_picker_samples_and_fill_paints() {
     assert_eq!(obj.fill, Some(blue), "paint bucket must apply the fill");
 }
 
-#[test]
 #[test]
 fn at10_eyedropper_from_color_picker_preserves_selection_and_applies_target() {
     let mut harness = Harness::new();
@@ -581,7 +563,6 @@ fn at10_eyedropper_from_color_picker_preserves_selection_and_applies_target() {
 }
 
 #[test]
-#[test]
 fn at10_gradient_tool_drag_creates_a_gradient() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -599,7 +580,6 @@ fn at10_gradient_tool_drag_creates_a_gradient() {
     );
 }
 
-#[test]
 #[test]
 fn at10_crop_tool_resizes_the_canvas_to_the_drag() {
     let mut harness = Harness::new();
@@ -624,7 +604,6 @@ fn at10_crop_tool_resizes_the_canvas_to_the_drag() {
     );
 }
 
-#[test]
 #[test]
 fn at10_slice_and_hotspot_tools_create_web_objects() {
     let mut harness = Harness::new();
@@ -689,7 +668,6 @@ fn bitmap_alpha(harness: &Harness) -> (u64, u8) {
 }
 
 #[test]
-#[test]
 fn at10_brush_paints_and_eraser_clears_pixels() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -722,7 +700,6 @@ fn at10_brush_paints_and_eraser_clears_pixels() {
     );
 }
 
-#[test]
 #[test]
 fn at10_canvas_size_keeps_the_chosen_anchor_fixed() {
     let mut harness = Harness::new();
@@ -757,7 +734,6 @@ fn at10_canvas_size_keeps_the_chosen_anchor_fixed() {
 }
 
 #[test]
-#[test]
 fn at10_add_layer_page_and_state() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -780,7 +756,6 @@ fn at10_add_layer_page_and_state() {
     assert_eq!(harness.app.doc().page().states.len(), states + 1);
 }
 
-#[test]
 #[test]
 fn at10_pencil_draws_opaque_pixels() {
     let mut harness = Harness::new();
@@ -823,7 +798,6 @@ fn bitmap_rgb(harness: &Harness) -> u64 {
 }
 
 #[test]
-#[test]
 fn at10_fit_tool_fits_the_page_in_the_window() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -838,7 +812,6 @@ fn at10_fit_tool_fits_the_page_in_the_window() {
     );
 }
 
-#[test]
 #[test]
 fn at10_replace_color_tool_primes_find_replace() {
     let mut harness = Harness::new();
@@ -884,7 +857,6 @@ fn bitmap_red(harness: &Harness) -> u64 {
 }
 
 #[test]
-#[test]
 fn at10_freeform_draws_a_vector_path() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -926,7 +898,6 @@ fn bitmap_distinct_red(harness: &Harness) -> usize {
 }
 
 #[test]
-#[test]
 fn at10_blur_smooths_hard_edges() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -948,7 +919,6 @@ fn at10_blur_smooths_hard_edges() {
     );
 }
 
-#[test]
 #[test]
 fn at10_stamp_clones_pixels_from_an_alt_clicked_source() {
     let mut harness = Harness::new();
@@ -977,7 +947,6 @@ fn at10_stamp_clones_pixels_from_an_alt_clicked_source() {
 }
 
 #[test]
-#[test]
 fn at10_auto_shape_gallery_inserts_the_requested_shape() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -998,7 +967,6 @@ fn at10_auto_shape_gallery_inserts_the_requested_shape() {
     );
 }
 
-#[test]
 #[test]
 fn at10_symbol_library_and_styles_round_trip() {
     let mut harness = Harness::new();
@@ -1040,7 +1008,6 @@ fn at10_symbol_library_and_styles_round_trip() {
 }
 
 #[test]
-#[test]
 fn at10_red_eye_removal_neutralizes_red_pixels() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -1063,7 +1030,6 @@ fn at10_red_eye_removal_neutralizes_red_pixels() {
     );
 }
 
-#[test]
 #[test]
 fn at10_slice_url_and_behavior_panels_edit_the_slice() {
     let mut harness = Harness::new();
@@ -1110,7 +1076,6 @@ fn at10_slice_url_and_behavior_panels_edit_the_slice() {
 }
 
 #[test]
-#[test]
 fn at10_saved_command_creates_a_slice() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -1132,7 +1097,6 @@ fn at10_saved_command_creates_a_slice() {
 }
 
 #[test]
-#[test]
 fn at10_custom_theme_applies_the_palette() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -1142,7 +1106,6 @@ fn at10_custom_theme_applies_the_palette() {
     assert_eq!(harness.app.palette.accent, egui::Color32::from_rgb(1, 2, 3));
 }
 
-#[test]
 #[test]
 fn at10_new_document_resets_the_workspace() {
     let mut harness = Harness::new();
@@ -1159,7 +1122,6 @@ fn at10_new_document_resets_the_workspace() {
     assert_eq!(harness.app.doc().pages.len(), 1);
 }
 
-#[test]
 #[test]
 fn at10_combine_paths_union_merges_two_shapes() {
     let mut harness = Harness::new();
@@ -1198,7 +1160,6 @@ fn at10_combine_paths_union_merges_two_shapes() {
 }
 
 #[test]
-#[test]
 fn at10_command_palette_opens_and_closes() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -1211,7 +1172,6 @@ fn at10_command_palette_opens_and_closes() {
     );
 }
 
-#[test]
 #[test]
 fn at10_css_properties_panel_generates_rules_and_copy() {
     let mut harness = Harness::new();
@@ -1236,7 +1196,6 @@ fn at10_css_properties_panel_generates_rules_and_copy() {
 }
 
 #[test]
-#[test]
 fn at10_common_library_inserts_a_group() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -1252,7 +1211,6 @@ fn at10_common_library_inserts_a_group() {
     );
 }
 
-#[test]
 #[test]
 fn at10_special_char_panel_appends_to_text() {
     let mut harness = Harness::new();
@@ -1270,7 +1228,6 @@ fn at10_special_char_panel_appends_to_text() {
     );
 }
 
-#[test]
 #[test]
 fn at10_dodge_brightens_and_burn_darkens_a_bitmap() {
     let mut harness = Harness::new();
@@ -1298,7 +1255,6 @@ fn at10_dodge_brightens_and_burn_darkens_a_bitmap() {
 }
 
 #[test]
-#[test]
 fn at10_toolbar_grid_button_toggles_through_the_ui() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -1317,7 +1273,6 @@ fn at10_toolbar_grid_button_toggles_through_the_ui() {
     );
 }
 
-#[test]
 #[test]
 fn at10_knife_tool_splits_the_selected_shape() {
     let mut harness = Harness::new();
@@ -1372,7 +1327,6 @@ fn bitmap_rgb_vec(harness: &Harness) -> Vec<u8> {
 }
 
 #[test]
-#[test]
 fn at10_sharpen_changes_bitmap_pixels() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -1391,7 +1345,6 @@ fn at10_sharpen_changes_bitmap_pixels() {
     assert_ne!(before, after, "Sharpen must modify the bitmap");
 }
 
-#[test]
 #[test]
 fn at10_subselect_deletes_a_selected_path_node() {
     let mut harness = Harness::new();
@@ -1416,7 +1369,6 @@ fn at10_subselect_deletes_a_selected_path_node() {
     assert_eq!(points.len(), before - 1, "the selected anchor is removed");
 }
 
-#[test]
 #[test]
 fn at10_scale_grows_the_selection_about_its_center() {
     let mut harness = Harness::new();
@@ -1469,7 +1421,6 @@ fn at10_optimize_quality_changes_the_exported_size() {
 }
 
 #[test]
-#[test]
 fn at10_panel_visibility_toggles() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -1485,7 +1436,6 @@ fn at10_panel_visibility_toggles() {
 }
 
 #[test]
-#[test]
 fn at10_document_tabs_open_switch_and_close() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -1500,7 +1450,6 @@ fn at10_document_tabs_open_switch_and_close() {
     assert_eq!(harness.app.sessions.len(), before, "closing drops the tab");
 }
 
-#[test]
 #[test]
 fn at10_repeat_last_action_duplicates_the_selection() {
     let mut harness = Harness::new();
@@ -1529,7 +1478,6 @@ fn at10_repeat_last_action_duplicates_the_selection() {
     );
 }
 
-#[test]
 #[test]
 fn at10_menu_bar_actions_are_wired() {
     let mut harness = Harness::new();
@@ -1633,7 +1581,6 @@ fn at10_menu_bar_actions_are_wired() {
 }
 
 #[test]
-#[test]
 fn at10_text_style_shortcuts_toggle_bold_and_italic() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -1656,7 +1603,6 @@ fn at10_text_style_shortcuts_toggle_bold_and_italic() {
     assert!(italic, "Ctrl+I must italicize the selected text");
 }
 
-#[test]
 #[test]
 fn at10_html_setup_options_change_the_export() {
     let mut harness = Harness::new();
@@ -1684,7 +1630,6 @@ fn at10_html_setup_options_change_the_export() {
 }
 
 #[test]
-#[test]
 fn at10_closing_a_dirty_tab_prompts_before_discarding() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -1705,7 +1650,6 @@ fn at10_closing_a_dirty_tab_prompts_before_discarding() {
 }
 
 #[test]
-#[test]
 fn at10_quit_confirm_guards_unsaved_changes() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -1725,7 +1669,6 @@ fn at10_quit_confirm_guards_unsaved_changes() {
     assert!(harness.app.allow_close, "discarding arms the close");
 }
 
-#[test]
 #[test]
 fn at10_page_setup_orientation_reaches_the_print_sheet() {
     let mut harness = Harness::new();
@@ -1808,7 +1751,6 @@ fn at10_svg_and_html_exports_contain_markup() {
 }
 
 #[test]
-#[test]
 fn at10_png_save_and_open_round_trip() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -1838,7 +1780,6 @@ fn at10_png_save_and_open_round_trip() {
 }
 
 #[test]
-#[test]
 fn at10_preferences_checkbox_toggles_through_the_ui() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -1864,7 +1805,6 @@ fn at10_preferences_checkbox_toggles_through_the_ui() {
 }
 
 #[test]
-#[test]
 fn at10_new_document_dialog_creates_through_the_ui() {
     let mut harness = Harness::new();
     harness.app.show_welcome = false;
@@ -1884,7 +1824,6 @@ fn at10_new_document_dialog_creates_through_the_ui() {
     assert!(!harness.app.show_new_dialog, "Create closes the dialog");
 }
 
-#[test]
 #[test]
 fn at10_html_setup_checkbox_toggles_through_the_ui() {
     let mut harness = Harness::new();
@@ -1917,7 +1856,6 @@ fn at10_html_setup_checkbox_toggles_through_the_ui() {
 }
 
 #[test]
-#[test]
 fn at10_canvas_size_cancel_leaves_the_canvas_unchanged() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -1947,7 +1885,6 @@ fn at10_canvas_size_cancel_leaves_the_canvas_unchanged() {
 }
 
 #[test]
-#[test]
 fn at10_about_dialog_closes_through_the_ui() {
     let mut harness = Harness::new();
     harness.app.show_about_dialog = true;
@@ -1963,7 +1900,6 @@ fn at10_about_dialog_closes_through_the_ui() {
     );
 }
 
-#[test]
 #[test]
 fn at10_page_setup_checkbox_toggles_through_the_ui() {
     let mut harness = Harness::new();
@@ -1996,7 +1932,6 @@ fn at10_page_setup_checkbox_toggles_through_the_ui() {
 }
 
 #[test]
-#[test]
 fn at10_welcome_overlay_closes_through_the_ui() {
     let mut harness = Harness::new();
     harness.app.show_welcome = true;
@@ -2015,7 +1950,6 @@ fn at10_welcome_overlay_closes_through_the_ui() {
 }
 
 #[test]
-#[test]
 fn at10_update_dialog_closes_through_the_ui() {
     let mut harness = Harness::new();
     harness.app.show_update_dialog = true;
@@ -2031,7 +1965,6 @@ fn at10_update_dialog_closes_through_the_ui() {
     );
 }
 
-#[test]
 #[test]
 fn at10_subselect_click_selects_a_path_node() {
     let mut harness = Harness::new();
@@ -2065,7 +1998,6 @@ fn at10_subselect_click_selects_a_path_node() {
     );
 }
 
-#[test]
 #[test]
 fn at10_ai_chat_actions_through_the_ui() {
     let mut harness = Harness::new();
@@ -2102,7 +2034,6 @@ fn at10_ai_chat_actions_through_the_ui() {
 }
 
 #[test]
-#[test]
 fn at10_badge_reopens_welcome_through_the_ui() {
     let mut harness = Harness::new();
     harness.app.show_welcome = false;
@@ -2118,7 +2049,6 @@ fn at10_badge_reopens_welcome_through_the_ui() {
     );
 }
 
-#[test]
 #[test]
 fn at10_color_palette_space_switch_through_the_ui() {
     let mut harness = Harness::new();
@@ -2137,7 +2067,6 @@ fn at10_color_palette_space_switch_through_the_ui() {
 }
 
 #[test]
-#[test]
 fn at10_color_mixer_tab_switches_through_the_ui() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -2154,7 +2083,6 @@ fn at10_color_mixer_tab_switches_through_the_ui() {
     );
 }
 
-#[test]
 #[test]
 fn at10_color_mixer_channels_update_the_fill() {
     let mut harness = Harness::new();
@@ -2190,7 +2118,6 @@ fn at10_color_mixer_channels_update_the_fill() {
 }
 
 #[test]
-#[test]
 fn at10_swatch_click_sets_the_fill_through_the_ui() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -2211,7 +2138,6 @@ fn at10_swatch_click_sets_the_fill_through_the_ui() {
     assert_eq!(harness.app.fill, color, "clicking a swatch sets the fill");
 }
 
-#[test]
 #[test]
 fn at10_auto_shape_gallery_click_inserts_through_the_ui() {
     let mut harness = Harness::new();
@@ -2245,7 +2171,6 @@ fn at10_auto_shape_gallery_click_inserts_through_the_ui() {
 }
 
 #[test]
-#[test]
 fn at10_blender_ramp_click_sets_the_fill_through_the_ui() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -2268,7 +2193,6 @@ fn at10_blender_ramp_click_sets_the_fill_through_the_ui() {
     );
 }
 
-#[test]
 #[test]
 fn at10_image_editing_panel_flattens_through_the_ui() {
     let mut harness = Harness::new();
@@ -2302,7 +2226,6 @@ fn at10_image_editing_panel_flattens_through_the_ui() {
 }
 
 #[test]
-#[test]
 fn at10_startup_splash_checkbox_toggles_through_the_ui() {
     let mut harness = Harness::new();
     harness.app.show_welcome = true;
@@ -2323,7 +2246,6 @@ fn at10_startup_splash_checkbox_toggles_through_the_ui() {
 }
 
 #[test]
-#[test]
 fn at10_github_icon_requests_the_project_page_through_the_ui() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -2340,7 +2262,6 @@ fn at10_github_icon_requests_the_project_page_through_the_ui() {
     );
 }
 
-#[test]
 #[test]
 fn at10_mobile_version_switcher_lists_versions_through_the_ui() {
     let mut harness = Harness::new();
@@ -2389,7 +2310,6 @@ fn screen_of(h: &mut Harness, target: Vec2, probe: Pos2) -> Pos2 {
 }
 
 #[test]
-#[test]
 fn at10_dragging_an_object_moves_it() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -2410,7 +2330,6 @@ fn at10_dragging_an_object_moves_it() {
     );
 }
 
-#[test]
 #[test]
 fn at10_dragging_a_handle_resizes_an_object() {
     let mut harness = Harness::new();
@@ -2461,7 +2380,6 @@ fn at10_dragging_a_handle_resizes_an_object() {
 }
 
 #[test]
-#[test]
 fn at10_handle_resizes_a_non_primary_selected_object() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -2493,7 +2411,6 @@ fn at10_handle_resizes_a_non_primary_selected_object() {
 }
 
 #[test]
-#[test]
 fn at10_dragging_a_bitmap_moves_it() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -2515,7 +2432,6 @@ fn at10_dragging_a_bitmap_moves_it() {
     );
 }
 
-#[test]
 #[test]
 fn at10_dragging_text_moves_it() {
     let mut harness = Harness::new();
@@ -2548,7 +2464,6 @@ fn at10_dragging_text_moves_it() {
 }
 
 #[test]
-#[test]
 fn at10_dragging_a_symbol_instance_moves_it() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -2574,7 +2489,6 @@ fn at10_dragging_a_symbol_instance_moves_it() {
     );
 }
 
-#[test]
 #[test]
 fn at10_dragging_a_multi_selection_moves_every_object() {
     let mut harness = Harness::new();
@@ -2616,7 +2530,6 @@ fn at10_dragging_a_multi_selection_moves_every_object() {
     );
 }
 
-#[test]
 #[test]
 fn at10_releasing_outside_the_canvas_ends_the_move() {
     let mut harness = Harness::new();
@@ -2667,7 +2580,6 @@ fn at10_releasing_outside_the_canvas_ends_the_move() {
 }
 
 #[test]
-#[test]
 fn at10_dragging_the_side_handle_scales_text() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -2691,7 +2603,6 @@ fn at10_dragging_the_side_handle_scales_text() {
     );
 }
 
-#[test]
 #[test]
 fn at10_undo_after_a_move_restores_the_original_position() {
     let mut harness = Harness::new();
@@ -2723,7 +2634,6 @@ fn key_event(key: egui::Key, pressed: bool, modifiers: Modifiers) -> egui::Event
     }
 }
 
-#[test]
 #[test]
 fn at10_delete_shortcut_and_undo_through_the_ui() {
     let mut harness = Harness::new();
@@ -2759,7 +2669,6 @@ fn at10_delete_shortcut_and_undo_through_the_ui() {
     );
 }
 
-#[test]
 #[test]
 fn at10_arrow_keys_nudge_through_the_ui() {
     let mut harness = Harness::new();
@@ -2804,7 +2713,6 @@ fn at10_arrow_keys_nudge_through_the_ui() {
 }
 
 #[test]
-#[test]
 fn at10_duplicate_and_deselect_shortcuts() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -2836,7 +2744,6 @@ fn at10_duplicate_and_deselect_shortcuts() {
 }
 
 #[test]
-#[test]
 fn at10_copy_and_paste_shortcuts() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -2866,7 +2773,6 @@ fn at10_copy_and_paste_shortcuts() {
 }
 
 #[test]
-#[test]
 fn at10_tool_shortcuts_switch_tools() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -2882,7 +2788,6 @@ fn at10_tool_shortcuts_switch_tools() {
     }
 }
 
-#[test]
 #[test]
 fn at10_rebound_shortcut_replaces_the_default_combo() {
     // The integrated model has no per-verb shortcut rebinding: the shortcut
@@ -2922,7 +2827,6 @@ fn at10_rebound_shortcut_replaces_the_default_combo() {
 }
 
 #[test]
-#[test]
 fn at10_shortcut_reference_is_searchable_and_closable() {
     // The integrated Keyboard Shortcuts dialog is a read-only reference — the
     // climb slice's rebind editor does not exist on the flat model. This drives
@@ -2961,7 +2865,6 @@ fn at10_shortcut_reference_is_searchable_and_closable() {
     );
 }
 
-#[test]
 #[test]
 fn at10_tool_palette_buttons_do_not_overlap() {
     let mut harness = Harness::new();
@@ -3007,7 +2910,6 @@ fn at10_tool_palette_buttons_do_not_overlap() {
 }
 
 #[test]
-#[test]
 fn at10_typing_into_the_inline_text_editor_changes_the_object() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -3041,7 +2943,6 @@ fn at10_typing_into_the_inline_text_editor_changes_the_object() {
     );
 }
 
-#[test]
 #[test]
 fn at10_dragging_a_group_moves_it() {
     let mut harness = Harness::new();
@@ -3077,7 +2978,6 @@ fn at10_dragging_a_group_moves_it() {
 }
 
 #[test]
-#[test]
 fn at10_marquee_selects_objects_through_the_ui() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -3103,7 +3003,6 @@ fn at10_marquee_selects_objects_through_the_ui() {
 }
 
 #[test]
-#[test]
 fn at10_scale_tool_resizes_through_the_ui() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -3123,7 +3022,6 @@ fn at10_scale_tool_resizes_through_the_ui() {
     );
 }
 
-#[test]
 #[test]
 fn at10_brush_stroke_creates_a_bitmap_through_the_ui() {
     let mut harness = Harness::new();
@@ -3145,7 +3043,6 @@ fn at10_brush_stroke_creates_a_bitmap_through_the_ui() {
     );
 }
 
-#[test]
 #[test]
 fn at10_reorder_brings_the_selection_to_the_front() {
     let mut harness = Harness::new();
@@ -3172,7 +3069,6 @@ fn at10_reorder_brings_the_selection_to_the_front() {
 }
 
 #[test]
-#[test]
 fn at10_unknown_saved_command_reports_instead_of_replaying() {
     let mut harness = Harness::new();
     blank(&mut harness);
@@ -3194,7 +3090,6 @@ fn at10_unknown_saved_command_reports_instead_of_replaying() {
     );
 }
 
-#[test]
 #[test]
 fn at10_saved_commands_manager_deletes_and_refuses_duplicates() {
     let mut harness = Harness::new();
@@ -3232,7 +3127,6 @@ fn at10_saved_commands_manager_deletes_and_refuses_duplicates() {
     );
 }
 
-#[test]
 #[test]
 fn at10_palette_and_registry_add_the_same_filter() {
     let mut harness = Harness::new();
