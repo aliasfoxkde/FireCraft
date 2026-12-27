@@ -1,6 +1,9 @@
 //! Panel render bodies. Each public function renders one registered panel; the
 //! `PANELS` descriptor table in `panels/mod.rs` is the only caller that matters.
 
+mod library;
+pub(super) use library::library_panel;
+
 use super::tabs::pages_panel;
 use super::*;
 
@@ -400,28 +403,25 @@ pub(super) fn align_icon_btn(
     response.on_hover_text(tooltip)
 }
 
-fn path_icon_btn_sized(
+pub(super) fn path_icon_btn(
     ui: &mut Ui,
     palette: crate::theme::Palette,
     icon: icons::PathIcon,
     enabled: bool,
     tooltip: &str,
-    size: Vec2,
 ) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(24.0, 22.0), Sense::click());
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, tooltip));
     let painter = ui.painter();
-    let bg = if response.is_pointer_button_down_on() && enabled {
+    let bg = if response.hovered() && enabled {
         palette.well
-    } else if response.hovered() && enabled {
-        palette.selection.gamma_multiply(0.28)
     } else {
         palette.panel_alt
     };
-    painter.rect_filled(rect, 2.0, bg);
+    painter.rect_filled(rect, 0.0, bg);
     painter.rect_stroke(
         rect,
-        2.0,
+        0.0,
         Stroke::new(
             1.0,
             if response.hovered() && enabled {
@@ -430,75 +430,25 @@ fn path_icon_btn_sized(
                 palette.stroke
             },
         ),
-        egui::StrokeKind::Inside,
+        egui::StrokeKind::Middle,
     );
     let fg = if enabled {
         palette.text
     } else {
         palette.text_dim.gamma_multiply(0.6)
     };
-    let icon_size = rect.height().min(rect.width()).min(24.0);
-    let icon_rect = Rect::from_center_size(rect.center(), Vec2::new(icon_size, icon_size));
-    icons::draw_path(painter, icon_rect, icon, fg);
+    icons::draw_path(painter, rect, icon, fg);
     response.on_hover_text(tooltip)
-}
-
-fn path_section_header(ui: &mut Ui, p: crate::theme::Palette, label: &str) {
-    ui.add_space(3.0);
-    ui.label(RichText::new(label).size(10.0).strong().color(p.text_dim));
-}
-
-/// Computes balanced column count and button width so a path-tool group fills
-/// the available panel width without dead right margins or lonely orphan buttons.
-fn path_grid_metrics(avail_width: f32, item_count: usize, min_w: f32, gap: f32) -> (usize, f32) {
-    if item_count == 0 {
-        return (1, min_w);
-    }
-    let avail = avail_width.max(min_w);
-    let max_cols = (((avail + gap) / (min_w + gap)).floor() as usize)
-        .max(1)
-        .min(item_count);
-    let rows = item_count.div_ceil(max_cols);
-    let cols = item_count.div_ceil(rows).max(1);
-    let cell_w = ((avail - gap * (cols as f32 - 1.0)) / cols as f32).clamp(24.0, 56.0);
-    (cols, cell_w)
-}
-
-/// Renders a dynamically wrapped, evenly stretched grid of path action buttons.
-fn responsive_path_grid(
-    ui: &mut Ui,
-    p: crate::theme::Palette,
-    items: &[(icons::PathIcon, bool, &str)],
-) -> Option<usize> {
-    let gap = 4.0;
-    let btn_h = 24.0;
-    let (cols, cell_w) = path_grid_metrics(ui.available_width(), items.len(), 28.0, gap);
-    let mut clicked = None;
-    for (row_idx, chunk) in items.chunks(cols).enumerate() {
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing = Vec2::new(gap, gap);
-            for (col_idx, (icon, enabled, tip)) in chunk.iter().enumerate() {
-                if path_icon_btn_sized(ui, p, *icon, *enabled, tip, Vec2::new(cell_w, btn_h))
-                    .clicked()
-                    && *enabled
-                {
-                    clicked = Some(row_idx * cols + col_idx);
-                }
-            }
-        });
-    }
-    clicked
 }
 
 /// Align panel (CS6 top-right tab 2): exact Fireworks CS6 icon layout (`screenshots/Fireworks_Layout_Design.jpg`).
 pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
     let has_sel = app.selected.is_some() || !app.selected_set.is_empty();
-    ui.spacing_mut().item_spacing = Vec2::new(4.0, 3.0);
+    ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
 
-    // Top row: Relative To Object / Relative To Canvas toggle aligned with panel width
+    // Top row: Relative To Object / Relative To Canvas right-aligned toggle with CS6 icon
     ui.horizontal(|ui| {
-        ui.label(RichText::new("Align:").small().color(p.text_dim));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let rel_icon = if app.align_to_canvas {
                 icons::AlignIcon::RelativeToCanvas
@@ -541,7 +491,9 @@ pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
         });
     });
 
+    ui.add_space(2.0);
     // Align row: [Left, Center H, Right]   [Top, Center V, Bottom]
+    ui.label(RichText::new("Align:").small().color(p.text_dim));
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing = Vec2::new(6.0, 4.0);
         for (icon, mode, tip) in [
@@ -557,8 +509,7 @@ pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
                 app.align_selected_to_canvas(mode);
             }
         }
-        let gap = ((ui.available_width() - 88.0).clamp(16.0, 44.0)).round();
-        ui.add_space(gap);
+        ui.add_space(16.0);
         for (icon, mode, tip) in [
             (icons::AlignIcon::AlignTop, "top", "Align Top Edge"),
             (
@@ -574,7 +525,7 @@ pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
         }
     });
 
-    ui.add_space(4.0);
+    ui.add_space(3.0);
     // Distribute row: [Top, Center V, Bottom]   [Left, Center H, Right]
     ui.label(RichText::new("Distribute:").small().color(p.text_dim));
     ui.horizontal(|ui| {
@@ -600,8 +551,7 @@ pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
                 app.distribute_selected(mode);
             }
         }
-        let gap = ((ui.available_width() - 88.0).clamp(16.0, 44.0)).round();
-        ui.add_space(gap);
+        ui.add_space(16.0);
         for (icon, mode, tip) in [
             (
                 icons::AlignIcon::DistributeLeft,
@@ -625,7 +575,7 @@ pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
         }
     });
 
-    ui.add_space(4.0);
+    ui.add_space(3.0);
     // Match Size & Space 2-column row
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing = Vec2::new(14.0, 4.0);
@@ -722,277 +672,426 @@ pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
     });
 }
 
-/// Path panel (CS6 top-right tab 3): responsive 4-group icon grid that adapts
-/// column count and button widths cleanly to the available panel space.
+/// Path panel (CS6 top-right tab 3): exact Fireworks CS6 4-group icon grid (`screenshots/Fireworks_Layout_Design.jpg`).
 pub(super) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
     let has_sel = app.selected.is_some() || !app.selected_set.is_empty();
     ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
 
     // 1. Combine Paths (6 icons)
-    path_section_header(ui, p, "COMBINE PATHS");
-    let combine = [
-        (icons::PathIcon::Join, has_sel, "Join Paths (Ctrl+J)"),
-        (
-            icons::PathIcon::Split,
-            has_sel,
-            "Split Paths (Ctrl+Shift+J)",
-        ),
-        (icons::PathIcon::Union, has_sel, "Union Paths"),
-        (icons::PathIcon::Intersect, has_sel, "Intersect Paths"),
-        (icons::PathIcon::Punch, has_sel, "Punch Paths"),
-        (icons::PathIcon::Crop, has_sel, "Crop Paths"),
-    ];
-    if let Some(idx) = responsive_path_grid(ui, p, &combine) {
-        let ops = ["join", "split", "union", "intersect", "punch", "crop"];
-        app.combine_paths_op(ops[idx]);
-    }
+    ui.label(RichText::new("Combine Paths:").small().color(p.text_dim));
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
+        for (icon, op, tip) in [
+            (icons::PathIcon::Join, "join", "Join Paths (Ctrl+J)"),
+            (
+                icons::PathIcon::Split,
+                "split",
+                "Split Paths (Ctrl+Shift+J)",
+            ),
+            (icons::PathIcon::Union, "union", "Union Paths"),
+            (icons::PathIcon::Intersect, "intersect", "Intersect Paths"),
+            (icons::PathIcon::Punch, "punch", "Punch Paths"),
+            (icons::PathIcon::Crop, "crop", "Crop Paths"),
+        ] {
+            if path_icon_btn(ui, p, icon, has_sel, tip).clicked() && has_sel {
+                app.combine_paths_op(op);
+            }
+        }
+    });
 
-    ui.separator();
-
-    // 2. Alter Paths (13 icons)
-    path_section_header(ui, p, "ALTER PATHS");
-    let alter = [
-        (icons::PathIcon::Simplify, has_sel, "Simplify Path"),
-        (
+    // 2. Alter Paths (2 rows: 7 icons + 6 icons)
+    ui.label(RichText::new("Alter Paths:").small().color(p.text_dim));
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
+        if path_icon_btn(ui, p, icons::PathIcon::Simplify, has_sel, "Simplify Path").clicked()
+            && has_sel
+        {
+            app.simplify_selected_path();
+        }
+        if path_icon_btn(
+            ui,
+            p,
             icons::PathIcon::ExpandStroke,
             has_sel,
             "Expand Stroke (+4 px)",
-        ),
-        (icons::PathIcon::InsetExpand, has_sel, "Inset Path (-4 px)"),
-        (icons::PathIcon::HardEdge, has_sel, "Hard Path Edge"),
-        (
+        )
+        .clicked()
+            && has_sel
+        {
+            app.expand_selected_bounds(4.0);
+        }
+        if path_icon_btn(
+            ui,
+            p,
+            icons::PathIcon::InsetExpand,
+            has_sel,
+            "Inset Path (-4 px)",
+        )
+        .clicked()
+            && has_sel
+        {
+            app.expand_selected_bounds(-4.0);
+        }
+        if path_icon_btn(ui, p, icons::PathIcon::HardEdge, has_sel, "Hard Path Edge").clicked()
+            && has_sel
+        {
+            app.remove_selected_feather();
+        }
+        path_icon_btn(
+            ui,
+            p,
             icons::PathIcon::AntiAlias,
             false,
             "Anti-Alias Edge (always on)",
-        ),
-        (
+        );
+        if path_icon_btn(
+            ui,
+            p,
             icons::PathIcon::FeatherEdge,
             has_sel,
             "Feather Path Edge (Gaussian Blur)",
-        ),
-        (
+        )
+        .clicked()
+            && has_sel
+        {
+            app.add_live_effect(LiveEffect::GaussianBlur {
+                radius: 3.0,
+                enabled: true,
+            });
+        }
+        if path_icon_btn(
+            ui,
+            p,
             icons::PathIcon::StrokeToFill,
             has_sel,
             "Convert Stroke to Fill",
-        ),
-        (
+        )
+        .clicked()
+            && has_sel
+        {
+            app.convert_stroke_to_fill();
+        }
+    });
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
+        if path_icon_btn(
+            ui,
+            p,
             icons::PathIcon::ReverseDirection,
             has_sel,
             "Reverse Path Direction",
-        ),
-        (icons::PathIcon::ClosePath, has_sel, "Close Path Contour"),
-        (icons::PathIcon::OpenPath, has_sel, "Open Path Contour"),
-        (
+        )
+        .clicked()
+            && has_sel
+        {
+            app.reverse_selected_path();
+        }
+        if path_icon_btn(
+            ui,
+            p,
+            icons::PathIcon::ClosePath,
+            has_sel,
+            "Close Path Contour",
+        )
+        .clicked()
+            && has_sel
+        {
+            app.toggle_selected_path_closed();
+        }
+        if path_icon_btn(
+            ui,
+            p,
+            icons::PathIcon::OpenPath,
+            has_sel,
+            "Open Path Contour",
+        )
+        .clicked()
+            && has_sel
+        {
+            app.toggle_selected_path_closed();
+        }
+        if path_icon_btn(
+            ui,
+            p,
             icons::PathIcon::PathToMarquee,
             has_sel,
             "Convert Path to Marquee",
-        ),
-        (icons::PathIcon::SnapToPixel, has_sel, "Snap to Pixel"),
-        (
+        )
+        .clicked()
+            && has_sel
+        {
+            app.set_tool(Tool::Marquee);
+            app.status = "Converted path bounds to Marquee selection".to_string();
+        }
+        if path_icon_btn(
+            ui,
+            p,
+            icons::PathIcon::SnapToPixel,
+            has_sel,
+            "Snap to Pixel",
+        )
+        .clicked()
+            && has_sel
+        {
+            app.snap_selected_to_pixel();
+        }
+        if path_icon_btn(
+            ui,
+            p,
             icons::PathIcon::FlattenPath,
             has_sel,
             "Flatten Path to Editable Vector Contour",
-        ),
-    ];
-    if let Some(idx) = responsive_path_grid(ui, p, &alter) {
-        match idx {
-            0 => app.simplify_selected_path(),
-            1 => app.expand_selected_bounds(4.0),
-            2 => app.expand_selected_bounds(-4.0),
-            3 => app.remove_selected_feather(),
-            5 => app.add_live_effect(LiveEffect::GaussianBlur {
-                radius: 3.0,
-                enabled: true,
-            }),
-            6 => app.convert_stroke_to_fill(),
-            7 => app.reverse_selected_path(),
-            8 | 9 => app.toggle_selected_path_closed(),
-            10 => {
-                app.set_tool(Tool::Marquee);
-                app.status = "Converted path bounds to Marquee selection".to_string();
-            }
-            11 => app.snap_selected_to_pixel(),
-            12 => app.convert_selected_to_path(),
-            _ => {}
+        )
+        .clicked()
+            && has_sel
+        {
+            app.convert_selected_to_path();
         }
-    }
+    });
 
-    ui.separator();
-
-    // 3. Edit Points (14 icons)
-    path_section_header(ui, p, "EDIT POINTS");
-    let edit_pts = [
-        (icons::PathIcon::AddPoints, has_sel, "Add Points"),
-        (icons::PathIcon::DeletePoints, has_sel, "Delete Points"),
-        (
+    // 3. Edit Points (2 rows: 7 icons + 7 icons)
+    ui.label(RichText::new("Edit Points:").small().color(p.text_dim));
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
+        if path_icon_btn(ui, p, icons::PathIcon::AddPoints, has_sel, "Add Points").clicked()
+            && has_sel
+        {
+            app.add_points_to_selected_path();
+        }
+        if path_icon_btn(
+            ui,
+            p,
+            icons::PathIcon::DeletePoints,
+            has_sel,
+            "Delete Points",
+        )
+        .clicked()
+            && has_sel
+        {
+            app.delete_point_from_selected_path();
+        }
+        if path_icon_btn(
+            ui,
+            p,
             icons::PathIcon::CornerPoint,
             has_sel,
             "Convert to Corner Point",
-        ),
-        (
+        )
+        .clicked()
+            && has_sel
+        {
+            app.convert_selected_path_points_to_corner();
+        }
+        if path_icon_btn(
+            ui,
+            p,
             icons::PathIcon::SmoothPoint,
             has_sel,
             "Convert to Smooth Point",
-        ),
-        (
+        )
+        .clicked()
+            && has_sel
+        {
+            app.convert_selected_path_points_to_smooth();
+        }
+        if path_icon_btn(
+            ui,
+            p,
             icons::PathIcon::RoundPoints,
             has_sel,
             "Round Points (+6 px)",
-        ),
-        (
+        )
+        .clicked()
+            && has_sel
+        {
+            app.round_selected_path_points(6.0);
+        }
+        if path_icon_btn(
+            ui,
+            p,
             icons::PathIcon::FilletPoints,
             has_sel,
             "Fillet Points (+10 px)",
-        ),
-        (icons::PathIcon::ChamferPoints, has_sel, "Chamfer Points"),
-        (icons::PathIcon::BreakPath, has_sel, "Break Path at Points"),
-        (icons::PathIcon::JoinPoints, has_sel, "Join Points"),
-        (
+        )
+        .clicked()
+            && has_sel
+        {
+            app.fillet_selected_path_points(10.0);
+        }
+        if path_icon_btn(
+            ui,
+            p,
+            icons::PathIcon::ChamferPoints,
+            has_sel,
+            "Chamfer Points",
+        )
+        .clicked()
+            && has_sel
+        {
+            app.chamfer_selected_path_points(10.0);
+        }
+    });
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
+        if path_icon_btn(
+            ui,
+            p,
+            icons::PathIcon::BreakPath,
+            has_sel,
+            "Break Path at Points",
+        )
+        .clicked()
+            && has_sel
+        {
+            app.split_selected_path();
+        }
+        if path_icon_btn(ui, p, icons::PathIcon::JoinPoints, has_sel, "Join Points").clicked()
+            && has_sel
+        {
+            app.combine_paths_op("join");
+        }
+        if path_icon_btn(
+            ui,
+            p,
             icons::PathIcon::AlignPointsH,
             has_sel,
             "Align Points Horizontally",
-        ),
-        (
+        )
+        .clicked()
+            && has_sel
+        {
+            app.align_selected_path_points(true);
+        }
+        if path_icon_btn(
+            ui,
+            p,
             icons::PathIcon::AlignPointsV,
             has_sel,
             "Align Points Vertically",
-        ),
-        (
+        )
+        .clicked()
+            && has_sel
+        {
+            app.align_selected_path_points(false);
+        }
+        if path_icon_btn(
+            ui,
+            p,
             icons::PathIcon::KnifeSplit,
             has_sel,
             "Knife / Split Contour",
-        ),
-        (icons::PathIcon::ExtendPath, has_sel, "Extend Path"),
-        (icons::PathIcon::SharpApex, has_sel, "Sharpen Corner"),
-    ];
-    if let Some(idx) = responsive_path_grid(ui, p, &edit_pts) {
-        match idx {
-            0 => app.add_points_to_selected_path(),
-            1 => app.delete_point_from_selected_path(),
-            2 | 13 => app.convert_selected_path_points_to_corner(),
-            3 => app.convert_selected_path_points_to_smooth(),
-            4 => app.round_selected_path_points(6.0),
-            5 => app.fillet_selected_path_points(10.0),
-            6 => app.chamfer_selected_path_points(10.0),
-            7 | 11 => app.split_selected_path(),
-            8 => app.combine_paths_op("join"),
-            9 => app.align_selected_path_points(true),
-            10 => app.align_selected_path_points(false),
-            12 => app.extend_selected_path(),
-            _ => {}
+        )
+        .clicked()
+            && has_sel
+        {
+            app.split_selected_path();
         }
-    }
+        if path_icon_btn(ui, p, icons::PathIcon::ExtendPath, has_sel, "Extend Path").clicked()
+            && has_sel
+        {
+            app.extend_selected_path();
+        }
+        if path_icon_btn(ui, p, icons::PathIcon::SharpApex, has_sel, "Sharpen Corner").clicked()
+            && has_sel
+        {
+            app.convert_selected_path_points_to_corner();
+        }
+    });
 
-    ui.separator();
-
-    // 4. Select Points (5 icons + framed CS6 node-chain visual indicator)
-    path_section_header(ui, p, "SELECT POINTS");
-    let select_pts = [
-        (
+    // 4. Select Points (5 icons + CS6 point-chain visual indicator)
+    ui.label(RichText::new("Select Points:").small().color(p.text_dim));
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
+        if path_icon_btn(
+            ui,
+            p,
             icons::PathIcon::InversePoints,
             has_sel,
             "Inverse Point Selection (Subselect Tool)",
-        ),
-        (
+        )
+        .clicked()
+            && has_sel
+        {
+            app.invert_path_point_selection();
+        }
+        if path_icon_btn(
+            ui,
+            p,
             icons::PathIcon::SelectAllPoints,
             has_sel,
             "Select All Points on Path",
-        ),
-        (
+        )
+        .clicked()
+            && has_sel
+        {
+            app.select_all_path_points();
+        }
+        if path_icon_btn(
+            ui,
+            p,
             icons::PathIcon::FirstPoint,
             has_sel,
             "Select First Point on Contour",
-        ),
-        (
+        )
+        .clicked()
+            && has_sel
+        {
+            app.select_first_path_point();
+        }
+        if path_icon_btn(
+            ui,
+            p,
             icons::PathIcon::PrevPoint,
             has_sel,
             "Select Previous Point on Contour",
-        ),
-        (
+        )
+        .clicked()
+            && has_sel
+        {
+            app.select_previous_path_point();
+        }
+        if path_icon_btn(
+            ui,
+            p,
             icons::PathIcon::NextPoint,
             has_sel,
             "Select Next Point on Contour",
-        ),
-    ];
-    let gap = 4.0;
-    let avail = ui.available_width().max(64.0);
-    let show_diag_inline = avail >= 210.0;
-    let diag_w = if show_diag_inline { 50.0 } else { 0.0 };
-    let grid_w = if show_diag_inline {
-        (avail - diag_w - gap).max(120.0)
-    } else {
-        avail
-    };
-    let (cols, cell_w) = path_grid_metrics(grid_w, select_pts.len(), 28.0, gap);
-    let mut sel_clicked = None;
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(gap, gap);
-        ui.vertical(|ui| {
-            ui.spacing_mut().item_spacing = Vec2::new(gap, gap);
-            for (row_idx, chunk) in select_pts.chunks(cols).enumerate() {
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing = Vec2::new(gap, gap);
-                    for (col_idx, (icon, enabled, tip)) in chunk.iter().enumerate() {
-                        if path_icon_btn_sized(ui, p, *icon, *enabled, tip, Vec2::new(cell_w, 24.0))
-                            .clicked()
-                            && *enabled
-                        {
-                            sel_clicked = Some(row_idx * cols + col_idx);
-                        }
-                    }
-                });
-            }
-        });
-        if show_diag_inline {
-            let (diag_r, diag_resp) =
-                ui.allocate_exact_size(Vec2::new(diag_w, 24.0), Sense::hover());
-            let painter = ui.painter();
-            painter.rect_filled(diag_r, 2.0, p.well);
-            painter.rect_stroke(
-                diag_r,
-                2.0,
-                Stroke::new(1.0, p.stroke),
-                egui::StrokeKind::Inside,
-            );
-            let y_top = diag_r.top() + 7.0;
-            let y_bot = diag_r.bottom() - 6.0;
-            painter.line_segment(
-                [
-                    pos2(diag_r.left() + 7.0, y_top),
-                    pos2(diag_r.right() - 7.0, y_top),
-                ],
-                Stroke::new(1.0, p.text_dim),
-            );
-            painter.rect_stroke(
-                Rect::from_min_max(
-                    pos2(diag_r.left() + 12.0, y_top),
-                    pos2(diag_r.right() - 12.0, y_bot),
-                ),
+        )
+        .clicked()
+            && has_sel
+        {
+            app.select_next_path_point();
+        }
+        // CS6 node-chain schematic graphic on the right side of Select Points
+        let (diag_r, _) = ui.allocate_exact_size(Vec2::new(42.0, 20.0), Sense::hover());
+        let painter = ui.painter();
+        let y_top = diag_r.top() + 5.0;
+        let y_bot = diag_r.bottom() - 5.0;
+        painter.line_segment(
+            [
+                pos2(diag_r.left() + 4.0, y_top),
+                pos2(diag_r.right() - 4.0, y_top),
+            ],
+            Stroke::new(1.0, p.text_dim),
+        );
+        painter.rect_stroke(
+            Rect::from_min_max(
+                pos2(diag_r.left() + 8.0, y_top),
+                pos2(diag_r.right() - 8.0, y_bot),
+            ),
+            0.0,
+            Stroke::new(1.0, p.text_dim),
+            egui::StrokeKind::Middle,
+        );
+        for nx in [diag_r.left() + 4.0, diag_r.center().x, diag_r.right() - 4.0] {
+            painter.rect_filled(
+                Rect::from_center_size(pos2(nx, y_top), Vec2::splat(3.0)),
                 0.0,
-                Stroke::new(1.0, p.text_dim),
-                egui::StrokeKind::Middle,
+                p.text,
             );
-            for nx in [diag_r.left() + 7.0, diag_r.center().x, diag_r.right() - 7.0] {
-                painter.rect_filled(
-                    Rect::from_center_size(pos2(nx, y_top), Vec2::splat(3.2)),
-                    0.0,
-                    p.text,
-                );
-            }
-            diag_resp.on_hover_text("Point chain reference");
         }
     });
-    if let Some(idx) = sel_clicked {
-        match idx {
-            0 => app.invert_path_point_selection(),
-            1 => app.select_all_path_points(),
-            2 => app.select_first_path_point(),
-            3 => app.select_previous_path_point(),
-            4 => app.select_next_path_point(),
-            _ => {}
-        }
-    }
 }
 
 /// Side length of one swatch cell so that `cols` of them always fit `width`.
@@ -1057,6 +1156,29 @@ pub(super) fn swatches_panel(ui: &mut Ui, app: &mut FireCraft) {
             }
         }
     }
+}
+
+/// The Color Palette / Color Mixer panel (`screenshots/Fireworks_Layout_Design.jpg`):
+/// Selector | Mixers | Blender tabs, Stroke/Fill icon+hex rows, HLS/HSV/CMYK/RGB field + sliders.
+pub(super) fn slider_row(
+    ui: &mut Ui,
+    label: &str,
+    value: &mut f32,
+    min: f32,
+    max: f32,
+    unit: &str,
+) -> bool {
+    ui.style_mut().spacing.slider_width = 58.0;
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(label).small());
+        let mut v = *value;
+        let response = ui.add(
+            egui::Slider::new(&mut v, min..=max).custom_formatter(|x, _| format!("{x:.0}{unit}")),
+        );
+        *value = v;
+        response.changed()
+    })
+    .inner
 }
 
 /// Info panel (CS6 middle-right tab 3): live cursor coordinates, RGBA readout, selection bounds.
@@ -1230,542 +1352,6 @@ mod bodies_intelligence;
 pub use bodies_intelligence::intelligence_panel;
 
 /// Bottom-right dock group: Special Characters | Image Editing | Auto Shapes | Document Library | CSS/URL.
-pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
-    let p = app.palette;
-    match app.library_tab {
-        0 => {
-            // Special Characters — uniform 9-column CS6 character matrix (`screenshots/Fireworks-All_Window_Panels.jpg`)
-            let glyphs = [
-                "¡", "¢", "£", "¥", "€", "§", "©", "®", "™", "«", "»", "°", "±", "×", "÷", "≈",
-                "≠", "≤", "≥", "∞", "‰", "†", "‡", "•", "…", "¶", "←", "↑", "→", "↓", "↔", "⇒",
-                "Δ", "Ω", "π", "µ", "♠", "♣", "♥", "♦", "★", "☆", "✓", "✕", "◊",
-            ];
-            ui.spacing_mut().item_spacing = Vec2::new(2.0, 2.0);
-            egui::ScrollArea::vertical()
-                .id_salt("special_chars_scroll")
-                .auto_shrink([false, false])
-                .max_height(ui.available_height())
-                .show(ui, |ui| {
-                    let glyph_w = ((ui.available_width() - 8.0 * 2.0) / 9.0).clamp(20.0, 30.0);
-                    for row in glyphs.chunks(9) {
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing = Vec2::new(2.0, 2.0);
-                            for g in row {
-                                let (r, resp) = ui
-                                    .allocate_exact_size(Vec2::new(glyph_w, 20.0), Sense::click());
-                                resp.widget_info(|| {
-                                    egui::WidgetInfo::labeled(
-                                        egui::Role::Button,
-                                        true,
-                                        format!("Insert '{g}'"),
-                                    )
-                                });
-                                ui.painter().rect_filled(
-                                    r,
-                                    0.0,
-                                    if resp.hovered() { p.well } else { p.panel_alt },
-                                );
-                                ui.painter().rect_stroke(
-                                    r,
-                                    0.0,
-                                    Stroke::new(
-                                        1.0,
-                                        if resp.hovered() { p.accent } else { p.stroke },
-                                    ),
-                                    egui::StrokeKind::Middle,
-                                );
-                                ui.painter().text(
-                                    r.center(),
-                                    Align2::CENTER_CENTER,
-                                    *g,
-                                    FontId::proportional(11.5),
-                                    p.text,
-                                );
-                                if resp
-                                    .on_hover_text(format!(
-                                        "Insert '{g}' into canvas or selected text"
-                                    ))
-                                    .clicked()
-                                {
-                                    app.insert_special_glyph(g);
-                                }
-                            }
-                        });
-                    }
-                    ui.add_space(8.0);
-                });
-        }
-        1 => {
-            // Image Editing — Fireworks CS6 top quick-tool bar + 5 collapsible accordion sections
-            egui::Frame::new()
-                .fill(p.panel_alt)
-                .stroke(Stroke::new(1.0, p.stroke))
-                .corner_radius(2.0)
-                .inner_margin(egui::Margin::symmetric(6, 4))
-                .show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
-                        for (ic, tool, tip) in [
-                            (
-                                icons::Icon::Wand,
-                                Tool::Wand,
-                                "Red Eye / Magic Selection (W)",
-                            ),
-                            (icons::Icon::Crop, Tool::Crop, "Crop Tool (C)"),
-                            (
-                                icons::Icon::Scale,
-                                Tool::Scale,
-                                "Scale / Transform Tool (Q)",
-                            ),
-                            (icons::Icon::Blur, Tool::Blur, "Blur Tool"),
-                            (icons::Icon::Sharpen, Tool::Sharpen, "Sharpen Tool"),
-                            (icons::Icon::Dodge, Tool::Dodge, "Dodge Tool"),
-                            (icons::Icon::Burn, Tool::Burn, "Burn Tool"),
-                        ] {
-                            if crate::canvas::tool_button(ui, ic, app.tool == tool, tip).clicked() {
-                                app.set_tool(tool);
-                            }
-                        }
-                    });
-                });
-            ui.add_space(4.0);
-            egui::ScrollArea::vertical()
-                .id_salt("image_edit_scroll")
-                .auto_shrink([false, false])
-                .max_height(ui.available_height())
-                .show(ui, |ui| {
-                    ui.spacing_mut().item_spacing = Vec2::new(4.0, 3.0);
-                    let accordion =
-                        |ui: &mut Ui,
-                         id: &str,
-                         title: &str,
-                         default_open: bool,
-                         body: &mut dyn FnMut(&mut Ui)| {
-                            let key = ui.make_persistent_id(("img_edit_acc", id));
-                            let mut open = ui
-                                .ctx()
-                                .data(|d| d.get_temp::<bool>(key).unwrap_or(default_open));
-                            let (hdr_r, hdr_resp) = ui.allocate_exact_size(
-                                Vec2::new(ui.available_width().clamp(120.0, 360.0), 22.0),
-                                Sense::click(),
-                            );
-                            let hp = ui.painter();
-                            hp.rect_filled(
-                                hdr_r,
-                                2.0,
-                                if hdr_resp.hovered() {
-                                    p.well
-                                } else {
-                                    p.panel_alt
-                                },
-                            );
-                            hp.line_segment(
-                                [hdr_r.left_bottom(), hdr_r.right_bottom()],
-                                Stroke::new(0.8, p.stroke),
-                            );
-                            hp.text(
-                                pos2(hdr_r.left() + 8.0, hdr_r.center().y),
-                                Align2::LEFT_CENTER,
-                                title,
-                                FontId::proportional(11.0),
-                                p.text,
-                            );
-                            hp.text(
-                                pos2(hdr_r.right() - 10.0, hdr_r.center().y),
-                                Align2::RIGHT_CENTER,
-                                if open { "▴" } else { "▾" },
-                                FontId::proportional(10.0),
-                                p.text_dim,
-                            );
-                            if hdr_resp.clicked() {
-                                open = !open;
-                                ui.ctx().data_mut(|d| d.insert_temp(key, open));
-                            }
-                            if open {
-                                egui::Frame::new()
-                                    .fill(p.well.gamma_multiply(0.5))
-                                    .inner_margin(egui::Margin::symmetric(6, 5))
-                                    .show(ui, |ui| body(ui));
-                            }
-                        };
-
-                    accordion(ui, "transform_tools", "TRANSFORM TOOLS", false, &mut |ui| {
-                        ui.horizontal_wrapped(|ui| {
-                            for (label, tool) in [
-                                ("Scale", Tool::Scale),
-                                ("Skew", Tool::Skew),
-                                ("Distort", Tool::Distort),
-                                ("Crop", Tool::Crop),
-                            ] {
-                                if ui.selectable_label(app.tool == tool, label).clicked() {
-                                    app.set_tool(tool);
-                                }
-                            }
-                        });
-                    });
-
-                    accordion(
-                        ui,
-                        "transform_cmds",
-                        "TRANSFORM COMMANDS",
-                        true,
-                        &mut |ui| {
-                            ui.horizontal_wrapped(|ui| {
-                                if ui.small_button("Rotate 90° CW").clicked() {
-                                    app.rotate_90();
-                                }
-                                if ui.small_button("Flip Horizontal").clicked() {
-                                    app.flip_horizontal();
-                                }
-                                if ui.small_button("Flip Vertical").clicked() {
-                                    app.flip_vertical();
-                                }
-                                if ui.small_button("Flatten Bitmap").clicked() {
-                                    app.flatten_selected_to_bitmap();
-                                }
-                            });
-                        },
-                    );
-
-                    accordion(ui, "adjust_colors", "ADJUST COLORS", true, &mut |ui| {
-                        ui.horizontal_wrapped(|ui| {
-                            for (cmd, label) in [
-                                ("brighten", "Brighten +"),
-                                ("darken", "Darken -"),
-                                ("contrast", "Contrast +"),
-                                ("invert", "Invert"),
-                                ("grayscale", "Grayscale"),
-                                ("sepia", "Sepia"),
-                            ] {
-                                if ui.small_button(label).clicked() {
-                                    app.apply_color_command(cmd);
-                                }
-                            }
-                        });
-                    });
-
-                    accordion(ui, "filters", "FILTERS", false, &mut |ui| {
-                        ui.horizontal_wrapped(|ui| {
-                            if ui.small_button("Blur Pass").clicked() {
-                                app.run_bitmap_filter(Tool::Blur);
-                            }
-                            if ui.small_button("Sharpen Pass").clicked() {
-                                app.run_bitmap_filter(Tool::Sharpen);
-                            }
-                            if ui.small_button("+ Gaussian Blur").clicked() {
-                                app.add_live_effect(crate::doc::LiveEffect::GaussianBlur {
-                                    radius: 4.0,
-                                    enabled: true,
-                                });
-                            }
-                            if ui.small_button("+ Levels").clicked() {
-                                app.add_live_effect(crate::doc::LiveEffect::Levels {
-                                    black: 0.0,
-                                    white: 255.0,
-                                    gamma: 1.0,
-                                    enabled: true,
-                                });
-                            }
-                        });
-                    });
-
-                    accordion(ui, "view_options", "VIEW OPTIONS", false, &mut |ui| {
-                        ui.horizontal_wrapped(|ui| {
-                            if ui.small_button("Fit All").clicked() {
-                                app.fit_in_window();
-                            }
-                            if ui.small_button("100%").clicked() {
-                                app.set_zoom(1.0);
-                            }
-                            ui.checkbox(&mut app.show_grid, "Grid");
-                            ui.checkbox(&mut app.show_rulers, "Rulers");
-                        });
-                    });
-                });
-        }
-        2 => {
-            // Auto Shapes — square CS6 tile grid with centered vector preview icons
-            ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
-            egui::ScrollArea::vertical()
-                .id_salt("auto_shapes_scroll")
-                .auto_shrink([false, false])
-                .max_height(ui.available_height())
-                .show(ui, |ui| {
-                    let gap = 4.0;
-                    let min_card_w = 68.0;
-                    let avail_w = ui.available_width().max(min_card_w);
-                    let cols = ((avail_w + gap) / (min_card_w + gap)).floor().max(2.0) as usize;
-                    let card_w =
-                        ((avail_w - gap * (cols.saturating_sub(1)) as f32) / cols as f32).max(58.0);
-                    let card_h = card_w.clamp(58.0, 82.0);
-                    let icon_sz = (card_h - 24.0).clamp(24.0, 36.0);
-                    for row in AutoShapeKind::ALL.chunks(cols) {
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing = Vec2::new(gap, gap);
-                            for kind in row {
-                                let (r, resp) = ui
-                                    .allocate_exact_size(Vec2::new(card_w, card_h), Sense::click());
-                                let label = kind.label();
-                                resp.widget_info(|| {
-                                    egui::WidgetInfo::labeled(
-                                        egui::Role::Button,
-                                        true,
-                                        format!("Insert {} onto canvas", label),
-                                    )
-                                });
-                                let painter = ui.painter();
-                                painter.rect_filled(
-                                    r,
-                                    3.0,
-                                    if resp.hovered() { p.well } else { p.panel_alt },
-                                );
-                                painter.rect_stroke(
-                                    r,
-                                    3.0,
-                                    Stroke::new(
-                                        1.0,
-                                        if resp.hovered() { p.accent } else { p.stroke },
-                                    ),
-                                    egui::StrokeKind::Middle,
-                                );
-                                let preview_r = Rect::from_center_size(
-                                    pos2(r.center().x, r.top() + (card_h - 18.0) * 0.5),
-                                    Vec2::splat(icon_sz),
-                                );
-                                draw_auto_shape_preview(
-                                    painter, preview_r, *kind, p.accent, p.text,
-                                );
-                                let short_label = match kind {
-                                    AutoShapeKind::RoundedRect => "Rounded",
-                                    AutoShapeKind::BeveledRect => "Beveled",
-                                    AutoShapeKind::ChamferRect => "Chamfer",
-                                    AutoShapeKind::ArrowLine => "Arrow Line",
-                                    AutoShapeKind::ConnectorLine => "Connector",
-                                    AutoShapeKind::MeasureTool => "Measure",
-                                    AutoShapeKind::Polygon => "Polygon",
-                                    AutoShapeKind::Callout => "Callout",
-                                    AutoShapeKind::Gear => "Gear",
-                                    _ => kind.label(),
-                                };
-                                painter.text(
-                                    pos2(r.center().x, r.bottom() - 9.0),
-                                    Align2::CENTER_CENTER,
-                                    short_label,
-                                    FontId::proportional(11.0),
-                                    p.text,
-                                );
-                                if resp
-                                    .on_hover_text(format!("Insert {} onto canvas", kind.label()))
-                                    .clicked()
-                                {
-                                    app.insert_auto_shape(*kind);
-                                }
-                            }
-                        });
-                    }
-                    ui.add_space(12.0);
-                });
-        }
-        3 => {
-            // Document Library & Symbols
-            if app.doc().symbols.is_empty() {
-                ui.label(
-                    RichText::new("No symbols in Document Library yet.")
-                        .small()
-                        .color(p.text_dim),
-                );
-            } else {
-                for sym in app.doc().symbols.clone() {
-                    ui.horizontal(|ui| {
-                        let lbl_resp = ui.add(
-                            egui::Label::new(
-                                RichText::new(format!("◊ {} ({})", sym.name, sym.kind)).small(),
-                            )
-                            .sense(Sense::click()),
-                        );
-                        if lbl_resp.double_clicked() {
-                            app.place_symbol_instance(sym.id);
-                        }
-                        lbl_resp.context_menu(|ui| {
-                            if ui.button("Place Instance").clicked() {
-                                app.place_symbol_instance(sym.id);
-                                ui.close();
-                            }
-                            if ui.button("Duplicate Symbol").clicked() {
-                                app.push_undo("Duplicate Symbol");
-                                let mut dup = sym.clone();
-                                let next_id = app
-                                    .doc()
-                                    .symbols
-                                    .iter()
-                                    .map(|s| s.id)
-                                    .max()
-                                    .unwrap_or(0)
-                                    .saturating_add(1);
-                                dup.id = next_id;
-                                dup.name = format!("{} Copy", sym.name);
-                                app.doc_mut().symbols.push(dup);
-                                app.status = format!("Duplicated symbol '{}'", sym.name);
-                                ui.close();
-                            }
-                            ui.separator();
-                            if ui.button("Delete Symbol").clicked() {
-                                app.push_undo("Delete Symbol");
-                                app.doc_mut().symbols.retain(|s| s.id != sym.id);
-                                app.status = format!("Deleted symbol '{}'", sym.name);
-                                ui.close();
-                            }
-                        });
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.small_button("Place Instance").clicked() {
-                                app.place_symbol_instance(sym.id);
-                            }
-                        });
-                    });
-                }
-            }
-            ui.separator();
-            ui.horizontal(|ui| {
-                if ui
-                    .add_enabled(
-                        app.selected.is_some(),
-                        egui::Button::new("+ Convert Selection to Symbol (F8)").small(),
-                    )
-                    .clicked()
-                {
-                    app.convert_selection_to_symbol();
-                }
-            });
-        }
-        _ => {
-            // CSS Properties panel (isolated from URL panel links)
-            let selected = app.selected_objects();
-            if selected.is_empty() {
-                ui.label(
-                    RichText::new("Select an object to inspect its live CSS3 rules.")
-                        .small()
-                        .color(p.text_dim),
-                );
-            } else {
-                let generated_css = selected
-                    .iter()
-                    .map(crate::formats::generate_css_for_object)
-                    .collect::<Vec<_>>()
-                    .join("\n");
-                let generated_html = selected
-                    .iter()
-                    .map(crate::formats::generate_html_for_object)
-                    .collect::<Vec<_>>()
-                    .join("\n");
-                let draft_id = ui.make_persistent_id("css_props_edit_draft");
-                let src_id = ui.make_persistent_id("css_props_last_generated");
-                let last_gen: String = ui.ctx().data(|d| d.get_temp(src_id).unwrap_or_default());
-                let mut draft: String = ui
-                    .ctx()
-                    .data(|d| d.get_temp(draft_id))
-                    .unwrap_or_else(|| generated_css.clone());
-                // Refresh draft automatically when selection or live properties change.
-                if last_gen != generated_css {
-                    draft = generated_css.clone();
-                    ui.ctx().data_mut(|d| {
-                        d.insert_temp(src_id, generated_css.clone());
-                        d.insert_temp(draft_id, draft.clone());
-                    });
-                }
-                ui.horizontal_wrapped(|ui| {
-                    ui.spacing_mut().item_spacing = Vec2::new(4.0, 2.0);
-                    let title = if selected.len() > 1 {
-                        format!("CSS3 · {} objects", selected.len())
-                    } else {
-                        "CSS3".to_string()
-                    };
-                    ui.label(RichText::new(title).small().strong().color(p.text_dim));
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.small_button("Copy HTML").clicked() {
-                            app.ctx.copy_text(generated_html.clone());
-                            app.status = "HTML + CSS snippet copied to clipboard".to_string();
-                        }
-                        if ui.small_button("Copy CSS").clicked() {
-                            app.ctx.copy_text(draft.clone());
-                            app.status = "CSS properties copied to clipboard".to_string();
-                        }
-                        if selected.len() == 1 && ui.small_button("Apply").clicked() {
-                            let css_to_apply = draft.clone();
-                            app.push_undo("Apply CSS Properties");
-                            let mut count = 0usize;
-                            app.with_selected_mut(|obj| {
-                                count = crate::formats::apply_css_declarations_to_object(
-                                    obj,
-                                    &css_to_apply,
-                                );
-                            });
-                            app.doc_mut().page_mut().sync_state();
-                            app.doc_mut().dirty = true;
-                            let noun = if count == 1 { "property" } else { "properties" };
-                            app.status = format!("Applied {count} CSS {noun}");
-                        }
-                    });
-                });
-                egui::ScrollArea::vertical()
-                    .id_salt("library_panel_scroll")
-                    .max_height((ui.available_height() - 4.0).max(88.0))
-                    .show(ui, |ui| {
-                        let te = ui.add(
-                            egui::TextEdit::multiline(&mut draft)
-                                .font(egui::TextStyle::Monospace)
-                                .desired_width(f32::INFINITY)
-                                .desired_rows(5),
-                        );
-                        let css_snapshot = draft.clone();
-                        let html_snapshot = generated_html.clone();
-                        let gen_snapshot = generated_css.clone();
-                        let single_sel = selected.len() == 1;
-                        let mut reset_draft = false;
-                        te.context_menu(|ui| {
-                            if ui.button("Copy CSS").clicked() {
-                                app.ctx.copy_text(css_snapshot.clone());
-                                app.status = "CSS properties copied to clipboard".to_string();
-                                ui.close();
-                            }
-                            if ui.button("Copy HTML").clicked() {
-                                app.ctx.copy_text(html_snapshot.clone());
-                                app.status = "HTML + CSS snippet copied to clipboard".to_string();
-                                ui.close();
-                            }
-                            if single_sel && ui.button("Apply CSS to Object").clicked() {
-                                app.push_undo("Apply CSS Properties");
-                                let mut count = 0usize;
-                                app.with_selected_mut(|obj| {
-                                    count = crate::formats::apply_css_declarations_to_object(
-                                        obj,
-                                        &css_snapshot,
-                                    );
-                                });
-                                app.doc_mut().page_mut().sync_state();
-                                app.doc_mut().dirty = true;
-                                let noun = if count == 1 { "property" } else { "properties" };
-                                app.status = format!("Applied {count} CSS {noun}");
-                                ui.close();
-                            }
-                            ui.separator();
-                            if ui.button("Reset to Object CSS").clicked() {
-                                reset_draft = true;
-                                ui.close();
-                            }
-                        });
-                        if reset_draft {
-                            draft = gen_snapshot;
-                            ui.ctx().data_mut(|d| d.insert_temp(draft_id, draft));
-                        } else if te.changed() {
-                            ui.ctx().data_mut(|d| d.insert_temp(draft_id, draft));
-                        }
-                    });
-            }
-        }
-    }
-}
-
-/// The Fireworks CS6 Welcome Splash Screen card (`screenshots/Fireworks-Tab_View.jpg`).
 pub fn start_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
     let width = 610.0;
