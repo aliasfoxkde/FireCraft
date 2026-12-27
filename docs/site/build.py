@@ -134,6 +134,19 @@ def discover_sources() -> list[Path]:
     return sorted(path for path in found if path.is_file() and not path.relative_to(ROOT).as_posix().startswith("docs/site/"))
 
 
+def copy_screenshot_assets(output: Path, source: Path | None = None) -> int:
+    """Copy the verified documentation screenshots into the generated offline portal."""
+    source_dir = source or (ROOT / "site" / "documentation" / "assets" / "screenshots")
+    if not source_dir.is_dir():
+        return 0
+    target_dir = output / "assets" / "screenshots"
+    files = [path for path in source_dir.rglob("*") if path.is_file()]
+    if not files:
+        return 0
+    shutil.copytree(source_dir, target_dir, dirs_exist_ok=True)
+    return len(files)
+
+
 def build(output: Path) -> int:
     sources = discover_sources()
     output.mkdir(parents=True, exist_ok=True)
@@ -163,7 +176,8 @@ def build(output: Path) -> int:
     (output / "catalog.json").write_text(json.dumps(records, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     for filename in ("index.html", "site.css", "site.js"):
         shutil.copy2(SITE / filename, output / filename)
-    print(f"Rendered {len(records)} Markdown pages to {output}")
+    screenshot_count = copy_screenshot_assets(output)
+    print(f"Rendered {len(records)} Markdown pages and {screenshot_count} screenshots to {output}")
     return len(records)
 
 
