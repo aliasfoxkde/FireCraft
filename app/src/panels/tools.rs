@@ -798,7 +798,6 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
     tool_group_flyout(ui, app, opened_now);
 }
 
-
 fn tool_categories_are_abbreviated(width: f32) -> bool {
     width < 48.0
 }
