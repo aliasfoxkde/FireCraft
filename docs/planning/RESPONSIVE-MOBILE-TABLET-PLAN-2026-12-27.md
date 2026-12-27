@@ -21,17 +21,15 @@ This plan is scoped to responsive workspace behavior. It does not replace the re
 
 Use these tracked concept images as the visual/interaction direction:
 
-<figure>
-  <img src="../audits/responsive-mobile-tablet-2026-12-27/mobile-canvas-first.webp" alt="FireCraft canvas-first phone workspace with compact header, floating zoom, swipeable horizontal tool shelf and persistent bottom navigation" width="360" />
-  <figcaption><strong>Phone:</strong> no permanent tabs, rulers, side dock or inspector. The tool shelf sits immediately below the canvas; the five-item navigation remains persistent.</figcaption>
-</figure>
+![FireCraft phone canvas-first reference](../audits/responsive-mobile-tablet-2026-12-27/mobile-canvas-first.svg)
 
-<figure>
-  <img src="../audits/responsive-mobile-tablet-2026-12-27/tablet-portrait-landscape.webp" alt="FireCraft tablet portrait and landscape responsive workspace concepts" width="720" />
-  <figcaption><strong>Tablet:</strong> consistent controls in both orientations; landscape can show a bounded panel overlay while retaining a dominant canvas.</figcaption>
-</figure>
+**Phone:** no permanent tabs, rulers, side dock or inspector. The tool shelf sits immediately below the canvas; the five-item navigation remains persistent.
 
-The original supplied phone screenshot is retained as `current-mobile-baseline.webp` in the audit evidence folder. These graphics are conceptual guidance only. Do not treat them as exact implementation screenshots or copy incidental generated details that conflict with the existing FireCraft design system.
+![FireCraft tablet portrait and landscape reference](../audits/responsive-mobile-tablet-2026-12-27/tablet-portrait-landscape.svg)
+
+**Tablet:** consistent controls in both orientations; landscape can show a bounded panel overlay while retaining a dominant canvas.
+
+The original supplied phone screenshot was used as the audit's before-state reference but is not included in the repository. These SVGs are conceptual guidance only. Do not treat them as exact implementation screenshots or copy incidental generated details that conflict with the existing FireCraft design system.
 
 ## Design principles
 
