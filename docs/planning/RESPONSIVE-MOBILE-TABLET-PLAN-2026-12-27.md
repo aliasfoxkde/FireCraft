@@ -17,6 +17,22 @@ The primary mobile design is intentionally minimal: compact top menu, maximum ca
 
 This plan is scoped to responsive workspace behavior. It does not replace the repository-wide quality, release, CS6 compatibility, or two-tree consolidation programs.
 
+## Reference graphics
+
+Use these tracked concept images as the visual/interaction direction:
+
+<figure>
+  <img src="../audits/responsive-mobile-tablet-2026-12-27/mobile-canvas-first.webp" alt="FireCraft canvas-first phone workspace with compact header, floating zoom, swipeable horizontal tool shelf and persistent bottom navigation" width="360" />
+  <figcaption><strong>Phone:</strong> no permanent tabs, rulers, side dock or inspector. The tool shelf sits immediately below the canvas; the five-item navigation remains persistent.</figcaption>
+</figure>
+
+<figure>
+  <img src="../audits/responsive-mobile-tablet-2026-12-27/tablet-portrait-landscape.webp" alt="FireCraft tablet portrait and landscape responsive workspace concepts" width="720" />
+  <figcaption><strong>Tablet:</strong> consistent controls in both orientations; landscape can show a bounded panel overlay while retaining a dominant canvas.</figcaption>
+</figure>
+
+The original supplied phone screenshot is retained as `current-mobile-baseline.webp` in the audit evidence folder. These graphics are conceptual guidance only. Do not treat them as exact implementation screenshots or copy incidental generated details that conflict with the existing FireCraft design system.
+
 ## Design principles
 
 1. **Canvas first:** the canvas gets every flexible pixel not required for persistent navigation. No always-on side rail, inspector, rulers, document-tab strip, footer or status bar on phones.
@@ -147,9 +163,26 @@ Create a repeatable representative workload corpus and record a source-SHA-pinne
 - Normal selection/transform/draw, pinch zoom/pan, tool-shelf horizontal scroll, panel open/close and document switch.
 - Cold and warm WASM/PWA launch; native startup separately.
 
-Capture, where measurable: p50/p95/p99 frame times, frame stalls/dropped frames, input-to-visible latency, canvas interaction latency, scroll smoothness, panel transition latency, CPU load, resident memory, GPU texture allocation/eviction, WASM transfer/compile/initialization duration and artifact size. State clearly which metrics cannot be collected on a given platform.
+Capture, where measurable: p50/p95/p99 frame times, frame stalls/dropped frames, input-to-visible latency, canvas interaction latency, scroll smoothness, panel transition latency, CPU load, resident memory, GPU texture allocation/eviction, WASM transfer/compile/initialization duration and artifact size. State clearly which metrics cannot be collected on a given platform. Include battery/thermal observations where exposed and memory/cache behavior across repeated open/close cycles.
 
 Test at least one low-tier and one mid/high-tier phone profile, a tablet profile and desktop reference. Record actual hardware, OS, browser/runtime version, GPU/renderer, viewport, scale/DPI, workload and source SHA. Browser emulation is useful for layout but is not equivalent to physical-device performance.
+
+### Device lifecycle, power and resource pressure
+
+- Exercise the editor during a sustained editing session, not just a one-minute launch smoke. Watch for frame-time drift, memory growth, thermal throttling and battery-heavy idle behavior.
+- Test background/resume, screen lock/unlock, browser tab suspension/resume, viewport rotation, split-screen resizing and document switching while work is open.
+- Test GPU/WebGL context loss and recreation where the platform/test environment supports it. A recoverable context loss must not corrupt the document, lose unsaved edits or retain invalid texture handles.
+- On memory pressure, evict reconstructible previews and bounded caches before risking the active document/session. Preserve source document data and full-quality exports. Make fallback behavior observable and non-destructive.
+- Ensure closed panels, idle tool shelves and inactive documents do not run continuous timers or repaint loops. Honor reduced-motion preferences and avoid decorative animation in the editing hot path.
+- Capture battery/thermal observations only where the device exposes trustworthy signals; do not extrapolate battery life from benchmark durations.
+
+### Benchmark and regression method
+
+- Store the benchmark corpus and scripted user journeys with deterministic fixture IDs. Each receipt records source SHA, build profile, device/model class, OS/runtime, browser version, GPU/renderer, scale factor, logical and physical viewport, safe-area dimensions, battery/thermal state where known, workload ID, run duration and measurement limitations.
+- Use identical runs for before/after comparisons; capture warm-up policy, run count, foreground/background state and device temperature/power conditions. Report distributions, not a single best frame.
+- Instrument in development/test builds only. Keep telemetry opt-in or local and exclude document contents, artwork pixels, filenames and other user data from performance receipts.
+- Use automated CI only for stable deterministic workloads and trend detection. Physical-device performance remains an attributed evidence receipt because thermal state, OS scheduling and GPU drivers make hard CI pass/fail thresholds noisy.
+- A performance optimization must include a correctness check and a before/after measurement. Revert or revise optimizations that shift cost into memory, startup, export, quality or input precision.
 
 ### Optimization policy
 
@@ -170,6 +203,8 @@ These are engineering targets to validate and tune after the Phase 0 baseline—
 - For constrained low-tier devices, define and test an explicit stable fallback budget (initial candidate: p95 at or below 33.3 ms) rather than allowing repeated severe stalls.
 - Target p95 input-to-visible response at or below 50 ms for common tool selection, navigation and panel open/close actions.
 - Establish workload-specific budgets for cold/warm WASM startup, first interactive frame, resident memory and GPU texture/cache use from measured device baselines. Do not invent universal limits before measuring.
+- Establish a stable memory/cache envelope for repeated document-open/close and tab-switch cycles; verify that memory is released or stabilizes after the workload is complete.
+- Include at least one sustained-use profile to surface thermal throttling and idle repaint/power waste. Battery and thermal numbers are informational unless repeatable instrumentation is available.
 - Performance thresholds must be reproducible, include device/workload metadata and run against a controlled benchmark path. Keep noisy physical-device measurements as tracked receipts, not brittle CI gates.
 
 ## Implementation phases and gates
@@ -178,6 +213,8 @@ These are engineering targets to validate and tune after the Phase 0 baseline—
 
 - Record exact starting SHA, toolchain and current exact-head test status.
 - Create a representative document/workload corpus and capture the performance baseline described above: frame-time distributions, input latency, scroll/panel responsiveness, startup, CPU/memory and texture/cache use where measurable.
+- Define reusable benchmark journeys and a compact receipt format so each profiling run records comparable metadata and limitations.
+- Add lifecycle/stress journeys for repeated document open/close, multiple open tabs, closed/open panels, background/resume, orientation/resize while editing, large-layer scrolling, resource pressure and context recreation where reproducible.
 - Record low-tier, mid/high-tier, tablet and desktop reference profiles; establish provisional per-tier budgets only after these measurements.
 - Rebase/review the preserved `work/mobile-experience-2026-12-26` implementation against new `main`; extract useful pure gesture/classification tests and mobile shell pieces without copying obsolete structure.
 - Capture current main baseline at phone portrait/landscape and tablet portrait/landscape, with desktop regression controls.
@@ -247,11 +284,13 @@ These are engineering targets to validate and tune after the Phase 0 baseline—
 
 **Exit:** no touch gesture steals an intended draw/select action; safe areas are respected; browser emulation and physical-device evidence are distinguished; measured performance objectives are met or remaining device-specific gaps are documented with evidence and mitigation.
 
-### Phase 7 — Accessibility, regression and exact-head acceptance
+### Phase 7 — Accessibility, regression, performance and exact-head acceptance
 
 - Keyboard-only and hardware keyboard paths; screen reader names/roles/focus; contrast and selected state; text scaling; reduced motion.
 - Test native build, WASM build, app tests, strict Clippy, formatting, docs checks and the applicable repository CI gates.
 - Re-run the identical performance workload corpus; compare before/after frame-time percentiles, input latency, startup, memory and GPU resource behavior. Tie results to the exact final source SHA and document any workload/device regressions.
+- Run repeated lifecycle and sustained-use checks: open/close documents, switch tabs, open/close panels, background/resume and trigger orientation changes. Verify memory stabilizes, caches evict, textures recover and no repaint loop persists while idle.
+- Record low-tier power/thermal observations where supported; explicitly state when the environment cannot supply reliable battery or thermal data.
 - Browser E2E for phone/tablet portrait/landscape with screenshots and interaction traces.
 - Desktop regression at 1280×800 and 1920×1080; workspace preset persistence and menu/panel parity.
 - Record exact SHA for every screenshot, browser/device, OS, scale factor, viewport and test receipt.
@@ -270,6 +309,7 @@ These are engineering targets to validate and tune after the Phase 0 baseline—
 | Tablet landscape | 1180×820 | Canvas-first, wider tool shelf, bounded side overlay, stylus/keyboard |
 | Desktop regression | 1280×800 and 1920×1080 | No layout, shortcut, menu, workspace persistence or canvas behavior regression |
 | Performance reference | Low-tier phone, mid/high-tier phone, tablet and desktop; same corpus | Frame-time percentiles, input latency, scroll/panel responsiveness, startup, CPU/memory and texture/cache use before/after |
+| Lifecycle / sustained use | Repeated open/close, tab switch, background/resume and a sustained editing session | Memory stabilizes, caches evict, GPU resources recover, no idle repaint leak; thermal/battery observations where available |
 
 ## Definition of done
 
@@ -282,7 +322,9 @@ These are engineering targets to validate and tune after the Phase 0 baseline—
 - Desktop workspace and all existing tool/panel functionality remain intact.
 - Touch, stylus, keyboard, accessibility and PWA behavior are covered by named evidence.
 - Performance is measured before and after: interactive frame time, input latency, tool-shelf scroll, panel transitions, WASM cold/warm startup, CPU/memory and GPU texture/cache lifecycle.
-- Resource caches are bounded and released on close/replacement; low-tier fallback behavior is explicit; no silent source/export quality loss occurs.
+- Resource caches are bounded and released on close/replacement; GPU context loss and background/resume paths are handled; low-tier fallback behavior is explicit; no silent source/export quality loss occurs.
+- Repeated document/tab/panel lifecycle tests show stable memory/resource use; no unbounded cache growth or unnecessary idle repaint is present.
+- A sustained-use profile has been reviewed for thermal/performance drift, and unavailable battery/thermal metrics are documented honestly.
 - Agreed performance budgets pass on named reference profiles or residual gaps have explicit, evidence-backed limitations and mitigation.
 - Docs, tasks, screenshots and acceptance claims match the exact final source SHA.
 
@@ -294,3 +336,15 @@ These are engineering targets to validate and tune after the Phase 0 baseline—
 - Auto-resizing existing documents to match screen orientation.
 - Claiming all device/browser support from viewport emulation alone.
 - Making gestures the only way to access menus, tools or panels.
+
+## Responsive implementation review checklist
+
+Before closing the workstream, independently review these cross-cutting concerns:
+
+- **Safe geometry:** safe-area insets, dynamic viewport changes, on-screen keyboard, browser chrome, display cutouts, system gesture areas and split-screen.
+- **Small-target ergonomics:** active tool and document controls remain touchable at minimum supported widths; shelf scrolling never clips the fixed overflow control.
+- **State restoration:** responsive override, panel selection, active tool and open document restore correctly, while transient gestures are discarded safely.
+- **Input arbitration:** touch, pen/stylus, mouse, trackpad and keyboard paths remain distinct; cancellation never leaves a tool in a pressed/dragging state.
+- **Canvas stability:** overlays do not resize or reinitialize the document; rotation and safe-area changes do not reset pan/zoom after first-fit.
+- **Quality and resources:** no hidden flattening, export-quality change, invalid texture reuse, cache leak or unnecessary repaint is introduced to hit a frame-time target.
+- **Evidence honesty:** mockups are concept assets; browser emulation is not physical-device validation; all final acceptance evidence points to the exact source SHA.
