@@ -1,0 +1,377 @@
+//! Responsive canvas-first presentation around FireCraft's existing app, tool and panel owners.
+
+use crate::app::{FileMode, FireCraft, PanelId};
+use crate::{canvas, icons, panels};
+use eframe::egui::{self, Align, Frame, Layout, RichText, Sense, Stroke, Vec2};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ViewportClass {
+    Phone,
+    Tablet,
+    Desktop,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Orientation {
+    Portrait,
+    Landscape,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum PresentationOverride {
+    Auto,
+    Phone,
+    Tablet,
+    Desktop,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Destination {
+    Tools,
+    Panel(PanelId),
+    More,
+}
+
+#[derive(Clone, Copy)]
+struct State {
+    override_mode: PresentationOverride,
+    destination: Destination,
+    more_panel: PanelId,
+    menu_open: bool,
+    tool_chooser_open: bool,
+}
+
+impl Default for State {
+    fn default() -> Self {
+        Self {
+            override_mode: PresentationOverride::Auto,
+            destination: Destination::Tools,
+            more_panel: PanelId::Align,
+            menu_open: false,
+            tool_chooser_open: false,
+        }
+    }
+}
+
+pub fn classify(size: Vec2, touch_capable: bool) -> (ViewportClass, Orientation) {
+    let orientation = if size.x >= size.y {
+        Orientation::Landscape
+    } else {
+        Orientation::Portrait
+    };
+    let short = size.x.min(size.y);
+    let long = size.x.max(size.y);
+    let class = if short <= 520.0 || size.x <= 700.0 {
+        ViewportClass::Phone
+    } else if (touch_capable && short <= 900.0 && long <= 1600.0)
+        || (!touch_capable && short <= 900.0 && long <= 1200.0)
+    {
+        ViewportClass::Tablet
+    } else {
+        ViewportClass::Desktop
+    };
+    (class, orientation)
+}
+
+fn resolve(size: Vec2, touch: bool, mode: PresentationOverride) -> (bool, ViewportClass, Orientation) {
+    let (detected, orientation) = classify(size, touch);
+    let class = match mode {
+        PresentationOverride::Auto => detected,
+        PresentationOverride::Phone => ViewportClass::Phone,
+        PresentationOverride::Tablet => ViewportClass::Tablet,
+        PresentationOverride::Desktop => ViewportClass::Desktop,
+    };
+    (class != ViewportClass::Desktop, class, orientation)
+}
+
+pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) -> bool {
+    let ctx = ui.ctx().clone();
+    let viewport = ctx.content_rect();
+    app.panel_title_rects.clear();
+    app.tick_animation(&ctx, ui.input(|input| input.time));
+    let state_id = ui.make_persistent_id("responsive_mobile_state");
+    let override_id = ui.make_persistent_id("responsive_presentation_override");
+    let mut state = ctx.data_mut(|data| {
+        let mut state = data.get_temp::<State>(state_id).unwrap_or_default();
+        state.override_mode = data
+            .get_persisted::<PresentationOverride>(override_id)
+            .unwrap_or(PresentationOverride::Auto);
+        state
+    });
+    let touch = ctx.input(|input| input.has_touch_screen());
+    let (responsive, class, orientation) = resolve(viewport.size(), touch, state.override_mode);
+    if !responsive {
+        ctx.data_mut(|data| data.insert_temp(state_id, state));
+        return false;
+    }
+    if ctx.input(|input| input.key_pressed(egui::Key::Escape)) {
+        state.destination = Destination::Tools;
+        state.menu_open = false;
+        state.tool_chooser_open = false;
+    }
+
+    header(ui, app, &mut state);
+    bottom_nav(ui, app, &mut state);
+    tool_shelf(ui, app, &mut state);
+    egui::CentralPanel::default()
+        .frame(Frame::new().fill(app.palette.canvas_pad))
+        .show(ui, |ui| {
+            canvas::show(ui, app);
+            let rect = ui.max_rect();
+            egui::Area::new(ui.make_persistent_id("responsive_floating_zoom"))
+                .order(egui::Order::Foreground)
+                .fixed_pos(rect.right_bottom() - Vec2::splat(10.0))
+                .pivot(egui::Align2::RIGHT_BOTTOM)
+                .show(ui.ctx(), |ui| {
+                    Frame::new()
+                        .fill(app.palette.panel.gamma_multiply(0.97))
+                        .stroke(Stroke::new(1.0, app.palette.stroke))
+                        .corner_radius(12.0)
+                        .inner_margin(egui::Margin::symmetric(7, 4))
+                        .show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                ui.spacing_mut().item_spacing.x = 3.0;
+                                if ui.small_button("−").clicked() {
+                                    app.zoom_by(0.8);
+                                }
+                                ui.label(format!("{:.0}%", app.doc().zoom * 100.0));
+                                if ui.small_button("+").clicked() {
+                                    app.zoom_by(1.25);
+                                }
+                                if ui.small_button("Fit").clicked() {
+                                    app.pending_fit = true;
+                                }
+                            });
+                        });
+                });
+        });
+    if state.destination != Destination::Tools {
+        panel_overlay(ui, app, &mut state, class, orientation);
+    }
+    if state.menu_open {
+        menu_overlay(ui, app, &mut state);
+    }
+    if state.tool_chooser_open {
+        tool_chooser(ui, app, &mut state);
+    }
+    ctx.data_mut(|data| data.insert_temp(state_id, state));
+    ctx.data_mut(|data| data.insert_persisted(override_id, state.override_mode));
+    true
+}
+
+pub fn desktop_override_control(ui: &egui::Ui) {
+    let id = ui.make_persistent_id("responsive_mobile_state");
+    let override_id = ui.make_persistent_id("responsive_presentation_override");
+    let mut state = ui.ctx().data(|data| data.get_temp::<State>(id).unwrap_or_default());
+    state.override_mode = ui
+        .ctx()
+        .data_mut(|data| data.get_persisted(override_id))
+        .unwrap_or(PresentationOverride::Auto);
+    if state.override_mode != PresentationOverride::Auto {
+        egui::Area::new(ui.make_persistent_id("responsive_layout_reset"))
+            .order(egui::Order::Foreground)
+            .anchor(egui::Align2::RIGHT_TOP, egui::vec2(-8.0, 30.0))
+            .show(ui.ctx(), |ui| {
+                if ui.small_button("Responsive: Auto").clicked() {
+                    state.override_mode = PresentationOverride::Auto;
+                    ui.ctx().data_mut(|data| data.insert_temp(id, state));
+                    ui.ctx().data_mut(|data| {
+                        data.insert_persisted(override_id, PresentationOverride::Auto)
+                    });
+                }
+            });
+    }
+}
+
+fn header(ui: &mut egui::Ui, app: &mut FireCraft, state: &mut State) {
+    egui::Panel::top("responsive_header")
+        .exact_size(48.0)
+        .frame(Frame::new().fill(app.palette.panel).stroke(Stroke::new(1.0, app.palette.stroke)))
+        .show(ui.ctx(), |ui| {
+            ui.horizontal_centered(|ui| {
+                ui.spacing_mut().item_spacing.x = 5.0;
+                let menu = ui.add_sized([44.0, 44.0], egui::Button::new("☰").frame(false));
+                menu.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Menu"));
+                if menu.clicked() {
+                    state.menu_open = !state.menu_open;
+                }
+                egui::ComboBox::from_id_salt("responsive_document_switcher")
+                    .selected_text(RichText::new(app.doc().name.clone()).strong())
+                    .width((ui.available_width() - 180.0).max(82.0))
+                    .show_ui(ui, |ui| {
+                        for index in 0..app.sessions.len() {
+                            let name = app.sessions[index].doc.name.clone();
+                            if ui.selectable_label(index == app.active_session, name).clicked() {
+                                app.switch_document_tab(index);
+                            }
+                        }
+                    });
+                for (label, command) in [("↶", "edit.undo"), ("↷", "edit.redo")] {
+                    let action = if command == "edit.undo" { "Undo" } else { "Redo" };
+                    let response = ui.add_sized([44.0, 44.0], egui::Button::new(label).frame(false));
+                    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, action));
+                    if response.on_hover_text(action).clicked() {
+                        crate::commands::CommandRegistry::run(app, command);
+                    }
+                }
+                let save = ui.add_sized([48.0, 44.0], egui::Button::new("Save").frame(false));
+                save.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Save document"));
+                if save.clicked() {
+                    app.run_file_intent(crate::app::FileIntent::SaveCurrent);
+                }
+            });
+        });
+}
+
+fn tool_shelf(ui: &mut egui::Ui, app: &mut FireCraft, state: &mut State) {
+    egui::Panel::bottom("responsive_tool_shelf")
+        .exact_size(58.0)
+        .frame(Frame::new().fill(app.palette.panel).stroke(Stroke::new(1.0, app.palette.stroke)))
+        .show(ui.ctx(), |ui| {
+            ui.horizontal(|ui| {
+                egui::ScrollArea::horizontal()
+                    .id_salt("responsive_tool_scroll")
+                    .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 4.0;
+                            for (tool, icon, tip, _) in panels::mobile_tool_specs() {
+                                let (rect, response) = ui.allocate_exact_size(Vec2::splat(48.0), Sense::click());
+                                if tool == app.tool {
+                                    ui.painter().rect_filled(rect, 9.0, app.palette.selection);
+                                } else if response.hovered() {
+                                    ui.painter().rect_filled(rect, 9.0, app.palette.well);
+                                }
+                                icons::draw(ui.painter(), rect.shrink(8.0), icon, app.palette.text, 22.0);
+                                response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, tool == app.tool, tip));
+                                if response.on_hover_text(tip).clicked() {
+                                    app.set_tool(tool);
+                                }
+                            }
+                        });
+                    });
+                if ui.add_sized([52.0, 48.0], egui::Button::new("…").min_size(Vec2::splat(48.0))).clicked() {
+                    state.tool_chooser_open = !state.tool_chooser_open;
+                }
+            });
+        });
+}
+
+fn bottom_nav(ui: &mut egui::Ui, app: &mut FireCraft, state: &mut State) {
+    egui::Panel::bottom("responsive_bottom_nav")
+        .exact_size(54.0)
+        .frame(Frame::new().fill(app.palette.panel_alt).stroke(Stroke::new(1.0, app.palette.stroke)))
+        .show(ui.ctx(), |ui| {
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                ui.spacing_mut().item_spacing.x = 0.0;
+                let width = ui.available_width() / 5.0;
+                for (label, destination) in [
+                    ("Tools", Destination::Tools), ("Layers", Destination::Panel(PanelId::Layers)),
+                    ("Pages", Destination::Panel(PanelId::Pages)), ("States", Destination::Panel(PanelId::States)),
+                    ("More", Destination::More),
+                ] {
+                    let selected = state.destination == destination;
+                    if ui.add_sized([width, 50.0], egui::Button::new(RichText::new(label).size(12.0)).selected(selected).frame(false)).clicked() {
+                        state.destination = if selected && destination != Destination::Tools { Destination::Tools } else { destination };
+                    }
+                }
+            });
+        });
+}
+
+fn panel_overlay(ui: &mut egui::Ui, app: &mut FireCraft, state: &mut State, class: ViewportClass, orientation: Orientation) {
+    let viewport = ui.ctx().content_rect();
+    let side = class == ViewportClass::Tablet || orientation == Orientation::Landscape;
+    let width = if side { (viewport.width() * if class == ViewportClass::Tablet { 0.42 } else { 0.40 }).clamp(280.0, 520.0) } else { viewport.width() };
+    let height = if side { (viewport.height() * 0.78).clamp(220.0, viewport.height()) } else { (viewport.height() * 0.58).clamp(220.0, viewport.height()) };
+    let pos = if side { egui::pos2(viewport.right() - width, viewport.bottom() - 54.0 - height) } else { egui::pos2(viewport.left(), viewport.bottom() - 54.0 - height) };
+    egui::Area::new(ui.make_persistent_id("responsive_panel_overlay")).order(egui::Order::Foreground).fixed_pos(pos).show(ui.ctx(), |ui| {
+        Frame::new().fill(app.palette.panel).stroke(Stroke::new(1.0, app.palette.stroke)).corner_radius(12.0).inner_margin(egui::Margin::same(8)).show(ui, |ui| {
+            ui.set_width(width - 16.0);
+            ui.set_max_height(height - 16.0);
+            ui.horizontal(|ui| {
+                ui.heading(match state.destination { Destination::Panel(id) => id.title(), Destination::More => "More", Destination::Tools => "Tools" });
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui.add_sized([64.0, 44.0], egui::Button::new("Close")).clicked() { state.destination = Destination::Tools; }
+                });
+            });
+            ui.separator();
+            if state.destination == Destination::More {
+                egui::ComboBox::from_id_salt("responsive_more_panels").selected_text(state.more_panel.title()).show_ui(ui, |ui| {
+                    for id in PanelId::ALL {
+                        if matches!(id, PanelId::Layers | PanelId::Pages | PanelId::States) { continue; }
+                        ui.selectable_value(&mut state.more_panel, id, id.title());
+                    }
+                });
+            }
+            let panel = match state.destination { Destination::Panel(id) => id, Destination::More => state.more_panel, Destination::Tools => PanelId::Layers };
+            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| panels::render_panel_by_id(ui, app, panel));
+        });
+    });
+}
+
+fn menu_overlay(ui: &mut egui::Ui, app: &mut FireCraft, state: &mut State) {
+    let pos = egui::pos2(ui.ctx().content_rect().left() + 8.0, ui.ctx().content_rect().top() + 50.0);
+    egui::Area::new(ui.make_persistent_id("responsive_menu_overlay")).order(egui::Order::Foreground).fixed_pos(pos).show(ui.ctx(), |ui| {
+        Frame::new().fill(app.palette.panel).stroke(Stroke::new(1.0, app.palette.stroke)).corner_radius(8.0).inner_margin(egui::Margin::same(8)).show(ui, |ui| {
+            for (label, mode) in [("Auto layout", PresentationOverride::Auto), ("Phone layout", PresentationOverride::Phone), ("Tablet layout", PresentationOverride::Tablet), ("Desktop layout", PresentationOverride::Desktop)] {
+                if ui.add_sized([164.0, 44.0], egui::Button::new(label)).clicked() { state.override_mode = mode; state.menu_open = false; }
+            }
+            ui.separator();
+            if ui.add_sized([164.0, 44.0], egui::Button::new("New document")).clicked() { app.open_new_document_dialog(); state.menu_open = false; }
+            if ui.add_sized([164.0, 44.0], egui::Button::new("Open document…")).clicked() { app.begin_file_dialog(FileMode::Open); state.menu_open = false; }
+            if ui.add_sized([164.0, 44.0], egui::Button::new("Preferences…")).clicked() { app.show_preferences_dialog = true; state.menu_open = false; }
+        });
+    });
+}
+
+fn tool_chooser(ui: &mut egui::Ui, app: &mut FireCraft, state: &mut State) {
+    let viewport = ui.ctx().content_rect();
+    egui::Area::new(ui.make_persistent_id("responsive_tool_chooser")).order(egui::Order::Foreground)
+        .fixed_pos(egui::pos2(viewport.left() + 8.0, viewport.bottom() - 54.0 - 330.0)).show(ui.ctx(), |ui| {
+            Frame::new().fill(app.palette.panel).stroke(Stroke::new(1.0, app.palette.stroke)).corner_radius(10.0).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
+                ui.heading("All tools");
+                ui.separator();
+                egui::ScrollArea::vertical().max_height(280.0).show(ui, |ui| {
+                    let mut section = "";
+                    for (tool, icon, tip, category) in panels::mobile_tool_specs() {
+                        if category != section { section = category; ui.label(RichText::new(section).small().color(app.palette.text_dim)); }
+                        if ui.add_sized([ui.available_width(), 44.0], egui::Button::new(format!("{}  {}", icon_text(icon), tool.name())).selected(tool == app.tool)).on_hover_text(tip).clicked() {
+                            app.set_tool(tool); state.tool_chooser_open = false;
+                        }
+                    }
+                });
+            });
+        });
+}
+
+fn icon_text(icon: icons::Icon) -> &'static str {
+    match icon {
+        icons::Icon::Select => "↖", icons::Icon::Subselect => "⌖", icons::Icon::Scale => "⤢",
+        icons::Icon::Marquee => "▧", icons::Icon::Lasso | icons::Icon::PolygonLasso => "⌁",
+        icons::Icon::Pen => "✎", icons::Icon::Text => "T", icons::Icon::Brush => "✿",
+        icons::Icon::Eraser => "▱", icons::Icon::Rectangle => "▭", icons::Icon::Ellipse => "○",
+        icons::Icon::Line => "╱", icons::Icon::Crop => "⌗", icons::Icon::Picker => "◉", _ => "•",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn viewport_classes_include_phone_landscape_and_touch_tablet_orientations() {
+        assert_eq!(classify(Vec2::new(390.0, 844.0), false), (ViewportClass::Phone, Orientation::Portrait));
+        assert_eq!(classify(Vec2::new(844.0, 390.0), false), (ViewportClass::Phone, Orientation::Landscape));
+        assert_eq!(classify(Vec2::new(820.0, 1180.0), true), (ViewportClass::Tablet, Orientation::Portrait));
+        assert_eq!(classify(Vec2::new(1180.0, 820.0), true), (ViewportClass::Tablet, Orientation::Landscape));
+        assert_eq!(classify(Vec2::new(1280.0, 800.0), false).0, ViewportClass::Desktop);
+    }
+
+    #[test]
+    fn manual_override_wins_over_auto_geometry() {
+        assert!(resolve(Vec2::new(844.0, 390.0), false, PresentationOverride::Phone).0);
+        assert!(!resolve(Vec2::new(390.0, 844.0), false, PresentationOverride::Desktop).0);
+    }
+}

@@ -14,8 +14,6 @@ use crate::theme;
 use eframe::egui::{self, RichText, Sense, Ui, Vec2};
 
 mod chrome;
-// TODO: mobile module has compilation errors, temporarily disabled
-// mod mobile;
 
 const FLOATING_TOOLS_OUTER_WIDTH: f32 = 58.0;
 const FLOATING_TOOLS_FRAME_INSET: f32 = 8.0;
@@ -122,7 +120,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
 
     shortcuts::shortcuts(ui, app);
 
-    // TODO: mobile module temporarily disabled due to compilation errors
+    // TODO: mobile module removed due to compilation errors
     // if mobile::show(ui, app) {
     //     dialogs::new_document_dialog(app);
     //     dialogs::canvas_size_dialog(app);
