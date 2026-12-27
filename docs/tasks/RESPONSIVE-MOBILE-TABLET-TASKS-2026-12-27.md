@@ -34,10 +34,18 @@
 | RMT-025 | 7 | P0 | RMT-007..024 | PLANNED | Add unit/harness tests for classification, orientation changes, overlay geometry, tool navigation, panel destination routing and gesture cancellation. |
 | RMT-026 | 7 | P0 | RMT-025 | PLANNED | Add browser E2E tests for phone/tablet portrait/landscape, tool shelf scrolling, overflow, nav panels and canvas gestures. |
 | RMT-027 | 7 | P0 | RMT-025..026 | PLANNED | Capture build-matched screenshots/traces for all acceptance matrix viewports with SHA, browser/device, OS, scale and safe-area metadata. |
-| RMT-028 | 7 | P0 | RMT-025..027 | PLANNED | Run app fmt, strict Clippy, all-target tests, native check/build, release WASM build/smoke, docs links and exact-head CI. |
+| RMT-028 | 7 | P0 | RMT-025..027 | PLANNED | Run app fmt, strict Clippy, all-target tests, native check/build, release WASM build/smoke, docs links, exact-head CI and the identical performance benchmark corpus. |
 | RMT-029 | 7 | P1 | RMT-025..028 | PLANNED | Accessibility review: screen reader labels/roles, focus traversal, touch target size, keyboard paths, contrast, text scaling and reduced motion. |
 | RMT-030 | 7 | P0 | RMT-027..029 | PLANNED | Regression review at desktop 1280×800 and 1920×1080; verify saved workspace/presets, menu parity, document geometry, undo/redo and existing panel behavior. |
-| RMT-031 | 7 | P0 | RMT-028..030 | PLANNED | Update docs map, task ledger, plan, release/feature claims as appropriate and concise handoff; mark only evidence-backed items VERIFIED. |
+| RMT-031 | 7 | P0 | RMT-027..030, RMT-032..039 | PLANNED | Update docs map, task ledger, plan, release/feature claims as appropriate and concise handoff; mark only evidence-backed items VERIFIED. |
+| RMT-032 | 0 | P0 | RMT-001 | PLANNED | Build representative performance corpus and record source-SHA-pinned baseline on low-tier phone, mid/high-tier phone, tablet and desktop reference profiles. Include empty, vector-heavy, large-raster, many-layer, mixed/effects, multi-document workloads and real interactions. |
+| RMT-033 | 0/6 | P0 | RMT-032 | PLANNED | Measure p50/p95/p99 frame time, stalls/dropped frames, input-to-visible latency, shelf scroll, panel transitions, CPU/resident memory, GPU texture/cache behavior and cold/warm WASM startup/artifact size where available. Record device, OS, browser, GPU, scale, workload and SHA. |
+| RMT-034 | 6 | P0 | RMT-033 | PLANNED | Profile and optimize measured hot paths: canvas paint/compose, egui layout/allocation, repaint cadence, gesture dispatch, redundant scans/uploads and shelf scrolling. Avoid blocking work and per-frame heap churn; prove each change with before/after metrics. |
+| RMT-035 | 6 | P0 | RMT-033 | PLANNED | Bound texture/image/preview/font caches using measured per-tier budgets; verify eviction and document-close lifecycle; respect WebGL2/native texture limits and preserve source/export quality. |
+| RMT-036 | 6 | P1 | RMT-033 | PLANNED | Defer expensive closed-panel work; profile large Layers/Styles/tool lists and add virtualization/caching only where measured; avoid unnecessary canvas invalidation when overlays open/close. |
+| RMT-037 | 6 | P1 | RMT-033 | PLANNED | Measure and optimize WASM cold/warm startup, artifact transfer/compile and first interactive frame; preserve offline/PWA behavior and native/WASM capability parity. |
+| RMT-038 | 6/7 | P0 | RMT-034..037 | PLANNED | Set workload-specific performance objectives after baseline. Evaluate provisional targets: mid-tier p95 interactive frame <=16.7 ms, low-tier p95 <=33.3 ms, and common-action input-to-visible p95 <=50 ms; document any revised target and method. |
+| RMT-039 | 7 | P0 | RMT-032..038 | PLANNED | Re-run identical benchmark corpus on exact final SHA; attach before/after percentiles, memory/texture evidence and limitations. Add stable automated performance regression checks where deterministic; keep physical-device runs as attributable receipts, not flaky CI gates. |
 
 ## Execution rules
 
