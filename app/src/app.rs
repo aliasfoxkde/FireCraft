@@ -901,6 +901,7 @@ pub struct FireCraft {
     pub show_update_dialog: bool,
     pub show_pwa_install_dialog: bool,
     pub show_brush_studio: bool,
+    pub show_animation_studio: bool,
     pub pending_eyedropper: Option<(EyedropperTarget, Tool)>,
     pub pending_close_tab: Option<usize>,
     /// Remaining tabs in a multi-tab close, already ordered highest index first so an earlier
@@ -1265,6 +1266,7 @@ impl FireCraft {
             show_update_dialog: false,
             show_pwa_install_dialog: false,
             show_brush_studio: false,
+            show_animation_studio: false,
             pending_eyedropper: None,
             pending_close_tab: None,
             pending_close_tabs: Vec::new(),
@@ -2337,6 +2339,7 @@ impl FireCraft {
             || self.show_update_dialog
             || self.show_pwa_install_dialog
             || self.show_brush_studio
+            || self.show_animation_studio
             || self.show_quit_confirm
             || self.pending_close_tab.is_some()
             || self.show_file_dialog

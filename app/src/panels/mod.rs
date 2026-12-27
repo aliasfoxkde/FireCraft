@@ -13,8 +13,10 @@ use crate::constants;
 use crate::doc::{AutoShapeKind, BlendMode, GradientFill, LiveEffect, Obj, Shape};
 use crate::icons;
 
+pub mod animation_studio;
 mod bodies;
 mod tabs;
+pub use animation_studio::animation_studio_window;
 use bodies::{
     align_panel, auto_shapes_tab, css_properties_tab, document_library_tab, history_panel,
     image_editing_tab, info_panel, layers_tab, optimize_panel, pages_tab, paths_panel,

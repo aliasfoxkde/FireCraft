@@ -1326,6 +1326,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     dialogs::update_dialog(app);
     dialogs::pwa_install_dialog(app);
     panels::brush_studio_window(app);
+    panels::animation_studio_window(app);
     dialogs::unsaved_changes_dialog(app);
     dialogs::file_dialog(app);
     dialogs::welcome_overlay(app);
