@@ -1,5 +1,8 @@
 //! Object commands: paths and booleans, symbols, styles, auto-shapes, slices, filters and flatten.
 
+mod boolean;
+use boolean::{apply_geo_boolean, multipolygon_to_regions};
+
 use super::*;
 use crate::geometry_ops::*;
 
@@ -327,20 +330,6 @@ impl FireCraft {
         let clamped = angle_deg.clamp(-180.0, 180.0);
         self.with_selection_mut(|obj| {
             obj.fill_texture_angle = clamped;
-        });
-    }
-
-    pub fn set_selected_fill_texture_scale(&mut self, scale_pct: f32) {
-        let clamped = scale_pct.clamp(10.0, 400.0);
-        self.with_selection_mut(|obj| {
-            obj.fill_texture_scale = clamped;
-        });
-    }
-
-    pub fn set_selected_fill_texture_local(&mut self, local: bool) {
-        self.push_undo("Texture Space");
-        self.with_selection_mut(|obj| {
-            obj.fill_texture_local = local;
         });
     }
 
@@ -2426,7 +2415,7 @@ impl FireCraft {
     }
 
     /// File > Save As Template: keeps a session copy of the current document
-    /// in the New from Template submenu and shows a clear confirmation notice.
+    /// in the New from Template submenu.
     pub fn save_current_as_template(&mut self) {
         let name = self
             .doc()
@@ -2442,10 +2431,7 @@ impl FireCraft {
         let doc = self.doc().clone();
         self.user_templates.retain(|(n, _)| n != &name);
         self.user_templates.push((name.clone(), doc));
-        let count = self.user_templates.len();
-        self.status =
-            format!("Saved template '{name}' ({count} saved) — open via File → New from Template");
-        self.ctx.request_repaint();
+        self.status = format!("Saved '{name}' as a template (this session)");
     }
 
     /// Opens a user template saved this session in a new tab.
@@ -2999,61 +2985,6 @@ impl FireCraft {
 
 /// Apply a boolean path operation between two oriented `geo::MultiPolygon`s.
 /// For `"punch"` when `a` is completely inside `b` (so `a - b` is empty), falls back
-/// to `b - a` so punching nested shapes works regardless of z-order.
-fn apply_geo_boolean(
-    a: &geo::MultiPolygon<f64>,
-    b: &geo::MultiPolygon<f64>,
-    op: &str,
-) -> geo::MultiPolygon<f64> {
-    use geo::BooleanOps;
-    match op {
-        "intersect" | "crop" => a.intersection(b),
-        "join" => a.xor(b),
-        "punch" => {
-            let diff = a.difference(b);
-            if multipolygon_to_regions(&diff).is_empty() {
-                let rev = b.difference(a);
-                if !multipolygon_to_regions(&rev).is_empty() {
-                    return rev;
-                }
-            }
-            diff
-        }
-        _ => a.union(b),
-    }
-}
-
-/// Extract clean `(exterior, holes)` contours from a `geo::MultiPolygon<f64>`.
-fn multipolygon_to_regions(mp: &geo::MultiPolygon<f64>) -> Vec<(Vec<Vec2>, Vec<Vec<Vec2>>)> {
-    let extract_ring = |ls: &geo::LineString<f64>| -> Option<Vec<Vec2>> {
-        let mut pts: Vec<Vec2> =
-            ls.0.iter()
-                .map(|c| Vec2::new(c.x as f32, c.y as f32))
-                .collect();
-        if pts.len() > 1 && (pts[0] - *pts.last().unwrap_or(&pts[0])).length_sq() <= 1e-10 {
-            pts.pop();
-        }
-        if pts.len() >= 3 && polygon_area(&pts).abs() >= 0.5 {
-            Some(pts)
-        } else {
-            None
-        }
-    };
-    let mut regions = Vec::new();
-    for polygon in &mp.0 {
-        let Some(ext) = extract_ring(polygon.exterior()) else {
-            continue;
-        };
-        let holes: Vec<Vec<Vec2>> = polygon
-            .interiors()
-            .iter()
-            .filter_map(extract_ring)
-            .collect();
-        regions.push((ext, holes));
-    }
-    regions
-}
-
 /// Polygon boolean operations backed by `geo`. `join` is handled separately because it is an
 /// endpoint operation, not an area operation.
 #[cfg(test)]

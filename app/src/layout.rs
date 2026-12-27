@@ -14,6 +14,8 @@ use crate::theme;
 use eframe::egui::{self, RichText, Sense, Ui, Vec2};
 
 mod chrome;
+#[path = "responsive_layout.rs"]
+mod mobile;
 
 const FLOATING_TOOLS_OUTER_WIDTH: f32 = 58.0;
 const FLOATING_TOOLS_FRAME_INSET: f32 = 8.0;
@@ -120,36 +122,35 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
 
     shortcuts::shortcuts(ui, app);
 
-    // TODO: mobile module removed due to compilation errors
-    // if mobile::show(ui, app) {
-    //     dialogs::new_document_dialog(app);
-    //     dialogs::canvas_size_dialog(app);
-    //     dialogs::image_size_dialog(app);
-    //     dialogs::preferences_dialog(app);
-    //     dialogs::image_preview_dialog(app);
-    //     panels::extensions_marketplace_window(app);
-    //     dialogs::keyboard_shortcuts_dialog(app);
-    //     dialogs::html_setup_dialog(app);
-    //     dialogs::page_setup_dialog(app);
-    //     dialogs::find_replace_dialog(app);
-    //     dialogs::saved_commands_dialog(app);
-    //     dialogs::quit_confirm_dialog(app);
-    //     dialogs::custom_theme_dialog(app);
-    //     dialogs::color_management_dialog(app);
-    //     dialogs::ai_chat_widget(app);
-    //     dialogs::ai_settings_dialog(app);
-    //     dialogs::command_palette_dialog(app);
-    //     dialogs::mcp_cli_dialog(app);
-    //     dialogs::about_dialog(app);
-    //     dialogs::update_dialog(app);
-    //     dialogs::unsaved_changes_dialog(app);
-    //     dialogs::file_dialog(app);
-    //     dialogs::welcome_overlay(app);
-    //     app.handle_dropped_files(ui.ctx());
-    //     screenshot(ui, app);
-    //     return;
-    // }
-    // mobile::desktop_override_control(ui);
+    if mobile::show(ui, app) {
+        dialogs::new_document_dialog(app);
+        dialogs::canvas_size_dialog(app);
+        dialogs::image_size_dialog(app);
+        dialogs::preferences_dialog(app);
+        dialogs::image_preview_dialog(app);
+        panels::extensions_marketplace_window(app);
+        dialogs::keyboard_shortcuts_dialog(app);
+        dialogs::html_setup_dialog(app);
+        dialogs::page_setup_dialog(app);
+        dialogs::find_replace_dialog(app);
+        dialogs::saved_commands_dialog(app);
+        dialogs::quit_confirm_dialog(app);
+        dialogs::custom_theme_dialog(app);
+        dialogs::color_management_dialog(app);
+        dialogs::ai_chat_widget(app);
+        dialogs::ai_settings_dialog(app);
+        dialogs::command_palette_dialog(app);
+        dialogs::mcp_cli_dialog(app);
+        dialogs::about_dialog(app);
+        dialogs::update_dialog(app);
+        dialogs::unsaved_changes_dialog(app);
+        dialogs::file_dialog(app);
+        dialogs::welcome_overlay(app);
+        app.handle_dropped_files(ui.ctx());
+        screenshot(ui, app);
+        return;
+    }
+    mobile::desktop_override_control(ui);
 
     // 1. CS6 menu bar plus familiar file, hand, zoom and workspace controls.
     egui::Panel::top("menu")
