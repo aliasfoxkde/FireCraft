@@ -5257,6 +5257,43 @@ fn draw_obj(
                                 }
                             }
                         }
+                        Shape::Rect { corner_radius, .. } if *corner_radius > 0.5 => {
+                            let r = base_rect.shrink(bw * 0.5);
+                            let cr = (*corner_radius * zoom - bw * 0.5)
+                                .clamp(0.0, (r.width().min(r.height()) * 0.5).max(0.0));
+                            let mut pts = Vec::with_capacity(36);
+                            let corners = [
+                                (
+                                    pos2(r.right() - cr, r.top() + cr),
+                                    -std::f32::consts::FRAC_PI_2,
+                                ),
+                                (pos2(r.right() - cr, r.bottom() - cr), 0.0),
+                                (
+                                    pos2(r.left() + cr, r.bottom() - cr),
+                                    std::f32::consts::FRAC_PI_2,
+                                ),
+                                (pos2(r.left() + cr, r.top() + cr), std::f32::consts::PI),
+                            ];
+                            let arc_steps = 8usize;
+                            for (center, start_a) in corners {
+                                for s in 0..=arc_steps {
+                                    let a = start_a
+                                        + (s as f32 / arc_steps as f32)
+                                            * std::f32::consts::FRAC_PI_2;
+                                    pts.push(pos2(
+                                        center.x + cr * a.cos(),
+                                        center.y + cr * a.sin(),
+                                    ));
+                                }
+                            }
+                            for i in 0..pts.len() {
+                                let v0 = pts[i];
+                                let v1 = pts[(i + 1) % pts.len()];
+                                let d = v1 - v0;
+                                let col = if -d.y + d.x > 0.0 { hl } else { sh };
+                                painter.line_segment([v0, v1], Stroke::new(bw, col));
+                            }
+                        }
                         Shape::Line { .. } => {}
                         _ => {
                             painter.line_segment(

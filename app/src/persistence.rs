@@ -367,9 +367,45 @@ fn any_docs_dirty(app: &FireCraft) -> bool {
     app.sessions.iter().any(|s| s.is_dirty())
 }
 
-/// Where the native snapshot lives.
+/// Returns `true` when `dir` looks like a read-only system install location
+/// where portable per-executable data folders should NOT be created.
+#[cfg(not(target_arch = "wasm32"))]
+fn is_system_install_dir(dir: &std::path::Path) -> bool {
+    let s = dir.to_string_lossy().to_ascii_lowercase();
+    s.contains("program files")
+        || s.starts_with("/usr")
+        || s.starts_with("/opt")
+        || s.starts_with("/applications")
+}
+
+/// Resolves the portable data root (`<exe_dir>/FireCraft-Data`) when running
+/// from a writable non-system directory (e.g. a USB thumb drive or extracted zip).
+#[cfg(not(target_arch = "wasm32"))]
+fn portable_data_root_for(exe_dir: &std::path::Path) -> Option<std::path::PathBuf> {
+    let data = exe_dir.join("FireCraft-Data");
+    if data.is_dir() || exe_dir.join("portable.txt").is_file() {
+        return Some(data);
+    }
+    if is_system_install_dir(exe_dir) {
+        return None;
+    }
+    // Create organized portable subfolders on first writable run.
+    std::fs::create_dir_all(data.join("cache")).ok()?;
+    let _ = std::fs::create_dir_all(data.join("history"));
+    let _ = std::fs::create_dir_all(data.join("presets"));
+    Some(data)
+}
+
+/// Where the native snapshot lives (portable-first beside the executable when
+/// running outside system install directories; otherwise standard OS app-data).
 #[cfg(not(target_arch = "wasm32"))]
 fn native_storage_path() -> Option<std::path::PathBuf> {
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(exe_dir) = exe.parent()
+        && let Some(portable_root) = portable_data_root_for(exe_dir)
+    {
+        return Some(portable_root.join("workspace.json"));
+    }
     #[cfg(target_os = "macos")]
     {
         let home = std::env::var_os("HOME")?;
