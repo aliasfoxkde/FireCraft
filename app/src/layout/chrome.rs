@@ -657,15 +657,24 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
     );
     // Pop-out / Dock button on the right edge of the Properties tab bar
     if collapse_rect.is_positive() {
-        let btn_w = if app.bottom_floating { 42.0 } else { 22.0 };
+        let btn_w = if app.bottom_floating { 42.0 } else { 20.0 };
+        let menu_w = 20.0;
         let btn_h = 18.0;
+        let menu_r = egui::Rect::from_min_size(
+            egui::pos2(
+                (ui.max_rect().right() - menu_w - 4.0).max(collapse_rect.right() + 6.0),
+                collapse_rect.center().y - btn_h * 0.5,
+            ),
+            Vec2::new(menu_w, btn_h),
+        );
         let btn_r = egui::Rect::from_min_size(
             egui::pos2(
-                (ui.max_rect().right() - btn_w - 6.0).max(collapse_rect.right() + 6.0),
+                (menu_r.left() - btn_w - 2.0).max(collapse_rect.right() + 4.0),
                 collapse_rect.center().y - btn_h * 0.5,
             ),
             Vec2::new(btn_w, btn_h),
         );
+        let p = app.palette;
         let mut pop_ui = ui.new_child(egui::UiBuilder::new().max_rect(btn_r));
         let label = if app.bottom_floating { "Dock" } else { "⧉" };
         let tip = if app.bottom_floating {
@@ -673,13 +682,11 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
         } else {
             "Pop out Properties into a movable floating window"
         };
-        let p = app.palette;
         if pop_ui
             .add(
-                egui::Button::new(RichText::new(label).small().color(p.text))
+                egui::Button::new(RichText::new(label).small().color(p.text_dim))
                     .min_size(Vec2::new(btn_w, btn_h))
-                    .fill(p.well)
-                    .stroke(egui::Stroke::new(1.0, p.stroke)),
+                    .frame(false),
             )
             .on_hover_cursor(egui::CursorIcon::PointingHand)
             .on_hover_text(tip)
@@ -690,6 +697,62 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
                 app.bottom_collapsed = false;
             }
         }
+        let mut menu_ui = ui.new_child(egui::UiBuilder::new().max_rect(menu_r));
+        menu_ui
+            .menu_button(RichText::new("≡").color(p.text_dim), |ui| {
+                ui.set_min_width(190.0);
+                if app.bottom_tab == 2 {
+                    if ui.button("Open Extensions Marketplace…").clicked() {
+                        app.code_workspace.marketplace_open = true;
+                        app.code_workspace.marketplace_minimized = false;
+                        ui.close();
+                    }
+                    if ui.button("Documentation ↗").clicked() {
+                        ui.ctx().open_url(egui::OpenUrl::new_tab(
+                            "https://github.com/aliasfoxkde/FireCraft/tree/main/docs",
+                        ));
+                        ui.close();
+                    }
+                    ui.separator();
+                } else {
+                    if ui.button("Brush Settings…").clicked() {
+                        app.show_brush_studio = true;
+                        ui.close();
+                    }
+                    ui.separator();
+                }
+                if ui
+                    .button(if app.bottom_floating {
+                        "Dock Panel to Bottom"
+                    } else {
+                        "Pop Out Panel"
+                    })
+                    .clicked()
+                {
+                    app.bottom_floating = !app.bottom_floating;
+                    if app.bottom_floating {
+                        app.bottom_collapsed = false;
+                    }
+                    ui.close();
+                }
+                if ui
+                    .button(if app.bottom_collapsed {
+                        "Expand Panel"
+                    } else {
+                        "Collapse Panel"
+                    })
+                    .clicked()
+                {
+                    app.bottom_collapsed = !app.bottom_collapsed;
+                    ui.close();
+                }
+                if ui.button("Close Panel").clicked() {
+                    app.show_bottom_inspector = false;
+                    ui.close();
+                }
+            })
+            .response
+            .on_hover_text("Panel Options");
     }
     #[cfg(test)]
     {

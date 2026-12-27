@@ -2922,6 +2922,15 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                 app.code_workspace.marketplace_minimized = false;
                 app.status = "Opened FireCraft Extensions Marketplace".to_string();
             }
+            if ui
+                .small_button("Documentation ↗")
+                .on_hover_text("Open FireCraft Extensions documentation & SDK guide")
+                .clicked()
+            {
+                ui.ctx().open_url(egui::OpenUrl::new_tab(
+                    "https://github.com/aliasfoxkde/FireCraft/tree/main/docs",
+                ));
+            }
         });
     });
     ui.separator();

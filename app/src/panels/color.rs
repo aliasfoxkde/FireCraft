@@ -78,7 +78,7 @@ impl HarmonyMode {
 
 pub fn color_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
-    ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
+    ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
     // No nested ScrollArea: the panel-group body already scrolls as one
     // clean viewport.
     color_panel_inner(ui, app, p);
@@ -135,27 +135,15 @@ fn action_icon_button(ui: &mut Ui, p: Palette, icon: icons::Icon, tip: &str) -> 
 
 /// Draw a subtle underline tab button so nested tab rows do not visually compete.
 fn underline_tab(ui: &mut Ui, p: Palette, label: &str, selected: bool) -> egui::Response {
-    let font = FontId::proportional(11.0);
-    let galley = ui.painter().layout_no_wrap(
-        label.to_string(),
-        font,
-        if selected { p.text } else { p.text_dim },
-    );
-    let size = Vec2::new(galley.size().x + 12.0, 20.0);
-    let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
-    if resp.hovered() && !selected {
-        ui.painter()
-            .rect_filled(rect, 2.0, p.stroke.gamma_multiply(0.45));
-    }
-    let text_pos = pos2(
-        rect.center().x - galley.size().x * 0.5,
-        rect.center().y - galley.size().y * 0.5 - 0.5,
-    );
-    ui.painter().galley(text_pos, galley, p.text);
+    let text = RichText::new(label)
+        .small()
+        .color(if selected { p.text } else { p.text_dim });
+    let resp = ui.selectable_label(selected, text);
+    let rect = resp.rect;
     if selected {
         let bar = Rect::from_min_max(
-            pos2(rect.left() + 3.0, rect.bottom() - 2.0),
-            pos2(rect.right() - 3.0, rect.bottom()),
+            pos2(rect.left() + 2.0, rect.bottom() - 2.0),
+            pos2(rect.right() - 2.0, rect.bottom()),
         );
         ui.painter().rect_filled(bar, 1.0, p.accent);
     }
@@ -164,40 +152,12 @@ fn underline_tab(ui: &mut Ui, p: Palette, label: &str, selected: bool) -> egui::
 
 /// Draw a compact segmented pill button for the HLS/HSV/CMYK/RGB model switcher.
 fn model_chip(ui: &mut Ui, p: Palette, label: &str, selected: bool) -> egui::Response {
-    let font = FontId::proportional(10.5);
-    let text_col = if selected { p.text } else { p.text_dim };
-    let galley = ui
-        .painter()
-        .layout_no_wrap(label.to_string(), font, text_col);
-    let size = Vec2::new(galley.size().x + 12.0, 17.0);
-    let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
-    let bg = if selected {
-        p.selection.gamma_multiply(0.35)
-    } else if resp.hovered() {
-        p.stroke.gamma_multiply(0.55)
-    } else {
-        Color32::TRANSPARENT
-    };
-    let border = if selected {
-        p.accent
-    } else if resp.hovered() {
-        p.stroke
-    } else {
-        Color32::TRANSPARENT
-    };
-    ui.painter().rect_filled(rect, 2.0, bg);
-    ui.painter().rect_stroke(
-        rect,
-        2.0,
-        Stroke::new(1.0, border),
-        egui::StrokeKind::Inside,
-    );
-    let text_pos = pos2(
-        rect.center().x - galley.size().x * 0.5,
-        rect.center().y - galley.size().y * 0.5,
-    );
-    ui.painter().galley(text_pos, galley, text_col);
-    resp
+    ui.selectable_label(
+        selected,
+        RichText::new(label)
+            .small()
+            .color(if selected { p.text } else { p.text_dim }),
+    )
 }
 
 /// Draw a checkerboard-backed swatch so translucent colors stay legible.
@@ -309,9 +269,8 @@ fn gradient_slider_row(
             Vec2::new(12.0, 18.0),
             egui::Label::new(RichText::new(label).small().strong().color(p.text_dim)),
         );
-        let avail = ui.available_width();
-        let val_w = 38.0;
-        let track_w = (avail - val_w - 4.0).max(52.0);
+        let val_w = 34.0;
+        let track_w = (ui.available_width() - val_w - 4.0).clamp(48.0, 58.0);
         let (track_outer, resp) =
             ui.allocate_exact_size(Vec2::new(track_w, 18.0), Sense::click_and_drag());
         let bar = Rect::from_center_size(track_outer.center(), Vec2::new(track_w, 10.0));
@@ -426,8 +385,6 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: Palette) {
             }
         });
     });
-
-    ui.separator();
 
     // Row 2: Active target Stroke & Fill selectors + aligned hex inputs
     ui.horizontal(|ui| {
@@ -545,8 +502,8 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: Palette) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing = Vec2::new(6.0, 0.0);
         // Smooth GPU-interpolated SV pad
-        let field_h = 84.0;
-        let field_w = 104.0;
+        let field_h = 68.0;
+        let field_w = 92.0;
         let (square, sq_resp) =
             ui.allocate_exact_size(Vec2::new(field_w, field_h), Sense::click_and_drag());
         paint_smooth_sv_field(ui.painter(), square, hsv.h);
@@ -732,7 +689,7 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: Palette) {
         });
     });
 
-    ui.separator();
+    ui.add_space(2.0);
 
     // Harmonies strip with mode picker + responsive swatches
     let mut mode = ui.ctx().data(|d| {
@@ -752,7 +709,7 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: Palette) {
         ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
         egui::ComboBox::from_id_salt("palette_harmony_combo")
             .selected_text(RichText::new(mode.label()).small())
-            .width(96.0)
+            .width(84.0)
             .show_ui(ui, |ui| {
                 for m in HarmonyMode::ALL {
                     if ui.selectable_label(mode == m, m.label()).clicked() {
@@ -763,7 +720,8 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: Palette) {
         let offsets = mode.offsets();
         let avail = ui.available_width().max(60.0);
         let gap = 3.0;
-        let sw_w = ((avail - gap * (offsets.len() as f32 - 1.0)) / offsets.len() as f32).max(14.0);
+        let sw_w =
+            ((avail - gap * (offsets.len() as f32 - 1.0)) / offsets.len() as f32).clamp(14.0, 22.0);
         for (kind, deg) in offsets {
             let c = harmony_at(*deg);
             let (sw_r, resp) = ui.allocate_exact_size(Vec2::new(sw_w, 18.0), Sense::click());
@@ -880,7 +838,7 @@ fn draw_blender_tab(ui: &mut Ui, app: &mut FireCraft, p: Palette) {
 
     let steps = 12usize;
     let avail = ui.available_width().max(120.0);
-    let cell_w = (avail - (steps as f32 - 1.0) * 2.0) / steps as f32;
+    let cell_w = ((avail - (steps as f32 - 1.0) * 2.0) / steps as f32).clamp(8.0, 24.0);
     let [sr, sg, sb, _] = app.stroke.to_srgba_unmultiplied();
     let [fr, fg, fb, _] = app.fill.to_srgba_unmultiplied();
 
@@ -893,8 +851,7 @@ fn draw_blender_tab(ui: &mut Ui, app: &mut FireCraft, p: Palette) {
                 (sg as f32 * (1.0 - t) + fg as f32 * t).round() as u8,
                 (sb as f32 * (1.0 - t) + fb as f32 * t).round() as u8,
             );
-            let (cell, resp) =
-                ui.allocate_exact_size(Vec2::new(cell_w.max(8.0), 68.0), Sense::click());
+            let (cell, resp) = ui.allocate_exact_size(Vec2::new(cell_w, 68.0), Sense::click());
             ui.painter().rect_filled(cell, 2.0, c);
             ui.painter().rect_stroke(
                 cell,
@@ -910,10 +867,11 @@ fn draw_blender_tab(ui: &mut Ui, app: &mut FireCraft, p: Palette) {
                 app.stroke = c;
                 app.set_selected_stroke(Some(c));
             }
+            let hex = colors::hex_of(c);
+            resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &hex));
             resp.on_hover_text(format!(
-                "Step {}/{steps}  {}\nLeft-click: Fill  •  Right-click: Stroke",
+                "Step {}/{steps}  {hex}\nLeft-click: Fill  •  Right-click: Stroke",
                 step + 1,
-                colors::hex_of(c)
             ));
         }
     });

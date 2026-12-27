@@ -645,12 +645,16 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                         );
                     let (response, rect) =
                         palette_tool_button(ui, shown, active, flyout, compact);
-                    let tip = if flyout {
+                    let tip = if flyout && group.members.len() > 1 {
                         let n = group.members.len();
-                        let noun = if n == 1 { "tool" } else { "tools" };
                         format!(
-                            "{} — {n} {noun}. Click the corner triangle, right-click, or press and hold for the group.",
+                            "{} — {n} tools. Click the corner triangle, right-click, or press and hold for the group.",
                             group.name
+                        )
+                    } else if flyout {
+                        format!(
+                            "{} · {} — click corner triangle or right-click for presets.",
+                            shown.tip, group.name
                         )
                     } else {
                         format!("{} · {}", shown.tip, group.name)
