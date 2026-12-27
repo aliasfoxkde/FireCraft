@@ -2922,6 +2922,15 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                 app.code_workspace.marketplace_minimized = false;
                 app.status = "Opened FireCraft Extensions Marketplace".to_string();
             }
+            if ui
+                .small_button("Documentation ↗")
+                .on_hover_text("Open FireCraft Extensions documentation & SDK guide")
+                .clicked()
+            {
+                ui.ctx().open_url(egui::OpenUrl::new_tab(
+                    "https://github.com/aliasfoxkde/FireCraft/tree/main/docs",
+                ));
+            }
         });
     });
     ui.separator();
@@ -3073,26 +3082,40 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                 1usize
             };
             let gap = 8.0_f32;
-            let card_w = ((avail_w - gap * (cols.saturating_sub(1) as f32)) / cols as f32)
-                .max(220.0);
+            let card_w =
+                ((avail_w - gap * (cols.saturating_sub(1) as f32)) / cols as f32).max(220.0);
+            let inner_h = 98.0_f32;
+            let active_count = app
+                .code_workspace
+                .extensions
+                .iter()
+                .filter(|e| e.enabled)
+                .count();
+            let total_count = app.code_workspace.extensions.len();
 
             ui.horizontal_top(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(gap, gap);
 
                 // Card 1: Global Controls
                 ui.allocate_ui_with_layout(
-                    Vec2::new(card_w, 0.0),
+                    Vec2::new(card_w, inner_h + 18.0),
                     egui::Layout::top_down(egui::Align::Min),
                     |ui| {
                         Frame::new()
                             .fill(p.panel_alt)
-                            .stroke(Stroke::new(1.0, p.stroke.gamma_multiply(0.75)))
+                            .stroke(Stroke::new(1.0, p.stroke.gamma_multiply(0.85)))
                             .corner_radius(4.0)
                             .inner_margin(egui::Margin::same(8))
                             .show(ui, |ui| {
-                                ui.set_min_width(card_w - 18.0);
-                                ui.label(RichText::new("Global Controls").strong().small().color(p.text));
-                                ui.add_space(2.0);
+                                ui.set_min_size(Vec2::new(card_w - 18.0, inner_h));
+                                ui.set_max_width(card_w - 18.0);
+                                ui.label(
+                                    RichText::new("GLOBAL CONTROLS")
+                                        .size(10.5)
+                                        .strong()
+                                        .color(p.accent),
+                                );
+                                ui.add_space(3.0);
                                 let mut g_on = app.code_workspace.extensions_global_enabled;
                                 if ui
                                     .checkbox(&mut g_on, "Enable extensions globally")
@@ -3108,9 +3131,9 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                                         "Extensions paused globally.".to_owned()
                                     };
                                 }
-                                ui.add_space(3.0);
+                                ui.add_space(4.0);
                                 ui.horizontal_wrapped(|ui| {
-                                    if ui.small_button("Enable Recommended").clicked() {
+                                    if ui.small_button("Recommended").clicked() {
                                         app.code_workspace.set_extensions_global_enabled(true);
                                         for ext in &mut app.code_workspace.extensions {
                                             if matches!(
@@ -3138,7 +3161,7 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                                         app.code_workspace.diagram_studio.open = false;
                                         app.status = "Disabled all extensions.".to_owned();
                                     }
-                                    if ui.small_button("Reset Defaults").clicked() {
+                                    if ui.small_button("Reset").clicked() {
                                         app.code_workspace.set_extensions_global_enabled(true);
                                         app.code_workspace.ext_allow_community_manifests = true;
                                         app.code_workspace.ext_require_manifest_verify = true;
@@ -3152,29 +3175,42 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                                                 .to_owned();
                                     }
                                 });
+                                ui.add_space(4.0);
+                                ui.label(
+                                    RichText::new(if app.code_workspace.extensions_global_enabled {
+                                        format!(
+                                            "{active_count} of {total_count} plugins active · disabled rails stay hidden."
+                                        )
+                                    } else {
+                                        "All plugins paused globally (selections preserved).".to_owned()
+                                    })
+                                    .small()
+                                    .color(p.text_dim),
+                                );
                             });
                     },
                 );
 
                 // Card 2: Import / Export & Security
                 ui.allocate_ui_with_layout(
-                    Vec2::new(card_w, 0.0),
+                    Vec2::new(card_w, inner_h + 18.0),
                     egui::Layout::top_down(egui::Align::Min),
                     |ui| {
                         Frame::new()
                             .fill(p.panel_alt)
-                            .stroke(Stroke::new(1.0, p.stroke.gamma_multiply(0.75)))
+                            .stroke(Stroke::new(1.0, p.stroke.gamma_multiply(0.85)))
                             .corner_radius(4.0)
                             .inner_margin(egui::Margin::same(8))
                             .show(ui, |ui| {
-                                ui.set_min_width(card_w - 18.0);
+                                ui.set_min_size(Vec2::new(card_w - 18.0, inner_h));
+                                ui.set_max_width(card_w - 18.0);
                                 ui.label(
-                                    RichText::new("Import / Export & Security")
+                                    RichText::new("IMPORT / EXPORT & SECURITY")
+                                        .size(10.5)
                                         .strong()
-                                        .small()
-                                        .color(p.text),
+                                        .color(p.accent),
                                 );
-                                ui.add_space(2.0);
+                                ui.add_space(3.0);
                                 ui.horizontal_wrapped(|ui| {
                                     if ui.small_button("Export Config").clicked() {
                                         let json =
@@ -3197,7 +3233,7 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                                             !app.code_workspace.ext_install_open;
                                     }
                                 });
-                                ui.add_space(2.0);
+                                ui.add_space(4.0);
                                 ui.checkbox(
                                     &mut app.code_workspace.ext_allow_community_manifests,
                                     "Allow community manifests",
@@ -3212,23 +3248,24 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
 
                 // Card 3: Docs, Creating Extensions & Disclaimer
                 ui.allocate_ui_with_layout(
-                    Vec2::new(card_w, 0.0),
+                    Vec2::new(card_w, inner_h + 18.0),
                     egui::Layout::top_down(egui::Align::Min),
                     |ui| {
                         Frame::new()
                             .fill(p.panel_alt)
-                            .stroke(Stroke::new(1.0, p.stroke.gamma_multiply(0.75)))
+                            .stroke(Stroke::new(1.0, p.stroke.gamma_multiply(0.85)))
                             .corner_radius(4.0)
                             .inner_margin(egui::Margin::same(8))
                             .show(ui, |ui| {
-                                ui.set_min_width(card_w - 18.0);
+                                ui.set_min_size(Vec2::new(card_w - 18.0, inner_h));
+                                ui.set_max_width(card_w - 18.0);
                                 ui.label(
-                                    RichText::new("Docs & How It Works")
+                                    RichText::new("DOCS & HOW IT WORKS")
+                                        .size(10.5)
                                         .strong()
-                                        .small()
-                                        .color(p.text),
+                                        .color(p.accent),
                                 );
-                                ui.add_space(2.0);
+                                ui.add_space(3.0);
                                 ui.horizontal_wrapped(|ui| {
                                     if ui
                                         .small_button("Web Catalog ↗")
@@ -3251,10 +3288,10 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                                         );
                                     }
                                 });
-                                ui.add_space(3.0);
+                                ui.add_space(4.0);
                                 ui.label(
                                     RichText::new(
-                                        "Extensions are opt-in and stay hidden from tool rails and menus when disabled. Bundled extensions run locally; community manifests are validated against schema v1 and start disabled. Only install manifests from sources you trust.",
+                                        "Extensions are opt-in and stay hidden from tool rails and menus when disabled. Community manifests are validated against schema v1 and start disabled.",
                                     )
                                     .small()
                                     .color(p.text_dim),

@@ -330,6 +330,20 @@ impl FireCraft {
         });
     }
 
+    pub fn set_selected_fill_texture_scale(&mut self, scale_pct: f32) {
+        let clamped = scale_pct.clamp(10.0, 400.0);
+        self.with_selection_mut(|obj| {
+            obj.fill_texture_scale = clamped;
+        });
+    }
+
+    pub fn set_selected_fill_texture_local(&mut self, local: bool) {
+        self.push_undo("Texture Space");
+        self.with_selection_mut(|obj| {
+            obj.fill_texture_local = local;
+        });
+    }
+
     pub fn set_selected_stroke_position(&mut self, pos: crate::doc::StrokePosition) {
         self.push_undo("Stroke Position");
         self.with_selection_mut(|obj| {

@@ -638,15 +638,23 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                     flat_index += 1;
                     let shown = group.displayed(app.tool);
                     let active = group.contains(app.tool);
-                    let flyout = group.members.len() > 1 || group.name == "Hotspot";
+                    let flyout = group.members.len() > 1
+                        || matches!(
+                            group.name,
+                            "Hotspot" | "Magic Wand" | "Brush" | "Pencil" | "Eraser"
+                        );
                     let (response, rect) =
                         palette_tool_button(ui, shown, active, flyout, compact);
-                    let tip = if flyout {
+                    let tip = if flyout && group.members.len() > 1 {
                         let n = group.members.len();
-                        let noun = if n == 1 { "tool" } else { "tools" };
                         format!(
-                            "{} — {n} {noun}. Click the corner triangle, right-click, or press and hold for the group.",
+                            "{} — {n} tools. Click the corner triangle, right-click, or press and hold for the group.",
                             group.name
+                        )
+                    } else if flyout {
+                        format!(
+                            "{} · {} — click corner triangle or right-click for presets.",
+                            shown.tip, group.name
                         )
                     } else {
                         format!("{} · {}", shown.tip, group.name)
@@ -1434,6 +1442,55 @@ fn tool_group_flyout(ui: &mut Ui, app: &mut FireCraft, opened_now: bool) {
                         [pos2(sep_r.left() + 4.0, sy), pos2(sep_r.right() - 4.0, sy)],
                         Stroke::new(1.0, p.stroke.gamma_multiply(0.75)),
                     );
+                    let mut custom_close = false;
+                    let draw_flyout_row = |ui: &mut Ui,
+                                           fly_w: f32,
+                                           icon: icons::Icon,
+                                           label: &str,
+                                           tip: &str,
+                                           selected: bool|
+                     -> bool {
+                        let (row_r, resp) =
+                            ui.allocate_exact_size(Vec2::new(fly_w, 22.0), Sense::click());
+                        let painter = ui.painter();
+                        if selected || resp.hovered() {
+                            painter.rect_filled(row_r, 0.0, p.selection.gamma_multiply(0.38));
+                            painter.rect_stroke(
+                                row_r,
+                                0.0,
+                                Stroke::new(1.0, p.selection),
+                                egui::StrokeKind::Inside,
+                            );
+                        }
+                        let icon_rect = Rect::from_min_size(
+                            pos2(row_r.left() + 4.0, row_r.top() + 2.0),
+                            Vec2::splat(18.0),
+                        );
+                        let fg = if selected || resp.hovered() {
+                            Color32::WHITE
+                        } else {
+                            p.text
+                        };
+                        icons::draw(painter, icon_rect, icon, fg, 1.2);
+                        painter.text(
+                            pos2(icon_rect.right() + 6.0, row_r.center().y),
+                            egui::Align2::LEFT_CENTER,
+                            label,
+                            egui::FontId::proportional(11.0),
+                            fg,
+                        );
+                        resp.on_hover_text(tip).clicked()
+                    };
+                    let draw_flyout_sep = |ui: &mut Ui, fly_w: f32| {
+                        let (sep_r, _) =
+                            ui.allocate_exact_size(Vec2::new(fly_w, 5.0), Sense::hover());
+                        let sy = sep_r.center().y.round() + 0.5;
+                        ui.painter().line_segment(
+                            [pos2(sep_r.left() + 4.0, sy), pos2(sep_r.right() - 4.0, sy)],
+                            Stroke::new(1.0, p.stroke.gamma_multiply(0.75)),
+                        );
+                    };
+
                     if group.name == "Hotspot" {
                         for (hs, icon, label, tip) in [
                             (
@@ -1456,84 +1513,334 @@ fn tool_group_flyout(ui: &mut Ui, app: &mut FireCraft, opened_now: bool) {
                             ),
                         ] {
                             let selected = app.tool == Tool::Hotspot && app.hotspot_shape == hs;
-                            let (row_r, resp) =
-                                ui.allocate_exact_size(Vec2::new(fly_w, 22.0), Sense::click());
-                            let painter = ui.painter();
-                            if selected || resp.hovered() {
-                                painter.rect_filled(row_r, 0.0, p.selection.gamma_multiply(0.38));
-                                painter.rect_stroke(
-                                    row_r,
-                                    0.0,
-                                    Stroke::new(1.0, p.selection),
-                                    egui::StrokeKind::Inside,
-                                );
-                            }
-                            let icon_rect = Rect::from_min_size(
-                                pos2(row_r.left() + 4.0, row_r.top() + 2.0),
-                                Vec2::splat(18.0),
-                            );
-                            let fg = if selected || resp.hovered() {
-                                Color32::WHITE
-                            } else {
-                                p.text
-                            };
-                            icons::draw(painter, icon_rect, icon, fg, 1.25);
-                            painter.text(
-                                pos2(icon_rect.right() + 6.0, row_r.center().y),
-                                egui::Align2::LEFT_CENTER,
-                                label,
-                                egui::FontId::proportional(11.0),
-                                fg,
-                            );
-                            if resp.on_hover_text(tip).clicked() {
+                            if draw_flyout_row(ui, fly_w, icon, label, tip, selected) {
                                 chosen_hotspot_shape = Some(hs);
                             }
+                        }
+                    } else if group.name == "Magic Wand" {
+                        for (tol, label, tip) in [
+                            (
+                                0u8,
+                                "Exact Match (Tol 0)",
+                                "Select identical pixel colors only",
+                            ),
+                            (12u8, "Tight (Tol 12)", "Select closely matching tones"),
+                            (32u8, "Balanced (Tol 32)", "Default Magic Wand tolerance"),
+                            (64u8, "Wide (Tol 64)", "Select broad color ranges"),
+                            (96u8, "Very Wide (Tol 96)", "Select wide tonal regions"),
+                        ] {
+                            let sel = app.tool == Tool::Wand && app.wand_tolerance == tol;
+                            if draw_flyout_row(ui, fly_w, icons::Icon::Wand, label, tip, sel) {
+                                app.wand_tolerance = tol;
+                                app.set_tool(Tool::Wand);
+                                app.status = format!("Magic Wand: {label}");
+                                custom_close = true;
+                            }
+                        }
+                        draw_flyout_sep(ui, fly_w);
+                        if draw_flyout_row(
+                            ui,
+                            fly_w,
+                            icons::Icon::Lasso,
+                            if app.wand_contiguous {
+                                "Contiguous Only: On"
+                            } else {
+                                "Contiguous Only: Off"
+                            },
+                            "Restrict selection to connected pixels only",
+                            app.wand_contiguous,
+                        ) {
+                            app.wand_contiguous = true;
+                            app.set_tool(Tool::Wand);
+                            app.status = "Magic Wand: Contiguous Only".to_string();
+                            custom_close = true;
+                        }
+                        if draw_flyout_row(
+                            ui,
+                            fly_w,
+                            icons::Icon::Marquee,
+                            if !app.wand_contiguous {
+                                "Global Match: On"
+                            } else {
+                                "Global Match: Off"
+                            },
+                            "Select all matching colors across the entire bitmap",
+                            !app.wand_contiguous,
+                        ) {
+                            app.wand_contiguous = false;
+                            app.set_tool(Tool::Wand);
+                            app.status = "Magic Wand: Global Match".to_string();
+                            custom_close = true;
+                        }
+                    } else if group.name == "Brush" {
+                        for preset in super::properties::BRUSH_PRESETS {
+                            let sel =
+                                app.tool == Tool::Brush && app.brush_preset_name == preset.name;
+                            if draw_flyout_row(
+                                ui,
+                                fly_w,
+                                icons::Icon::Brush,
+                                preset.name,
+                                preset.desc,
+                                sel,
+                            ) {
+                                super::properties::apply_brush_preset(app, preset);
+                                app.set_tool(Tool::Brush);
+                                custom_close = true;
+                            }
+                        }
+                        draw_flyout_sep(ui, fly_w);
+                        if draw_flyout_row(
+                            ui,
+                            fly_w,
+                            icons::Icon::Brush,
+                            "Brush Settings…",
+                            "Open the floating Brush Settings studio window",
+                            app.show_brush_studio,
+                        ) {
+                            app.set_tool(Tool::Brush);
+                            app.show_brush_studio = true;
+                            app.status = "Opened Brush Settings studio".to_string();
+                            custom_close = true;
+                        }
+                        if draw_flyout_row(
+                            ui,
+                            fly_w,
+                            icons::Icon::Ellipse,
+                            "Round Tip",
+                            "Use a round brush tip",
+                            app.brush_shape == crate::app::BrushShape::Round,
+                        ) {
+                            app.brush_shape = crate::app::BrushShape::Round;
+                            app.set_tool(Tool::Brush);
+                            custom_close = true;
+                        }
+                        if draw_flyout_row(
+                            ui,
+                            fly_w,
+                            icons::Icon::Rectangle,
+                            "Square Tip",
+                            "Use a square brush tip",
+                            app.brush_shape == crate::app::BrushShape::Square,
+                        ) {
+                            app.brush_shape = crate::app::BrushShape::Square;
+                            app.set_tool(Tool::Brush);
+                            custom_close = true;
+                        }
+                    } else if group.name == "Pencil" {
+                        for (size, smooth, label, tip) in [
+                            (
+                                1.0_f32,
+                                0.0_f32,
+                                "Pixel (1 px, Sharp)",
+                                "Crisp 1px pixel line",
+                            ),
+                            (2.0, 0.25, "Crisp Ink (2 px)", "Clean 2px drawing pencil"),
+                            (3.0, 0.35, "Sketch (3 px)", "Smooth sketching pencil"),
+                            (4.0, 0.55, "Smooth Line (4 px)", "Stabilized curve drawing"),
+                            (
+                                6.0,
+                                0.40,
+                                "Soft Graphite (6 px)",
+                                "Wider soft pencil stroke",
+                            ),
+                            (8.0, 0.50, "Bold Marker (8 px)", "Thick smooth marker line"),
+                        ] {
+                            let sel = app.tool == Tool::Pencil
+                                && (app.brush_size - size).abs() < 0.25
+                                && (app.stroke_smoothing - smooth).abs() < 0.05;
+                            if draw_flyout_row(ui, fly_w, icons::Icon::Pencil, label, tip, sel) {
+                                app.brush_size = size;
+                                app.stroke_smoothing = smooth;
+                                app.set_tool(Tool::Pencil);
+                                app.status = format!("Pencil preset: {label}");
+                                custom_close = true;
+                            }
+                        }
+                        draw_flyout_sep(ui, fly_w);
+                        for (sm, label) in [
+                            (0.0_f32, "Smoothing: Off (0%)"),
+                            (0.25, "Smoothing: Light (25%)"),
+                            (0.50, "Smoothing: Medium (50%)"),
+                            (0.80, "Smoothing: High (80%)"),
+                        ] {
+                            let sel = (app.stroke_smoothing - sm).abs() < 0.04;
+                            if draw_flyout_row(
+                                ui,
+                                fly_w,
+                                icons::Icon::Pen,
+                                label,
+                                "Adjust freehand curve smoothing strength",
+                                sel,
+                            ) {
+                                app.stroke_smoothing = sm;
+                                app.set_tool(Tool::Pencil);
+                                app.status = format!("Pencil {label}");
+                                custom_close = true;
+                            }
+                        }
+                        draw_flyout_sep(ui, fly_w);
+                        if draw_flyout_row(
+                            ui,
+                            fly_w,
+                            icons::Icon::Undo,
+                            "Reset Pencil",
+                            "Reset Pencil size (2 px) and smoothing (35%)",
+                            false,
+                        ) {
+                            app.brush_size = 2.0;
+                            app.stroke_smoothing = 0.35;
+                            app.set_tool(Tool::Pencil);
+                            app.status = "Reset Pencil to defaults (2 px, 35% smooth)".to_string();
+                            custom_close = true;
+                        }
+                    } else if group.name == "Eraser" {
+                        if draw_flyout_row(
+                            ui,
+                            fly_w,
+                            icons::Icon::Eraser,
+                            "Brush Eraser",
+                            "Erase pixels freely along the brush stroke",
+                            !app.eraser_magic_mode,
+                        ) {
+                            app.eraser_magic_mode = false;
+                            app.set_tool(Tool::Eraser);
+                            app.status = "Eraser mode: Brush".to_string();
+                            custom_close = true;
+                        }
+                        if draw_flyout_row(
+                            ui,
+                            fly_w,
+                            icons::Icon::Wand,
+                            "Magic Eraser",
+                            "Click to erase matching colors using tolerance",
+                            app.eraser_magic_mode,
+                        ) {
+                            app.eraser_magic_mode = true;
+                            app.set_tool(Tool::Eraser);
+                            app.status = "Eraser mode: Magic Eraser".to_string();
+                            custom_close = true;
+                        }
+                        draw_flyout_sep(ui, fly_w);
+                        for (size, feather, shape, magic, tol, label, tip) in [
+                            (
+                                4.0_f32,
+                                0.0_f32,
+                                crate::app::BrushShape::Round,
+                                false,
+                                32u8,
+                                "Fine Tip (4 px)",
+                                "Hard 4px precision eraser",
+                            ),
+                            (
+                                16.0,
+                                0.15,
+                                crate::app::BrushShape::Round,
+                                false,
+                                32,
+                                "Standard (16 px)",
+                                "Balanced everyday eraser",
+                            ),
+                            (
+                                32.0,
+                                0.50,
+                                crate::app::BrushShape::Round,
+                                false,
+                                32,
+                                "Soft Wide (32 px)",
+                                "Feathered wide soft eraser",
+                            ),
+                            (
+                                48.0,
+                                0.0,
+                                crate::app::BrushShape::Square,
+                                false,
+                                32,
+                                "Block (48 px, Square)",
+                                "Large square hard-edge eraser",
+                            ),
+                            (
+                                16.0,
+                                0.0,
+                                crate::app::BrushShape::Round,
+                                true,
+                                24,
+                                "Magic Clean (Tol 24)",
+                                "Tight color-removal Magic Eraser",
+                            ),
+                            (
+                                16.0,
+                                0.0,
+                                crate::app::BrushShape::Round,
+                                true,
+                                64,
+                                "Magic Aggressive (Tol 64)",
+                                "Wide color-removal Magic Eraser",
+                            ),
+                        ] {
+                            let sel = app.tool == Tool::Eraser
+                                && app.eraser_magic_mode == magic
+                                && if magic {
+                                    app.wand_tolerance == tol
+                                } else {
+                                    (app.brush_size - size).abs() < 0.5 && app.eraser_shape == shape
+                                };
+                            if draw_flyout_row(ui, fly_w, icons::Icon::Eraser, label, tip, sel) {
+                                app.eraser_magic_mode = magic;
+                                if magic {
+                                    app.wand_tolerance = tol;
+                                } else {
+                                    app.brush_size = size;
+                                    app.eraser_feather = feather;
+                                    app.eraser_shape = shape;
+                                }
+                                app.set_tool(Tool::Eraser);
+                                app.status = format!("Eraser preset: {label}");
+                                custom_close = true;
+                            }
+                        }
+                        draw_flyout_sep(ui, fly_w);
+                        if draw_flyout_row(
+                            ui,
+                            fly_w,
+                            icons::Icon::Ellipse,
+                            "Round Tip",
+                            "Use a round eraser tip",
+                            app.eraser_shape == crate::app::BrushShape::Round,
+                        ) {
+                            app.eraser_shape = crate::app::BrushShape::Round;
+                            app.set_tool(Tool::Eraser);
+                            custom_close = true;
+                        }
+                        if draw_flyout_row(
+                            ui,
+                            fly_w,
+                            icons::Icon::Rectangle,
+                            "Square Tip",
+                            "Use a square eraser tip",
+                            app.eraser_shape == crate::app::BrushShape::Square,
+                        ) {
+                            app.eraser_shape = crate::app::BrushShape::Square;
+                            app.set_tool(Tool::Eraser);
+                            custom_close = true;
                         }
                     } else {
                         for spec in group.members {
                             let selected = app.tool == spec.tool;
-                            let (row_r, resp) =
-                                ui.allocate_exact_size(Vec2::new(fly_w, 22.0), Sense::click());
-                            let painter = ui.painter();
-                            if selected || resp.hovered() {
-                                painter.rect_filled(row_r, 0.0, p.selection.gamma_multiply(0.38));
-                                painter.rect_stroke(
-                                    row_r,
-                                    0.0,
-                                    Stroke::new(1.0, p.selection),
-                                    egui::StrokeKind::Inside,
-                                );
-                            }
-                            let icon_rect = Rect::from_min_size(
-                                pos2(row_r.left() + 4.0, row_r.top() + 2.0),
-                                Vec2::splat(18.0),
-                            );
-                            icons::draw(
-                                painter,
-                                icon_rect,
+                            if draw_flyout_row(
+                                ui,
+                                fly_w,
                                 spec.icon,
-                                if selected || resp.hovered() {
-                                    Color32::WHITE
-                                } else {
-                                    p.text
-                                },
-                                1.25,
-                            );
-                            painter.text(
-                                pos2(icon_rect.right() + 6.0, row_r.center().y),
-                                egui::Align2::LEFT_CENTER,
                                 spec.tool.name(),
-                                egui::FontId::proportional(11.0),
-                                if selected || resp.hovered() {
-                                    Color32::WHITE
-                                } else {
-                                    p.text
-                                },
-                            );
-                            if resp.on_hover_text(spec.tip).clicked() {
+                                spec.tip,
+                                selected,
+                            ) {
                                 chosen = Some(spec.tool);
                             }
                         }
+                    }
+                    if custom_close {
+                        close = true;
                     }
                     // In the CS6 "Shapes" flyout, list all 13 Fireworks CS6 smart shapes
                     // below a clean divider so every shape in the reference menu is 1 click away.

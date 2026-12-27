@@ -252,6 +252,18 @@ fn panel_impl(
                         ui.make_persistent_id(("panel-tab", title, i)),
                         Sense::click(),
                     );
+                    if response.secondary_clicked() {
+                        let ptr = ui
+                            .ctx()
+                            .pointer_interact_pos()
+                            .unwrap_or_else(|| r.left_bottom());
+                        ui.ctx().data_mut(|d| {
+                            d.insert_temp(
+                                egui::Id::unique(("panel_tab_ctx_menu", title)),
+                                (i, ptr),
+                            );
+                        });
+                    }
                     response.widget_info(|| {
                         egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Show {label}"))
                     });

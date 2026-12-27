@@ -291,41 +291,205 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
             );
         }
         _ => {
-            // Chat & API Keys + TraceDraw / Vectorization controls
-            ui.horizontal(|ui| {
-                if app.ai_rx.is_some() {
-                    ui.spinner();
-                }
-                ui.label(
-                    RichText::new(format!("Scope: {}", scope.label()))
-                        .small()
-                        .color(p.selection),
+            // Chat & API Keys — symmetric 3-card dashboard matching the Extensions tab.
+            let avail_w = ui.available_width().max(260.0);
+            let cols = if avail_w >= 820.0 {
+                3usize
+            } else if avail_w >= 540.0 {
+                2usize
+            } else {
+                1usize
+            };
+            let gap = 8.0_f32;
+            let card_w =
+                ((avail_w - gap * (cols.saturating_sub(1) as f32)) / cols as f32).max(210.0);
+            let inner_h = 74.0_f32;
+            let model_str = if app.ai_model.trim().is_empty() {
+                "No model set".to_string()
+            } else {
+                app.ai_model.trim().to_string()
+            };
+            let sel_count = if app.selected_set.is_empty() {
+                usize::from(app.selected.is_some())
+            } else {
+                app.selected_set.len()
+            };
+
+            ui.horizontal_top(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(gap, gap);
+
+                // Card 1: AI Assistant & Endpoint
+                ui.allocate_ui_with_layout(
+                    Vec2::new(card_w, inner_h + 18.0),
+                    egui::Layout::top_down(egui::Align::Min),
+                    |ui| {
+                        Frame::new()
+                            .fill(p.panel_alt)
+                            .stroke(Stroke::new(1.0, p.stroke.gamma_multiply(0.85)))
+                            .corner_radius(4.0)
+                            .inner_margin(egui::Margin::same(8))
+                            .show(ui, |ui| {
+                                ui.set_min_size(Vec2::new(card_w - 18.0, inner_h));
+                                ui.set_max_width(card_w - 18.0);
+                                ui.horizontal(|ui| {
+                                    ui.label(
+                                        RichText::new("AI ASSISTANT & ENDPOINT")
+                                            .size(10.5)
+                                            .strong()
+                                            .color(p.accent),
+                                    );
+                                    if app.ai_rx.is_some() {
+                                        ui.spinner();
+                                    }
+                                });
+                                ui.add_space(2.0);
+                                ui.horizontal_wrapped(|ui| {
+                                    if ui.small_button("Configure API Keys…").clicked() {
+                                        app.show_ai_settings = true;
+                                    }
+                                    if ui
+                                        .small_button(if app.ai_chat_open {
+                                            "Hide Chat"
+                                        } else {
+                                            "Open Chat"
+                                        })
+                                        .clicked()
+                                    {
+                                        app.ai_chat_open = !app.ai_chat_open;
+                                    }
+                                    for s_val in crate::app::AiContextScope::ALL {
+                                        if ui
+                                            .selectable_label(
+                                                scope == *s_val,
+                                                RichText::new(s_val.label()).small(),
+                                            )
+                                            .clicked()
+                                        {
+                                            app.ai_context_scope = *s_val;
+                                        }
+                                    }
+                                });
+                                ui.add_space(2.0);
+                                ui.label(
+                                    RichText::new(format!(
+                                        "{} · Model: {model_str}",
+                                        if configured {
+                                            "Connected"
+                                        } else {
+                                            "Setup required"
+                                        }
+                                    ))
+                                    .small()
+                                    .color(p.text_dim),
+                                );
+                            });
+                    },
                 );
-                if ui.small_button("API Keys").clicked() {
-                    app.show_ai_settings = true;
-                }
-                if ui
-                    .small_button("Trace Bitmap → Vector (Experimental)")
-                    .on_hover_text("Experimental: trace selected raster bitmap into vector paths (preserves original bitmap in one undo step)")
-                    .clicked()
-                {
-                    app.trace_selected_bitmap_to_vector(
-                        crate::app::vectorize::TraceOptions::default(),
-                    );
-                }
-                if ui
-                    .small_button("TraceDraw AI SVG (Chat)")
-                    .on_hover_text("Ask configured AI endpoint to generate SVG markup in the chat panel (review before importing)")
-                    .clicked()
-                {
-                    if app.ai_prompt.trim().is_empty() {
-                        app.ai_prompt = "Generate a clean vector icon in SVG (<svg viewBox=\"0 0 240 240\">...</svg>)".to_string();
-                    }
-                    app.ai_chat_open = true;
-                    app.send_ai_chat_prompt();
-                }
-                ui.separator();
-                ui.label(RichText::new(&app.ai_status).small().color(p.text_dim));
+
+                // Card 2: Vector & Image Tools
+                ui.allocate_ui_with_layout(
+                    Vec2::new(card_w, inner_h + 18.0),
+                    egui::Layout::top_down(egui::Align::Min),
+                    |ui| {
+                        Frame::new()
+                            .fill(p.panel_alt)
+                            .stroke(Stroke::new(1.0, p.stroke.gamma_multiply(0.85)))
+                            .corner_radius(4.0)
+                            .inner_margin(egui::Margin::same(8))
+                            .show(ui, |ui| {
+                                ui.set_min_size(Vec2::new(card_w - 18.0, inner_h));
+                                ui.set_max_width(card_w - 18.0);
+                                ui.label(
+                                    RichText::new("VECTOR & IMAGE TOOLS")
+                                        .size(10.5)
+                                        .strong()
+                                        .color(p.accent),
+                                );
+                                ui.add_space(2.0);
+                                ui.horizontal_wrapped(|ui| {
+                                    if ui
+                                        .small_button("Trace Bitmap → Vector")
+                                        .on_hover_text(
+                                            "Experimental: trace selected raster bitmap into editable vector paths",
+                                        )
+                                        .clicked()
+                                    {
+                                        app.trace_selected_bitmap_to_vector(
+                                            crate::app::vectorize::TraceOptions::default(),
+                                        );
+                                    }
+                                    if ui
+                                        .small_button("TraceDraw AI SVG")
+                                        .on_hover_text(
+                                            "Ask configured AI endpoint to generate SVG markup in chat",
+                                        )
+                                        .clicked()
+                                    {
+                                        if app.ai_prompt.trim().is_empty() {
+                                            app.ai_prompt = "Generate a clean vector icon in SVG (<svg viewBox=\"0 0 240 240\">...</svg>)".to_string();
+                                        }
+                                        app.ai_chat_open = true;
+                                        app.send_ai_chat_prompt();
+                                    }
+                                    if ui.small_button("SVG Icon Prompt").clicked() {
+                                        app.ai_prompt = "Design a minimal geometric app icon as clean inline SVG.".to_string();
+                                        app.ai_chat_open = true;
+                                    }
+                                });
+                                ui.add_space(2.0);
+                                ui.label(
+                                    RichText::new(&app.ai_status).small().color(p.text_dim),
+                                );
+                            });
+                    },
+                );
+
+                // Card 3: Workspace Context & Controls
+                ui.allocate_ui_with_layout(
+                    Vec2::new(card_w, inner_h + 18.0),
+                    egui::Layout::top_down(egui::Align::Min),
+                    |ui| {
+                        Frame::new()
+                            .fill(p.panel_alt)
+                            .stroke(Stroke::new(1.0, p.stroke.gamma_multiply(0.85)))
+                            .corner_radius(4.0)
+                            .inner_margin(egui::Margin::same(8))
+                            .show(ui, |ui| {
+                                ui.set_min_size(Vec2::new(card_w - 18.0, inner_h));
+                                ui.set_max_width(card_w - 18.0);
+                                ui.label(
+                                    RichText::new("WORKSPACE CONTEXT")
+                                        .size(10.5)
+                                        .strong()
+                                        .color(p.accent),
+                                );
+                                ui.add_space(2.0);
+                                ui.label(
+                                    RichText::new(format!(
+                                        "Scope: {} · {sel_count} selected · {} memory note(s)",
+                                        scope.label(),
+                                        app.memory_entries.len()
+                                    ))
+                                    .small()
+                                    .color(p.text),
+                                );
+                                ui.add_space(2.0);
+                                ui.horizontal_wrapped(|ui| {
+                                    if ui.small_button("MCP Console…").clicked() {
+                                        app.show_mcp_dialog = true;
+                                    }
+                                    if ui.small_button("Disable Intelligence").clicked() {
+                                        app.code_workspace
+                                            .set_extension_enabled("core.intelligence", false);
+                                        if app.bottom_tab == 3 {
+                                            app.bottom_tab = 0;
+                                        }
+                                        app.status = "Disabled Intelligence extension.".to_string();
+                                    }
+                                });
+                            });
+                    },
+                );
             });
         }
     }
