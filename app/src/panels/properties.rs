@@ -1,5 +1,8 @@
 //! Properties Inspector panel body.
 
+mod symbol;
+pub use symbol::symbol_properties_panel;
+
 use super::*;
 
 fn live_filter_context_menu(
@@ -90,8 +93,6 @@ fn filter_color_picker_ui(
     widget_key: &str,
     label: &str,
     color: &mut Color32,
-    effect_idx: usize,
-    secondary: bool,
 ) -> bool {
     let mut changed = false;
     let open_id = egui::Id::unique(("fc_filter_color_open", widget_key));
@@ -157,16 +158,11 @@ fn filter_color_picker_ui(
             1.2,
         );
         if eye_resp
-            .on_hover_text("Eyedropper (I) — sample color from canvas for this filter")
+            .on_hover_text("Eyedropper (I) — sample color from canvas")
             .clicked()
         {
-            let sec_flag = u8::from(secondary);
             ui.ctx().data_mut(|d| {
                 d.insert_temp(egui::Id::unique("firecraft_activate_eyedropper"), true);
-                d.insert_temp(
-                    egui::Id::unique("firecraft_activate_eyedropper_target"),
-                    format!("effect:{effect_idx}:{sec_flag}"),
-                );
             });
         }
     });
@@ -217,12 +213,7 @@ fn filter_color_picker_ui(
 
 /// Shared Live Filter parameter editor used by both the row gear menu and the
 /// floating `{Filter} Properties` window opened on double-click.
-fn edit_live_effect_ui(
-    ui: &mut Ui,
-    p: crate::theme::Palette,
-    edited: &mut LiveEffect,
-    effect_idx: usize,
-) -> bool {
+fn edit_live_effect_ui(ui: &mut Ui, p: crate::theme::Palette, edited: &mut LiveEffect) -> bool {
     let mut changed = false;
     match edited {
         LiveEffect::SolidShadow {
@@ -237,8 +228,7 @@ fn edit_live_effect_ui(
             changed |= ui
                 .add(egui::Slider::new(angle_deg, 0.0..=360.0).text("Angle"))
                 .changed();
-            changed |=
-                filter_color_picker_ui(ui, p, "solid_shadow", "Color:", color, effect_idx, false);
+            changed |= filter_color_picker_ui(ui, p, "solid_shadow", "Color:", color);
         }
         LiveEffect::DropShadow {
             distance,
@@ -256,8 +246,7 @@ fn edit_live_effect_ui(
             changed |= ui
                 .add(egui::Slider::new(blur, 0.0..=40.0).text("Blur"))
                 .changed();
-            changed |=
-                filter_color_picker_ui(ui, p, "drop_shadow", "Color:", color, effect_idx, false);
+            changed |= filter_color_picker_ui(ui, p, "drop_shadow", "Color:", color);
         }
         LiveEffect::InnerShadow {
             distance,
@@ -271,14 +260,13 @@ fn edit_live_effect_ui(
             changed |= ui
                 .add(egui::Slider::new(blur, 0.0..=40.0).text("Blur"))
                 .changed();
-            changed |=
-                filter_color_picker_ui(ui, p, "inner_shadow", "Color:", color, effect_idx, false);
+            changed |= filter_color_picker_ui(ui, p, "inner_shadow", "Color:", color);
         }
         LiveEffect::Glow { radius, color, .. } => {
             changed |= ui
                 .add(egui::Slider::new(radius, 0.0..=60.0).text("Radius"))
                 .changed();
-            changed |= filter_color_picker_ui(ui, p, "glow", "Color:", color, effect_idx, false);
+            changed |= filter_color_picker_ui(ui, p, "glow", "Color:", color);
         }
         LiveEffect::Bevel {
             width,
@@ -289,17 +277,8 @@ fn edit_live_effect_ui(
             changed |= ui
                 .add(egui::Slider::new(width, 0.0..=30.0).text("Width"))
                 .changed();
-            changed |= filter_color_picker_ui(
-                ui,
-                p,
-                "bevel_hi",
-                "Highlight:",
-                highlight,
-                effect_idx,
-                false,
-            );
-            changed |=
-                filter_color_picker_ui(ui, p, "bevel_sh", "Shadow:", shadow, effect_idx, true);
+            changed |= filter_color_picker_ui(ui, p, "bevel_hi", "Highlight:", highlight);
+            changed |= filter_color_picker_ui(ui, p, "bevel_sh", "Shadow:", shadow);
         }
         LiveEffect::GaussianBlur { radius, .. } => {
             changed |= ui
@@ -1286,7 +1265,157 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             }
                         });
 
-                        // Row 2: Gradient controls directly beneath Fill Type (when active)
+                        // Row 2: Edge (Hard / Anti-Alias / Feather) + Feather Radius
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+                            ui.add_sized(
+                                [46.0, 18.0],
+                                egui::Label::new(RichText::new("Edge:").small().color(p.text_dim)),
+                            );
+                            let mut cur_edge = obj.fill_edge;
+                            let mut cur_feather = obj.fill_feather;
+                            let mut edge_changed = false;
+                            egui::ComboBox::from_id_salt("prop_fill_edge")
+                                .width(82.0)
+                                .selected_text(cur_edge.label())
+                                .show_ui(ui, |ui| {
+                                    for edge in crate::doc::FillEdge::ALL {
+                                        if ui
+                                            .selectable_label(cur_edge == edge, edge.label())
+                                            .clicked()
+                                        {
+                                            cur_edge = edge;
+                                            if edge == crate::doc::FillEdge::Feather
+                                                && cur_feather <= 0.0
+                                            {
+                                                cur_feather = 10.0;
+                                            }
+                                            edge_changed = true;
+                                        }
+                                    }
+                                });
+                            let feather_resp = ui
+                                .add_enabled(
+                                    cur_edge == crate::doc::FillEdge::Feather,
+                                    egui::DragValue::new(&mut cur_feather)
+                                        .speed(0.5)
+                                        .range(0.0..=100.0)
+                                        .suffix(" px"),
+                                )
+                                .on_hover_text("Feather radius");
+                            if feather_resp.drag_started() || feather_resp.gained_focus() {
+                                app.push_undo("Edit Fill Feather");
+                            }
+                            if feather_resp.changed() {
+                                edge_changed = true;
+                            }
+                            if edge_changed {
+                                app.set_selected_fill_edge(cur_edge, cur_feather);
+                            }
+                        });
+
+                        // Row 3: Texture dropdown + Amount % + Transparent
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+                            ui.add_sized(
+                                [46.0, 18.0],
+                                egui::Label::new(
+                                    RichText::new("Texture:").small().color(p.text_dim),
+                                ),
+                            );
+                            let mut cur_tex = obj.fill_texture;
+                            let mut cur_amt = obj.fill_texture_amount;
+                            let mut cur_trans = obj.fill_texture_transparent;
+                            let mut tex_changed = false;
+                            egui::ComboBox::from_id_salt("prop_fill_texture")
+                                .width(82.0)
+                                .height(360.0)
+                                .selected_text(cur_tex.label())
+                                .show_ui(ui, |ui| {
+                                    ui.set_min_width(160.0);
+                                    if ui
+                                        .selectable_label(
+                                            cur_tex == crate::doc::FillTexture::None,
+                                            "None",
+                                        )
+                                        .clicked()
+                                    {
+                                        cur_tex = crate::doc::FillTexture::None;
+                                        tex_changed = true;
+                                    }
+                                    for &(cat_name, items) in crate::doc::FillTexture::CATEGORIES {
+                                        ui.separator();
+                                        ui.label(
+                                            RichText::new(cat_name)
+                                                .small()
+                                                .strong()
+                                                .color(p.accent),
+                                        );
+                                        for &tex in items {
+                                            if ui
+                                                .selectable_label(cur_tex == tex, tex.label())
+                                                .clicked()
+                                            {
+                                                cur_tex = tex;
+                                                if cur_amt <= 0.0 {
+                                                    cur_amt = 50.0;
+                                                }
+                                                tex_changed = true;
+                                            }
+                                        }
+                                    }
+                                });
+                            let amt_resp = ui
+                                .add_enabled(
+                                    cur_tex != crate::doc::FillTexture::None,
+                                    egui::DragValue::new(&mut cur_amt)
+                                        .speed(1.0)
+                                        .range(0.0..=100.0)
+                                        .suffix("%"),
+                                )
+                                .on_hover_text("Texture intensity");
+                            if amt_resp.drag_started() || amt_resp.gained_focus() {
+                                app.push_undo("Edit Fill Texture");
+                            }
+                            if amt_resp.changed() {
+                                tex_changed = true;
+                            }
+                            if ui
+                                .add_enabled(
+                                    cur_tex != crate::doc::FillTexture::None,
+                                    egui::Checkbox::new(
+                                        &mut cur_trans,
+                                        RichText::new("Transp.").small(),
+                                    ),
+                                )
+                                .on_hover_text("Transparent texture overlay")
+                                .changed()
+                            {
+                                tex_changed = true;
+                            }
+                            if tex_changed {
+                                app.set_selected_fill_texture(cur_tex, cur_amt, cur_trans);
+                            }
+                            if cur_tex != crate::doc::FillTexture::None {
+                                let mut cur_angle = obj.fill_texture_angle;
+                                let angle_resp = ui
+                                    .add(
+                                        egui::DragValue::new(&mut cur_angle)
+                                            .speed(1.0)
+                                            .range(-180.0..=180.0)
+                                            .suffix("°"),
+                                    )
+                                    .on_hover_text("Texture angle / orientation (-180° to 180°)");
+                                if angle_resp.drag_started() || angle_resp.gained_focus() {
+                                    app.push_undo("Edit Texture Angle");
+                                }
+                                if angle_resp.changed() {
+                                    app.set_selected_fill_texture_angle(cur_angle);
+                                }
+                            }
+                        });
+
+                        // Row 4: Compact Gradient summary bar + Floating Fireworks Gradient Editor trigger
                         if let Some(mut g) = obj.gradient.clone() {
                             g.normalize_stops();
                             g.normalize_opacity_stops();
@@ -1301,12 +1430,6 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
 
                             let bar_row = ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
-                                ui.add_sized(
-                                    [50.0, 18.0],
-                                    egui::Label::new(
-                                        RichText::new("Grad:").small().color(p.text_dim),
-                                    ),
-                                );
                                 egui::ComboBox::from_id_salt("prop_grad_kind")
                                     .width(74.0)
                                     .selected_text(g.kind.label())
@@ -1323,7 +1446,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     });
                                 // Clickable checkerboard-backed live gradient bar
                                 let (ramp_rect, ramp_resp) = ui.allocate_exact_size(
-                                    Vec2::new(82.0, 16.0),
+                                    Vec2::new(88.0, 16.0),
                                     egui::Sense::click(),
                                 );
                                 let painter = ui.painter();
@@ -1378,9 +1501,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                             .selected(grad_pop_open)
                                             .min_size(Vec2::new(30.0, 16.0)),
                                     )
-                                    .on_hover_text(
-                                        "Open floating Gradient Editor (color & opacity stops)",
-                                    )
+                                    .on_hover_text("Open floating Gradient Editor (color & opacity stops)")
                                     .clicked()
                                 {
                                     grad_pop_open = !grad_pop_open;
@@ -1430,209 +1551,6 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             if grad_changed {
                                 app.set_selected_gradient(Some(g));
                             }
-                        }
-
-                        // Row 3: Edge (Hard / Anti-Alias / Feather) + Feather Radius
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
-                            ui.add_sized(
-                                [50.0, 18.0],
-                                egui::Label::new(RichText::new("Edge:").small().color(p.text_dim)),
-                            );
-                            let mut cur_edge = obj.fill_edge;
-                            let mut cur_feather = obj.fill_feather;
-                            let mut edge_changed = false;
-                            egui::ComboBox::from_id_salt("prop_fill_edge")
-                                .width(84.0)
-                                .selected_text(cur_edge.label())
-                                .show_ui(ui, |ui| {
-                                    for edge in crate::doc::FillEdge::ALL {
-                                        if ui
-                                            .selectable_label(cur_edge == edge, edge.label())
-                                            .clicked()
-                                        {
-                                            cur_edge = edge;
-                                            if edge == crate::doc::FillEdge::Feather
-                                                && cur_feather <= 0.0
-                                            {
-                                                cur_feather = 10.0;
-                                            }
-                                            edge_changed = true;
-                                        }
-                                    }
-                                });
-                            let feather_resp = ui
-                                .add_enabled(
-                                    cur_edge == crate::doc::FillEdge::Feather,
-                                    egui::DragValue::new(&mut cur_feather)
-                                        .speed(0.5)
-                                        .range(0.0..=100.0)
-                                        .suffix(" px"),
-                                )
-                                .on_hover_text("Feather radius");
-                            if feather_resp.drag_started() || feather_resp.gained_focus() {
-                                app.push_undo("Edit Fill Feather");
-                            }
-                            if feather_resp.changed() {
-                                edge_changed = true;
-                            }
-                            if edge_changed {
-                                app.set_selected_fill_edge(cur_edge, cur_feather);
-                            }
-                        });
-
-                        // Row 4: Texture dropdown + Intensity % + Transparent knockout
-                        let mut active_tex = obj.fill_texture;
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
-                            ui.add_sized(
-                                [50.0, 18.0],
-                                egui::Label::new(
-                                    RichText::new("Texture:").small().color(p.text_dim),
-                                ),
-                            );
-                            let mut cur_tex = obj.fill_texture;
-                            let mut cur_amt = obj.fill_texture_amount;
-                            let mut cur_trans = obj.fill_texture_transparent;
-                            let mut tex_changed = false;
-                            egui::ComboBox::from_id_salt("prop_fill_texture")
-                                .width(84.0)
-                                .height(360.0)
-                                .selected_text(cur_tex.label())
-                                .show_ui(ui, |ui| {
-                                    ui.set_min_width(160.0);
-                                    if ui
-                                        .selectable_label(
-                                            cur_tex == crate::doc::FillTexture::None,
-                                            "None",
-                                        )
-                                        .clicked()
-                                    {
-                                        cur_tex = crate::doc::FillTexture::None;
-                                        tex_changed = true;
-                                    }
-                                    for &(cat_name, items) in crate::doc::FillTexture::CATEGORIES {
-                                        ui.separator();
-                                        ui.label(
-                                            RichText::new(cat_name)
-                                                .small()
-                                                .strong()
-                                                .color(p.accent),
-                                        );
-                                        for &tex in items {
-                                            if ui
-                                                .selectable_label(cur_tex == tex, tex.label())
-                                                .clicked()
-                                            {
-                                                cur_tex = tex;
-                                                if cur_amt <= 0.0 {
-                                                    cur_amt = 50.0;
-                                                }
-                                                tex_changed = true;
-                                            }
-                                        }
-                                    }
-                                });
-                            let amt_resp = ui
-                                .add_enabled(
-                                    cur_tex != crate::doc::FillTexture::None,
-                                    egui::DragValue::new(&mut cur_amt)
-                                        .speed(1.0)
-                                        .range(0.0..=100.0)
-                                        .suffix("%"),
-                                )
-                                .on_hover_text("Texture amount / intensity (0% to 100%)");
-                            if amt_resp.drag_started() || amt_resp.gained_focus() {
-                                app.push_undo("Edit Fill Texture");
-                            }
-                            if amt_resp.changed() {
-                                tex_changed = true;
-                            }
-                            if ui
-                                .add_enabled(
-                                    cur_tex != crate::doc::FillTexture::None,
-                                    egui::Checkbox::new(
-                                        &mut cur_trans,
-                                        RichText::new("Transp.").small(),
-                                    ),
-                                )
-                                .on_hover_text("Transparent texture alpha knockout")
-                                .changed()
-                            {
-                                tex_changed = true;
-                            }
-                            if tex_changed {
-                                active_tex = cur_tex;
-                                app.set_selected_fill_texture(cur_tex, cur_amt, cur_trans);
-                            }
-                        });
-
-                        // Row 5: Texture Coordinate Space (Object bbox vs Global canvas), Scale & Angle
-                        if active_tex != crate::doc::FillTexture::None {
-                            ui.horizontal(|ui| {
-                                ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
-                                ui.add_space(50.0);
-                                let local = obj.fill_texture_local;
-                                if ui
-                                    .add(
-                                        egui::Button::new(RichText::new("Obj").small())
-                                            .selected(local)
-                                            .min_size(Vec2::new(28.0, 18.0)),
-                                    )
-                                    .on_hover_text(
-                                        "Object Space: anchor texture to this object's bounding box",
-                                    )
-                                    .clicked()
-                                    && !local
-                                {
-                                    app.set_selected_fill_texture_local(true);
-                                }
-                                if ui
-                                    .add(
-                                        egui::Button::new(RichText::new("Global").small())
-                                            .selected(!local)
-                                            .min_size(Vec2::new(38.0, 18.0)),
-                                    )
-                                    .on_hover_text(
-                                        "Global Space: anchor texture to the document canvas origin",
-                                    )
-                                    .clicked()
-                                    && local
-                                {
-                                    app.set_selected_fill_texture_local(false);
-                                }
-                                ui.add_space(3.0);
-                                let mut cur_scale = obj.fill_texture_scale;
-                                let scale_resp = ui
-                                    .add(
-                                        egui::DragValue::new(&mut cur_scale)
-                                            .speed(2.0)
-                                            .range(10.0..=400.0)
-                                            .suffix("%"),
-                                    )
-                                    .on_hover_text("Texture tile scale (10% to 400%)");
-                                if scale_resp.drag_started() || scale_resp.gained_focus() {
-                                    app.push_undo("Edit Texture Scale");
-                                }
-                                if scale_resp.changed() {
-                                    app.set_selected_fill_texture_scale(cur_scale);
-                                }
-                                let mut cur_angle = obj.fill_texture_angle;
-                                let angle_resp = ui
-                                    .add(
-                                        egui::DragValue::new(&mut cur_angle)
-                                            .speed(1.0)
-                                            .range(-180.0..=180.0)
-                                            .suffix("°"),
-                                    )
-                                    .on_hover_text("Texture angle / orientation (-180° to 180°)");
-                                if angle_resp.drag_started() || angle_resp.gained_focus() {
-                                    app.push_undo("Edit Texture Angle");
-                                }
-                                if angle_resp.changed() {
-                                    app.set_selected_fill_texture_angle(cur_angle);
-                                }
-                            });
                         }
                     });
 
@@ -2346,7 +2264,13 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     app.ungroup_selected();
                                 }
                             }
-                            _ => {}
+                            _ => {
+                                ui.label(
+                                    RichText::new(format!("Layer {}", app.selected_layer + 1))
+                                        .small()
+                                        .color(p.text_dim),
+                                );
+                            }
                         };
                     });
                     if !is_bitmap_or_slice && !matches!(obj.kind, Shape::Group { .. }) {
@@ -2404,12 +2328,6 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     ui.close();
                                 }
                             });
-                            ui.add_space(4.0);
-                            ui.label(
-                                RichText::new(format!("Layer {}", app.selected_layer + 1))
-                                    .small()
-                                    .color(p.text_dim),
-                            );
                         });
                     }
 
@@ -3026,7 +2944,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                                                 Vec2::new(2.0, 0.0);
                                                             ui.menu_button("⚙", |ui| {
                                                                 let mut edited = eff.clone();
-                                                                if edit_live_effect_ui(ui, p, &mut edited, ei) {
+                                                                if edit_live_effect_ui(ui, p, &mut edited) {
                                                                     app.update_live_effect(ei, edited);
                                                                 }
                                                             });
@@ -3142,7 +3060,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 .default_width(280.0)
                                 .show(ui.ctx(), |ui| {
                                     ui.spacing_mut().item_spacing = Vec2::new(6.0, 5.0);
-                                    changed |= edit_live_effect_ui(ui, p, &mut edited, dlg_ei);
+                                    changed |= edit_live_effect_ui(ui, p, &mut edited);
                                     ui.separator();
                                     ui.horizontal(|ui| {
                                         if ui.checkbox(&mut preview, "Preview").changed() {
@@ -3176,19 +3094,10 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
 
                 // ── Column 5: CS6 Combine Paths, Quick Style Dropdown & Arrange/Transform ──
                 ui.vertical(|ui| {
-                    ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
-                    // Row 1: PATH — 5 Combine Path vector icon buttons + Combine menu
+                    ui.spacing_mut().item_spacing = Vec2::new(4.0, 3.0);
+                    // Row 1: 5 Combine Path vector icon buttons + Combine menu
                     ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
-                        ui.add_sized(
-                            [38.0, 20.0],
-                            egui::Label::new(
-                                RichText::new("PATH")
-                                    .size(9.5)
-                                    .strong()
-                                    .color(p.text_dim),
-                            ),
-                        );
+                        ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
                         for (op, icon, tip) in [
                             ("union", icons::PathIcon::Union, "Combine Paths: Union"),
                             (
@@ -3214,7 +3123,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     2.0,
                                     Stroke::new(
                                         1.0,
-                                        if resp.hovered() { p.accent } else { p.stroke },
+                                        if resp.hovered() { p.selection } else { p.stroke },
                                     ),
                                     egui::StrokeKind::Inside,
                                 );
@@ -3224,7 +3133,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 app.combine_paths_op(op);
                             }
                         }
-                        ui.menu_button("⋯", |ui| {
+                        ui.menu_button("Combine", |ui| {
                             for (op, label) in [
                                 ("union", "Union"),
                                 ("intersect", "Intersect"),
@@ -3246,18 +3155,9 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         });
                     });
 
-                    // Row 2: STYLE — dropdown ("No Style" + active library styles) + Save/Clear Style
+                    // Row 2: CS6 Style dropdown ("No Style" + active library styles) + Save/Clear Style
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
-                        ui.add_sized(
-                            [38.0, 20.0],
-                            egui::Label::new(
-                                RichText::new("STYLE")
-                                    .size(9.5)
-                                    .strong()
-                                    .color(p.text_dim),
-                            ),
-                        );
                         let style_text = obj.style_name.as_deref().unwrap_or("No Style");
                         let presets: Vec<crate::doc::StylePreset> =
                             if app.style_library == crate::doc::StyleLibrary::CurrentDocument {
@@ -3266,7 +3166,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 crate::doc::StylePreset::library_styles(app.style_library)
                             };
                         egui::ComboBox::from_id_salt("prop_quick_style")
-                            .width(106.0)
+                            .width(126.0)
                             .selected_text(style_text)
                             .show_ui(ui, |ui| {
                                 if ui
@@ -3307,18 +3207,9 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         }
                     });
 
-                    // Row 3: ALIGN — Quick Transform & Canvas Align bar
+                    // Row 3: Quick Transform & Canvas Align bar
                     ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
-                        ui.add_sized(
-                            [38.0, 20.0],
-                            egui::Label::new(
-                                RichText::new("ALIGN")
-                                    .size(9.5)
-                                    .strong()
-                                    .color(p.text_dim),
-                            ),
-                        );
+                        ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
                         if ui
                             .add(
                                 egui::Button::new(RichText::new("⇄").small())
@@ -3403,7 +3294,6 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             &mut bg_c,
                             Some(&mut opaque_bg),
                         ) {
-                            app.push_undo("Canvas Background");
                             let page = app.doc_mut().page_mut();
                             page.bg_color = bg_c;
                             page.transparent_bg = !opaque_bg;
@@ -3498,110 +3388,177 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         | Tool::ReshapeArea
                 ) {
                     ui.vertical(|ui| {
-                        if app.tool == Tool::Brush {
-                            draw_brush_properties_bar(ui, app, p);
-                        } else {
+                        ui.horizontal(|ui| {
+                            let size_label = match app.tool {
+                                Tool::Eraser => "Eraser Size:",
+                                Tool::Stamp => "Stamp Size:",
+                                Tool::Freeform | Tool::ReshapeArea => "Tool Size:",
+                                _ => "Brush Size:",
+                            };
+                            ui.label(RichText::new(size_label).small().color(p.text_dim));
+                            ui.add(
+                                egui::Slider::new(&mut app.brush_size, 1.0..=64.0).suffix(" px"),
+                            );
+                        });
+                        if matches!(app.tool, Tool::Freeform | Tool::ReshapeArea) {
+                            draw_freeform_tool_controls(ui, app, p, false);
+                        }
+                        if matches!(
+                            app.tool,
+                            Tool::Brush | Tool::Eraser | Tool::Stamp | Tool::Smudge
+                        ) {
+                            let feather = if app.tool == Tool::Eraser {
+                                &mut app.eraser_feather
+                            } else {
+                                &mut app.brush_feather
+                            };
                             ui.horizontal(|ui| {
-                                let size_label = match app.tool {
-                                    Tool::Eraser => "Eraser Size:",
-                                    Tool::Stamp => "Stamp Size:",
-                                    Tool::Freeform | Tool::ReshapeArea => "Tool Size:",
-                                    _ => "Brush Size:",
-                                };
-                                ui.label(RichText::new(size_label).small().color(p.text_dim));
+                                ui.label(RichText::new("Feather:").small().color(p.text_dim));
                                 ui.add(
-                                    egui::Slider::new(&mut app.brush_size, 1.0..=64.0)
-                                        .suffix(" px"),
+                                    egui::Slider::new(feather, 0.0..=1.0)
+                                        .custom_formatter(|value, _| {
+                                            format!("{:.0}%", value * 100.0)
+                                        })
+                                        .custom_parser(|text| {
+                                            text.trim_end_matches('%')
+                                                .parse::<f64>()
+                                                .ok()
+                                                .map(|value| value / 100.0)
+                                        }),
                                 );
                             });
-                            if app.tool == Tool::Eraser {
-                                ui.horizontal(|ui| {
-                                    ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
-                                    ui.label(RichText::new("Quick:").small().color(p.text_dim));
-                                    for sz in [4.0_f32, 8.0, 16.0, 32.0, 64.0] {
-                                        if ui
-                                            .selectable_label(
-                                                (app.brush_size - sz).abs() < 0.5,
-                                                RichText::new(format!("{sz:.0}")).small(),
-                                            )
-                                            .clicked()
-                                        {
-                                            app.brush_size = sz;
-                                        }
+                        }
+                        if app.tool == Tool::Brush {
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new("Opacity:").small().color(p.text_dim));
+                                ui.add(
+                                    egui::Slider::new(&mut app.brush_opacity, 0.05..=1.0)
+                                        .custom_formatter(|value, _| {
+                                            format!("{:.0}%", value * 100.0)
+                                        })
+                                        .custom_parser(|text| {
+                                            text.trim_end_matches('%')
+                                                .parse::<f64>()
+                                                .ok()
+                                                .map(|value| value / 100.0)
+                                        }),
+                                );
+                                ui.label(RichText::new("Flow:").small().color(p.text_dim));
+                                ui.add(
+                                    egui::Slider::new(&mut app.brush_flow, 0.05..=1.0)
+                                        .custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
+                                        .custom_parser(|t| {
+                                            t.trim_end_matches('%')
+                                                .parse::<f64>()
+                                                .ok()
+                                                .map(|v| v / 100.0)
+                                        }),
+                                );
+                            });
+                            ui.horizontal_wrapped(|ui| {
+                                ui.spacing_mut().item_spacing = Vec2::new(4.0, 2.0);
+                                ui.label(RichText::new("Spacing:").small().color(p.text_dim));
+                                ui.add(
+                                    egui::Slider::new(&mut app.brush_spacing, 0.05..=2.0)
+                                        .custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
+                                        .custom_parser(|t| {
+                                            t.trim_end_matches('%')
+                                                .parse::<f64>()
+                                                .ok()
+                                                .map(|v| v / 100.0)
+                                        }),
+                                );
+                                ui.label(RichText::new("Scatter:").small().color(p.text_dim));
+                                ui.add(
+                                    egui::Slider::new(&mut app.brush_scatter, 0.0..=2.0)
+                                        .custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
+                                        .custom_parser(|t| {
+                                            t.trim_end_matches('%')
+                                                .parse::<f64>()
+                                                .ok()
+                                                .map(|v| v / 100.0)
+                                        }),
+                                );
+                                ui.label(RichText::new("Angle:").small().color(p.text_dim));
+                                ui.add(
+                                    egui::Slider::new(&mut app.brush_angle_deg, 0.0..=360.0)
+                                        .suffix("°"),
+                                );
+                                ui.label(RichText::new("Roundness:").small().color(p.text_dim));
+                                ui.add(
+                                    egui::Slider::new(&mut app.brush_roundness, 0.1..=1.0)
+                                        .custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
+                                        .custom_parser(|t| {
+                                            t.trim_end_matches('%')
+                                                .parse::<f64>()
+                                                .ok()
+                                                .map(|v| v / 100.0)
+                                        }),
+                                );
+                            });
+                            ui.horizontal_wrapped(|ui| {
+                                ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
+                                ui.label(RichText::new("Preset:").small().color(p.text_dim));
+                                for (
+                                    name,
+                                    size,
+                                    feather,
+                                    op,
+                                    flow,
+                                    spacing,
+                                    scatter,
+                                    angle,
+                                    round,
+                                ) in [
+                                    ("Soft Round", 20.0, 0.55, 1.0, 0.85, 0.18, 0.0, 0.0, 1.0),
+                                    ("Hard Ink", 8.0, 0.0, 1.0, 1.0, 0.10, 0.0, 0.0, 1.0),
+                                    ("Calligraphy", 18.0, 0.05, 1.0, 0.95, 0.08, 0.0, 42.0, 0.25),
+                                    ("Charcoal", 22.0, 0.45, 0.9, 0.45, 0.22, 0.65, 15.0, 0.6),
+                                    ("Airbrush", 42.0, 0.95, 0.75, 0.18, 0.12, 0.35, 0.0, 1.0),
+                                ] {
+                                    let active = app.brush_preset_name == name;
+                                    if ui
+                                        .selectable_label(active, RichText::new(name).small())
+                                        .clicked()
+                                    {
+                                        app.brush_preset_name = name.to_string();
+                                        app.brush_size = size;
+                                        app.brush_feather = feather;
+                                        app.brush_opacity = op;
+                                        app.brush_flow = flow;
+                                        app.brush_spacing = spacing;
+                                        app.brush_scatter = scatter;
+                                        app.brush_angle_deg = angle;
+                                        app.brush_roundness = round;
+                                        app.status = format!("Brush preset: {name}");
                                     }
-                                });
-                            }
-                            if matches!(app.tool, Tool::Freeform | Tool::ReshapeArea) {
-                                draw_freeform_tool_controls(ui, app, p, false);
-                            }
-                            if matches!(app.tool, Tool::Eraser | Tool::Stamp | Tool::Smudge) {
-                                let feather = if app.tool == Tool::Eraser {
-                                    &mut app.eraser_feather
-                                } else {
-                                    &mut app.brush_feather
-                                };
-                                ui.horizontal(|ui| {
-                                    ui.label(RichText::new("Feather:").small().color(p.text_dim));
-                                    ui.add(
-                                        egui::Slider::new(feather, 0.0..=1.0)
-                                            .custom_formatter(|value, _| {
-                                                format!("{:.0}%", value * 100.0)
-                                            })
-                                            .custom_parser(|text| {
-                                                text.trim_end_matches('%')
-                                                    .parse::<f64>()
-                                                    .ok()
-                                                    .map(|value| value / 100.0)
-                                            }),
-                                    );
-                                });
-                            }
-                            if app.tool == Tool::Pencil {
-                                ui.horizontal(|ui| {
-                                    ui.label(RichText::new("Smoothing:").small().color(p.text_dim));
-                                    ui.add(
-                                        egui::Slider::new(&mut app.stroke_smoothing, 0.0..=0.9)
-                                            .custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
-                                            .custom_parser(|t| {
-                                                t.trim_end_matches('%')
-                                                    .parse::<f64>()
-                                                    .ok()
-                                                    .map(|v| v / 100.0)
-                                            }),
-                                    )
-                                    .on_hover_text(
-                                        "Smooths fast freehand Pencil strokes into clean curves",
-                                    );
-                                });
-                            }
-                            if matches!(
-                                app.tool,
-                                Tool::Eraser
-                                    | Tool::Smudge
-                                    | Tool::Blur
-                                    | Tool::Sharpen
-                                    | Tool::Dodge
-                                    | Tool::Burn
-                            ) {
-                                let shape = if app.tool == Tool::Eraser {
-                                    &mut app.eraser_shape
-                                } else {
-                                    &mut app.brush_shape
-                                };
-                                ui.horizontal(|ui| {
-                                    ui.label(RichText::new("Tip Shape:").small().color(p.text_dim));
-                                    ui.selectable_value(
-                                        shape,
-                                        crate::app::BrushShape::Round,
-                                        "Round",
-                                    );
-                                    ui.selectable_value(
-                                        shape,
-                                        crate::app::BrushShape::Square,
-                                        "Square",
-                                    );
-                                });
-                            }
+                                }
+                            });
+                        }
+                        if matches!(
+                            app.tool,
+                            Tool::Brush
+                                | Tool::Eraser
+                                | Tool::Smudge
+                                | Tool::Blur
+                                | Tool::Sharpen
+                                | Tool::Dodge
+                                | Tool::Burn
+                        ) {
+                            let shape = if app.tool == Tool::Eraser {
+                                &mut app.eraser_shape
+                            } else {
+                                &mut app.brush_shape
+                            };
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new("Tip Shape:").small().color(p.text_dim));
+                                ui.selectable_value(shape, crate::app::BrushShape::Round, "Round");
+                                ui.selectable_value(
+                                    shape,
+                                    crate::app::BrushShape::Square,
+                                    "Square",
+                                );
+                            });
                         }
                         if app.tool == Tool::Stamp {
                             let hint = if let Some(src) = app.stamp_source {
@@ -3621,192 +3578,6 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
     }
 }
 
-/// CS6 Symbol Properties tab in the bottom inspector dock — 2-column `Name | Value` grid.
-pub fn symbol_properties_panel(ui: &mut Ui, app: &mut FireCraft) {
-    let p = app.palette;
-    let total_w = ui.available_width().max(260.0);
-    let name_col_w = (total_w * 0.22).clamp(110.0, 200.0);
-    let row_h = 18.0;
-
-    let symbol_info = app.selected_object().and_then(|obj| {
-        if let Shape::SymbolInstance { symbol_id, at, .. } = obj.kind {
-            let (sym_name, sym_kind, count) = app
-                .doc()
-                .symbols
-                .iter()
-                .find(|s| s.id == symbol_id)
-                .map(|s| (s.name.clone(), s.kind.clone(), s.objects.len()))
-                .unwrap_or_else(|| (obj.name.clone(), "Graphic".to_string(), 0));
-            let (w, h) = obj
-                .bounds()
-                .map(|(lo, hi)| (hi.x - lo.x, hi.y - lo.y))
-                .unwrap_or((0.0, 0.0));
-            Some((
-                symbol_id,
-                sym_name,
-                sym_kind,
-                count,
-                obj.name.clone(),
-                at,
-                w,
-                h,
-                (obj.opacity * 100.0).round() as i32,
-                obj.blend_mode.label().to_string(),
-            ))
-        } else {
-            None
-        }
-    });
-
-    // CS6 column header bar: `Name | Value` + quick actions on the right
-    let (hdr_rect, _) = ui.allocate_exact_size(Vec2::new(total_w, 20.0), Sense::hover());
-    let painter = ui.painter();
-    painter.rect_filled(hdr_rect, 0.0, p.panel_alt);
-    painter.rect_stroke(
-        hdr_rect,
-        0.0,
-        Stroke::new(1.0, p.stroke),
-        egui::StrokeKind::Inside,
-    );
-    let div_x = hdr_rect.left() + name_col_w;
-    painter.line_segment(
-        [pos2(div_x, hdr_rect.top()), pos2(div_x, hdr_rect.bottom())],
-        Stroke::new(1.0, p.stroke),
-    );
-    painter.text(
-        pos2(hdr_rect.left() + 6.0, hdr_rect.center().y),
-        egui::Align2::LEFT_CENTER,
-        "Name",
-        egui::FontId::proportional(11.0),
-        p.text,
-    );
-    painter.text(
-        pos2(div_x + 6.0, hdr_rect.center().y),
-        egui::Align2::LEFT_CENTER,
-        "Value",
-        egui::FontId::proportional(11.0),
-        p.text,
-    );
-
-    // Quick action buttons tucked cleanly on the right side of the header bar
-    let btn_strip = egui::Rect::from_min_max(
-        pos2(
-            (div_x + 64.0).min(hdr_rect.right() - 10.0),
-            hdr_rect.top() + 1.0,
-        ),
-        pos2(hdr_rect.right() - 4.0, hdr_rect.bottom() - 1.0),
-    );
-    let mut act_ui = ui.new_child(
-        egui::UiBuilder::new()
-            .max_rect(btn_strip)
-            .layout(egui::Layout::right_to_left(egui::Align::Center)),
-    );
-    act_ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
-    if let Some((symbol_id, ..)) = &symbol_info {
-        let sid = *symbol_id;
-        if act_ui.small_button("Document Library").clicked() {
-            app.focus_or_open_panel(crate::app::PanelId::DocumentLibrary);
-        }
-        if act_ui.small_button("Place Instance").clicked() {
-            app.place_symbol_instance(sid);
-        }
-    } else {
-        if act_ui.small_button("New Button Symbol").clicked() {
-            app.create_default_button_symbol();
-        }
-        if app.selected_object().is_some()
-            && act_ui.small_button("Convert to Symbol… (F8)").clicked()
-        {
-            app.convert_selection_to_symbol();
-        }
-    }
-
-    // CS6 striped 2-column table rows filling the inspector body
-    let rows: Vec<(&str, String)> =
-        if let Some((_sid, sym_name, sym_kind, count, inst_name, at, w, h, opacity_pct, blend)) =
-            symbol_info
-        {
-            vec![
-                ("Symbol Name", sym_name),
-                ("Symbol Type", sym_kind),
-                ("Instance Name", inst_name),
-                ("Position", format!("X: {:.1} px, Y: {:.1} px", at.x, at.y)),
-                ("Dimensions", format!("W: {:.1} px × H: {:.1} px", w, h)),
-                ("Opacity", format!("{opacity_pct}%")),
-                ("Blend Mode", blend),
-                ("Objects", format!("{count} object(s)")),
-            ]
-        } else {
-            Vec::new()
-        };
-
-    let min_visible_rows = 6usize;
-    let total_rows = rows.len().max(min_visible_rows);
-    let mut edited_instance_name: Option<String> = None;
-
-    egui::ScrollArea::vertical()
-        .id_salt("symbol_properties_grid_scroll")
-        .auto_shrink([false, false])
-        .show(ui, |ui| {
-            ui.spacing_mut().item_spacing = Vec2::ZERO;
-            for i in 0..total_rows {
-                let (row_rect, _) =
-                    ui.allocate_exact_size(Vec2::new(total_w, row_h), Sense::hover());
-                let bg = if i % 2 == 0 { p.well } else { p.panel };
-                let rp = ui.painter();
-                rp.rect_filled(row_rect, 0.0, bg);
-                rp.line_segment(
-                    [row_rect.left_bottom(), row_rect.right_bottom()],
-                    Stroke::new(1.0, p.stroke.gamma_multiply(0.45)),
-                );
-                let col_x = row_rect.left() + name_col_w;
-                rp.line_segment(
-                    [pos2(col_x, row_rect.top()), pos2(col_x, row_rect.bottom())],
-                    Stroke::new(1.0, p.stroke.gamma_multiply(0.6)),
-                );
-                if let Some((key, val)) = rows.get(i) {
-                    rp.text(
-                        pos2(row_rect.left() + 6.0, row_rect.center().y),
-                        egui::Align2::LEFT_CENTER,
-                        *key,
-                        egui::FontId::proportional(11.0),
-                        p.text_dim,
-                    );
-                    if *key == "Instance Name" {
-                        let val_rect = egui::Rect::from_min_max(
-                            pos2(col_x + 4.0, row_rect.top() + 1.0),
-                            pos2(row_rect.right() - 4.0, row_rect.bottom() - 1.0),
-                        );
-                        let mut edit_ui = ui.new_child(egui::UiBuilder::new().max_rect(val_rect));
-                        let mut buf = val.clone();
-                        let resp = edit_ui.add(
-                            egui::TextEdit::singleline(&mut buf)
-                                .desired_width((val_rect.width() - 4.0).max(60.0))
-                                .frame(egui::Frame::NONE)
-                                .font(egui::FontId::proportional(11.0)),
-                        );
-                        if resp.changed() {
-                            edited_instance_name = Some(buf);
-                        }
-                    } else {
-                        rp.text(
-                            pos2(col_x + 6.0, row_rect.center().y),
-                            egui::Align2::LEFT_CENTER,
-                            val,
-                            egui::FontId::proportional(11.0),
-                            p.text,
-                        );
-                    }
-                }
-            }
-        });
-
-    if let Some(new_name) = edited_instance_name {
-        app.with_selected_mut(|obj| {
-            obj.name = new_name;
-        });
-    }
-}
 
 /// Paint a fine transparency checkerboard inside `rect`.
 fn paint_checkerboard(painter: &egui::Painter, rect: egui::Rect, tile: f32) {
@@ -4580,849 +4351,6 @@ fn show_gradient_editor_popover(
     (changed, keep_open)
 }
 
-pub(super) struct BrushPresetSpec {
-    pub(super) name: &'static str,
-    pub(super) desc: &'static str,
-    size: f32,
-    feather: f32,
-    opacity: f32,
-    flow: f32,
-    spacing: f32,
-    scatter: f32,
-    angle_deg: f32,
-    roundness: f32,
-    smoothing: f32,
-    shape: crate::app::BrushShape,
-}
-
-pub(super) const BRUSH_PRESETS: &[BrushPresetSpec] = &[
-    BrushPresetSpec {
-        name: "Soft Round",
-        desc: "Smooth blended painting",
-        size: 20.0,
-        feather: 0.55,
-        opacity: 1.0,
-        flow: 0.85,
-        spacing: 0.18,
-        scatter: 0.0,
-        angle_deg: 0.0,
-        roundness: 1.0,
-        smoothing: 0.35,
-        shape: crate::app::BrushShape::Round,
-    },
-    BrushPresetSpec {
-        name: "Hard Ink",
-        desc: "Crisp clean linework",
-        size: 8.0,
-        feather: 0.0,
-        opacity: 1.0,
-        flow: 1.0,
-        spacing: 0.10,
-        scatter: 0.0,
-        angle_deg: 0.0,
-        roundness: 1.0,
-        smoothing: 0.50,
-        shape: crate::app::BrushShape::Round,
-    },
-    BrushPresetSpec {
-        name: "Calligraphy",
-        desc: "Angled flat nib stroke",
-        size: 18.0,
-        feather: 0.05,
-        opacity: 1.0,
-        flow: 0.95,
-        spacing: 0.08,
-        scatter: 0.0,
-        angle_deg: 42.0,
-        roundness: 0.25,
-        smoothing: 0.55,
-        shape: crate::app::BrushShape::Round,
-    },
-    BrushPresetSpec {
-        name: "Charcoal",
-        desc: "Textured scattered grain",
-        size: 22.0,
-        feather: 0.45,
-        opacity: 0.9,
-        flow: 0.45,
-        spacing: 0.22,
-        scatter: 0.65,
-        angle_deg: 15.0,
-        roundness: 0.6,
-        smoothing: 0.25,
-        shape: crate::app::BrushShape::Round,
-    },
-    BrushPresetSpec {
-        name: "Airbrush",
-        desc: "Soft wide spray buildup",
-        size: 42.0,
-        feather: 0.95,
-        opacity: 0.75,
-        flow: 0.18,
-        spacing: 0.12,
-        scatter: 0.35,
-        angle_deg: 0.0,
-        roundness: 1.0,
-        smoothing: 0.40,
-        shape: crate::app::BrushShape::Round,
-    },
-    BrushPresetSpec {
-        name: "Dry Ink",
-        desc: "Organic dry-nib texture",
-        size: 12.0,
-        feather: 0.10,
-        opacity: 0.95,
-        flow: 0.70,
-        spacing: 0.16,
-        scatter: 0.25,
-        angle_deg: 10.0,
-        roundness: 0.85,
-        smoothing: 0.45,
-        shape: crate::app::BrushShape::Round,
-    },
-    BrushPresetSpec {
-        name: "Bristle Oil",
-        desc: "Painterly flat bristle",
-        size: 28.0,
-        feather: 0.35,
-        opacity: 0.92,
-        flow: 0.55,
-        spacing: 0.14,
-        scatter: 0.45,
-        angle_deg: 25.0,
-        roundness: 0.45,
-        smoothing: 0.35,
-        shape: crate::app::BrushShape::Square,
-    },
-    BrushPresetSpec {
-        name: "Watercolor",
-        desc: "Translucent wet wash",
-        size: 34.0,
-        feather: 0.85,
-        opacity: 0.45,
-        flow: 0.22,
-        spacing: 0.15,
-        scatter: 0.30,
-        angle_deg: 0.0,
-        roundness: 0.95,
-        smoothing: 0.50,
-        shape: crate::app::BrushShape::Round,
-    },
-    BrushPresetSpec {
-        name: "Pixel",
-        desc: "Hard-edged pixel art",
-        size: 4.0,
-        feather: 0.0,
-        opacity: 1.0,
-        flow: 1.0,
-        spacing: 0.10,
-        scatter: 0.0,
-        angle_deg: 0.0,
-        roundness: 1.0,
-        smoothing: 0.0,
-        shape: crate::app::BrushShape::Square,
-    },
-    BrushPresetSpec {
-        name: "Sketch",
-        desc: "Light graphite pencil",
-        size: 6.0,
-        feather: 0.15,
-        opacity: 0.70,
-        flow: 0.60,
-        spacing: 0.12,
-        scatter: 0.18,
-        angle_deg: 0.0,
-        roundness: 0.80,
-        smoothing: 0.40,
-        shape: crate::app::BrushShape::Round,
-    },
-];
-
-pub(super) fn apply_brush_preset(app: &mut FireCraft, preset: &BrushPresetSpec) {
-    app.brush_preset_name = preset.name.to_string();
-    app.brush_size = preset.size;
-    app.brush_feather = preset.feather;
-    app.brush_opacity = preset.opacity;
-    app.brush_flow = preset.flow;
-    app.brush_spacing = preset.spacing;
-    app.brush_scatter = preset.scatter;
-    app.brush_angle_deg = preset.angle_deg;
-    app.brush_roundness = preset.roundness;
-    app.stroke_smoothing = preset.smoothing;
-    app.brush_shape = preset.shape;
-    app.status = format!("Brush preset: {}", preset.name);
-}
-
-#[allow(clippy::too_many_arguments)]
-fn paint_brush_stamp(
-    painter: &egui::Painter,
-    center: egui::Pos2,
-    rx: f32,
-    ry: f32,
-    angle_rad: f32,
-    shape: crate::app::BrushShape,
-    feather: f32,
-    color: Color32,
-) {
-    let [r, g, b, a] = color.to_srgba_unmultiplied();
-    let rings = if feather > 0.04 { 4 } else { 1 };
-    let cos_a = angle_rad.cos();
-    let sin_a = angle_rad.sin();
-    let rot = |dx: f32, dy: f32| {
-        pos2(
-            center.x + dx * cos_a - dy * sin_a,
-            center.y + dx * sin_a + dy * cos_a,
-        )
-    };
-    for ring in (0..rings).rev() {
-        let t = ring as f32 / rings.max(1) as f32;
-        let scale = if rings == 1 {
-            1.0
-        } else {
-            (1.0 - feather * 0.55) + feather * 0.55 * (1.0 - t)
-        };
-        let layer_alpha = if rings == 1 {
-            a
-        } else {
-            let falloff = (1.0 - t * 0.65).powi(2);
-            ((a as f32 / rings as f32) * 1.45 * falloff)
-                .round()
-                .clamp(1.0, 255.0) as u8
-        };
-        let c = Color32::from_rgba_unmultiplied(r, g, b, layer_alpha);
-        let sx = (rx * scale).max(0.8);
-        let sy = (ry * scale).max(0.8);
-        match shape {
-            crate::app::BrushShape::Square => {
-                let pts = vec![rot(-sx, -sy), rot(sx, -sy), rot(sx, sy), rot(-sx, sy)];
-                painter.add(egui::Shape::convex_polygon(pts, c, Stroke::NONE));
-            }
-            crate::app::BrushShape::Round => {
-                if (sx - sy).abs() <= 0.4 {
-                    painter.circle_filled(center, sx, c);
-                } else {
-                    let segs = 18usize;
-                    let pts: Vec<egui::Pos2> = (0..segs)
-                        .map(|i| {
-                            let th = (i as f32 / segs as f32) * std::f32::consts::TAU;
-                            rot(th.cos() * sx, th.sin() * sy)
-                        })
-                        .collect();
-                    painter.add(egui::Shape::convex_polygon(pts, c, Stroke::NONE));
-                }
-            }
-        }
-    }
-}
-
-/// Paints a live Brush Tip preview (exact shape, roundness, angle, feather falloff).
-#[allow(clippy::too_many_arguments)]
-fn paint_brush_tip_preview(
-    painter: &egui::Painter,
-    rect: Rect,
-    shape: crate::app::BrushShape,
-    size: f32,
-    feather: f32,
-    angle_deg: f32,
-    roundness: f32,
-    color: Color32,
-    p: crate::theme::Palette,
-) {
-    paint_checkerboard(painter, rect.shrink(1.0), 5.0);
-    let max_r = (rect.width().min(rect.height()) * 0.40).max(4.0);
-    let rx = ((size / 64.0).clamp(0.18, 1.0) * max_r).max(3.0);
-    let ry = (rx * roundness.clamp(0.1, 1.0)).max(1.6);
-    paint_brush_stamp(
-        painter,
-        rect.center(),
-        rx,
-        ry,
-        angle_deg.to_radians(),
-        shape,
-        feather,
-        color,
-    );
-    painter.rect_stroke(
-        rect,
-        3.0,
-        Stroke::new(1.0, p.stroke),
-        egui::StrokeKind::Inside,
-    );
-}
-
-/// Paints a deterministic live S-curve stroke preview using the real brush parameters.
-#[allow(clippy::too_many_arguments)]
-fn paint_brush_stroke_preview(
-    painter: &egui::Painter,
-    rect: Rect,
-    shape: crate::app::BrushShape,
-    size: f32,
-    feather: f32,
-    opacity: f32,
-    flow: f32,
-    spacing: f32,
-    scatter: f32,
-    angle_deg: f32,
-    roundness: f32,
-    color: Color32,
-    p: crate::theme::Palette,
-) {
-    painter.rect_filled(rect, 3.0, p.well);
-    let clipped = painter.with_clip_rect(rect.shrink(1.5));
-    let [r, g, b, _] = color.to_srgba_unmultiplied();
-    let max_d = (rect.height() * 0.52).clamp(6.0, 22.0);
-    let rx = ((size / 64.0).clamp(0.16, 1.0) * max_d * 0.5).max(1.8);
-    let ry = (rx * roundness.clamp(0.1, 1.0)).max(1.0);
-    let pad_x = (rx + 6.0).min(rect.width() * 0.16);
-    let x0 = rect.left() + pad_x;
-    let x1 = rect.right() - pad_x;
-    let span_x = (x1 - x0).max(8.0);
-    let cy = rect.center().y;
-    let amp = (rect.height() * 0.24).max(3.0);
-    let step_px = (rx * 2.0 * spacing.clamp(0.08, 1.8)).max(2.0);
-    let count = ((span_x / step_px).ceil() as usize).clamp(8, 72);
-    let dab_a = (opacity.clamp(0.08, 1.0) * flow.clamp(0.12, 1.0) * 255.0)
-        .round()
-        .clamp(12.0, 255.0) as u8;
-    let dab_c = Color32::from_rgba_unmultiplied(r, g, b, dab_a);
-    let ang = angle_deg.to_radians();
-    for i in 0..=count {
-        let t = i as f32 / count.max(1) as f32;
-        let base_x = x0 + t * span_x;
-        let base_y = cy + (t * std::f32::consts::TAU).sin() * amp * (1.0 - (t - 0.5).abs() * 0.5);
-        // Deterministic pseudo-noise so scatter never flickers between frames.
-        let jitter = ((i as f32 * 12.9898).sin() * 43_758.547).fract() - 0.5;
-        let jitter_y = jitter * scatter.clamp(0.0, 2.0) * rx * 1.4;
-        // Subtle start/end pressure taper so the stroke feels natural and alive.
-        let taper = (t * 5.0).min(1.0).min(((1.0 - t) * 5.0).min(1.0));
-        let scale = 0.65 + 0.35 * taper;
-        paint_brush_stamp(
-            &clipped,
-            pos2(base_x, base_y + jitter_y),
-            rx * scale,
-            ry * scale,
-            ang,
-            shape,
-            feather,
-            dab_c,
-        );
-    }
-    painter.rect_stroke(
-        rect,
-        3.0,
-        Stroke::new(1.0, p.stroke),
-        egui::StrokeKind::Inside,
-    );
-}
-
-fn brush_preset_combobox(
-    ui: &mut Ui,
-    app: &mut FireCraft,
-    p: crate::theme::Palette,
-    id_salt: &str,
-    width: f32,
-) {
-    let preview_col = app.fill;
-    let cur_name = if app.brush_preset_name.is_empty() {
-        "Soft Round".to_string()
-    } else {
-        app.brush_preset_name.clone()
-    };
-    egui::ComboBox::from_id_salt(id_salt)
-        .width(width)
-        .height(340.0)
-        .selected_text(cur_name)
-        .show_ui(ui, |ui| {
-            ui.set_min_width(228.0);
-            for preset in BRUSH_PRESETS {
-                let selected = app.brush_preset_name == preset.name;
-                let (row_r, resp) = ui.allocate_exact_size(Vec2::new(220.0, 28.0), Sense::click());
-                if selected {
-                    ui.painter()
-                        .rect_filled(row_r, 3.0, p.selection.gamma_multiply(0.32));
-                } else if resp.hovered() {
-                    ui.painter().rect_filled(row_r, 3.0, p.well);
-                }
-                let thumb_r = Rect::from_min_size(
-                    pos2(row_r.left() + 3.0, row_r.top() + 3.0),
-                    Vec2::new(56.0, 22.0),
-                );
-                paint_brush_stroke_preview(
-                    ui.painter(),
-                    thumb_r,
-                    preset.shape,
-                    preset.size,
-                    preset.feather,
-                    preset.opacity,
-                    preset.flow,
-                    preset.spacing,
-                    preset.scatter,
-                    preset.angle_deg,
-                    preset.roundness,
-                    preview_col,
-                    p,
-                );
-                ui.painter().text(
-                    pos2(thumb_r.right() + 7.0, row_r.center().y - 5.0),
-                    Align2::LEFT_CENTER,
-                    preset.name,
-                    FontId::proportional(11.5),
-                    if selected { p.accent } else { p.text },
-                );
-                ui.painter().text(
-                    pos2(thumb_r.right() + 7.0, row_r.center().y + 6.0),
-                    Align2::LEFT_CENTER,
-                    preset.desc,
-                    FontId::proportional(9.5),
-                    p.text_dim,
-                );
-                if resp
-                    .on_hover_cursor(egui::CursorIcon::PointingHand)
-                    .clicked()
-                {
-                    apply_brush_preset(app, preset);
-                    ui.close();
-                }
-            }
-        });
-}
-
-fn percent_slider(
-    ui: &mut Ui,
-    label: &str,
-    value: &mut f32,
-    range: std::ops::RangeInclusive<f32>,
-    p: crate::theme::Palette,
-) {
-    ui.horizontal(|ui| {
-        ui.add_sized(
-            Vec2::new(54.0, 16.0),
-            egui::Label::new(RichText::new(label).small().color(p.text_dim)),
-        );
-        ui.add(
-            egui::Slider::new(value, range)
-                .custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
-                .custom_parser(|t| {
-                    t.trim_end_matches('%')
-                        .parse::<f64>()
-                        .ok()
-                        .map(|v| v / 100.0)
-                }),
-        );
-    });
-}
-
-/// Compact 4-zone CS6-grade Paint Brush Properties bar (no vertical overflow, live
-/// tip + stroke previews, thumbnail Preset dropdown, and quick Brush Studio button).
-fn draw_brush_properties_bar(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette) {
-    let prev_slider_w = ui.spacing().slider_width;
-    ui.spacing_mut().slider_width = 62.0;
-    ui.horizontal_top(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(6.0, 3.0);
-        // Zone 1: Live Tip Preview + Preset Dropdown + Stroke Preview
-        ui.vertical(|ui| {
-            ui.set_width(164.0);
-            ui.spacing_mut().item_spacing = Vec2::new(5.0, 4.0);
-            ui.horizontal(|ui| {
-                let (tip_r, tip_resp) = ui.allocate_exact_size(Vec2::splat(40.0), Sense::click());
-                paint_brush_tip_preview(
-                    ui.painter(),
-                    tip_r,
-                    app.brush_shape,
-                    app.brush_size,
-                    app.brush_feather,
-                    app.brush_angle_deg,
-                    app.brush_roundness,
-                    app.fill,
-                    p,
-                );
-                if tip_resp
-                    .on_hover_text("Click to open Brush Studio")
-                    .clicked()
-                {
-                    app.show_brush_studio = true;
-                }
-                ui.vertical(|ui| {
-                    ui.spacing_mut().item_spacing = Vec2::new(4.0, 3.0);
-                    brush_preset_combobox(ui, app, p, "brush_props_preset_combo", 124.0);
-                    if ui
-                        .add(
-                            egui::Button::new(RichText::new("Brush Studio…").small().color(p.text))
-                                .min_size(Vec2::new(124.0, 18.0))
-                                .fill(p.well)
-                                .stroke(Stroke::new(1.0, p.accent.gamma_multiply(0.7))),
-                        )
-                        .on_hover_text("Open floating Brush Settings studio window")
-                        .clicked()
-                    {
-                        app.show_brush_studio = !app.show_brush_studio;
-                    }
-                });
-            });
-            let (str_r, _) = ui.allocate_exact_size(Vec2::new(164.0, 26.0), Sense::hover());
-            paint_brush_stroke_preview(
-                ui.painter(),
-                str_r,
-                app.brush_shape,
-                app.brush_size,
-                app.brush_feather,
-                app.brush_opacity,
-                app.brush_flow,
-                app.brush_spacing,
-                app.brush_scatter,
-                app.brush_angle_deg,
-                app.brush_roundness,
-                app.fill,
-                p,
-            );
-        });
-
-        ui.separator();
-
-        // Zone 2: Size, Quick sizes, Feather, Tip Shape
-        ui.vertical(|ui| {
-            ui.set_width(152.0);
-            ui.spacing_mut().item_spacing = Vec2::new(4.0, 3.0);
-            ui.horizontal(|ui| {
-                ui.add_sized(
-                    Vec2::new(46.0, 16.0),
-                    egui::Label::new(RichText::new("Size:").small().color(p.text_dim)),
-                );
-                ui.add(egui::Slider::new(&mut app.brush_size, 1.0..=64.0).suffix(" px"));
-            });
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
-                ui.add_space(46.0);
-                for sz in [4.0_f32, 8.0, 16.0, 32.0, 64.0] {
-                    if ui
-                        .selectable_label(
-                            (app.brush_size - sz).abs() < 0.5,
-                            RichText::new(format!("{sz:.0}")).small(),
-                        )
-                        .clicked()
-                    {
-                        app.brush_size = sz;
-                    }
-                }
-            });
-            percent_slider(ui, "Feather:", &mut app.brush_feather, 0.0..=1.0, p);
-            ui.horizontal(|ui| {
-                ui.add_sized(
-                    Vec2::new(46.0, 16.0),
-                    egui::Label::new(RichText::new("Tip:").small().color(p.text_dim)),
-                );
-                ui.selectable_value(
-                    &mut app.brush_shape,
-                    crate::app::BrushShape::Round,
-                    RichText::new("Round").small(),
-                );
-                ui.selectable_value(
-                    &mut app.brush_shape,
-                    crate::app::BrushShape::Square,
-                    RichText::new("Square").small(),
-                );
-            });
-        });
-
-        ui.separator();
-
-        // Zone 3: Opacity, Flow, Smoothing
-        ui.vertical(|ui| {
-            ui.set_width(148.0);
-            ui.spacing_mut().item_spacing = Vec2::new(4.0, 3.0);
-            percent_slider(ui, "Opacity:", &mut app.brush_opacity, 0.05..=1.0, p);
-            percent_slider(ui, "Flow:", &mut app.brush_flow, 0.05..=1.0, p);
-            percent_slider(ui, "Smooth:", &mut app.stroke_smoothing, 0.0..=0.9, p);
-        });
-
-        ui.separator();
-
-        // Zone 4: Spacing, Scatter, Angle, Roundness, Pressure
-        ui.vertical(|ui| {
-            ui.set_width(184.0);
-            ui.spacing_mut().item_spacing = Vec2::new(4.0, 3.0);
-            percent_slider(ui, "Spacing:", &mut app.brush_spacing, 0.05..=2.0, p);
-            percent_slider(ui, "Scatter:", &mut app.brush_scatter, 0.0..=2.0, p);
-            ui.horizontal(|ui| {
-                ui.add_sized(
-                    Vec2::new(54.0, 16.0),
-                    egui::Label::new(RichText::new("Angle:").small().color(p.text_dim)),
-                );
-                ui.add(egui::Slider::new(&mut app.brush_angle_deg, 0.0..=360.0).suffix("°"));
-            });
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(5.0, 0.0);
-                ui.label(RichText::new("Pressure:").small().color(p.text_dim));
-                ui.checkbox(&mut app.brush_pressure_size, RichText::new("Sz").small())
-                    .on_hover_text("Scale brush size with pen/stylus pressure");
-                ui.checkbox(&mut app.brush_pressure_opacity, RichText::new("Op").small())
-                    .on_hover_text("Modulate brush opacity with pen/stylus pressure");
-                ui.checkbox(&mut app.brush_pressure_flow, RichText::new("Fl").small())
-                    .on_hover_text("Modulate brush flow with pen/stylus pressure");
-            });
-        });
-    });
-    ui.spacing_mut().slider_width = prev_slider_w;
-}
-
-/// Floating `Brush Settings` studio window opened from Brush Properties or `Window -> Brush Settings…`.
-pub fn brush_studio_window(app: &mut FireCraft) {
-    if !app.show_brush_studio {
-        return;
-    }
-    let p = app.palette;
-    let mut open = app.show_brush_studio;
-    let screen = app.ctx.content_rect();
-    let default_pos = egui::pos2(
-        (screen.left() + 88.0).max(16.0),
-        (screen.top() + 88.0).max(48.0),
-    );
-    let default_w = 376.0_f32.min((screen.width() - 24.0).max(300.0));
-    egui::Window::new("Brush Settings")
-        .id(egui::Id::unique("firecraft_brush_studio_window"))
-        .open(&mut open)
-        .collapsible(false)
-        .resizable(false)
-        .default_pos(default_pos)
-        .constrain_to(screen)
-        .fixed_size(Vec2::new(default_w, 0.0))
-        .max_size(Vec2::new(default_w, (screen.height() - 48.0).max(240.0)))
-        .show(&app.ctx.clone(), |ui| {
-            ui.spacing_mut().item_spacing = Vec2::new(6.0, 6.0);
-            // Hero live Tip + Stroke preview banner
-            ui.horizontal(|ui| {
-                let (tip_r, _) = ui.allocate_exact_size(Vec2::splat(64.0), Sense::hover());
-                paint_brush_tip_preview(
-                    ui.painter(),
-                    tip_r,
-                    app.brush_shape,
-                    app.brush_size,
-                    app.brush_feather,
-                    app.brush_angle_deg,
-                    app.brush_roundness,
-                    app.fill,
-                    p,
-                );
-                let stroke_w = (ui.available_width()).clamp(180.0, 296.0);
-                let (str_r, _) = ui.allocate_exact_size(Vec2::new(stroke_w, 64.0), Sense::hover());
-                paint_brush_stroke_preview(
-                    ui.painter(),
-                    str_r,
-                    app.brush_shape,
-                    app.brush_size,
-                    app.brush_feather,
-                    app.brush_opacity,
-                    app.brush_flow,
-                    app.brush_spacing,
-                    app.brush_scatter,
-                    app.brush_angle_deg,
-                    app.brush_roundness,
-                    app.fill,
-                    p,
-                );
-            });
-
-            // Preset dropdown + Reset
-            ui.horizontal(|ui| {
-                ui.label(RichText::new("Preset:").small().strong().color(p.text));
-                brush_preset_combobox(ui, app, p, "brush_studio_preset_combo", 218.0);
-                if ui.small_button("Reset").clicked()
-                    && let Some(spec) = BRUSH_PRESETS
-                        .iter()
-                        .find(|b| b.name == app.brush_preset_name)
-                        .or_else(|| BRUSH_PRESETS.first())
-                {
-                    apply_brush_preset(app, spec);
-                }
-            });
-
-            // 2-column Preset Thumbnail Gallery
-            egui::Frame::new()
-                .fill(p.panel_alt)
-                .stroke(Stroke::new(1.0, p.stroke))
-                .corner_radius(3.0)
-                .inner_margin(egui::Margin::same(6))
-                .show(ui, |ui| {
-                    ui.label(
-                        RichText::new("PRESET GALLERY")
-                            .size(10.0)
-                            .strong()
-                            .color(p.text_dim),
-                    );
-                    egui::Grid::new("brush_studio_gallery_grid")
-                        .num_columns(2)
-                        .spacing([6.0, 5.0])
-                        .show(ui, |ui| {
-                            for (idx, preset) in BRUSH_PRESETS.iter().enumerate() {
-                                let selected = app.brush_preset_name == preset.name;
-                                let (card_r, resp) =
-                                    ui.allocate_exact_size(Vec2::new(166.0, 34.0), Sense::click());
-                                ui.painter().rect_filled(
-                                    card_r,
-                                    3.0,
-                                    if selected {
-                                        p.selection.gamma_multiply(0.30)
-                                    } else {
-                                        p.well
-                                    },
-                                );
-                                ui.painter().rect_stroke(
-                                    card_r,
-                                    3.0,
-                                    Stroke::new(
-                                        if selected { 1.4 } else { 1.0 },
-                                        if selected || resp.hovered() {
-                                            p.accent
-                                        } else {
-                                            p.stroke
-                                        },
-                                    ),
-                                    egui::StrokeKind::Inside,
-                                );
-                                let thumb_r = Rect::from_min_size(
-                                    pos2(card_r.left() + 4.0, card_r.top() + 5.0),
-                                    Vec2::new(52.0, 24.0),
-                                );
-                                paint_brush_stroke_preview(
-                                    ui.painter(),
-                                    thumb_r,
-                                    preset.shape,
-                                    preset.size,
-                                    preset.feather,
-                                    preset.opacity,
-                                    preset.flow,
-                                    preset.spacing,
-                                    preset.scatter,
-                                    preset.angle_deg,
-                                    preset.roundness,
-                                    app.fill,
-                                    p,
-                                );
-                                ui.painter().text(
-                                    pos2(thumb_r.right() + 6.0, card_r.center().y - 5.0),
-                                    Align2::LEFT_CENTER,
-                                    preset.name,
-                                    FontId::proportional(11.0),
-                                    if selected { Color32::WHITE } else { p.text },
-                                );
-                                ui.painter().text(
-                                    pos2(thumb_r.right() + 6.0, card_r.center().y + 6.0),
-                                    Align2::LEFT_CENTER,
-                                    preset.desc,
-                                    FontId::proportional(9.0),
-                                    p.text_dim,
-                                );
-                                if resp
-                                    .on_hover_cursor(egui::CursorIcon::PointingHand)
-                                    .clicked()
-                                {
-                                    apply_brush_preset(app, preset);
-                                }
-                                if idx % 2 == 1 {
-                                    ui.end_row();
-                                }
-                            }
-                        });
-                });
-
-            let prev_sw = ui.spacing().slider_width;
-            ui.spacing_mut().slider_width = 180.0;
-
-            ui.label(
-                RichText::new("TIP GEOMETRY")
-                    .size(10.0)
-                    .strong()
-                    .color(p.text_dim),
-            );
-            ui.horizontal(|ui| {
-                ui.add_sized(
-                    Vec2::new(72.0, 16.0),
-                    egui::Label::new(RichText::new("Size:").small().color(p.text_dim)),
-                );
-                ui.add(egui::Slider::new(&mut app.brush_size, 1.0..=64.0).suffix(" px"));
-            });
-            ui.horizontal(|ui| {
-                ui.add_space(72.0);
-                for sz in [4.0_f32, 8.0, 16.0, 32.0, 64.0] {
-                    if ui
-                        .selectable_label(
-                            (app.brush_size - sz).abs() < 0.5,
-                            RichText::new(format!("{sz:.0}")).small(),
-                        )
-                        .clicked()
-                    {
-                        app.brush_size = sz;
-                    }
-                }
-            });
-            ui.horizontal(|ui| {
-                ui.add_sized(
-                    Vec2::new(72.0, 16.0),
-                    egui::Label::new(RichText::new("Tip Shape:").small().color(p.text_dim)),
-                );
-                ui.selectable_value(&mut app.brush_shape, crate::app::BrushShape::Round, "Round");
-                ui.selectable_value(
-                    &mut app.brush_shape,
-                    crate::app::BrushShape::Square,
-                    "Square",
-                );
-            });
-            percent_slider(ui, "Roundness:", &mut app.brush_roundness, 0.1..=1.0, p);
-            ui.horizontal(|ui| {
-                ui.add_sized(
-                    Vec2::new(72.0, 16.0),
-                    egui::Label::new(RichText::new("Angle:").small().color(p.text_dim)),
-                );
-                ui.add(egui::Slider::new(&mut app.brush_angle_deg, 0.0..=360.0).suffix("°"));
-            });
-            percent_slider(ui, "Feather:", &mut app.brush_feather, 0.0..=1.0, p);
-
-            ui.separator();
-            ui.label(
-                RichText::new("PAINT & STROKE")
-                    .size(10.0)
-                    .strong()
-                    .color(p.text_dim),
-            );
-            percent_slider(ui, "Opacity:", &mut app.brush_opacity, 0.05..=1.0, p);
-            percent_slider(ui, "Flow:", &mut app.brush_flow, 0.05..=1.0, p);
-            percent_slider(ui, "Smoothing:", &mut app.stroke_smoothing, 0.0..=0.9, p);
-            percent_slider(ui, "Spacing:", &mut app.brush_spacing, 0.05..=2.0, p);
-            percent_slider(ui, "Scatter:", &mut app.brush_scatter, 0.0..=2.0, p);
-
-            ui.separator();
-            ui.label(
-                RichText::new("STYLUS PRESSURE")
-                    .size(10.0)
-                    .strong()
-                    .color(p.text_dim),
-            );
-            ui.horizontal(|ui| {
-                ui.checkbox(&mut app.brush_pressure_size, "Size");
-                ui.checkbox(&mut app.brush_pressure_opacity, "Opacity");
-                ui.checkbox(&mut app.brush_pressure_flow, "Flow");
-            });
-
-            ui.spacing_mut().slider_width = prev_sw;
-            ui.separator();
-            ui.horizontal(|ui| {
-                ui.label(
-                    RichText::new(format!("Active: {}", app.brush_preset_name))
-                        .small()
-                        .color(p.text_dim),
-                );
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button("Done").clicked() {
-                        app.show_brush_studio = false;
-                    }
-                });
-            });
-        });
-    if !open {
-        app.show_brush_studio = false;
-    }
-}
-
 #[cfg(test)]
 #[allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
 mod tests {
@@ -6026,30 +4954,5 @@ mod tests {
             );
             assert!(!output.shapes.is_empty());
         }
-    }
-
-    #[test]
-    fn brush_studio_and_properties_bar_render_and_apply_presets() {
-        let mut app = FireCraft::new(None);
-        app.set_tool(Tool::Brush);
-        app.show_brush_studio = true;
-        apply_brush_preset(&mut app, &BRUSH_PRESETS[2]);
-        assert_eq!(app.brush_preset_name, "Calligraphy");
-        assert!((app.brush_angle_deg - 42.0).abs() < 0.01);
-        assert!((app.brush_roundness - 0.25).abs() < 0.01);
-
-        let ctx = egui::Context::default();
-        let mut out = ctx.run_ui(
-            RawInput {
-                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1280.0, 900.0))),
-                ..Default::default()
-            },
-            |ui| {
-                draw_brush_properties_bar(ui, &mut app, crate::theme::DARK);
-            },
-        );
-        out.textures_delta.clear();
-        assert!(!out.shapes.is_empty());
-        brush_studio_window(&mut app);
     }
 }
