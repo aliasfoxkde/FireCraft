@@ -2496,6 +2496,10 @@ fn glyph_5x7(ch: char) -> [u8; 7] {
 #[path = "formats/tests.rs"]
 mod tests;
 
+#[cfg(test)]
+#[path = "formats/tests_impl.rs"]
+mod tests_impl;
+
 /// Encode every `AnimationState` of the current page as an infinitely looping Animated GIF.
 pub fn export_animated_gif(doc: &Document, scale_pct: u32) -> Result<Vec<u8>, String> {
     use image::codecs::gif::{GifEncoder, Repeat};
