@@ -86,7 +86,7 @@ Bottom navigation remains visible while overlays are closed and while a panel ov
 ### Panel presentation
 
 - **Phone portrait:** bottom sheet or near-full-height sheet sized to usable area, with a clear drag handle, title, close action and internally scrollable content. The canvas may remain partially visible behind it.
-- **Phone landscape:** bounded sheet/drawer with width/height derived from usable safe-area-adjusted viewport; do not cover all editing controls.
+- **Phone landscape:** bounded side sheet/drawer with width/height derived from usable safe-area-adjusted viewport; target no more than about 40% of usable width for a common inspector. Do not cover all editing controls; permit a full-screen panel only when explicitly expanded.
 - **Tablet portrait:** wide bottom/side sheet based on available space, typically leaving canvas context visible.
 - **Tablet landscape:** right-side overlay/drawer with bounded width (initial target 35–45% of usable width, with min/max limits), no permanent dock reservation; permit a larger panel preview without occluding the active selection unnecessarily.
 - The panel body is rendered by its existing renderer. Do not copy panel implementations or invent a parallel panel registry.
@@ -200,6 +200,7 @@ These are engineering targets to validate and tune after the Phase 0 baseline—
 - On the agreed mid-tier reference device/workload, target p95 interactive frame time at or below 16.7 ms for common canvas, tool shelf and navigation interactions.
 - For constrained low-tier devices, define and test an explicit stable fallback budget (initial candidate: p95 at or below 33.3 ms) rather than allowing repeated severe stalls.
 - Target p95 input-to-visible response at or below 50 ms for common tool selection, navigation and panel open/close actions.
+- Use the display's measured refresh rate in receipts; the 16.7 ms target is the initial 60 Hz reference budget, not a blanket 120 Hz promise.
 - Establish workload-specific budgets for cold/warm WASM startup, first interactive frame, resident memory and GPU texture/cache use from measured device baselines. Do not invent universal limits before measuring.
 - Establish a stable memory/cache envelope for repeated document-open/close and tab-switch cycles; verify that memory is released or stabilizes after the workload is complete.
 - Include at least one sustained-use profile to surface thermal throttling and idle repaint/power waste. Battery and thermal numbers are informational unless repeatable instrumentation is available.
@@ -339,7 +340,7 @@ These are engineering targets to validate and tune after the Phase 0 baseline—
 
 Before closing the workstream, independently review these cross-cutting concerns:
 
-- **Safe geometry:** safe-area insets, dynamic viewport changes, on-screen keyboard, browser chrome, display cutouts, system gesture areas and split-screen.
+- **Safe geometry:** safe-area insets, dynamic viewport changes, on-screen keyboard, browser chrome, display cutouts, system gesture areas and split-screen. Confirm phone landscape chrome does not crowd out the canvas.
 - **Small-target ergonomics:** active tool and document controls remain touchable at minimum supported widths; shelf scrolling never clips the fixed overflow control.
 - **State restoration:** responsive override, panel selection, active tool and open document restore correctly, while transient gestures are discarded safely.
 - **Input arbitration:** touch, pen/stylus, mouse, trackpad and keyboard paths remain distinct; cancellation never leaves a tool in a pressed/dragging state.
