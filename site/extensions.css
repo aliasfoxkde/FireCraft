@@ -346,3 +346,36 @@ html[data-color-scheme="light"] .ext-status {
 html[data-color-scheme="light"] .ext-status > span:last-child {
   color: #5b5146;
 }
+
+.catalog-status {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 4px 7px;
+  border: 1px solid #426b59;
+  border-radius: 999px;
+  color: #bde8cd;
+  background: #1b3027;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  line-height: 1.2;
+}
+.catalog-status-planned {
+  border-color: #8b6537;
+  color: #f5d3a5;
+  background: #392b1e;
+}
+.catalog-card-top {
+  flex-wrap: wrap;
+}
+html[data-color-scheme="light"] .catalog-status {
+  color: #215d3c;
+  background: #e8f5ec;
+  border-color: #9bc8aa;
+}
+html[data-color-scheme="light"] .catalog-status-planned {
+  color: #744617;
+  background: #fff2df;
+  border-color: #dfbd8e;
+}
