@@ -133,11 +133,52 @@ These are initial product breakpoints, not hard device-model boundaries. Do not 
 - Keep the user's desktop workspace preset/layout untouched when auto-entering Phone or Tablet presentation; switching back to Desktop restores the previous workspace configuration.
 - Do not change the root `crates/*` engine unless a proven platform/input contract is missing from the app adapter and reviewed separately.
 
+## Performance engineering requirements
+
+Performance is a required acceptance dimension for the responsive workspace, not an optional post-launch polish task. Phone/tablet layouts must not trade away editor responsiveness, canvas quality or resource stability.
+
+### Phase 0 performance baseline
+
+Create a repeatable representative workload corpus and record a source-SHA-pinned baseline before UI implementation. Include:
+
+- Empty/default page and representative vector-heavy artwork.
+- Large raster image(s), mixed raster/vector artwork and effects.
+- Many-layer documents, nested groups, long layer lists, multiple pages/states and multiple open documents.
+- Normal selection/transform/draw, pinch zoom/pan, tool-shelf horizontal scroll, panel open/close and document switch.
+- Cold and warm WASM/PWA launch; native startup separately.
+
+Capture, where measurable: p50/p95/p99 frame times, frame stalls/dropped frames, input-to-visible latency, canvas interaction latency, scroll smoothness, panel transition latency, CPU load, resident memory, GPU texture allocation/eviction, WASM transfer/compile/initialization duration and artifact size. State clearly which metrics cannot be collected on a given platform.
+
+Test at least one low-tier and one mid/high-tier phone profile, a tablet profile and desktop reference. Record actual hardware, OS, browser/runtime version, GPU/renderer, viewport, scale/DPI, workload and source SHA. Browser emulation is useful for layout but is not equivalent to physical-device performance.
+
+### Optimization policy
+
+1. Profile before optimizing. Identify the dominant measured costs in canvas rendering/compose, texture upload/cache invalidation, egui layout and allocations, repeated repaint, gesture/input dispatch, panel rendering and large-list scrolling.
+2. Keep work off the hot interactive path. Avoid blocking I/O, expensive parsing, full document scans, repeated allocations and duplicate document/raster copies on every frame or pointer event.
+3. Preserve cache correctness while avoiding redundant work. Cache stable layout/derived data where invalidation is explicit; do not cache mutable selection/document state past its validity.
+4. Bound resource use. Define image/texture/preview/font cache budgets by device tier from measurements; implement eviction and release on document close/replacement. Respect native and WebGL2 texture limits. Do not silently lower source/export resolution or flatten editable content.
+5. Render only what is needed. Closed panel bodies should not perform expensive frame work; long lists may use virtualization after profiling confirms the need. Open/close overlays should not rebuild the document or invalidate the canvas unnecessarily.
+6. Keep canvas quality stable. Any adaptive preview/texture strategy must be explicit, reversible, visually checked and must preserve full-quality document data and exports.
+7. Optimize WASM startup with measured evidence: artifact size, download, compile and first interactive frame. Consider code/data lazy loading only where supported by the app architecture; do not defer essential editing controls or compromise offline/PWA behavior.
+8. Measure both typical and stress workloads after each optimization. A lower frame time is not accepted if correctness, precision, visual output, undo/redo, persistence or memory stability regresses.
+
+### Provisional performance objectives
+
+These are engineering targets to validate and tune after the Phase 0 baseline—not claims about current performance or unconditional guarantees across all devices:
+
+- On the agreed mid-tier reference device/workload, target p95 interactive frame time at or below 16.7 ms for common canvas, tool shelf and navigation interactions.
+- For constrained low-tier devices, define and test an explicit stable fallback budget (initial candidate: p95 at or below 33.3 ms) rather than allowing repeated severe stalls.
+- Target p95 input-to-visible response at or below 50 ms for common tool selection, navigation and panel open/close actions.
+- Establish workload-specific budgets for cold/warm WASM startup, first interactive frame, resident memory and GPU texture/cache use from measured device baselines. Do not invent universal limits before measuring.
+- Performance thresholds must be reproducible, include device/workload metadata and run against a controlled benchmark path. Keep noisy physical-device measurements as tracked receipts, not brittle CI gates.
+
 ## Implementation phases and gates
 
-### Phase 0 — Baseline, porting decision and evidence setup
+### Phase 0 — Baseline, porting decision, performance and evidence setup
 
 - Record exact starting SHA, toolchain and current exact-head test status.
+- Create a representative document/workload corpus and capture the performance baseline described above: frame-time distributions, input latency, scroll/panel responsiveness, startup, CPU/memory and texture/cache use where measurable.
+- Record low-tier, mid/high-tier, tablet and desktop reference profiles; establish provisional per-tier budgets only after these measurements.
 - Rebase/review the preserved `work/mobile-experience-2026-12-26` implementation against new `main`; extract useful pure gesture/classification tests and mobile shell pieces without copying obsolete structure.
 - Capture current main baseline at phone portrait/landscape and tablet portrait/landscape, with desktop regression controls.
 - Confirm current `app/index.html` meta viewport/CSS and `app/manifest.webmanifest`; write down safe-area and dynamic viewport gaps.
@@ -192,20 +233,25 @@ These are initial product breakpoints, not hard device-model boundaries. Do not 
 
 **Exit:** 820×1180 and 1180×820 captures pass visual review and all functional controls remain discoverable.
 
-### Phase 6 — Gestures, precision and host viewport
+### Phase 6 — Gestures, precision, performance and host viewport
 
 - Add pinch zoom/two-finger pan integration with current canvas navigation.
 - Add touch-specific selection tolerance/hit slop while preserving mouse/pen paths.
+- Profile the new responsive shell and canvas on the representative workload corpus. Optimize demonstrated hotspots in frame composition, repaint scheduling, layout/allocation, canvas paint/compose, GPU texture upload/cache invalidation, shelf scrolling and panel list rendering.
+- Bound caches/resource use and verify texture eviction/document-close lifecycle; respect GPU texture limits and preserve full-resolution source/export fidelity.
+- Ensure closed panels do not perform expensive work; add virtualization only to measured large lists; keep expensive file/format initialization out of the frame/input path.
+- Measure WASM artifact and cold/warm startup; optimize transfer/compile/first-interactive-frame cost without breaking offline/PWA behavior.
 - Review blank canvas/object context actions and long press only if safe.
 - Update browser viewport sizing and safe-area CSS using current host code, including dynamic viewport units and fallback handling.
 - Verify installed PWA and browser chrome behavior where device access exists.
 
-**Exit:** no touch gesture steals an intended draw/select action; safe areas are respected; browser emulation and physical-device evidence are distinguished.
+**Exit:** no touch gesture steals an intended draw/select action; safe areas are respected; browser emulation and physical-device evidence are distinguished; measured performance objectives are met or remaining device-specific gaps are documented with evidence and mitigation.
 
 ### Phase 7 — Accessibility, regression and exact-head acceptance
 
 - Keyboard-only and hardware keyboard paths; screen reader names/roles/focus; contrast and selected state; text scaling; reduced motion.
 - Test native build, WASM build, app tests, strict Clippy, formatting, docs checks and the applicable repository CI gates.
+- Re-run the identical performance workload corpus; compare before/after frame-time percentiles, input latency, startup, memory and GPU resource behavior. Tie results to the exact final source SHA and document any workload/device regressions.
 - Browser E2E for phone/tablet portrait/landscape with screenshots and interaction traces.
 - Desktop regression at 1280×800 and 1920×1080; workspace preset persistence and menu/panel parity.
 - Record exact SHA for every screenshot, browser/device, OS, scale factor, viewport and test receipt.
@@ -223,6 +269,7 @@ These are initial product breakpoints, not hard device-model boundaries. Do not 
 | Tablet portrait | 820×1180 | Larger tool shelf, bottom navigation, spacious panel sheet |
 | Tablet landscape | 1180×820 | Canvas-first, wider tool shelf, bounded side overlay, stylus/keyboard |
 | Desktop regression | 1280×800 and 1920×1080 | No layout, shortcut, menu, workspace persistence or canvas behavior regression |
+| Performance reference | Low-tier phone, mid/high-tier phone, tablet and desktop; same corpus | Frame-time percentiles, input latency, scroll/panel responsiveness, startup, CPU/memory and texture/cache use before/after |
 
 ## Definition of done
 
@@ -234,6 +281,9 @@ These are initial product breakpoints, not hard device-model boundaries. Do not 
 - Layout reclassifies on rotation/resize and preserves document dimensions, session/history, active tool and view state.
 - Desktop workspace and all existing tool/panel functionality remain intact.
 - Touch, stylus, keyboard, accessibility and PWA behavior are covered by named evidence.
+- Performance is measured before and after: interactive frame time, input latency, tool-shelf scroll, panel transitions, WASM cold/warm startup, CPU/memory and GPU texture/cache lifecycle.
+- Resource caches are bounded and released on close/replacement; low-tier fallback behavior is explicit; no silent source/export quality loss occurs.
+- Agreed performance budgets pass on named reference profiles or residual gaps have explicit, evidence-backed limitations and mitigation.
 - Docs, tasks, screenshots and acceptance claims match the exact final source SHA.
 
 ## Explicit non-goals
