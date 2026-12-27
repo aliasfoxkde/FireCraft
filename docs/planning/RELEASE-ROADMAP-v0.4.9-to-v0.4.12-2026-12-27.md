@@ -1,4 +1,4 @@
-# Release roadmap — v0.4.9 through v0.4.12
+# Release roadmap — v0.4.9 through v0.5.0
 
 **Planned:** 2026-12-27  
 **Starting baseline:** source v0.4.8 / tag `v0.4.8`  
@@ -155,6 +155,47 @@ Measure cold/warm startup, document open/save, canvas frame time, zoom/pan, sele
 - Caches have size limits and tested invalidation; SIMD/parallel code has portable fallback coverage.
 - Performance budgets are added to CI for stable measurable hot paths, with noisy benchmarks treated appropriately.
 - User-visible startup, interaction, large-document and export improvements are documented with exact measurements.
+
+---
+
+## v0.4.13 — Documentation Audit & Overhaul
+
+**Theme:** Make the product understandable, learnable and accurately documented before inviting a larger user base.
+
+This is the final documentation reconciliation milestone, not the first time docs are improved. Keep documentation current throughout v0.4.9–v0.4.12.
+
+- Inventory every user, developer, reference, API, CLI/MCP, platform, format, extension, wiki and in-app help page.
+- Remove stale/duplicate/orphaned material only after unique information and inbound links are preserved.
+- Build task-oriented beginner/intermediate/advanced paths with prerequisites, expected results, undo/recovery, limitations and related references.
+- Verify all screenshots against the actual release-candidate build; attach scenario, commit SHA, OS/browser, viewport, capture date and alt text.
+- Add sample projects and expected outputs for core editing, file formats, animation, CLI/MCP and supported integrations.
+- Document actual tool/shortcut/menu/panel behavior, format fidelity, platform matrix, installation, troubleshooting, security and permissions.
+- Reconcile README, Wiki, docs portal, landing page, extension catalogue, in-app help, release notes and download links.
+- Improve docs search/navigation, mobile reading, keyboard/screen-reader access, contrast and broken-link/image checks.
+- Build the static docs site from a clean checkout in CI; validate links, code examples, screenshots and generated references.
+
+**Exit criteria:** no critical contradiction about release/platform/format/feature status; every core user workflow has a reviewed guide or documented limitation; docs site passes clean build/link/accessibility checks; final docs are signed off against the exact v0.5.0 release-candidate SHA.
+
+See [the v0.4.13 Documentation Overhaul Plan](V0.4.13-DOCUMENTATION-OVERHAUL-PLAN-2026-12-27.md).
+
+---
+
+## v0.5.0 — Public Beta Launch
+
+**Theme:** Ship a coherent, supportable public beta and proactively attract testers, users and contributors.
+
+- Close the v0.4.8 publication blocker and use a known-good published baseline.
+- Complete or explicitly disposition the exit gates from v0.4.9–v0.4.13.
+- Freeze v0.5.0 scope; verify exact-SHA CI, security/dependency checks, format regression, docs, platform installs and release artifacts.
+- Publish Windows, Linux and Web assets only for targets that pass qualification; independently verify checksums, SBOM, provenance and signatures.
+- Ensure README, release notes, website, docs, in-app About/version and download links agree.
+- Prepare a real demo, build-matched screenshots, install guides, known issues and contributor onboarding.
+- Publish GitHub Release plus website announcement and coordinated, community-rule-compliant outreach.
+- Request targeted testing and actionable feedback; staff issue triage for the first 72 hours and first 30 days.
+
+**Exit criteria:** v0.5.0 is published from a verified immutable tag, artifacts and signatures are checked, docs/site point to live downloads, the announcement reflects only verified behavior, and issue/feedback triage has owners.
+
+See [the v0.5.0 Public Beta Launch Plan](V0.5.0-PUBLIC-BETA-LAUNCH-PLAN-2026-12-27.md) and [announcement draft](V0.5.0-PUBLIC-BETA-ANNOUNCEMENT-DRAFT-2026-12-27.md).
 
 ---
 
