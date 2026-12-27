@@ -21,11 +21,10 @@ The desired work should therefore be treated as a **responsive presentation laye
 
 The following graphics live beside this audit under `docs/audits/responsive-mobile-tablet-2026-12-27/`:
 
-- `current-mobile-baseline.webp` — user-provided Android/phone screenshot showing the existing dense desktop-style interface.
-- `mobile-canvas-first.webp` — refined phone concept: compact header, maximum canvas, floating zoom, horizontally scrollable tool controls with a fixed overflow affordance, and persistent bottom navigation.
-- `tablet-portrait-landscape.webp` — paired tablet portrait/landscape concept; landscape demonstrates a bounded Layers overlay while preserving a dominant canvas.
+- `mobile-canvas-first.svg` — tracked vector concept: compact header, maximum canvas, floating zoom, horizontal tool shelf and persistent bottom navigation.
+- `tablet-portrait-landscape.svg` — tracked paired tablet concept; landscape demonstrates a bounded Layers overlay while preserving a dominant canvas.
 
-These are product-design references, **not** implementation screenshots, source-code evidence, final pixel specifications, or acceptance receipts. The implementation may refine exact spacing and iconography, but must preserve the interaction hierarchy and canvas-first intent. Use real app screenshots to prove the result.
+The original user-provided Android screenshot was inspected as the before-state reference but is not copied into the repository. The two SVGs are product-design references, **not** implementation screenshots, source-code evidence, final pixel specifications, or acceptance receipts. The implementation may refine exact spacing and iconography, but must preserve the interaction hierarchy and canvas-first intent. Use real app screenshots to prove the result.
 
 ## Current source findings
 
