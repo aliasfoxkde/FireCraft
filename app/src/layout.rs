@@ -934,6 +934,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     dialogs::keyboard_shortcuts_dialog(app);
     dialogs::html_setup_dialog(app);
     dialogs::page_setup_dialog(app);
+    dialogs::print_dialog(app);
     dialogs::find_replace_dialog(app);
     dialogs::saved_commands_dialog(app);
     dialogs::quit_confirm_dialog(app);
@@ -1478,7 +1479,7 @@ fn main_toolbar(ui: &mut Ui, app: &mut FireCraft, is_floating: bool) {
             app.begin_file_dialog(FileMode::Export);
         }
         if canvas::tool_button(ui, icons::Icon::Print, false, "Print (Ctrl+P)").clicked() {
-            app.print_document();
+            app.open_print_dialog();
         }
         if canvas::tool_button(ui, icons::Icon::Undo, false, "Undo (Ctrl+Z)").clicked() {
             app.undo_action();

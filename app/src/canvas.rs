@@ -177,6 +177,56 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         paint_viewport_badge(&painter, *vp_rect, badge_label);
     }
     draw_preview_overlay(ui, &painter, app, content_rect);
+    let drag_shape_id = egui::Id::unique("dragging_auto_shape");
+    if let Some(drag_kind) = ui
+        .ctx()
+        .data(|d| d.get_temp::<crate::doc::AutoShapeKind>(drag_shape_id))
+    {
+        if let Some(ptr) = ui.ctx().pointer_latest_pos() {
+            let badge_rect =
+                Rect::from_min_size(ptr + Vec2::new(12.0, 12.0), Vec2::new(128.0, 24.0));
+            ui.ctx()
+                .layer_painter(egui::LayerId::new(
+                    egui::Order::Tooltip,
+                    egui::Id::unique("auto_shape_drag_ghost"),
+                ))
+                .rect_filled(badge_rect, 4.0, app.palette.panel_alt);
+            ui.ctx()
+                .layer_painter(egui::LayerId::new(
+                    egui::Order::Tooltip,
+                    egui::Id::unique("auto_shape_drag_ghost"),
+                ))
+                .rect_stroke(
+                    badge_rect,
+                    4.0,
+                    Stroke::new(1.0, app.palette.accent),
+                    egui::StrokeKind::Inside,
+                );
+            ui.ctx()
+                .layer_painter(egui::LayerId::new(
+                    egui::Order::Tooltip,
+                    egui::Id::unique("auto_shape_drag_ghost"),
+                ))
+                .text(
+                    badge_rect.center(),
+                    egui::Align2::CENTER_CENTER,
+                    format!("Drop {}", drag_kind.label()),
+                    FontId::proportional(11.0),
+                    app.palette.text,
+                );
+            if !ui.input(|i| i.pointer.any_down()) {
+                if content_rect.contains(ptr) {
+                    let doc_pt = (ptr - origin) / zoom.max(0.01);
+                    app.insert_auto_shape_at(drag_kind, Vec2::new(doc_pt.x, doc_pt.y));
+                }
+                ui.ctx()
+                    .data_mut(|d| d.remove::<crate::doc::AutoShapeKind>(drag_shape_id));
+            }
+        } else if !ui.input(|i| i.pointer.any_down()) {
+            ui.ctx()
+                .data_mut(|d| d.remove::<crate::doc::AutoShapeKind>(drag_shape_id));
+        }
+    }
     if app.show_rulers {
         draw_rulers(
             &painter,

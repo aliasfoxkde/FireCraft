@@ -641,7 +641,7 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                     let flyout = group.members.len() > 1
                         || matches!(
                             group.name,
-                            "Hotspot" | "Magic Wand" | "Brush" | "Pencil" | "Eraser"
+                            "Hotspot" | "Magic Wand" | "Brush" | "Pencil" | "Eraser" | "Line"
                         );
                     let (response, rect) =
                         palette_tool_button(ui, shown, active, flyout, compact);
@@ -1692,6 +1692,65 @@ fn tool_group_flyout(ui: &mut Ui, app: &mut FireCraft, opened_now: bool) {
                             app.stroke_smoothing = 0.35;
                             app.set_tool(Tool::Pencil);
                             app.status = "Reset Pencil to defaults (2 px, 35% smooth)".to_string();
+                            custom_close = true;
+                        }
+                    } else if group.name == "Line" {
+                        for (w, label, tip) in [
+                            (0.5_f32, "Hairline (0.5 px)", "Ultra-fine crisp vector rule"),
+                            (1.0, "Thin Solid (1 px)", "Clean 1px wireframe or divider"),
+                            (2.0, "Standard (2 px)", "Balanced default vector line"),
+                            (4.0, "Medium (4 px)", "Strong accent rule or connector"),
+                            (6.0, "Bold (6 px)", "Heavy graphic stroke line"),
+                            (10.0, "Heavy Rule (10 px)", "Thick banner or bar divider"),
+                            (16.0, "Extra Heavy (16 px)", "Poster-scale bar line"),
+                        ] {
+                            let sel = app.tool == Tool::Line && (app.brush_size - w).abs() < 0.2;
+                            if draw_flyout_row(ui, fly_w, icons::Icon::Line, label, tip, sel) {
+                                app.brush_size = w;
+                                app.set_selected_width(w);
+                                app.set_tool(Tool::Line);
+                                app.status = format!("Line preset: {label}");
+                                custom_close = true;
+                            }
+                        }
+                        draw_flyout_sep(ui, fly_w);
+                        for (kind, icon, label, tip) in [
+                            (
+                                crate::doc::AutoShapeKind::ArrowLine,
+                                icons::Icon::Line,
+                                "Arrow Line",
+                                "Insert a smart vector arrow line",
+                            ),
+                            (
+                                crate::doc::AutoShapeKind::ConnectorLine,
+                                icons::Icon::Pen,
+                                "Connector Line",
+                                "Insert a smart elbow connector line",
+                            ),
+                            (
+                                crate::doc::AutoShapeKind::MeasureTool,
+                                icons::Icon::Line,
+                                "Measure / Dimension Line",
+                                "Insert a smart dimension line with end ticks",
+                            ),
+                        ] {
+                            if draw_flyout_row(ui, fly_w, icon, label, tip, false) {
+                                chosen_smart_shape = Some(kind);
+                            }
+                        }
+                        draw_flyout_sep(ui, fly_w);
+                        if draw_flyout_row(
+                            ui,
+                            fly_w,
+                            icons::Icon::Undo,
+                            "Reset Line (2 px)",
+                            "Reset Line stroke width to 2 px",
+                            false,
+                        ) {
+                            app.brush_size = 2.0;
+                            app.set_selected_width(2.0);
+                            app.set_tool(Tool::Line);
+                            app.status = "Reset Line tool to 2 px".to_string();
                             custom_close = true;
                         }
                     } else if group.name == "Eraser" {
