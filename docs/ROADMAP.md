@@ -5,7 +5,7 @@
 > **Current source snapshot (2026-12-27):** main is at source version 0.4.8; the latest published release visible during this audit was v0.4.7 while the v0.4.8 release workflow was still running. See the [creative extension audit](audits/CREATIVE-EXTENSION-LIBRARY-AUDIT-2026-12-27.md) for branch/CI context. This milestone list is not a real-time release dashboard.
 
 
-This roadmap outlines the journey from the current MVP through to the 1.0 release and beyond.
+This roadmap outlines the journey from the current MVP through to the 1.0 release and beyond. The focused [v0.4.9–v0.4.12 release plan](planning/RELEASE-ROADMAP-v0.4.9-to-v0.4.12-2026-12-27.md) defines scope and exit criteria for the next four beta milestones.
 
 ---
 
@@ -38,6 +38,39 @@ This roadmap outlines the journey from the current MVP through to the 1.0 releas
 - [ ] **Correctness and interoperability stabilization is a release gate.** Complete the [stabilization plan](planning/EDITOR-CORRECTNESS-STABILIZATION-PLAN-2026-12-21.md) and [atomic task ledger](tasks/EDITOR-CORRECTNESS-STABILIZATION-TASKS.md): backward-compatible data loading, nested-group editing, geometry, SVG fidelity, bitmap tracing, and native Fireworks verification.
 - [ ] Verify supported .fw.png workflows in both directions against genuine Adobe Fireworks CS6. Internal parser tests and successful flattened-raster fallback do not prove layered interoperability; keep issue [#289](https://github.com/aliasfoxkde/FireCraft/issues/289) open until external tests pass.
 - [ ] Do not tag the next stable release until exact-SHA native/WASM tests, Windows/macOS packages, side-by-side Fireworks comparisons, format/round-trip checks and artifact provenance are complete.
+
+### v0.4.9 — Extensions & Integrations
+- [ ] Complete the extension host lifecycle: persistence, enable/disable, cancellation, revocation and capability enforcement.
+- [ ] Deliver first working creative MVPs (Sprite & Character Sheet Creator; project-scoped File Manager & Media Organizer).
+- [ ] Advance Storyboard and Manga/Comic foundations; add deterministic one-way Godot 4 export.
+- [ ] Prove the native/WASM feasibility of a read-only GLB/GLTF viewer.
+- [ ] Implement Sculta as a separate native CLI/MCP integration after GPL-3.0 distribution review.
+- [ ] Consolidate img2svg, ClearOCR and Application Bridge integrations without duplicate bridges.
+- [ ] Keep unfinished concepts in the marketplace as disabled, non-executable Roadmap Previews.
+
+### v0.4.10 — Code Quality Refinement & Audit Pass
+- [ ] Reconcile active branches and finish two-tree convergence.
+- [ ] Review module boundaries, state ownership, error handling, unsafe/user-input paths and obsolete/duplicate code.
+- [ ] Audit dependencies, licenses, vulnerabilities and supply-chain provenance.
+- [ ] Expand regression, integration, property/fuzz and end-to-end coverage; improve CI reproducibility.
+- [ ] Reconcile documentation and feature claims against verified implementation.
+- [ ] Close or explicitly disposition critical architecture, correctness and technical-debt findings.
+
+### v0.4.11 — Windows & Linux Platform Qualification
+- [ ] Verify clean install, upgrade, repair/uninstall and portable modes on clean Windows/Linux test environments.
+- [ ] Validate MSI/portable ZIP and the explicitly supported Linux package formats, app IDs, icons, desktop entries and file associations.
+- [ ] Verify Windows Authenticode signatures and Linux package/artifact signatures/provenance; do not treat checksums as signatures.
+- [ ] Test GPU/software fallback, fonts, clipboard, file dialogs, shortcuts, printing, permissions, Wayland/X11 and DPI/window behavior.
+- [ ] Publish a concrete supported-OS/distribution matrix and document platform differences.
+- [ ] Keep macOS unsupported/deferred unless it passes an independent qualification cycle.
+
+### v0.4.12 — Performance Overhaul & Refinement
+- [ ] Establish reproducible startup, load/save, render, zoom/pan, undo/redo, import/export and peak-memory baselines.
+- [ ] Add lazy initialization/loading and bounded, invalidation-aware caches.
+- [ ] Optimize render invalidation, batching, image/texture upload, serialization and large-document traversal.
+- [ ] Profile hot paths before applying SIMD and parallelism; retain portable scalar fallbacks and deterministic output.
+- [ ] Improve CPU/GPU resource lifetimes and WebAssembly bundle, memory and main-thread responsiveness.
+- [ ] Add representative performance budgets and before/after evidence without sacrificing correctness or compatibility.
 
 ### v0.5.0 — AI Integration
 - [ ] Work out giving AI full control of API plane with auth (opt-in)
