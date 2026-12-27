@@ -268,26 +268,34 @@ maintainer action.
 These are the failure modes of the release path, one deliberately broken
 input each. They run in the backup CI's `changes` job.
 
-## Cloudflare Pages deploy (manual)
+## Cloudflare Pages deploy (production tag workflow)
 
-The Pages deploy is **not** part of the release workflow — the step is
-commented out in `release.yml`. The operator deploys the built bundle
-directly:
+The production tag job in `.github/workflows/release.yml` deploys the exact
+web ZIP produced by that run to the versioned review branch and the `main`
+branch of the `firecraft-web` Pages project. It then waits for both served
+`BUILD-INFO.txt` markers to report the tagged version, queries the Pages API
+for the production deployment's hash-keyed URL, and appends the live and
+review URLs to the draft release notes. The rehearsal path does not deploy to
+Pages.
 
-    cd dist/web && zip -qr ../firecraft-web-<v>.zip .
-    wrangler pages deploy dist/web --project-name firecraft-web
-
-Authenticated via `CLOUDFLARE_API_TOKEN`; the project is a direct-upload
-project at <https://firecraft-web.pages.dev>.
+The production deploy uses the repository's `CLOUDFLARE_API_TOKEN` and
+`CLOUDFLARE_ACCOUNT_ID` secrets. A secret name being present does not prove
+that the token is active or can write the intended project. Before creating a
+production tag, verify the token through Cloudflare's token verification API
+and confirm it can access `firecraft-web`. A rehearsal does not exercise these
+credentials because its deploy step is skipped. If the deploy job fails,
+record the exact run and error, repair the secret through the approved secret
+channel, and rerun the failed release job; do not claim the production bundle
+was updated.
 
 **A successful deploy command is not a deployment reconciliation.**
-Cloudflare Pages injects its analytics beacon into the HTML it serves,
-so the served `index.html` and `host.html` no longer match the
-manifest's digests — `sha256sum -c` against the live site fails on
-those two entries *by construction*, and the manifest is valid only for
-the pre-deploy bytes. The live bundle must be reconciled against a
-tagged release by hashing the deployed assets individually and
-recording which commit produced them.
+Cloudflare Pages injects its analytics beacon into the HTML it serves, so the
+served `index.html` and `host.html` no longer match the manifest's digests —
+`sha256sum -c` against the live site fails on those two entries *by
+construction*, and the manifest is valid only for the pre-deploy bytes. The
+tag workflow verifies the served version marker and records the hash-keyed
+deployment URL. Release verification must still compare the deployed asset
+bytes to the tagged release bundle and record the source commit.
 
 ## Checklist
 
