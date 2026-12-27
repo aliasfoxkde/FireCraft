@@ -74,3 +74,24 @@ This document records every user request, bug report, enhancement demand, shippe
 | **CSS-GRAD** | P2 | Expand editable CSS Properties panel with full multi-stop gradient CSS/HTML copy & live round-trip | **OPEN** | Verify and expand `panels/bodies.rs` CSS panel for multi-stop linear/radial gradients and HTML snippet output. |
 | **EXT-MKT-ESC** | P3 | Pressing `Escape` inside Store Marketplace does not always dismiss it when a widget holds focus | **FIXED (pending PR)** | Root cause: global `shortcuts_with_deferred_close` consumed Escape before the marketplace window ran, resetting the tool behind the catalog. Added a marketplace-priority Escape guard in `layout/shortcuts.rs` that closes the catalog first. Test `marketplace_escape_closes_catalog_without_resetting_the_tool`. Awaiting PR. |
 | **AT-10** | P1 | Build-matched functional + visual receipt audit for all 99 features in `docs/planning/v1-quality-program/` | **OPEN** | Tracked in [TASKS.md](../TASKS.md). |
+---
+
+## 3. Parity Closeout Receipt (2026-12-27, `work/parity-closeout-2026-12-27`, PR #392)
+
+Build SHA under test: `09ed792c` (fixes in `150ec3ac`). Captures via `scripts/gui-shot.sh` (app `--screenshot` path, Xvfb, software GL, throwaway XDG home).
+
+| Task | Commit | Regression tests | Visual evidence | Gate |
+|---|---|---|---|---|
+| UI-PROP-05 | `150ec3ac` | `floating_properties_default_width_fits_column_five_at_1280` | `docs/planning/v1-quality-program/evidence/parity-closeout-2026-12-27/ui-prop-05-floating-properties-1280.png` (1280×800, dark, `--state properties-floating`; Col 5 Combine/No Style unclipped) | fmt/clippy clean; app lib 792 passed / 0 failed |
+| MD-01 | `150ec3ac` | `markdown_inline_job_strips_markers_and_applies_formats`, `markdown_heading_inline_markup_does_not_leak_markers` | `…/md-01-markdown-heading-inline.png` (1360×860, `--state markdown-headings`; heading preview shows bold/italic/code, no literal markers) | same |
+| EXT-MKT-ESC | `150ec3ac` | `marketplace_escape_closes_catalog_without_resetting_the_tool` | `…/ext-mkt-esc-marketplace-open.png` (1360×860, `--state marketplace`; catalog foreground) | same |
+
+CI on PR #392 head `09ed792c`: fmt, wasm32, gate, Windows, Rust coverage, Analyze Rust, CodeQL, classify-change all SUCCESS.
+
+Independent review (reviewer agent, 2026-12-27): no blockers. Two minor findings fixed in the review commit:
+- Marketplace Escape guard now skips the minimized pill state (`!marketplace_minimized`) so Escape reaches the editor when only the corner pill shows.
+- Floating Properties window id bumped `v2`→`v3` so egui's persisted ~980px size cannot shadow the new 1160px default; width test doc-comment now states it guards the constant, not the rendered layout.
+- Heading routing extracted into pure `markdown_heading_line` (longest-prefix-first) and pinned by `markdown_heading_line_routes_every_level_to_the_inline_parser`.
+- Nit accepted as-is: marketplace guard stays ahead of menu/flyout Escape consumers because the catalog is the foreground surface.
+
+Post-review gate: fmt clean, clippy `-D warnings` clean, focused tests 5/5 pass, full app lib suite 793 passed / 0 failed / 2 ignored. Evidence PNGs recaptured at the post-review build.

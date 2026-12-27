@@ -298,7 +298,11 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
             let default_w = floating_properties_default_width(screen.width());
             let mut open = true;
             egui::Window::new("Properties")
-                .id(egui::Id::unique("properties_floating_window_v2"))
+                // v3 (UI-PROP-05): egui persists window size under the id, so a
+                // user who last saved the old ~980px default would keep the
+                // clipped width forever. Bumping the id retires the stale
+                // memory and lets the new 1160px default apply once.
+                .id(egui::Id::unique("properties_floating_window_v3"))
                 .open(&mut open)
                 .resizable(true)
                 .movable(true)
@@ -2604,6 +2608,11 @@ mod properties_width_tests {
 
     /// UI-PROP-05: the floating Properties inspector must stay wide enough
     /// for Column 5 (Combine / Style / Transform) on a 1280px viewport.
+    ///
+    /// This guards the width constant and clamp arithmetic, not the rendered
+    /// layout itself; the consumer-visible check is the build-matched capture
+    /// `docs/planning/v1-quality-program/evidence/parity-closeout-2026-12-27/
+    /// ui-prop-05-floating-properties-1280.png`.
     #[test]
     fn floating_properties_default_width_fits_column_five_at_1280() {
         // Column 5 needs ~1040px; the old 980px cap clipped it.

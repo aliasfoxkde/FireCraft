@@ -2551,6 +2551,24 @@ fn render_markdown_inline(
     ui.label(job);
 }
 
+/// Classify a trimmed markdown line as a heading, returning `(level, text)`.
+///
+/// Extracted so the heading routing in [`render_markdown_preview`] is
+/// unit-testable: MD-01 requires every heading level to hand its text to the
+/// shared inline parser, and this pins which lines count as headings.
+fn markdown_heading_line(trimmed: &str) -> Option<(u8, &str)> {
+    // Longest prefix first so `#### deep` is not misread as `### ` + `# deep`.
+    if let Some(text) = trimmed.strip_prefix("### ") {
+        Some((3, text))
+    } else if let Some(text) = trimmed.strip_prefix("## ") {
+        Some((2, text))
+    } else if let Some(text) = trimmed.strip_prefix("# ") {
+        Some((1, text))
+    } else {
+        None
+    }
+}
+
 fn render_markdown_preview(ui: &mut Ui, src: &str, base_size: f32, p: crate::theme::Palette) {
     let mut in_code_block = false;
     let mut code_buf: Vec<&str> = Vec::new();
@@ -2588,18 +2606,24 @@ fn render_markdown_preview(ui: &mut Ui, src: &str, base_size: f32, p: crate::the
             ui.add_space(3.0);
             ui.separator();
             ui.add_space(3.0);
-        } else if let Some(h1) = trimmed.strip_prefix("# ") {
+        } else if let Some((level, text)) = markdown_heading_line(trimmed) {
             // MD-01: route heading text through the shared inline parser so
             // `**bold**`/`*italic*`/`` `code` `` inside a heading render as
             // formatting instead of literal markers.
-            render_markdown_inline(ui, h1, base_size + 6.5, p, p.text);
-            ui.separator();
-        } else if let Some(h2) = trimmed.strip_prefix("## ") {
-            ui.add_space(3.0);
-            render_markdown_inline(ui, h2, base_size + 3.5, p, p.text);
-        } else if let Some(h3) = trimmed.strip_prefix("### ") {
-            ui.add_space(2.0);
-            render_markdown_inline(ui, h3, base_size + 1.5, p, p.accent);
+            match level {
+                1 => {
+                    render_markdown_inline(ui, text, base_size + 6.5, p, p.text);
+                    ui.separator();
+                }
+                2 => {
+                    ui.add_space(3.0);
+                    render_markdown_inline(ui, text, base_size + 3.5, p, p.text);
+                }
+                _ => {
+                    ui.add_space(2.0);
+                    render_markdown_inline(ui, text, base_size + 1.5, p, p.accent);
+                }
+            }
         } else if let Some(q) = trimmed.strip_prefix("> ") {
             let resp = Frame::new()
                 .fill(p.well)
@@ -4848,5 +4872,26 @@ mod tests {
         assert_eq!(job.text, "Heading world and code");
         assert!(!job.text.contains("**"));
         assert!(!job.text.contains('`'));
+    }
+
+    #[test]
+    fn markdown_heading_line_routes_every_level_to_the_inline_parser() {
+        // MD-01 routing: all three heading levels must be classified as
+        // headings with the marker stripped, and non-headings must not match.
+        assert_eq!(
+            markdown_heading_line("# **Bold** heading"),
+            Some((1, "**Bold** heading"))
+        );
+        assert_eq!(
+            markdown_heading_line("## *Italic* sub"),
+            Some((2, "*Italic* sub"))
+        );
+        assert_eq!(
+            markdown_heading_line("### `Code` third"),
+            Some((3, "`Code` third"))
+        );
+        assert_eq!(markdown_heading_line("#### too deep"), None);
+        assert_eq!(markdown_heading_line("#no space"), None);
+        assert_eq!(markdown_heading_line("plain paragraph"), None);
     }
 }

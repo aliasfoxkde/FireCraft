@@ -176,7 +176,10 @@ pub(super) fn shortcuts_with_deferred_close(
     // owns Escape while open. The global handler below consumes Escape and would
     // otherwise reset the tool/selection behind the catalog, so close the
     // marketplace first and let the next Escape pass through to the editor.
+    // A minimized marketplace is only a corner pill, not a foreground window,
+    // so Escape falls through to the editor in that state.
     if app.code_workspace.marketplace_open
+        && !app.code_workspace.marketplace_minimized
         && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape))
     {
         app.code_workspace.marketplace_open = false;
