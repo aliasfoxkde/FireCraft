@@ -28,6 +28,12 @@ const MENU_MIN_WIDTH: f32 = 220.0;
 const SUBMENU_MIN_WIDTH: f32 = 176.0;
 const MENU_FRAME_MARGIN_X: f32 = 3.0;
 const MENU_FRAME_MARGIN_Y: f32 = 4.0;
+const RELEASE_COMPARE_LINKS: [(&str, &str); 4] = [
+    ("v0.4.8", "Current stable release"),
+    ("v0.4.7", "Previous release"),
+    ("v0.4.6", "Prior release"),
+    ("v0.4.5", "Legacy baseline"),
+];
 
 /// Shared built-in document templates shown in both File > New from Template
 /// and the header Examples menu.
@@ -1918,12 +1924,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                             .strong()
                             .color(p.text_dim),
                     );
-                    for (tag, note) in [
-                        ("v0.4.7", "Current stable release"),
-                        ("v0.4.6", "Previous release"),
-                        ("v0.4.5", "Prior release"),
-                        ("v0.4.4", "Legacy baseline"),
-                    ] {
+                    for (tag, note) in RELEASE_COMPARE_LINKS {
                         if ui.button(format!("{tag} — {note} ↗")).clicked() {
                             app.open_external_url(&format!(
                                 "https://github.com/aliasfoxkde/FireCraft/releases/tag/{tag}"
@@ -3499,6 +3500,19 @@ mod tests {
         assert!(!is_compact_header(1360.0));
         assert_eq!(MENU_TITLES.len(), 10);
         assert_eq!(MENU_TITLES.last().map(|menu| menu.0), Some("Help"));
+    }
+
+    #[test]
+    fn release_menu_marks_v0_4_8_as_current_stable() {
+        assert_eq!(
+            RELEASE_COMPARE_LINKS,
+            [
+                ("v0.4.8", "Current stable release"),
+                ("v0.4.7", "Previous release"),
+                ("v0.4.6", "Prior release"),
+                ("v0.4.5", "Legacy baseline"),
+            ],
+        );
     }
 
     #[test]
