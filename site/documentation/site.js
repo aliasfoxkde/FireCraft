@@ -1,3 +1,36 @@
+const THEMES = ["system", "dark", "light"];
+const themeToggle = document.querySelector("[data-theme-toggle]");
+let theme = "system";
+try {
+  const saved = localStorage.getItem("firecraft-site-theme");
+  if (THEMES.includes(saved)) theme = saved;
+} catch {
+  // Ignore storage errors.
+}
+function applyTheme() {
+  const root = document.documentElement;
+  root.dataset.theme = theme;
+  const sys = window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark";
+  root.dataset.colorScheme = theme === "system" ? sys : theme;
+  if (themeToggle) {
+    themeToggle.textContent = `Theme: ${theme === "system" ? "Auto" : theme[0].toUpperCase() + theme.slice(1)}`;
+    themeToggle.setAttribute("aria-pressed", String(theme !== "system"));
+  }
+}
+applyTheme();
+window.matchMedia?.("(prefers-color-scheme: light)").addEventListener("change", () => {
+  if (theme === "system") applyTheme();
+});
+themeToggle?.addEventListener("click", () => {
+  theme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
+  applyTheme();
+  try {
+    localStorage.setItem("firecraft-site-theme", theme);
+  } catch {
+    // Ignore storage errors.
+  }
+});
+
 const catalogPath = new URL("catalog.json", import.meta.url);
 const contentRoot = new URL("content/", import.meta.url);
 const repository = "https://github.com/aliasfoxkde/FireCraft";

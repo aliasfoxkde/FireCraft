@@ -21,6 +21,17 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 }
+html[data-color-scheme="dark"] {
+  color-scheme: dark;
+  --ink: #eef0ed;
+  --ink-muted: #a6afb8;
+  --paper: #0f1117;
+  --surface: #171a22;
+  --line: #2a2f3a;
+  --line-strong: #3d4452;
+  --orange-ink: #f4b45c;
+  --green: #7bc4a4;
+}
 
 * { box-sizing: border-box; }
 html { scroll-padding-top: calc(var(--topbar-h) + 20px); overflow-x: clip; }
@@ -81,6 +92,36 @@ svg { display: block; }
 .nav .nav-app:hover { color: #ffd27a; text-decoration: underline; text-underline-offset: 3px; }
 .nav .nav-github { border: 1px solid #3d4250; border-radius: 7px; padding: 8px 14px; color: #fff; }
 .nav .nav-github:hover { border-color: #f4b45c; color: #f4b45c; }
+.theme-toggle {
+  appearance: none;
+  border: 1px solid #3d4250;
+  background: #1e222d;
+  color: #f5f3ef;
+  border-radius: 7px;
+  padding: 7px 12px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.theme-toggle:hover, .theme-toggle:focus-visible { border-color: #f4a64d; }
+html[data-color-scheme="light"] .topbar { background: #f8f6f3f5; border-color: #d8d3ca; color: #1f2228; }
+html[data-color-scheme="light"] .brand { color: #1f2228; }
+html[data-color-scheme="light"] .nav { color: #434750; }
+html[data-color-scheme="light"] .nav .nav-app { color: #9a4b00; }
+html[data-color-scheme="light"] .nav .nav-github { color: #1f2228; border-color: #c9c4ba; }
+html[data-color-scheme="light"] .theme-toggle { background: #fff; color: #272a30; border-color: #c9c4ba; }
+html[data-color-scheme="dark"] .cta-primary { background: #f28c28; color: #121518; border-color: #f28c28; }
+html[data-color-scheme="dark"] .cta-primary:hover { background: #ffa142; color: #121518; }
+html[data-color-scheme="dark"] .nav-section a { color: #d5dae0; }
+html[data-color-scheme="dark"] .nav-section a:hover { background: #232833; color: #f4b45c; }
+html[data-color-scheme="dark"] .nav-section a[aria-current="page"] { background: #2b241b; color: #f4b45c; }
+html[data-color-scheme="dark"] .search-box { background: #12151b; }
+html[data-color-scheme="dark"] .prose blockquote { background: #1c2029; color: #d5dae0; }
+html[data-color-scheme="dark"] .prose code { background: #1e232d; border-color: #323846; color: #f3f5f2; }
+html[data-color-scheme="dark"] .prose th { background: #1f242e; }
+html[data-color-scheme="dark"] .welcome-links a:hover { background: #20242f; }
+html[data-color-scheme="dark"] .sidebar-heading h2, html[data-color-scheme="dark"] .nav-section h3 { color: #c7ced6; }
 
 main { width: min(1400px, 100%); margin: 0 auto; padding: 0 24px 4.5rem; }
 
