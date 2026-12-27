@@ -155,20 +155,15 @@ The following seven concepts are **Roadmap Preview** entries, not working or ins
 - File Manager & Media Organizer — user-selected project root, media indexing and safe asset operations.
 
 
-The first extension cohort is planned to ship with FireCraft but remain disabled until enabled in the Extension Manager. Each entry needs a standard description, capability/permission summary and build-matched screenshots before it is offered:
+The marketplace currently contains a mix of implemented bundled tools, metadata-only community listings and roadmap previews. These statuses must remain distinct. The seven new proposals above are not executable plugins. Existing built-in opt-in tools include Intelligence, Notebook, Terminal and Debug; their actual availability and host/runtime limits are documented in [Extensions & Marketplace](features/extensions-and-marketplace.md).
 
-- **Intelligence** — Bring-your-own-key AI workflows.
-- **Terminal** — DOM, JavaScript and application CLI access with explicit capability grants.
-- **Debugging** — Opt-in diagnostics, verbose traces and change logging.
-- **Notebook** — Jupyter-style automation and repeatable document workflows.
-- **Rich Text / Document Editor** — Markdown-capable authoring with a later path to advanced image editing in FireCraft.
-- **Sculta** — Evaluate the headless Rust polyhedral engine and its CLI/WASM/MCP surfaces.
-- **Blender Connect** — Evaluate a two-way bridge for characters, sprite sheets and map exports.
-- **Diagram Studio** — Optional Visio-style semantic vector diagrams: flowcharts, BPMN, org charts, mind maps, UML, ERD, network/cloud architecture, rack/floor plans, timelines and data visualizations. The pilot is on PR #344; planned Visio/SVG codecs, persistent diagrams, live data sources and community runtime are not shipped capabilities.
+- **Diagram Studio** — an existing opt-in editor pilot for structured vector diagrams. It supports an initial set of templates, basic editing/rule checks and editable vector-group output. Semantic diagram persistence, broad Visio/SVG interchange, live data sources and executable community widgets remain separate work.
+- **Sculta 3D Integration** — tracked as one of the seven roadmap previews above. The first integration is planned as a separately installed local CLI/MCP process; GPL-3.0 distribution implications must be reviewed before shipping a bundled binary or combined distribution.
+- **Blender Connect** — a separate future research item for a potential two-way workflow; not part of the seven current MVP commitments.
 
-The marketplace, lifecycle, security model and compatibility rules are design work, not completed features; see the [repository audit](audits/REPO-STATE-AND-EXECUTION-AUDIT-2026-12-18.md) under EXT-01. Diagram Studio's current pilot and remaining gates are tracked under [DIA-01](tasks/DIAGRAM-STUDIO-TASKS-2026-12-23.md) and its [implementation audit](audits/DIAGRAM-STUDIO-IMPLEMENTATION-AUDIT-2026-12-23.md).
+The extension runtime, permission broker, third-party code loading, signing, updates and isolation are not delivered by schema-v1 manifest validation. See [the extension feature guide](features/extensions-and-marketplace.md), [the marketplace plan](planning/EXTENSION_MARKETPLACE_PLAN.md) and [the dated repository audit](audits/CREATIVE-EXTENSION-LIBRARY-AUDIT-2026-12-27.md).
 
-EXT-01 also includes a checked-in `extensions/template/` package for developers and AI agents. It will include a validated manifest, capability declarations, a small working example, `README.md` and `AGENTS.md` authoring instructions, and local packaging/verification commands. Build the template against the stable extension contract, then use it for a first-party optional extension and maintain it as the SDK evolves. Third-party packages must not add default UI or weaken the core editing workflow.
+The developer template and broader community SDK remain gated on a stable host contract. Third-party packages must not add default UI or weaken the core editing workflow.
 
 ### Open Source Collaboration
 Use other open-source projects as references for independently designed improvements to FireCraft's features, workflows and quality:
