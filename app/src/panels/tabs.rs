@@ -630,7 +630,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                 .show(ui, |ui| {
                     egui::ScrollArea::vertical()
                         .id_salt("layers_tab_scroll")
-                        .max_height((ui.available_height() - 76.0).max(80.0))
+                        .max_height((ui.available_height() - 42.0).max(110.0))
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
                             for (li, layer) in layers.iter().enumerate().rev() {
@@ -1371,6 +1371,17 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                 .response
                 .on_hover_text("More Layer & Ordering Options");
 
+                ui.add_space(4.0);
+                if small_icon_cell(ui, p, icons::Icon::Folder, true, "Add new layer").clicked() {
+                    app.add_layer();
+                }
+                if small_icon_cell(ui, p, icons::Icon::Group, true, "Add new sublayer").clicked() {
+                    app.add_sublayer();
+                }
+                if small_icon_cell(ui, p, icons::Icon::Slice, true, "Insert Web Slice").clicked() {
+                    app.insert_slice(false);
+                }
+
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if small_icon_cell(
                         ui,
@@ -1395,35 +1406,6 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                         }
                     }
                 });
-            });
-
-            ui.add_space(2.0);
-            ui.separator();
-            ui.add_space(2.0);
-            // Row 2: Create New Layer / Sublayer / Web Slice
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(6.0, 2.0);
-                if ui
-                    .small_button("+ Layer")
-                    .on_hover_text("Add new layer")
-                    .clicked()
-                {
-                    app.add_layer();
-                }
-                if ui
-                    .small_button("+ Sub")
-                    .on_hover_text("Add new sublayer")
-                    .clicked()
-                {
-                    app.add_sublayer();
-                }
-                if ui
-                    .small_button("+ Slice")
-                    .on_hover_text("Insert Web Slice")
-                    .clicked()
-                {
-                    app.insert_slice(false);
-                }
             });
         }
     }
