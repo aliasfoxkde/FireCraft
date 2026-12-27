@@ -2144,4 +2144,12 @@ Current version: **0.4.8**.
 
 ### Fixes
 
-- **ui**: update the stable release selector (0577744a)
+- **ui**: update the stable release selector (e92e8238)
+
+### Documentation
+
+- **release**: align Pages deployment runbook (#400) (aee6b5c2)
+
+### Chores
+
+- **release**: prepare FireCraft v0.4.8 (c2bd5c76)
