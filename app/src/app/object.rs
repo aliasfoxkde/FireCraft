@@ -11,7 +11,8 @@ mod layer_management;
 
 #[path = "object/path_operations.rs"]
 mod path_operations;
-// polygon_boolean is used in tests only
+#[cfg(test)]
+pub(super) use path_operations::polygon_boolean;
 
 use super::*;
 use crate::geometry_ops::*;
