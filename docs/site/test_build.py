@@ -19,6 +19,27 @@ class DocumentationSanitizerTests(unittest.TestCase):
         self.assertIn("bad link", sanitized)
         self.assertIn('<input type="submit">', sanitized)
 
+    def test_copy_screenshot_assets_preserves_offline_image_paths(self):
+        import tempfile
+        from pathlib import Path
+
+        from build import copy_screenshot_assets
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            source = root / "source"
+            source.mkdir()
+            (source / "example.png").write_bytes(b"png-fixture")
+            output = root / "output"
+
+            copied = copy_screenshot_assets(output, source)
+
+            self.assertEqual(copied, 1)
+            self.assertEqual(
+                (output / "assets" / "screenshots" / "example.png").read_bytes(),
+                b"png-fixture",
+            )
+
     def test_only_allowlisted_markup_and_attributes_are_preserved(self):
         markup = '<p class="guide"><script>alert(1)</script><a href="https://example.com" onclick="run()">guide</a></p>'
 
