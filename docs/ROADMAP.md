@@ -5,7 +5,7 @@
 > **Current source snapshot (2026-12-27):** main is at source version 0.4.8; the latest published release visible during this audit was v0.4.7 while the v0.4.8 release workflow was still running. See the [creative extension audit](audits/CREATIVE-EXTENSION-LIBRARY-AUDIT-2026-12-27.md) for branch/CI context. This milestone list is not a real-time release dashboard.
 
 
-This roadmap outlines the journey from the current MVP through to the 1.0 release and beyond. The focused [v0.4.9–v0.4.12 release plan](planning/RELEASE-ROADMAP-v0.4.9-to-v0.4.12-2026-12-27.md) defines scope and exit criteria for the next four beta milestones.
+This roadmap outlines the journey from the current MVP through to the 1.0 release and beyond. The focused [v0.4.9–v0.4.12 release plan](planning/RELEASE-ROADMAP-v0.4.9-to-v0.5.0-2026-12-27.md) defines scope and exit criteria for the next four beta milestones.
 
 ---
 
@@ -201,7 +201,7 @@ Integration with Adobe, ArtCraft, Blender, etc.:
 
 **Latest published release verified at this checkpoint:** v0.4.7 (published 2026-12-21). The v0.4.8 cross-platform CI and artifact builds passed, but the Release workflow failed at draft-release creation because the required `docs/releases/v0.4.8.md` file was missing. A separate release-notes branch contains that file; reconcile it and rerun publication before treating v0.4.8 as released. See the [release audit and exact workflow details](audits/CREATIVE-EXTENSION-LIBRARY-AUDIT-2026-12-27.md).
 
-**Roadmap intent:** v0.4.9–v0.4.13 are readiness and refinement milestones; v0.5.0 is the first coordinated public beta launch. See the [full release roadmap](planning/RELEASE-ROADMAP-v0.4.9-to-v0.4.12-2026-12-27.md), [v0.4.13 documentation overhaul](planning/V0.4.13-DOCUMENTATION-OVERHAUL-PLAN-2026-12-27.md), and [v0.5.0 launch plan](planning/V0.5.0-PUBLIC-BETA-LAUNCH-PLAN-2026-12-27.md).
+**Roadmap intent:** v0.4.9–v0.4.13 are readiness and refinement milestones; v0.5.0 is the first coordinated public beta launch. See the [full release roadmap](planning/RELEASE-ROADMAP-v0.4.9-to-v0.5.0-2026-12-27.md), [v0.4.13 documentation overhaul](planning/V0.4.13-DOCUMENTATION-OVERHAUL-PLAN-2026-12-27.md), and [v0.5.0 launch plan](planning/V0.5.0-PUBLIC-BETA-LAUNCH-PLAN-2026-12-27.md).
 
 ## License
 
