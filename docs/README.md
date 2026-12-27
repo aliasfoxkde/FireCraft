@@ -50,6 +50,11 @@
 - [DESIGN.md](DESIGN.md) — Current application design-system rules and source-backed tokens.
 - [planning/CODE-QUALITY-SECURITY-AUDIT-PLAN-2026-12-21.md](planning/CODE-QUALITY-SECURITY-AUDIT-PLAN-2026-12-21.md) — Next-phase OSS code quality, security, and harness audit plan ([tasks](tasks/CODE-QUALITY-SECURITY-AUDIT-TASKS.md), [handoff](history/CODE-QUALITY-SECURITY-AUDIT-HANDOFF-2026-12-21.md)).
 
+- [audits/RESPONSIVE-MOBILE-TABLET-AUDIT-2026-12-27.md](audits/RESPONSIVE-MOBILE-TABLET-AUDIT-2026-12-27.md) — source-backed audit of current mobile/tablet shell, prior mobile branch, and portrait/landscape gaps.
+- [planning/RESPONSIVE-MOBILE-TABLET-PLAN-2026-12-27.md](planning/RESPONSIVE-MOBILE-TABLET-PLAN-2026-12-27.md) — canvas-first phone/tablet design, responsive architecture, orientation behavior and phased acceptance.
+- [tasks/RESPONSIVE-MOBILE-TABLET-TASKS-2026-12-27.md](tasks/RESPONSIVE-MOBILE-TABLET-TASKS-2026-12-27.md) — atomic RMT task ledger with dependencies and acceptance evidence.
+- [history/RESPONSIVE-MOBILE-TABLET-HANDOFF-2026-12-27.md](history/RESPONSIVE-MOBILE-TABLET-HANDOFF-2026-12-27.md) — concise agent execution handoff.
+
 ## External tool and UI references
 - [Browser Automation Stack Audit](research/browser-automation-stack.md) — screenshot failure evidence, a Firefox-backed capture tool, and an engine-neutral middleware direction.
 - [Tooling Reference Audit](research/tooling-reference-audit/README.md) — source-backed comparison of andrewjp33/firecraft, Zignixx/firepixel and daijro/paint.rs.
