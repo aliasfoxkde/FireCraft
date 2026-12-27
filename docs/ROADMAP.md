@@ -72,11 +72,30 @@ This roadmap outlines the journey from the current MVP through to the 1.0 releas
 - [ ] Improve CPU/GPU resource lifetimes and WebAssembly bundle, memory and main-thread responsiveness.
 - [ ] Add representative performance budgets and before/after evidence without sacrificing correctness or compatibility.
 
-### v0.5.0 — AI Integration
-- [ ] Work out giving AI full control of API plane with auth (opt-in)
-- [ ] Implement image generation/editing features into canvas
-- [ ] Jupiter style notebooks with Monaco editor (VS Code like)
-- [ ] Validate config/setup, that chat fully works
+### v0.4.13 — Documentation Audit & Overhaul
+- [ ] Audit every user, developer, API, file-format, extension, installation and troubleshooting page for accuracy and ownership.
+- [ ] Refresh beginner, intermediate and advanced learning paths with tested workflows, sample projects and build-matched screenshots.
+- [ ] Reconcile the website, docs portal, README, Wiki, in-app help, version numbers and platform/format claims.
+- [ ] Improve documentation search, navigation, mobile reading, accessibility and broken-link/asset validation.
+- [ ] Generate and validate tools, shortcuts, menus, panels, formats, CLI and MCP references.
+- [ ] Freeze the v0.5.0 documentation set against the exact release-candidate SHA.
+
+### v0.5.0 — Public Beta Launch
+- [ ] Complete release gates from v0.4.9–v0.4.13 or explicitly accept and document any remaining non-blocking limitations.
+- [ ] Freeze scope and publish a verified Windows/Linux/Web release with notes, checksums, SBOM, provenance and verified signatures where configured.
+- [ ] Ensure installers, portable builds, supported OS matrix, website, README, download links and docs describe the same tested release.
+- [ ] Prepare a real product walkthrough, screenshots, quick-start guides, known-issues page and contributor onboarding.
+- [ ] Publish the GitHub Release, website announcement and coordinated community/social outreach.
+- [ ] Invite users to test actual workflows, report reproducible defects, contribute docs/code and share safe sample files.
+- [ ] Establish first-72-hour triage and first-30-day feedback/roadmap review.
+
+### v0.6.0 — AI Integration & Extended Platform Support
+- [ ] Expand opt-in AI workflows with secure provider configuration, explicit consent and clear data-flow controls.
+- [ ] Implement image generation/editing features only after their model/provider integration and UX pass acceptance.
+- [ ] Advance notebook/Monaco automation with a reviewed execution boundary and no unintended access to local secrets/files.
+- [ ] Expand mobile/tablet support based on the responsive branch and device/browser qualification, including both orientations.
+- [ ] Define and verify additional hardware/browser targets; Android remains deferred until separately qualified.
+- [ ] **Stretch goals:** native console/TV hardware support only after a concrete user need and viable maintenance path are demonstrated.
 
 ### v0.6.0 — Platform Support
 - [ ] Confirm support across hardware
@@ -86,7 +105,7 @@ This roadmap outlines the journey from the current MVP through to the 1.0 releas
   - [ ] Native support for PS5, Xbox, etc.
   - [ ] Support for TV hardware (side-loading or fallback to browser support)
 
-### v0.7.0 — Fit and Finish
+### v0.7.0 — Fit, Finish & User Feedback
 - [ ] Refine look, feel, and "taste"
 
 ### v0.8.0 — Advanced Tooling
@@ -101,11 +120,11 @@ This roadmap outlines the journey from the current MVP through to the 1.0 releas
 - [ ] Final code quality pass with strictest standards
 - [ ] Cleanup structure, dead and redundant code
 
-### v1.0.0 — Documentation & Release
-- [ ] Free marketing campaign through socials, outreach
-- [ ] Interactive tutorials, troubleshooting, and updated reference
-- [ ] Improve README.md, documentation, and Wiki
-- [ ] Polish website
+### v1.0.0 — Stable Release & Compatibility
+- [ ] Complete stable-format compatibility and migration policy
+- [ ] Publish stable API/extension contracts where supported
+- [ ] Close release-blocking correctness, accessibility, security and platform gaps
+- [ ] Maintain the documentation, support and community processes established during the public beta
 
 ---
 
@@ -183,20 +202,11 @@ Integration with Adobe, ArtCraft, Blender, etc.:
 
 ## Current Status
 
-**Latest published release:** v0.4.5 (published 2026-12-18).
+**Source version:** 0.4.8 (tag `v0.4.8` exists).
 
-**Source version:** 0.4.5. Release notes and validated assets are tracked at [v0.4.5](releases/v0.4.5.md).
+**Latest published release verified at this checkpoint:** v0.4.7 (published 2026-12-21). The v0.4.8 cross-platform CI and artifact builds passed, but the Release workflow failed at draft-release creation because the required `docs/releases/v0.4.8.md` file was missing. A separate release-notes branch contains that file; reconcile it and rerun publication before treating v0.4.8 as released. See the [release audit and exact workflow details](audits/CREATIVE-EXTENSION-LIBRARY-AUDIT-2026-12-27.md).
 
-**Status verified:** 2026-12-21 (remote GitHub snapshot). See [the live task ledger](TASKS.md), [correctness stabilization audit](audits/EDITOR-CORRECTNESS-STABILIZATION-AUDIT-2026-12-21.md), and [atomic stabilization tasks](tasks/EDITOR-CORRECTNESS-STABILIZATION-TASKS.md). PR #329 is still under exact-head verification at the recorded checkpoint; this is not a release-candidate declaration.
-
-**Recent Milestones:**
-- v0.4.5: version bump and lockfile corrections; the validated Linux x86_64 and WebAssembly packages are published.
-- v0.4.4: Hill-climb integration, non-destructive filters, inline terminal
-- v0.4.3: Bug fixes, dependency updates, documentation
-
-See [CHANGELOG.md](CHANGELOG.md) for detailed release history and [TASKS.md](TASKS.md) for the live task ledger.
-
----
+**Roadmap intent:** v0.4.9–v0.4.13 are readiness and refinement milestones; v0.5.0 is the first coordinated public beta launch. See the [full release roadmap](planning/RELEASE-ROADMAP-v0.4.9-to-v0.4.12-2026-12-27.md), [v0.4.13 documentation overhaul](planning/V0.4.13-DOCUMENTATION-OVERHAUL-PLAN-2026-12-27.md), and [v0.5.0 launch plan](planning/V0.5.0-PUBLIC-BETA-LAUNCH-PLAN-2026-12-27.md).
 
 ## License
 
