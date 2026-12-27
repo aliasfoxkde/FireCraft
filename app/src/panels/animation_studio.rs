@@ -361,7 +361,7 @@ pub fn animation_studio_window(app: &mut FireCraft) {
             Stroke::new(1.0, p.stroke),
         );
         let btns_rect = Rect::from_min_max(
-            pos2(tb_rect.right() - 88.0, tb_rect.top() + 2.0),
+            pos2(tb_rect.right() - 102.0, tb_rect.top() + 2.0),
             pos2(tb_rect.right() - 4.0, tb_rect.bottom() - 2.0),
         );
         let drag_rect =
@@ -383,17 +383,21 @@ pub fn animation_studio_window(app: &mut FireCraft) {
         }
         let mut btns_ui = ui.new_child(egui::UiBuilder::new().max_rect(btns_rect));
         btns_ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
+            ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
             if ui
-                .add(egui::Button::new(RichText::new("×").size(13.0)).frame(false))
+                .add_sized(
+                    [28.0, 22.0],
+                    egui::Button::new(RichText::new("×").size(13.5)).frame(false),
+                )
                 .on_hover_text("Close Animation Studio")
                 .clicked()
             {
                 close_req = true;
             }
             if ui
-                .add(
-                    egui::Button::new(RichText::new(if maximized { "❐" } else { "□" }).size(12.0))
+                .add_sized(
+                    [28.0, 22.0],
+                    egui::Button::new(RichText::new(if maximized { "❐" } else { "□" }).size(12.5))
                         .frame(false),
                 )
                 .on_hover_text(if maximized { "Restore" } else { "Maximize" })
@@ -402,7 +406,10 @@ pub fn animation_studio_window(app: &mut FireCraft) {
                 maximized = !maximized;
             }
             if ui
-                .add(egui::Button::new(RichText::new("─").size(12.0)).frame(false))
+                .add_sized(
+                    [28.0, 22.0],
+                    egui::Button::new(RichText::new("─").size(12.5)).frame(false),
+                )
                 .on_hover_text("Minimize")
                 .clicked()
             {
