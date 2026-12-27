@@ -59,9 +59,7 @@ pub fn classify(size: Vec2, touch: bool) -> (ViewportClass, Orientation) {
     let long = size.x.max(size.y);
     let class = if short <= 520.0 || size.x <= 700.0 {
         ViewportClass::Phone
-    } else if (touch && short <= 900.0 && long <= 1600.0)
-        || (!touch && short <= 900.0 && long <= 1200.0)
-    {
+    } else if touch && short <= 900.0 && long <= 1600.0 {
         ViewportClass::Tablet
     } else {
         ViewportClass::Desktop
@@ -98,6 +96,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) -> bool {
             .unwrap_or(PresentationOverride::Auto);
         state
     });
+    let stored_mode = state.mode;
     let touch = ctx.input(|i| i.has_touch_screen());
     let (responsive, class, orientation) = resolve(viewport.size(), touch, state.mode);
     if !responsive {
@@ -130,14 +129,17 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) -> bool {
                         .inner_margin(egui::Margin::symmetric(7, 4))
                         .show(ui, |ui| {
                             ui.horizontal(|ui| {
-                                if ui.small_button("−").clicked() {
+                                if ui.add_sized([44.0, 40.0], egui::Button::new("−")).clicked() {
                                     app.zoom_by(0.8);
                                 }
                                 ui.label(format!("{:.0}%", app.doc().zoom * 100.0));
-                                if ui.small_button("+").clicked() {
+                                if ui.add_sized([44.0, 40.0], egui::Button::new("+")).clicked() {
                                     app.zoom_by(1.25);
                                 }
-                                if ui.small_button("Fit").clicked() {
+                                if ui
+                                    .add_sized([48.0, 40.0], egui::Button::new("Fit"))
+                                    .clicked()
+                                {
                                     app.pending_fit = true;
                                 }
                             });
@@ -154,7 +156,9 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) -> bool {
         chooser(ui, app, &mut state);
     }
     ctx.data_mut(|data| data.insert_temp(state_id, state));
-    ctx.data_mut(|data| data.insert_persisted(mode_id, state.mode));
+    if state.mode != stored_mode {
+        ctx.data_mut(|data| data.insert_persisted(mode_id, state.mode));
+    }
     true
 }
 
@@ -436,42 +440,47 @@ fn menu(ui: &mut egui::Ui, app: &mut FireCraft, state: &mut State) {
                 .corner_radius(8.0)
                 .inner_margin(egui::Margin::same(8))
                 .show(ui, |ui| {
-                    for (label, mode) in [
-                        ("Auto layout", PresentationOverride::Auto),
-                        ("Phone layout", PresentationOverride::Phone),
-                        ("Tablet layout", PresentationOverride::Tablet),
-                        ("Desktop layout", PresentationOverride::Desktop),
-                    ] {
-                        if ui
-                            .add_sized([164.0, 44.0], egui::Button::new(label))
-                            .clicked()
-                        {
-                            state.mode = mode;
-                            state.menu_open = false;
-                        }
-                    }
-                    ui.separator();
-                    for (label, action) in [
-                        ("New document", 0),
-                        ("Open document…", 1),
-                        ("Export…", 2),
-                        ("Canvas size…", 3),
-                        ("Preferences…", 4),
-                    ] {
-                        if ui
-                            .add_sized([164.0, 44.0], egui::Button::new(label))
-                            .clicked()
-                        {
-                            match action {
-                                0 => app.open_new_document_dialog(),
-                                1 => app.begin_file_dialog(FileMode::Open),
-                                2 => app.begin_file_dialog(FileMode::Export),
-                                3 => app.open_canvas_size_dialog(),
-                                _ => app.show_preferences_dialog = true,
+                    let max_menu_height = (ui.ctx().content_rect().height() - 62.0).max(150.0);
+                    egui::ScrollArea::vertical()
+                        .max_height(max_menu_height)
+                        .show(ui, |ui| {
+                            for (label, mode) in [
+                                ("Auto layout", PresentationOverride::Auto),
+                                ("Phone layout", PresentationOverride::Phone),
+                                ("Tablet layout", PresentationOverride::Tablet),
+                                ("Desktop layout", PresentationOverride::Desktop),
+                            ] {
+                                if ui
+                                    .add_sized([164.0, 44.0], egui::Button::new(label))
+                                    .clicked()
+                                {
+                                    state.mode = mode;
+                                    state.menu_open = false;
+                                }
                             }
-                            state.menu_open = false;
-                        }
-                    }
+                            ui.separator();
+                            for (label, action) in [
+                                ("New document", 0),
+                                ("Open document…", 1),
+                                ("Export…", 2),
+                                ("Canvas size…", 3),
+                                ("Preferences…", 4),
+                            ] {
+                                if ui
+                                    .add_sized([164.0, 44.0], egui::Button::new(label))
+                                    .clicked()
+                                {
+                                    match action {
+                                        0 => app.open_new_document_dialog(),
+                                        1 => app.begin_file_dialog(FileMode::Open),
+                                        2 => app.begin_file_dialog(FileMode::Export),
+                                        3 => app.open_canvas_size_dialog(),
+                                        _ => app.show_preferences_dialog = true,
+                                    }
+                                    state.menu_open = false;
+                                }
+                            }
+                        });
                 });
         });
 }

@@ -50,13 +50,6 @@
 - [DESIGN.md](DESIGN.md) — Current application design-system rules and source-backed tokens.
 - [planning/CODE-QUALITY-SECURITY-AUDIT-PLAN-2026-12-21.md](planning/CODE-QUALITY-SECURITY-AUDIT-PLAN-2026-12-21.md) — Next-phase OSS code quality, security, and harness audit plan ([tasks](tasks/CODE-QUALITY-SECURITY-AUDIT-TASKS.md), [handoff](history/CODE-QUALITY-SECURITY-AUDIT-HANDOFF-2026-12-21.md)).
 
-
-- [audits/RESPONSIVE-MOBILE-TABLET-AUDIT-2026-12-27.md](audits/RESPONSIVE-MOBILE-TABLET-AUDIT-2026-12-27.md) — source-backed audit of current mobile/tablet shell, prior mobile branch, portrait/landscape gaps and performance/resource evidence gaps.
-- [audits/responsive-mobile-tablet-2026-12-27/](audits/responsive-mobile-tablet-2026-12-27/) — approved phone and tablet concept graphics (SVG); the original before-state screenshot was reviewed but not checked in.
-- [planning/RESPONSIVE-MOBILE-TABLET-PLAN-2026-12-27.md](planning/RESPONSIVE-MOBILE-TABLET-PLAN-2026-12-27.md) — canvas-first phone/tablet design, responsive architecture, performance budgets, device lifecycle and phased acceptance.
-- [tasks/RESPONSIVE-MOBILE-TABLET-TASKS-2026-12-27.md](tasks/RESPONSIVE-MOBILE-TABLET-TASKS-2026-12-27.md) — atomic RMT task ledger with dependencies and acceptance evidence.
-- [history/RESPONSIVE-MOBILE-TABLET-HANDOFF-2026-12-27.md](history/RESPONSIVE-MOBILE-TABLET-HANDOFF-2026-12-27.md) — concise agent execution handoff.
-
 ## External tool and UI references
 - [Browser Automation Stack Audit](research/browser-automation-stack.md) — screenshot failure evidence, a Firefox-backed capture tool, and an engine-neutral middleware direction.
 - [Tooling Reference Audit](research/tooling-reference-audit/README.md) — source-backed comparison of andrewjp33/firecraft, Zignixx/firepixel and daijro/paint.rs.
@@ -76,6 +69,10 @@
 
 
 ## Architecture Consolidation & Integration Standards
+- [audits/RESPONSIVE-MOBILE-TABLET-AUDIT-2026-12-27.md](audits/RESPONSIVE-MOBILE-TABLET-AUDIT-2026-12-27.md), [planning/RESPONSIVE-MOBILE-TABLET-PLAN-2026-12-27.md](planning/RESPONSIVE-MOBILE-TABLET-PLAN-2026-12-27.md), [tasks/RESPONSIVE-MOBILE-TABLET-TASKS-2026-12-27.md](tasks/RESPONSIVE-MOBILE-TABLET-TASKS-2026-12-27.md) — responsive phone/tablet design, implementation phases, performance and exact-head evidence requirements.
+- [history/RESPONSIVE-MOBILE-TABLET-HANDOFF-2026-12-27.md](history/RESPONSIVE-MOBILE-TABLET-HANDOFF-2026-12-27.md) — current implementation and validation state.
+- [performance/RESPONSIVE-MOBILE-TABLET-BENCHMARK-RECEIPT.md](performance/RESPONSIVE-MOBILE-TABLET-BENCHMARK-RECEIPT.md) — source-pinned benchmark receipt template and current limitations.
+- [performance/RESPONSIVE-MOBILE-TABLET-WORKLOAD-CORPUS.md](performance/RESPONSIVE-MOBILE-TABLET-WORKLOAD-CORPUS.md) — synthetic workload IDs and repeatable measurement protocol.
 - [audits/TWO-TREE-EDITOR-AUDIT-2026-12-07.md](audits/TWO-TREE-EDITOR-AUDIT-2026-12-07.md) — exact-SHA audit of both editor trees, release divergence, data/format/persistence risks and CI coverage.
 - [planning/TWO-TREE-EDITOR-CONSOLIDATION-PLAN-2026-12.md](planning/TWO-TREE-EDITOR-CONSOLIDATION-PLAN-2026-12.md) — phased implementation plan with shell-selection and migration gates.
 - [planning/APP-SOURCE-MODULARIZATION-PLAN-2026-12.md](planning/APP-SOURCE-MODULARIZATION-PLAN-2026-12.md) — exact-SHA `app/src` audit, large-module analysis, cohesive target boundaries and atomic modularization work packages.
