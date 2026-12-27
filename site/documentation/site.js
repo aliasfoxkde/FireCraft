@@ -37,6 +37,7 @@ const repository = "https://github.com/aliasfoxkde/FireCraft";
 const sectionOrder = [
   "Tutorials",
   "Feature guides",
+  "Extensions",
   "Product",
   "Reference",
   "Engineering",
@@ -66,8 +67,14 @@ const featuredGuides = [
   {
     source: "docs/features/extensions-and-marketplace.md",
     kind: "Extensions",
-    description: "Browse 13 bundled extensions, keep disabled tools hidden, and author schema v1 community manifests.",
+    description: "Browse working bundled entries and roadmap previews. Schema v1 manifests describe metadata only; they do not load executable code.",
     icon: '<svg viewBox="0 0 72 72" aria-hidden="true"><path d="M18 32h10v-8a6 6 0 1 1 12 0v8h12v12h-8a6 6 0 1 0 0 12h8v6H18V32Z"/></svg>',
+  },
+  {
+    source: "docs/extensions/README.md",
+    kind: "Creative extension roadmap",
+    description: "Review seven opt-in proposals with bounded MVPs, dependencies and acceptance criteria.",
+    icon: '<svg viewBox="0 0 72 72" aria-hidden="true"><path d="M12 18h48v36H12zM24 30h24M24 39h16M24 47h10"/></svg>',
   },
   {
     source: "docs/tutorials/drawing-and-editing.md",
