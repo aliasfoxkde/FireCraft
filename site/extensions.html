@@ -261,46 +261,58 @@
             (items.length === 1 ? "" : "s") +
             (activeCat === "All" ? "" : " in " + activeCat);
           if (!filtered.length) {
-            grid.innerHTML =
-              '<p class="catalog-empty">No extensions match your filter.</p>';
+            const empty = document.createElement("p");
+            empty.className = "catalog-empty";
+            empty.textContent = "No extensions match your filter.";
+            grid.replaceChildren(empty);
             return;
           }
-          grid.innerHTML = filtered
-            .map(function (ext) {
-              return (
-                '<article class="feature-card catalog-card">' +
-                '<div class="catalog-card-top">' +
-                '<span class="feature-tag">' +
-                escapeHtml(ext.category.toUpperCase()) +
-                "</span>" +
-                '<span class="catalog-version">v' +
-                escapeHtml(ext.version) +
-                "</span>" +
-                "</div>" +
-                "<h3>" +
-                escapeHtml(ext.name) +
-                "</h3>" +
-                '<p class="catalog-desc">' +
-                escapeHtml(ext.description) +
-                "</p>" +
-                '<div class="catalog-card-meta">' +
-                "<span>" +
-                escapeHtml(ext.author) +
-                "</span>" +
-                "<code>" +
-                escapeHtml(ext.id) +
-                "</code>" +
-                "</div>" +
-                '<div class="catalog-card-actions">' +
-                '<button type="button" class="button button-quiet catalog-copy" data-id="' +
-                escapeHtml(ext.id) +
-                '">Copy ID</button>' +
-                '<a class="text-link" href="./app/">Enable in App ↗</a>' +
-                "</div>" +
-                "</article>"
-              );
-            })
-            .join("");
+          const cards = filtered.map(function (ext) {
+            const card = document.createElement("article");
+            card.className = "feature-card catalog-card";
+
+            const top = document.createElement("div");
+            top.className = "catalog-card-top";
+            const tag = document.createElement("span");
+            tag.className = "feature-tag";
+            tag.textContent = String(ext.category || "").toUpperCase();
+            const ver = document.createElement("span");
+            ver.className = "catalog-version";
+            ver.textContent = "v" + String(ext.version || "");
+            top.append(tag, ver);
+
+            const h3 = document.createElement("h3");
+            h3.textContent = String(ext.name || "");
+
+            const desc = document.createElement("p");
+            desc.className = "catalog-desc";
+            desc.textContent = String(ext.description || "");
+
+            const meta = document.createElement("div");
+            meta.className = "catalog-card-meta";
+            const author = document.createElement("span");
+            author.textContent = String(ext.author || "");
+            const code = document.createElement("code");
+            code.textContent = String(ext.id || "");
+            meta.append(author, code);
+
+            const actions = document.createElement("div");
+            actions.className = "catalog-card-actions";
+            const copyBtn = document.createElement("button");
+            copyBtn.type = "button";
+            copyBtn.className = "button button-quiet catalog-copy";
+            copyBtn.setAttribute("data-id", String(ext.id || ""));
+            copyBtn.textContent = "Copy ID";
+            const enableLink = document.createElement("a");
+            enableLink.className = "text-link";
+            enableLink.href = "./app/";
+            enableLink.textContent = "Enable in App ↗";
+            actions.append(copyBtn, enableLink);
+
+            card.append(top, h3, desc, meta, actions);
+            return card;
+          });
+          grid.replaceChildren(...cards);
 
           grid.querySelectorAll(".catalog-copy").forEach(function (btn) {
             btn.addEventListener("click", async function () {

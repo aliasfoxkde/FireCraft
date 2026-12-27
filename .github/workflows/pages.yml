@@ -6,7 +6,9 @@ on:
     branches: [main]
     paths:
       - "app/**"
+      - "docs/**"
       - "site/**"
+      - "scripts/build_docs_site.py"
       - "scripts/version.sh"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
@@ -62,6 +64,8 @@ jobs:
           test -s dist/wasm/index.html
           test -s dist/wasm/firecraft.js
           test -s dist/wasm/firecraft_bg.wasm
+      - name: Build the documentation portal from docs/
+        run: python3 scripts/build_docs_site.py
       - name: Stage the Pages site (landing at /, app at /app)
         run: |
           set -euo pipefail
@@ -71,6 +75,7 @@ jobs:
           cp -r site/. "$staging/"
           cp -r app/dist/wasm/. "$staging/app/"
           test -s "$staging/index.html"
+          test -s "$staging/documentation/catalog.json"
           test -s "$staging/app/index.html"
           test -s "$staging/app/firecraft_bg.wasm"
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0

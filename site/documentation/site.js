@@ -100,11 +100,37 @@ function renderSlide() {
   const slide = featuredGuides[activeSlide];
   const page = pageBySource.get(slide.source);
   if (!page) return;
-  stage.innerHTML = `<section class="slide" aria-roledescription="slide" aria-label="${activeSlide + 1} of ${featuredGuides.length}">
-    <div class="slide-symbol">${slide.icon}</div>
-    <div class="slide-copy"><p class="slide-kind">${slide.kind}</p><h3>${escapeHtml(page.title)}</h3><p>${escapeHtml(slide.description)}</p></div>
-    <a class="slide-link" href="#doc=${encodeURIComponent(page.source)}" data-doc="${escapeHtml(page.source)}">Open this guide <svg class="arrow-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14m-6-6 6 6-6 6"/></svg></a>
-  </section>`;
+  const section = document.createElement("section");
+  section.className = "slide";
+  section.setAttribute("aria-roledescription", "slide");
+  section.setAttribute("aria-label", `${activeSlide + 1} of ${featuredGuides.length}`);
+
+  const symbol = document.createElement("div");
+  symbol.className = "slide-symbol";
+  const parsedIcon = new DOMParser().parseFromString(slide.icon, "image/svg+xml").documentElement;
+  if (parsedIcon && parsedIcon.nodeName.toLowerCase() === "svg") {
+    symbol.append(document.importNode(parsedIcon, true));
+  }
+
+  const copy = document.createElement("div");
+  copy.className = "slide-copy";
+  const kind = document.createElement("p");
+  kind.className = "slide-kind";
+  kind.textContent = slide.kind;
+  const title = document.createElement("h3");
+  title.textContent = page.title;
+  const desc = document.createElement("p");
+  desc.textContent = slide.description;
+  copy.append(kind, title, desc);
+
+  const link = document.createElement("a");
+  link.className = "slide-link";
+  link.href = `#doc=${encodeURIComponent(page.source)}`;
+  link.dataset.doc = page.source;
+  link.textContent = "Open this guide →";
+
+  section.append(symbol, copy, link);
+  stage.replaceChildren(section);
   [...dots.children].forEach((dot, index) => dot.setAttribute("aria-current", String(index === activeSlide)));
   count.textContent = `${String(activeSlide + 1).padStart(2, "0")} / ${String(featuredGuides.length).padStart(2, "0")}`;
 }
@@ -210,9 +236,14 @@ async function openPage(value, { updateHistory = false, section = null } = {}) {
   error.hidden = true;
   loading.hidden = false;
   try {
-    const response = await fetch(new URL(page.route, contentRoot));
+    const safeRoute = String(page.route || "");
+    if (!/^[a-z0-9/_-]+\.html$/i.test(safeRoute) || safeRoute.includes("..")) {
+      throw new Error("Invalid documentation route");
+    }
+    const response = await fetch(`./content/${safeRoute}`);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    articleContent.innerHTML = await response.text();
+    const parsedDoc = new DOMParser().parseFromString(await response.text(), "text/html");
+    articleContent.replaceChildren(...parsedDoc.body.childNodes);
     articleContent.hidden = false;
     if (section) {
       const target = [...articleContent.querySelectorAll("[id]")].find((element) => element.id === section);
