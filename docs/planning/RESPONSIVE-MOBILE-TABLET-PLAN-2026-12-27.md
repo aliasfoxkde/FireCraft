@@ -1,0 +1,246 @@
+# Responsive Mobile & Tablet Workspace Plan — 2026-12-27
+
+## Goal
+
+Deliver a professional, canvas-first FireCraft experience on phones and tablets in **portrait and landscape**, without reducing the editor to a separate simplified product and without changing document/editor-engine ownership.
+
+The primary mobile design is intentionally minimal: compact top menu, maximum canvas real estate, floating zoom, horizontally scrollable tools directly below the canvas with `…` overflow, and persistent bottom navigation (**Tools / Layers / Pages / States / More**). Panels are temporary overlays. Tablet layouts use the same interaction vocabulary and adapt overlay geometry and available controls to orientation and display size.
+
+## Authority and scope
+
+- **Implementation branch:** `work/responsive-mobile-tablet-2026-12-27`
+- **Base:** current `main`, `e3c81e2d319812949fb65938ac581b18ce49b8ef`.
+- **Canonical GUI:** `app/` and `app/src/` (native + WASM/PWA).
+- **Detailed audit:** [RESPONSIVE-MOBILE-TABLET-AUDIT-2026-12-27.md](../audits/RESPONSIVE-MOBILE-TABLET-AUDIT-2026-12-27.md).
+- **Atomic tasks:** [RESPONSIVE-MOBILE-TABLET-TASKS-2026-12-27.md](../tasks/RESPONSIVE-MOBILE-TABLET-TASKS-2026-12-27.md).
+- **Handoff:** [RESPONSIVE-MOBILE-TABLET-HANDOFF-2026-12-27.md](../history/RESPONSIVE-MOBILE-TABLET-HANDOFF-2026-12-27.md).
+
+This plan is scoped to responsive workspace behavior. It does not replace the repository-wide quality, release, CS6 compatibility, or two-tree consolidation programs.
+
+## Design principles
+
+1. **Canvas first:** the canvas gets every flexible pixel not required for persistent navigation. No always-on side rail, inspector, rulers, document-tab strip, footer or status bar on phones.
+2. **Show controls on demand:** tools are discoverable in a horizontal shelf and overflow menu; secondary panels appear only after a bottom-navigation selection or deliberate gesture.
+3. **Consistent navigation:** phone and tablet share the same top menu, tool order, panel names and bottom navigation semantics.
+4. **Full editor, progressive disclosure:** mobile users still reach the full registered panel/tool set; the UI changes presentation, not functionality.
+5. **Orientation is presentation only:** rotating, resizing, browser chrome changes or entering split-screen may change layout and overlay geometry, but never mutate page dimensions, reset history, or silently discard the current zoom/pan.
+6. **Direct controls before gestures:** visible tap targets are always available. Swipe shortcuts are optional, edge/region scoped, cancellable and subordinate to canvas drawing.
+7. **Reuse, do not fork:** use existing tool definitions, panels, commands, document/session/history and persistence; no mobile-only duplicate editor state.
+8. **Accessible by default:** visible labels/tooltips where space permits, semantic accessible names/roles, keyboard and pen alternatives, sufficient touch targets, reduced-motion respect and predictable focus.
+
+## Information architecture
+
+### Persistent top header
+
+Phone and tablet header should contain:
+- Hamburger/menu toggle (opens the main menu and application actions).
+- Current document name with a document-switcher affordance. Existing open documents remain available without a permanently visible tab row.
+- Undo and redo.
+- Save/commit action when applicable.
+- Overflow for less frequent commands (export, document properties, fullscreen, preferences/help, etc.).
+
+The header must not duplicate the desktop command registry. Every action dispatches through the existing handler/command path.
+
+### Flexible canvas region
+
+- Occupies the complete region between the top header and lower navigation/tool controls.
+- No default rulers, document tabs, global status strip, canvas footer, side tools rail or permanently open properties panel.
+- Floating zoom in/out and fit controls overlay a corner/edge of the canvas; pinch-to-zoom and two-finger pan are supported without changing the active tool's one-finger gesture contract.
+- Context-sensitive selection affordances and object handles must be scaled/hit-tested for touch; they must not make the artboard itself smaller.
+- Rulers, guides, grid, status detail and document info remain reachable through menu/More or transient overlays.
+
+### Horizontal tool shelf (directly below canvas)
+
+- Always visible in the default Tools destination.
+- Horizontal scrolling with hidden scrollbar; natural touch drag and clear partial-item affordance communicate additional tools.
+- Primary visible order: Pointer/Select, Subselect, Marquee/Selection, Shape, Pen/Path, Text, Brush/Paint, Eraser; preserve the full existing tool registry and its current grouping/active member semantics.
+- `…` is a fixed trailing affordance outside the scroll viewport. It opens a categorized, searchable/scrollable tool chooser and tool-group flyouts; it is not itself part of the scrolling content.
+- Active tool has a clear selected background and accessible selected state. Tool activation closes the chooser but does not unexpectedly close unrelated document state.
+- Keep primary controls >=44×44 CSS px where feasible. If width is too constrained, scroll the shelf rather than shrinking controls into desktop-sized icons.
+
+### Persistent bottom navigation
+
+Five stable destinations, in this order:
+1. **Tools** — shows the horizontal tool shelf and current tool options entry points.
+2. **Layers** — opens the registered Layers panel in an overlay.
+3. **Pages** — opens page management.
+4. **States** — opens animation/state management.
+5. **More** — opens the remaining panel/tool/action catalogue (Align, Styles, Path, Properties, effects, history, guides, etc., according to actual registry contents).
+
+Bottom navigation remains visible while overlays are closed and while a panel overlay is open where geometry permits. Selected state and panel selection are explicit; do not infer selection from an incidental desktop dock tab.
+
+### Panel presentation
+
+- **Phone portrait:** bottom sheet or near-full-height sheet sized to usable area, with a clear drag handle, title, close action and internally scrollable content. The canvas may remain partially visible behind it.
+- **Phone landscape:** bounded sheet/drawer with width/height derived from usable safe-area-adjusted viewport; do not cover all editing controls.
+- **Tablet portrait:** wide bottom/side sheet based on available space, typically leaving canvas context visible.
+- **Tablet landscape:** right-side overlay/drawer with bounded width (initial target 35–45% of usable width, with min/max limits), no permanent dock reservation; permit a larger panel preview without occluding the active selection unnecessarily.
+- The panel body is rendered by its existing renderer. Do not copy panel implementations or invent a parallel panel registry.
+- Close by explicit close control, same bottom destination toggle, Escape, and an optional swipe-dismiss gesture that cannot commit a canvas action.
+
+## Viewport and orientation model
+
+Implement a small, deterministic responsive presentation model with:
+- `ViewportClass`: Phone, Tablet, Desktop.
+- `Orientation`: Portrait, Landscape (derived from logical viewport dimensions).
+- Input capability hints (touch availability, pointer type, stylus/pen where exposed) used as supporting evidence, not as sole identity.
+- A user presentation override (Auto / Phone / Tablet / Desktop) that survives resize; Auto remains default.
+- A responsive layout decision recalculated whenever the usable viewport size changes, including rotation, split-screen, browser chrome and OS resize.
+
+Initial breakpoint proposal (validate using real device screenshots):
+- **Phone:** short side <= 520 logical px, or very narrow usable width <= 700 logical px. This deliberately classifies 844×390 as a phone in landscape.
+- **Tablet:** touch-capable viewport with short side > 520 and long side <= 1600 logical px; also classify non-touch constrained app windows below 900 px as compact tablet only when Auto mode and viewport geometry clearly indicate it.
+- **Desktop:** otherwise.
+- User override always wins over Auto classification.
+
+These are initial product breakpoints, not hard device-model boundaries. Do not use UA/device-model string sniffing as the sole classifier. Record actual logical viewport, DPI/scale factor, safe-area insets and input capabilities in diagnostic evidence.
+
+### Orientation-specific composition
+
+| Form factor | Portrait | Landscape |
+|---|---|---|
+| Phone | Header / large canvas / horizontal tool shelf / bottom nav; tool shelf scrolls; panels as tall sheets. | Same structure, with the canvas height recalculated; never reclassify as tablet only due to wide pixel width; panels become bounded overlays. |
+| Tablet | Phone-like stacking with larger controls, wider tool visibility and spacious panel sheet. | Same persistent navigation; wider canvas; more tool shelf visible; panels as bounded side overlays; no permanently reserved side dock. |
+| Desktop | Existing full desktop shell and workspace presets unchanged. | Existing full desktop shell and workspace presets unchanged. |
+
+## Interaction model
+
+### Gestures
+
+- One-finger canvas interaction remains tool-owned (draw, select, drag, transform).
+- Pinch zoom and two-finger pan are viewport gestures; they must be recognized before a tool receives an accidental one-finger equivalent.
+- Horizontal swipe to browse tools is confined to the tool shelf, not intercepted from the canvas.
+- Optional right-edge swipe opens the panel drawer only when it starts in a reserved narrow edge strip and passes a directional threshold; provide a setting to disable it.
+- Optional swipe-down dismisses a panel only when the gesture starts on its handle/header, never when it starts in the canvas.
+- Do not ship ambiguous two-finger tap undo/three-finger tap redo or arbitrary long-press-to-right-click as default behavior. Add only after event traces and destructive-action safety tests prove they do not collide with drawing.
+- Direct header/menu, `…`, bottom navigation and close actions remain fully functional without gestures.
+
+### Touch precision
+
+- Increase touch hit testing for selection handles and anchors without changing document-space geometry.
+- Use an explicit touch slop/tolerance separate from mouse/pen hit tolerance.
+- Keep pen pressure/tilt behavior and mouse precision unchanged.
+- Palm rejection is only claimed if the native/browser event stream actually provides enough information; otherwise document platform limits rather than simulating a guarantee.
+- Avoid synthetic secondary-click dispatch from an unverified long press.
+
+## Architecture and state ownership
+
+- Keep `app/src/layout.rs` as the existing layout entry/composition owner; extract a focused responsive presentation module (name/path selected after inspecting the current module boundaries) for classification, shell composition and panel overlay geometry.
+- Keep `FireCraft` and existing session/document/history owners canonical.
+- Reuse existing menu dispatch, active tool setter, tool grouping, `PanelId`, `render_panel_by_id`, Properties and page/state panel renderers.
+- Responsive visibility/selected destination and transient gesture tracker belong to existing app presentation state or a tightly scoped responsive-state owner; do not serialize transient pointer data into document files.
+- Persist only stable user preferences (presentation override, optional gesture toggles, maybe last selected navigation destination) through the existing workspace/persistence pathway. Do not persist device geometry as a desktop workspace preset.
+- Keep the user's desktop workspace preset/layout untouched when auto-entering Phone or Tablet presentation; switching back to Desktop restores the previous workspace configuration.
+- Do not change the root `crates/*` engine unless a proven platform/input contract is missing from the app adapter and reviewed separately.
+
+## Implementation phases and gates
+
+### Phase 0 — Baseline, porting decision and evidence setup
+
+- Record exact starting SHA, toolchain and current exact-head test status.
+- Rebase/review the preserved `work/mobile-experience-2026-12-26` implementation against new `main`; extract useful pure gesture/classification tests and mobile shell pieces without copying obsolete structure.
+- Capture current main baseline at phone portrait/landscape and tablet portrait/landscape, with desktop regression controls.
+- Confirm current `app/index.html` meta viewport/CSS and `app/manifest.webmanifest`; write down safe-area and dynamic viewport gaps.
+- Produce a component/ownership map and keep the design mockup as a visual reference (it is not implementation evidence).
+
+**Exit:** exact source baseline, file/owner map, preserved prior branch, buildable local base, and accepted before-state captures.
+
+### Phase 1 — Responsive classifier and presentation state
+
+- Add tested width/height/orientation/input capability classifier and Auto/Phone/Tablet/Desktop override.
+- Recompute presentation when usable viewport changes without changing document/page size, history, active tool or zoom/pan.
+- Ensure automatic transitions do not overwrite the saved desktop workspace preset.
+- Add unit tests for phone portrait 390×844, phone landscape 844×390, tablet portrait 820×1180, tablet landscape 1180×820, narrow split-screen, desktop 1280×800, DPI scaling and explicit overrides.
+
+**Exit:** deterministic classification tests pass; resize/rotation changes only presentation; desktop mode and saved layout are unchanged.
+
+### Phase 2 — Phone shell and maximum canvas workspace
+
+- Implement compact header and document switcher; preserve all current menu actions.
+- Remove document tabs, rulers/footer/status strip and side docks from the default phone composition.
+- Put the canvas into the flexible center region and keep zoom controls floating above it.
+- Implement portrait and landscape with safe-area-aware geometry.
+- Preserve startup/new-document orientation rules already landed by PR #393; opening/restoring/rotating an existing document must not mutate dimensions.
+
+**Exit:** 390×844 and 844×390 captures show the canvas using all available flexible space with no clipped header or bottom controls; all hidden controls remain reachable.
+
+### Phase 3 — Tool shelf and bottom navigation
+
+- Add horizontal tool shelf below canvas and a fixed trailing `…` overflow control.
+- Build the shelf from the existing tool registry and active grouped-tool semantics, not hand-maintained parallel tool definitions.
+- Implement persistent Tools/Layers/Pages/States/More bottom nav.
+- Map destinations to existing panel renderers and menu actions; expose all tools/panels in overflow/More.
+- Verify scroll direction, tool activation, selected state, accessibility roles and no gesture conflict with the artboard.
+
+**Exit:** primary tools are reachable by one tap/scroll, all tools and panels remain available, and bottom navigation stays consistent across phone orientations.
+
+### Phase 4 — Panel sheets and swipe/toggle interaction
+
+- Implement phone portrait sheet, phone landscape bounded overlay, tablet portrait sheet and tablet landscape side overlay.
+- Open panels by direct bottom navigation; add optional thresholded edge swipe and handle-scoped dismiss.
+- Keep panel content internally scrollable and responsive; avoid clipping and nested-scroll dead zones.
+- Ensure the canvas remains visible when appropriate and closing any panel restores the full flexible canvas.
+
+**Exit:** Layers, Pages, States, More, Properties, Align, Styles and other registered panels open/close cleanly at all four phone/tablet viewport sizes; existing renderer behavior remains intact.
+
+### Phase 5 — Tablet portrait and landscape polish
+
+- Validate wider tool shelf density, header spacing, panel overlay limits and touch target sizing.
+- Ensure tablet landscape does not fall back to desktop docks merely due to width and does not misclassify phone landscape.
+- Preserve stylus, trackpad, keyboard and mouse behavior.
+- Handle split-screen and continuous viewport resizing without layout jitter.
+
+**Exit:** 820×1180 and 1180×820 captures pass visual review and all functional controls remain discoverable.
+
+### Phase 6 — Gestures, precision and host viewport
+
+- Add pinch zoom/two-finger pan integration with current canvas navigation.
+- Add touch-specific selection tolerance/hit slop while preserving mouse/pen paths.
+- Review blank canvas/object context actions and long press only if safe.
+- Update browser viewport sizing and safe-area CSS using current host code, including dynamic viewport units and fallback handling.
+- Verify installed PWA and browser chrome behavior where device access exists.
+
+**Exit:** no touch gesture steals an intended draw/select action; safe areas are respected; browser emulation and physical-device evidence are distinguished.
+
+### Phase 7 — Accessibility, regression and exact-head acceptance
+
+- Keyboard-only and hardware keyboard paths; screen reader names/roles/focus; contrast and selected state; text scaling; reduced motion.
+- Test native build, WASM build, app tests, strict Clippy, formatting, docs checks and the applicable repository CI gates.
+- Browser E2E for phone/tablet portrait/landscape with screenshots and interaction traces.
+- Desktop regression at 1280×800 and 1920×1080; workspace preset persistence and menu/panel parity.
+- Record exact SHA for every screenshot, browser/device, OS, scale factor, viewport and test receipt.
+- Update this plan, task ledger, docs map, and handoff as tasks move; keep acceptance open for any untested platform.
+
+**Exit:** all scoped tasks either pass with exact-head evidence or remain explicitly blocked with owner, reason and next action. No unsupported "mobile/tablet fully supported" claim.
+
+## Acceptance matrix
+
+| Target | Required viewport | Required checks |
+|---|---:|---|
+| Phone portrait | 390×844 | Header, max canvas, zoom overlay, horizontal tools + ellipsis, five-item nav, sheet, gestures |
+| Phone landscape | 844×390 | Same phone model, safe-area fit, no accidental tablet desktop docks, compact overlay |
+| Small phone / split | 360×740 and 600×800 | Overflow, scrollability, no clipped hit targets, resizing |
+| Tablet portrait | 820×1180 | Larger tool shelf, bottom navigation, spacious panel sheet |
+| Tablet landscape | 1180×820 | Canvas-first, wider tool shelf, bounded side overlay, stylus/keyboard |
+| Desktop regression | 1280×800 and 1920×1080 | No layout, shortcut, menu, workspace persistence or canvas behavior regression |
+
+## Definition of done
+
+- Phone and tablet both work in portrait and landscape.
+- The canvas has no permanently reserved side dock, document tabs, rulers or inspector in mobile/tablet default mode.
+- Primary tools are in the horizontally scrollable shelf below the canvas; `…` exposes all remaining tools.
+- Bottom navigation is persistent and contains Tools, Layers, Pages, States and More.
+- Panels use responsive overlays/sheets and existing renderers.
+- Layout reclassifies on rotation/resize and preserves document dimensions, session/history, active tool and view state.
+- Desktop workspace and all existing tool/panel functionality remain intact.
+- Touch, stylus, keyboard, accessibility and PWA behavior are covered by named evidence.
+- Docs, tasks, screenshots and acceptance claims match the exact final source SHA.
+
+## Explicit non-goals
+
+- Rewriting the editor engine, document model, rendering pipeline or command/session/history architecture.
+- Creating a reduced mobile-only tool set or a second panel implementation.
+- Replacing the desktop interface or redesigning the marketing website.
+- Auto-resizing existing documents to match screen orientation.
+- Claiming all device/browser support from viewport emulation alone.
+- Making gestures the only way to access menus, tools or panels.
