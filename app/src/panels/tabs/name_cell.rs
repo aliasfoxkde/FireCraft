@@ -2,7 +2,6 @@
 
 use super::*;
 
-
 /// Shared layer/object name cell with CS6-style inline rename: double-click the
 /// name to edit, Enter or focus loss commits, Escape cancels. Returns
 /// `(clicked, drag_started, committed_name, response)` so a single widget handles click,

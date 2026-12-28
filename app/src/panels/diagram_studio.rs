@@ -1289,9 +1289,6 @@ fn draw_diagram_canvas(
     let _ = node_ids_in_order;
 }
 
-
-
-
 fn apply_sequence_layout(model: &mut DiagramModel) {
     let count = model.nodes.len();
     if count == 0 {

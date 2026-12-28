@@ -334,4 +334,3 @@ fn layer_hidden_by_collapsed_group(ui: &Ui, layers: &[crate::doc::Layer], index:
     }
     false
 }
-

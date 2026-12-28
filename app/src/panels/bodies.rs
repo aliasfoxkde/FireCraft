@@ -1359,7 +1359,6 @@ pub(in crate::panels) use bodies_styles::styles_panel;
 mod bodies_intelligence;
 pub use bodies_intelligence::intelligence_panel;
 
-
 #[cfg(test)]
 #[path = "bodies_tests.rs"]
 mod body_render_tests;

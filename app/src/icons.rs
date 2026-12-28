@@ -219,7 +219,6 @@ pub fn draw(painter: &Painter, rect: Rect, icon: Icon, color: Color32, width: f3
     draw_legacy(painter, rect, icon, color, width);
 }
 
-
 /// Draws authentic Fireworks CS6 Align panel icons (`screenshots/Fireworks_Layout_Design.jpg`).
 pub fn draw_align(painter: &Painter, rect: Rect, icon: AlignIcon, color: Color32) {
     let r = rect.shrink(2.5);

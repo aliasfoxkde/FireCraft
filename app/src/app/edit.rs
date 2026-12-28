@@ -353,7 +353,6 @@ impl FireCraft {
         );
     }
 
-
     /// Snapshots the whole selection (objects, layers, path nodes, bitmap marquee).
     pub fn save_selection(&mut self) {
         self.saved_selection = Some(SavedSelection {

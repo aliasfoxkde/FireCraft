@@ -1,10 +1,9 @@
 //! Format export tests: SVG, raster, PNG, ICO, HTML, and general export functionality.
 
-use super::super::tests::{golden_doc, assert_golden, normalized};
+use super::super::tests::{assert_golden, golden_doc, normalized};
 use super::super::*;
 use crate::doc::GradientKind;
 use eframe::egui::{Color32, Vec2};
-
 
 #[test]
 fn svg_export_uses_a_mask_for_mask_groups() {
@@ -1800,7 +1799,8 @@ fn a_newer_document_schema_is_refused_not_flattened() {
         .insert("firecraft_schema".to_string(), serde_json::Value::from(99));
     let future = serde_json::to_vec(&value).expect("re-encode");
     let flat = save_bytes(&doc, Path::new("flat.png")).expect("flat png");
-    let bytes = super::super::embed_firecraft_payload_bytes(&flat, &future).expect("embed future payload");
+    let bytes =
+        super::super::embed_firecraft_payload_bytes(&flat, &future).expect("embed future payload");
     let error =
         open_bytes(Path::new("future.fw.png"), &bytes).expect_err("a newer schema is refused");
     assert!(
@@ -1808,4 +1808,3 @@ fn a_newer_document_schema_is_refused_not_flattened() {
         "the error names the cause: {error}"
     );
 }
-

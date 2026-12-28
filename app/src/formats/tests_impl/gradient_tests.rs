@@ -1,11 +1,10 @@
 //! Gradient and paint style tests for format round-trips.
 
-use super::super::tests::{golden_doc, assert_golden, normalized};
+use super::super::tests::{assert_golden, golden_doc, normalized};
 use super::super::*;
 use super::helpers::*;
 use crate::doc::GradientKind;
 use eframe::egui::{Color32, Vec2};
-
 
 #[test]
 fn native_gradient_import_keeps_full_rgb_alpha_vertices_and_handles() {
@@ -192,8 +191,9 @@ fn native_single_alpha_stop_is_imported_as_constant_opacity() {
         ..Default::default()
     });
     let core = core_with_object(::doc::ObjectData::Path(path));
-    let opened = super::super::fw_adapter::from_core_document(&core, Path::new("single-alpha.fw.png"))
-        .expect("conversion should succeed");
+    let opened =
+        super::super::fw_adapter::from_core_document(&core, Path::new("single-alpha.fw.png"))
+            .expect("conversion should succeed");
     let gradient = app_path_object(&opened)
         .gradient
         .as_ref()
@@ -205,7 +205,8 @@ fn native_single_alpha_stop_is_imported_as_constant_opacity() {
     assert_eq!(gradient.opacity_stops[1].offset, 1.0);
     assert_eq!(gradient.vertex_count, 1);
 
-    let exported = super::super::fw_adapter::to_core_document(&opened).expect("conversion should succeed");
+    let exported =
+        super::super::fw_adapter::to_core_document(&opened).expect("conversion should succeed");
     let object_id = exported.pages[0].layers.layers[0].cells[0].elements[0];
     let ::doc::ObjectData::Path(path) = exported.registry.get(object_id).expect("path") else {
         panic!("the gradient remains attached to a path");
@@ -274,8 +275,9 @@ fn native_gradient_handles_normalize_to_rendered_bezier_bounds() {
         ..Default::default()
     });
     let core = core_with_object(::doc::ObjectData::Path(path));
-    let opened = super::super::fw_adapter::from_core_document(&core, Path::new("curve-gradient.fw.png"))
-        .expect("conversion should succeed");
+    let opened =
+        super::super::fw_adapter::from_core_document(&core, Path::new("curve-gradient.fw.png"))
+            .expect("conversion should succeed");
     let gradient = app_path_object(&opened)
         .gradient
         .as_ref()
@@ -769,7 +771,8 @@ fn native_pre_idat_chunks_keep_png_order_without_duplicate_singletons() {
         },
     ];
 
-    let spliced = super::super::fw_adapter::splice_native_chunks(&png, &native).expect("splice chunks");
+    let spliced =
+        super::super::fw_adapter::splice_native_chunks(&png, &native).expect("splice chunks");
     let chunks = ::fwpng::chunk::parse_chunks(&spliced).expect("spliced PNG chunks");
     let index = |kind: &[u8; 4]| {
         chunks
@@ -1021,8 +1024,8 @@ fn cm03_semantic_round_trip_preserves_document_state() {
     doc.page_mut().layers[0].objects.push(group);
 
     // Convert to core and back
-    let core =
-        super::super::fw_adapter::to_core_document(&doc).expect("conversion to core should succeed");
+    let core = super::super::fw_adapter::to_core_document(&doc)
+        .expect("conversion to core should succeed");
     let back = super::super::fw_adapter::from_core_document(&core, Path::new("semantic.fw.png"))
         .expect("conversion from core should succeed");
 

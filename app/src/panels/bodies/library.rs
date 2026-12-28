@@ -4,7 +4,7 @@ use super::draw_auto_shape_preview;
 use crate::app::{FireCraft, Tool};
 use crate::icons;
 use crate::panels::AutoShapeKind;
-use eframe::egui::{pos2, Align2, FontId, Rect, RichText, Sense, Stroke, Ui, Vec2};
+use eframe::egui::{Align2, FontId, Rect, RichText, Sense, Stroke, Ui, Vec2, pos2};
 
 pub fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
@@ -540,4 +540,3 @@ pub fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
         }
     }
 }
-

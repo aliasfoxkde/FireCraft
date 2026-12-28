@@ -380,5 +380,4 @@ impl FireCraft {
             self.status = "Extended path by one segment".to_string();
         }
     }
-
 }

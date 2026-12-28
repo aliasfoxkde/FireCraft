@@ -88,4 +88,3 @@ pub fn draw_rect(harness: &mut Harness, from: Pos2, to: Pos2) {
     harness.app.set_tool(crate::app::Tool::Rectangle);
     drag(harness, from, to);
 }
-

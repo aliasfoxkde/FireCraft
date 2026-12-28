@@ -8,9 +8,13 @@ pub fn to_screen(origin: Vec2, zoom: f32, p: Vec2) -> Pos2 {
     pos2(origin.x + p.x * zoom, origin.y + p.y * zoom)
 }
 
-
 /// Paints a solid-colored mesh from points and triangles.
-pub fn paint_solid_mesh(painter: &Painter, points: &[Pos2], triangles: &[[usize; 3]], color: Color32) {
+pub fn paint_solid_mesh(
+    painter: &Painter,
+    points: &[Pos2],
+    triangles: &[[usize; 3]],
+    color: Color32,
+) {
     if points.is_empty() || triangles.is_empty() {
         return;
     }

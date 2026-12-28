@@ -6,9 +6,12 @@ use crate::constants;
 use crate::doc::{GradientFill, LiveEffect, Obj, Shape};
 use crate::geometry::{point_in_polygon, triangulate_simple_polygon};
 use crate::icons;
-use render::{gradient_fan_triangles, gradient_handle_points, paint_gradient_mesh, paint_solid_mesh, rounded_rect_gradient_points, to_screen};
 use eframe::egui::{
     self, Align2, Color32, FontId, Painter, Pos2, Rect, Sense, Stroke, TextureHandle, Vec2, pos2,
+};
+use render::{
+    gradient_fan_triangles, gradient_handle_points, paint_gradient_mesh, paint_solid_mesh,
+    rounded_rect_gradient_points, to_screen,
 };
 
 /// Shorten `text` with an ellipsis so it fits `max_w` at `font`. Used for slice URL tabs,
@@ -2264,7 +2267,6 @@ fn fill_polygon(painter: &Painter, pts: &[Pos2], star_inner: f32, center: Pos2, 
         painter.add(egui::Shape::mesh(mesh));
     }
 }
-
 
 fn draw_dotted_rect(painter: &Painter, rect: Rect, stroke: Stroke, dash: f32, gap: f32) {
     let step = (dash + gap).max(2.0);
@@ -4605,7 +4607,6 @@ fn paint_fill_texture_mesh(
         painter.add(egui::Shape::mesh(mesh));
     }
 }
-
 
 fn paint_styled_polyline(
     painter: &Painter,

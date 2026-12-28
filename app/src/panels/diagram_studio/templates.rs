@@ -872,4 +872,3 @@ pub fn starter_template(kind: DiagramKind) -> DiagramModel {
         edges,
     }
 }
-

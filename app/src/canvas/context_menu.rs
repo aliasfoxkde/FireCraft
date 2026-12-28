@@ -126,10 +126,22 @@ impl ContextMenuModel {
             .as_ref()
             .is_some_and(|o| matches!(o.kind, Shape::Slice { .. }));
         let is_slice = selected.as_ref().is_some_and(|o| {
-            matches!(o.kind, Shape::Slice { is_hotspot: false, .. })
+            matches!(
+                o.kind,
+                Shape::Slice {
+                    is_hotspot: false,
+                    ..
+                }
+            )
         });
         let is_hotspot = selected.as_ref().is_some_and(|o| {
-            matches!(o.kind, Shape::Slice { is_hotspot: true, .. })
+            matches!(
+                o.kind,
+                Shape::Slice {
+                    is_hotspot: true,
+                    ..
+                }
+            )
         });
         let bitmap_selection = matches!(
             app.tool,
@@ -211,8 +223,16 @@ impl ContextMenuModel {
             ] {
                 add(id, ContextActionGroup::Selection, true);
             }
-            add(ContextActionId::ExportSlice, ContextActionGroup::Web, is_slice);
-            add(ContextActionId::HotspotShape, ContextActionGroup::Web, is_hotspot);
+            add(
+                ContextActionId::ExportSlice,
+                ContextActionGroup::Web,
+                is_slice,
+            );
+            add(
+                ContextActionId::HotspotShape,
+                ContextActionGroup::Web,
+                is_hotspot,
+            );
             for id in [
                 ContextActionId::AddSwapImageBehavior,
                 ContextActionId::AddPopupMenu,

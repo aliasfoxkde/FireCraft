@@ -51,4 +51,3 @@ pub fn assert_golden(name: &str, actual: &str) {
         path.display()
     );
 }
-

@@ -706,4 +706,3 @@ pub fn image_size_dialog(app: &mut FireCraft) {
     });
     app.show_image_size_dialog = open && !close_now;
 }
-

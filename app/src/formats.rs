@@ -15,12 +15,12 @@ mod psd_import;
 mod raster_effects;
 #[path = "formats/raster_shapes.rs"]
 mod raster_shapes;
+#[path = "formats/rasterization.rs"]
+mod rasterization;
 #[path = "formats/svg_import.rs"]
 mod svg_import;
 #[path = "formats/svg_paths.rs"]
 mod svg_paths;
-#[path = "formats/rasterization.rs"]
-mod rasterization;
 pub use rasterization::{blend, draw_obj, draw_obj_content, draw_obj_depth, rasterize};
 #[cfg(not(target_arch = "wasm32"))]
 pub use svg_import::looks_like_svg;
@@ -1231,7 +1231,6 @@ pub fn apply_css_declarations_to_object(obj: &mut Obj, css: &str) -> usize {
 
     applied
 }
-
 
 /// Saves the document in the format implied by the path.
 pub fn save(doc: &Document, path: &Path) -> Result<(), String> {

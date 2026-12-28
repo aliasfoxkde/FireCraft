@@ -1,6 +1,6 @@
 //! Diagram Studio window for Fireworks CS6 parity.
 
-use super::{render_window, EXTENSION_ID};
+use super::{EXTENSION_ID, render_window};
 use crate::app::FireCraft;
 use eframe::egui::{self, Pos2, Stroke, Vec2};
 
