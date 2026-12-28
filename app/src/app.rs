@@ -5950,6 +5950,15 @@ impl FireCraft {
         doc_pos: Vec2,
         feather_override: Option<f32>,
     ) -> bool {
+        self.paint_brush_dab_with_feather(doc_pos, feather_override, true)
+    }
+
+    fn paint_brush_dab_with_feather(
+        &mut self,
+        doc_pos: Vec2,
+        feather_override: Option<f32>,
+        flush: bool,
+    ) -> bool {
         let radius = (self.brush_size / 2.0).max(0.5);
         let feather = feather_override
             .unwrap_or(self.brush_feather)
@@ -5999,6 +6008,7 @@ impl FireCraft {
         let radius_y = (radius * px_per_doc_y).ceil() as isize;
         let src_a = (fill.a() as f32 / 255.0) * opacity * flow;
         let [sr, sg, sb, _] = fill.to_srgba_unmultiplied();
+        let old_key = flush.then(|| Self::bitmap_texture_key(pixels, pixel_w, pixel_h));
         let mut changed = false;
         for y in (center_y.floor() as isize - radius_y).max(0)
             ..=(center_y.ceil() as isize + radius_y).min(pixel_h as isize - 1)
@@ -6046,9 +6056,11 @@ impl FireCraft {
                 }
             }
         }
-        if changed {
+        if changed && flush {
             page.sync_state();
-            self.textures.clear();
+            if let Some(key) = old_key {
+                self.textures.remove(&key);
+            }
         }
         changed
     }
@@ -6063,6 +6075,37 @@ impl FireCraft {
         let spacing = (self.brush_size * self.brush_spacing.clamp(0.05, 2.0)).clamp(0.5, 48.0);
         let scatter = self.brush_scatter.clamp(0.0, 2.0) * (self.brush_size * 0.5);
         let steps = (distance / spacing).ceil().max(1.0) as usize;
+        let old_key = self
+            .doc()
+            .page()
+            .layers
+            .get(self.selected_layer)
+            .filter(|l| !l.is_web_layer && l.visible && !l.locked)
+            .and_then(|l| {
+                l.objects.iter().rev().find(|obj| {
+                    matches!(obj.kind, Shape::Bitmap { .. })
+                        && obj.bounds().is_some_and(|(lo, hi)| {
+                            from.x >= lo.x && from.x <= hi.x && from.y >= lo.y && from.y <= hi.y
+                        })
+                        && !obj.locked
+                        && obj.visible
+                })
+            })
+            .and_then(|obj| {
+                if let Shape::Bitmap {
+                    pixels, pixel_size, ..
+                } = &obj.kind
+                {
+                    Some(Self::bitmap_texture_key(
+                        pixels,
+                        pixel_size.x as usize,
+                        pixel_size.y as usize,
+                    ))
+                } else {
+                    None
+                }
+            });
+        let mut any_changed = false;
         for step in 1..=steps {
             let t = step as f32 / steps as f32;
             let mut pos = from + (to - from) * t;
@@ -6080,7 +6123,13 @@ impl FireCraft {
                     - 1.0;
                 pos += Vec2::new(h1 * scatter, h2 * scatter);
             }
-            self.paint_brush_at_with_feather(pos, feather_override);
+            any_changed |= self.paint_brush_dab_with_feather(pos, feather_override, false);
+        }
+        if any_changed {
+            self.doc_mut().page_mut().sync_state();
+            if let Some(key) = old_key {
+                self.textures.remove(&key);
+            }
         }
     }
 
@@ -6121,6 +6170,7 @@ impl FireCraft {
         let snapshot = pixels.clone();
         let px_per_doc_x = pixel_w as f32 / size.x;
         let px_per_doc_y = pixel_h as f32 / size.y;
+        let old_key = Self::bitmap_texture_key(pixels, pixel_w, pixel_h);
         let center_x = (doc_pos.x - at.x) * px_per_doc_x;
         let center_y = (doc_pos.y - at.y) * px_per_doc_y;
         let off_px_x = offset.x * px_per_doc_x;
@@ -6176,7 +6226,7 @@ impl FireCraft {
         }
         if changed {
             page.sync_state();
-            self.textures.clear();
+            self.textures.remove(&old_key);
         }
         changed
     }
