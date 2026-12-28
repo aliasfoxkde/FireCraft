@@ -7,13 +7,13 @@ use crate::app::{DragKind, FireCraft, Tool};
 use crate::doc::{GradientFill, LiveEffect, Obj, Shape};
 
 use super::hit_test::{GradientHandle, auto_handle_for, hit_test_gradient_handle};
-use super::{
-    draw_transform_box, elide_to_width, fill_polygon, mask_rgba_alpha, paint_bitmap_alpha_shadow,
-    paint_fill_texture_mesh, paint_inset_contour, paint_silhouette, paint_styled_polyline,
-};
 use super::render::{
     gradient_fan_triangles, gradient_handle_points, paint_gradient_mesh, paint_solid_mesh,
     rounded_rect_gradient_points, to_screen,
+};
+use super::{
+    draw_transform_box, elide_to_width, fill_polygon, mask_rgba_alpha, paint_bitmap_alpha_shadow,
+    paint_fill_texture_mesh, paint_inset_contour, paint_silhouette, paint_styled_polyline,
 };
 
 use eframe::egui::{Align2, Color32, FontId, Painter, Pos2, Rect, Stroke, Vec2, pos2};
@@ -1778,4 +1778,3 @@ pub(crate) fn draw_obj(
         }
     }
 }
-
