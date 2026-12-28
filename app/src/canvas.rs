@@ -177,6 +177,56 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         paint_viewport_badge(&painter, *vp_rect, badge_label);
     }
     draw_preview_overlay(ui, &painter, app, content_rect);
+    let drag_shape_id = egui::Id::unique("dragging_auto_shape");
+    if let Some(drag_kind) = ui
+        .ctx()
+        .data(|d| d.get_temp::<crate::doc::AutoShapeKind>(drag_shape_id))
+    {
+        if let Some(ptr) = ui.ctx().pointer_latest_pos() {
+            let badge_rect =
+                Rect::from_min_size(ptr + Vec2::new(12.0, 12.0), Vec2::new(128.0, 24.0));
+            ui.ctx()
+                .layer_painter(egui::LayerId::new(
+                    egui::Order::Tooltip,
+                    egui::Id::unique("auto_shape_drag_ghost"),
+                ))
+                .rect_filled(badge_rect, 4.0, app.palette.panel_alt);
+            ui.ctx()
+                .layer_painter(egui::LayerId::new(
+                    egui::Order::Tooltip,
+                    egui::Id::unique("auto_shape_drag_ghost"),
+                ))
+                .rect_stroke(
+                    badge_rect,
+                    4.0,
+                    Stroke::new(1.0, app.palette.accent),
+                    egui::StrokeKind::Inside,
+                );
+            ui.ctx()
+                .layer_painter(egui::LayerId::new(
+                    egui::Order::Tooltip,
+                    egui::Id::unique("auto_shape_drag_ghost"),
+                ))
+                .text(
+                    badge_rect.center(),
+                    egui::Align2::CENTER_CENTER,
+                    format!("Drop {}", drag_kind.label()),
+                    FontId::proportional(11.0),
+                    app.palette.text,
+                );
+            if !ui.input(|i| i.pointer.any_down()) {
+                if content_rect.contains(ptr) {
+                    let doc_pt = (ptr - origin) / zoom.max(0.01);
+                    app.insert_auto_shape_at(drag_kind, Vec2::new(doc_pt.x, doc_pt.y));
+                }
+                ui.ctx()
+                    .data_mut(|d| d.remove::<crate::doc::AutoShapeKind>(drag_shape_id));
+            }
+        } else if !ui.input(|i| i.pointer.any_down()) {
+            ui.ctx()
+                .data_mut(|d| d.remove::<crate::doc::AutoShapeKind>(drag_shape_id));
+        }
+    }
     if app.show_rulers {
         draw_rulers(
             &painter,
@@ -598,6 +648,28 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             if down && dragged {
                 if app.tool == Tool::Path {
                     app.pen_update_active_handle(doc_pos);
+                } else if app
+                    .drag
+                    .as_ref()
+                    .is_some_and(|d| matches!(d.kind, DragKind::Paint | DragKind::Lasso))
+                {
+                    let mut samples: Vec<Vec2> = ui.input(|i| {
+                        i.events
+                            .iter()
+                            .filter_map(|ev| match ev {
+                                egui::Event::PointerMoved(p) => {
+                                    Some((*p - pointer_origin.to_pos2()) / zoom)
+                                }
+                                _ => None,
+                            })
+                            .collect()
+                    });
+                    if samples.is_empty() {
+                        samples.push(doc_pos);
+                    }
+                    for sample in samples {
+                        app.on_pointer_drag(sample, shift);
+                    }
                 } else {
                     app.on_pointer_drag(doc_pos, shift);
                 }
@@ -2438,7 +2510,7 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                             distance: 5.0,
                             angle_deg: 45.0,
                             blur: 5.0,
-                            color: Color32::from_black_alpha(150),
+                            color: Color32::BLACK,
                             enabled: true,
                         });
                         close_menu = true;
@@ -3135,6 +3207,170 @@ fn preceding_solid_shadows(effects: &[LiveEffect], eff_idx: usize, zoom: f32) ->
         .collect()
 }
 
+/// Computes the signed area of a screen-space polygon (positive = CW in +Y-down coordinates).
+fn polygon_signed_area(pts: &[Pos2]) -> f32 {
+    if pts.len() < 3 {
+        return 0.0;
+    }
+    let mut sum = 0.0_f32;
+    for i in 0..pts.len() {
+        let a = pts[i];
+        let b = pts[(i + 1) % pts.len()];
+        sum += a.x * b.y - b.x * a.y;
+    }
+    sum * 0.5
+}
+
+/// Returns `true` when all consecutive edge turns share the same sign.
+fn polygon_is_convex(pts: &[Pos2]) -> bool {
+    if pts.len() < 3 {
+        return false;
+    }
+    let mut sign = 0.0_f32;
+    for i in 0..pts.len() {
+        let a = pts[i];
+        let b = pts[(i + 1) % pts.len()];
+        let c = pts[(i + 2) % pts.len()];
+        let ab = b - a;
+        let bc = c - b;
+        let cross = ab.x * bc.y - ab.y * bc.x;
+        if cross.abs() < 1e-4 {
+            continue;
+        }
+        if sign == 0.0 {
+            sign = cross;
+        } else if sign * cross < 0.0 {
+            return false;
+        }
+    }
+    true
+}
+
+/// Extracts exact screen-space polygon vertices for vector shapes that can be
+/// geometrically extruded along a `SolidShadow` or `DropShadow` vector without
+/// discrete step stamping.
+fn shape_screen_polygon(
+    origin: Vec2,
+    zoom: f32,
+    obj: &Obj,
+    expand_screen: f32,
+) -> Option<Vec<Pos2>> {
+    let expand_doc = expand_screen / zoom.max(0.01);
+    match &obj.kind {
+        Shape::Rect {
+            min,
+            max,
+            corner_radius,
+            ..
+        } if *corner_radius <= 0.5 => {
+            let a = to_screen(origin, zoom, *min);
+            let b = to_screen(origin, zoom, *max);
+            let r = Rect::from_min_max(a.min(b), a.max(b)).expand(expand_screen);
+            Some(vec![
+                r.left_top(),
+                r.right_top(),
+                r.right_bottom(),
+                r.left_bottom(),
+            ])
+        }
+        Shape::Polygon {
+            center,
+            radius,
+            sides,
+            star_inner,
+            angle_rad,
+        } => {
+            let pts: Vec<Pos2> = Obj::polygon_vertices(
+                *center,
+                *radius + expand_doc,
+                *sides,
+                *star_inner,
+                *angle_rad,
+            )
+            .into_iter()
+            .map(|p| to_screen(origin, zoom, p))
+            .collect();
+            (pts.len() >= 3).then_some(pts)
+        }
+        Shape::Path {
+            points,
+            closed: true,
+            handles,
+        } if points.len() > 2 && obj.path_holes.is_empty() => {
+            let path_points = crate::geometry::flatten_path(
+                points,
+                handles,
+                true,
+                (0.5 / zoom.max(0.1)).clamp(0.05, 3.0),
+            );
+            let center = obj
+                .bounds()
+                .map(|(lo, hi)| (lo + hi) * 0.5)
+                .unwrap_or_default();
+            let pts: Vec<Pos2> = path_points
+                .iter()
+                .map(|p| {
+                    let dir = *p - center;
+                    to_screen(origin, zoom, *p + dir.normalized() * expand_doc)
+                })
+                .collect();
+            (pts.len() >= 3).then_some(pts)
+        }
+        _ => None,
+    }
+}
+
+/// Paints an exact geometric extrusion of `pts` along `d` with zero discrete
+/// stepping and zero sawtooth artifacts at any zoom level.
+///
+/// When `outer_only` is `true` and `pts` is convex, only the non-overlapping
+/// outward-facing extrusion quads are drawn so semi-transparent shadows keep
+/// uniform opacity with no interior fill bleed or stacking darkening.
+fn paint_polygon_extrusion(
+    painter: &Painter,
+    pts: &[Pos2],
+    d: Vec2,
+    color: Color32,
+    outer_only: bool,
+) {
+    if pts.len() < 3 {
+        return;
+    }
+    let area = polygon_signed_area(pts);
+    let convex = polygon_is_convex(pts);
+    let draw_cap = !(outer_only && convex);
+    if draw_cap {
+        let shifted: Vec<Pos2> = pts.iter().map(|p| *p + d).collect();
+        if convex {
+            painter.add(egui::Shape::convex_polygon(shifted, color, Stroke::NONE));
+        } else {
+            let doc_pts: Vec<Vec2> = shifted.iter().map(|p| Vec2::new(p.x, p.y)).collect();
+            if let Some(tris) = triangulate_simple_polygon(&doc_pts) {
+                paint_solid_mesh(painter, &shifted, &tris, color);
+            }
+        }
+    }
+    let cw = area >= 0.0;
+    for i in 0..pts.len() {
+        let p0 = pts[i];
+        let p1 = pts[(i + 1) % pts.len()];
+        let edge = p1 - p0;
+        let outward = if cw {
+            Vec2::new(edge.y, -edge.x)
+        } else {
+            Vec2::new(-edge.y, edge.x)
+        };
+        if !convex || outward.dot(d) > 0.01 {
+            let quad = if outward.dot(d) >= 0.0 {
+                vec![p0, p1, p1 + d, p0 + d]
+            } else {
+                vec![p0, p0 + d, p1 + d, p1]
+            };
+            painter.add(egui::Shape::convex_polygon(quad, color, Stroke::NONE));
+        }
+    }
+}
+
 /// Computes the 6-vertex convex hull of an axis-aligned rectangle `r` and `r` translated by `d`.
 fn rect_extrusion_hull(r: Rect, d: Vec2) -> Vec<Pos2> {
     let tl = r.left_top();
@@ -3350,6 +3586,7 @@ fn fill_polygon(painter: &Painter, pts: &[Pos2], star_inner: f32, center: Pos2, 
 /// the actual shape inside the clip, so rectangles, ellipses, polygons, and paths all get a
 /// gradient that respects their silhouette.
 #[cfg(test)]
+#[allow(dead_code)]
 fn paint_gradient(
     painter: &Painter,
     bounds: Rect,
@@ -3562,6 +3799,7 @@ fn draw_checkerboard(painter: &Painter, rect: Rect) {
 
 #[path = "canvas/grid_rulers.rs"]
 mod grid_rulers;
+pub mod render;
 use grid_rulers::*;
 
 fn draw_page(
@@ -4053,8 +4291,15 @@ fn draw_obj(
                                 paint_silhouette(
                                     painter, app, obj, origin, zoom, c, expand, offset,
                                 );
+                            } else if solid_exts.len() == 1
+                                && let Some(base_pts) =
+                                    shape_screen_polygon(origin, zoom, obj, expand)
+                            {
+                                let shifted: Vec<Pos2> =
+                                    base_pts.into_iter().map(|p| p + offset).collect();
+                                paint_polygon_extrusion(painter, &shifted, solid_exts[0], c, false);
                             } else {
-                                // Fallback for non-Rect shapes with preceding Solid Shadow(s):
+                                // Fallback for non-polygon shapes (e.g. text) with preceding Solid Shadow(s):
                                 // draw silhouettes along each preceding extrusion vector.
                                 for ext in &solid_exts {
                                     let sub = (ext.length() / 6.0).ceil().clamp(1.0, 24.0) as usize;
@@ -4126,47 +4371,17 @@ fn draw_obj(
                                     full_offset * t,
                                 );
                             }
-                        } else if target_a < 0.99
-                            && let Shape::Rect {
-                                min,
-                                max,
-                                corner_radius,
-                                ..
-                            } = &obj.kind
-                            && *corner_radius <= 0.5
-                        {
-                            // For semi-transparent axis-aligned rectangles, draw only
-                            // the two non-overlapping outer extrusion quads so the
-                            // object interior stays truly transparent and the shadow
-                            // has uniform opacity with zero stacking darkening.
-                            let a = to_screen(origin, zoom, *min);
-                            let b = to_screen(origin, zoom, *max);
-                            let r = Rect::from_min_max(a.min(b), a.max(b));
-                            let d = full_offset;
-                            if d.y.abs() > 0.01 {
-                                let (p0, p1) = if d.y > 0.0 {
-                                    (r.left_bottom(), r.right_bottom())
-                                } else {
-                                    (r.left_top(), r.right_top())
-                                };
-                                painter.add(egui::Shape::convex_polygon(
-                                    vec![p0, p1, p1 + d, p0 + d],
-                                    exact_c,
-                                    Stroke::NONE,
-                                ));
-                            }
-                            if d.x.abs() > 0.01 {
-                                let (p0, p1) = if d.x > 0.0 {
-                                    (r.right_top(), r.right_bottom())
-                                } else {
-                                    (r.left_top(), r.left_bottom())
-                                };
-                                painter.add(egui::Shape::convex_polygon(
-                                    vec![p0, p1, p1 + d, p0 + d],
-                                    exact_c,
-                                    Stroke::NONE,
-                                ));
-                            }
+                        } else if let Some(pts) = shape_screen_polygon(origin, zoom, obj, 0.0) {
+                            // Exact geometric extrusion for rectangles, rotated rectangles
+                            // (Shape::Path), polygons, and stars: zero sawtooth ridges at
+                            // any zoom level and uniform alpha with no fake gradient fade.
+                            paint_polygon_extrusion(
+                                painter,
+                                &pts,
+                                full_offset,
+                                exact_c,
+                                target_a < 0.99,
+                            );
                         } else {
                             let c = Color32::from_rgba_unmultiplied(
                                 sr,
@@ -5257,6 +5472,43 @@ fn draw_obj(
                                 }
                             }
                         }
+                        Shape::Rect { corner_radius, .. } if *corner_radius > 0.5 => {
+                            let r = base_rect.shrink(bw * 0.5);
+                            let cr = (*corner_radius * zoom - bw * 0.5)
+                                .clamp(0.0, (r.width().min(r.height()) * 0.5).max(0.0));
+                            let mut pts = Vec::with_capacity(36);
+                            let corners = [
+                                (
+                                    pos2(r.right() - cr, r.top() + cr),
+                                    -std::f32::consts::FRAC_PI_2,
+                                ),
+                                (pos2(r.right() - cr, r.bottom() - cr), 0.0),
+                                (
+                                    pos2(r.left() + cr, r.bottom() - cr),
+                                    std::f32::consts::FRAC_PI_2,
+                                ),
+                                (pos2(r.left() + cr, r.top() + cr), std::f32::consts::PI),
+                            ];
+                            let arc_steps = 8usize;
+                            for (center, start_a) in corners {
+                                for s in 0..=arc_steps {
+                                    let a = start_a
+                                        + (s as f32 / arc_steps as f32)
+                                            * std::f32::consts::FRAC_PI_2;
+                                    pts.push(pos2(
+                                        center.x + cr * a.cos(),
+                                        center.y + cr * a.sin(),
+                                    ));
+                                }
+                            }
+                            for i in 0..pts.len() {
+                                let v0 = pts[i];
+                                let v1 = pts[(i + 1) % pts.len()];
+                                let d = v1 - v0;
+                                let col = if -d.y + d.x > 0.0 { hl } else { sh };
+                                painter.line_segment([v0, v1], Stroke::new(bw, col));
+                            }
+                        }
                         Shape::Line { .. } => {}
                         _ => {
                             painter.line_segment(
@@ -6215,17 +6467,18 @@ fn paint_fill_texture_mesh(
         id
     };
 
-    let inv_tile = 1.0 / (crate::textures::TEXTURE_TILE_SIZE_F * zoom.max(0.01));
+    let scale_factor = (obj.fill_texture_scale.clamp(10.0, 400.0)) / 100.0;
+    let inv_tile = 1.0 / (crate::textures::TEXTURE_TILE_SIZE_F * scale_factor * zoom.max(0.01));
     let angle_rad = -obj.fill_texture_angle.to_radians();
     let (sin_a, cos_a) = angle_rad.sin_cos();
     let mut center_acc = Vec2::ZERO;
-    if !points.is_empty() && obj.fill_texture_angle.abs() > 1e-4 {
+    if obj.fill_texture_local && !points.is_empty() {
         for &p in points {
             center_acc += p.to_vec2();
         }
         center_acc /= points.len() as f32;
     }
-    let uv_origin = if obj.fill_texture_angle.abs() > 1e-4 {
+    let uv_origin = if obj.fill_texture_local {
         center_acc
     } else {
         origin

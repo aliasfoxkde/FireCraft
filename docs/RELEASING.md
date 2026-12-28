@@ -208,27 +208,30 @@ jobs:
 1. **`build artifacts`** — derives the version once from `cargo
    metadata`; `dist --native`, `dist --web`, `dist --source`,
    `dist --sbom`; zips the web bundle; writes `dist/RELEASE_SHA256.txt`
-   over the seven digested files plus `MANIFEST.sha256`; writes
+   over the seven built release artifacts plus `MANIFEST.sha256`; writes
    `dist/release-manifest.json` with `dist --manifest` and re-verifies
-   it with `dist --verify-manifest`; uploads nine paths as one artifact.
+   it with `dist --verify-manifest`; uploads the 11 release files as one
+   artifact.
 2. **`create draft release`** — downloads that artifact, flattens it
    with `packaging/release-assets.sh stage`, runs a **fail-closed
    aggregate validation** (`scripts/validate_release_aggregate.sh`:
-   all nine required artifacts present and non-empty, nothing else in
+   all 11 required release files present and non-empty, nothing else in
    the release set, `sha256sum -c RELEASE_SHA256.txt` passing, the
    release manifest agreeing with the assets it describes, and every
    required platform represented), classifies the tag's release mode,
    then creates a **draft** GitHub release with the assets passed as
    positional arguments.
 
-The workflow does **not** publish the release, does not bump versions,
-does not run `xtask changelog`, and does not deploy to Cloudflare Pages
-(the Pages step is commented out).
+The workflow does **not** publish the release, bump versions, or run
+`xtask changelog`. Production tag runs deploy the exact built web bundle
+to Cloudflare Pages as described below; rehearsal runs skip deployment.
 
-> **The workflow has never produced a release.** Every recorded run of
-> the old workflow failed, and all six published releases were created
-> by hand. The repaired workflow on this branch is unproven end to end:
-> its first real run is itself the receipt this repository lacks.
+> **Release history:** workflow run [49730586539](https://github.com/aliasfoxkde/FireCraft/actions/runs/49730586539)
+> completed the v0.4.4 build, aggregate validation, draft creation, and
+> Cloudflare Pages deploy. Runs for v0.4.5 and v0.4.7 failed. The current
+> v0.4.8 candidate has not yet passed its exact-head checks or rehearsal;
+> use those receipts to confirm the repaired path before creating a
+> production tag.
 
 ### Release modes
 
@@ -268,26 +271,34 @@ maintainer action.
 These are the failure modes of the release path, one deliberately broken
 input each. They run in the backup CI's `changes` job.
 
-## Cloudflare Pages deploy (manual)
+## Cloudflare Pages deploy (production tag workflow)
 
-The Pages deploy is **not** part of the release workflow — the step is
-commented out in `release.yml`. The operator deploys the built bundle
-directly:
+The production tag job in `.github/workflows/release.yml` deploys the exact
+web ZIP produced by that run to the versioned review branch and the `main`
+branch of the `firecraft-web` Pages project. It then waits for both served
+`BUILD-INFO.txt` markers to report the tagged version, queries the Pages API
+for the production deployment's hash-keyed URL, and appends the live and
+review URLs to the draft release notes. The rehearsal path does not deploy to
+Pages.
 
-    cd dist/web && zip -qr ../firecraft-web-<v>.zip .
-    wrangler pages deploy dist/web --project-name firecraft-web
-
-Authenticated via `CLOUDFLARE_API_TOKEN`; the project is a direct-upload
-project at <https://firecraft-web.pages.dev>.
+The production deploy uses the repository's `CLOUDFLARE_API_TOKEN` and
+`CLOUDFLARE_ACCOUNT_ID` secrets. A secret name being present does not prove
+that the token is active or can write the intended project. Before creating a
+production tag, verify the token through Cloudflare's token verification API
+and confirm it can access `firecraft-web`. A rehearsal does not exercise these
+credentials because its deploy step is skipped. If the deploy job fails,
+record the exact run and error, repair the secret through the approved secret
+channel, and rerun the failed release job; do not claim the production bundle
+was updated.
 
 **A successful deploy command is not a deployment reconciliation.**
-Cloudflare Pages injects its analytics beacon into the HTML it serves,
-so the served `index.html` and `host.html` no longer match the
-manifest's digests — `sha256sum -c` against the live site fails on
-those two entries *by construction*, and the manifest is valid only for
-the pre-deploy bytes. The live bundle must be reconciled against a
-tagged release by hashing the deployed assets individually and
-recording which commit produced them.
+Cloudflare Pages injects its analytics beacon into the HTML it serves, so the
+served `index.html` and `host.html` no longer match the manifest's digests —
+`sha256sum -c` against the live site fails on those two entries *by
+construction*, and the manifest is valid only for the pre-deploy bytes. The
+tag workflow verifies the served version marker and records the hash-keyed
+deployment URL. Release verification must still compare the deployed asset
+bytes to the tagged release bundle and record the source commit.
 
 ## Checklist
 

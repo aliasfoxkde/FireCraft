@@ -69,6 +69,10 @@
 
 
 ## Architecture Consolidation & Integration Standards
+- [audits/RESPONSIVE-MOBILE-TABLET-AUDIT-2026-12-27.md](audits/RESPONSIVE-MOBILE-TABLET-AUDIT-2026-12-27.md), [planning/RESPONSIVE-MOBILE-TABLET-PLAN-2026-12-27.md](planning/RESPONSIVE-MOBILE-TABLET-PLAN-2026-12-27.md), [tasks/RESPONSIVE-MOBILE-TABLET-TASKS-2026-12-27.md](tasks/RESPONSIVE-MOBILE-TABLET-TASKS-2026-12-27.md) — responsive phone/tablet design, implementation phases, performance and exact-head evidence requirements.
+- [history/RESPONSIVE-MOBILE-TABLET-HANDOFF-2026-12-27.md](history/RESPONSIVE-MOBILE-TABLET-HANDOFF-2026-12-27.md) — current implementation and validation state.
+- [performance/RESPONSIVE-MOBILE-TABLET-BENCHMARK-RECEIPT.md](performance/RESPONSIVE-MOBILE-TABLET-BENCHMARK-RECEIPT.md) — source-pinned benchmark receipt template and current limitations.
+- [performance/RESPONSIVE-MOBILE-TABLET-WORKLOAD-CORPUS.md](performance/RESPONSIVE-MOBILE-TABLET-WORKLOAD-CORPUS.md) — synthetic workload IDs and repeatable measurement protocol.
 - [audits/TWO-TREE-EDITOR-AUDIT-2026-12-07.md](audits/TWO-TREE-EDITOR-AUDIT-2026-12-07.md) — exact-SHA audit of both editor trees, release divergence, data/format/persistence risks and CI coverage.
 - [planning/TWO-TREE-EDITOR-CONSOLIDATION-PLAN-2026-12.md](planning/TWO-TREE-EDITOR-CONSOLIDATION-PLAN-2026-12.md) — phased implementation plan with shell-selection and migration gates.
 - [planning/APP-SOURCE-MODULARIZATION-PLAN-2026-12.md](planning/APP-SOURCE-MODULARIZATION-PLAN-2026-12.md) — exact-SHA `app/src` audit, large-module analysis, cohesive target boundaries and atomic modularization work packages.

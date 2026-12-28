@@ -718,6 +718,44 @@ fn flatten_selected_to_bitmap_preserves_rotated_bitmap_dimensions() {
 }
 
 #[test]
+fn flatten_selected_to_bitmap_trims_transparent_full_page_margins() {
+    let mut app = FireCraft::new(None);
+    *app.doc_mut() = Document::new(200.0, 200.0);
+    let paint_layer = Obj::new(
+        Shape::Bitmap {
+            at: Vec2::ZERO,
+            size: Vec2::new(200.0, 200.0),
+            pixels: vec![0; 200 * 200 * 4].into(),
+            pixel_size: Vec2::new(200.0, 200.0),
+        },
+        None,
+        None,
+    );
+    let rect = Obj::new(
+        Shape::Rect {
+            min: Vec2::new(50.0, 60.0),
+            max: Vec2::new(90.0, 90.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::from_rgb(220, 40, 40)),
+        None,
+    );
+    let p_idx = app.push_object(paint_layer);
+    let r_idx = app.push_object(rect);
+    app.selected = Some(p_idx);
+    app.selected_set = vec![p_idx, r_idx];
+    app.flatten_selected_to_bitmap();
+    let flat = &app.doc().page().layers[app.selected_layer].objects[0];
+    let Shape::Bitmap { at, size, .. } = &flat.kind else {
+        panic!("expected flattened Bitmap");
+    };
+    assert!((at.x - 50.0).abs() <= 1.0 && (at.y - 60.0).abs() <= 1.0);
+    assert!((size.x - 40.0).abs() <= 1.0 && (size.y - 30.0).abs() <= 1.0);
+    assert!(app.status.contains("40×30") || app.status.contains("41×31"));
+}
+
+#[test]
 fn mask_reveal_hide_and_selective_jpeg_mask_round_trip() {
     let mut app = FireCraft::new(None);
     let idx = app.push_object(Obj::new(

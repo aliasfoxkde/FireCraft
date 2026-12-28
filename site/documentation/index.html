@@ -1,314 +1,148 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#17191f" />
-    <title>Documentation — FireCraft</title>
-    <link rel="icon" href="../assets/favicon.png" type="image/png" />
-    <link rel="stylesheet" href="../styles.css" />
-    <style>
-      .docs-shell {
-        display: grid;
-        grid-template-columns: 230px 1fr;
-        gap: 42px;
-        padding: 48px 0 80px;
-        align-items: start;
-      }
-      .docs-nav {
-        position: sticky;
-        top: 98px;
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-        padding: 18px;
-        border: 1px solid var(--line);
-        border-radius: 10px;
-        background: var(--bg2);
-      }
-      .docs-nav h4 {
-        margin: 0 0 6px;
-        font:
-          700 12px "DM Sans",
-          sans-serif;
-        letter-spacing: 1.6px;
-        text-transform: uppercase;
-        color: var(--gold);
-      }
-      .docs-nav a {
-        font-size: 12px;
-        color: #c3c4cb;
-        padding: 4px 0;
-      }
-      .docs-nav a:hover {
-        color: var(--hot);
-      }
-      .docs-body section {
-        margin-bottom: 44px;
-        padding-bottom: 32px;
-        border-bottom: 1px solid var(--line);
-      }
-      .docs-body h1 {
-        font:
-          700 42px/1.05 "DM Sans",
-          sans-serif;
-        letter-spacing: -0.025em;
-        margin: 0 0 14px;
-      }
-      .docs-body h2 {
-        font:
-          700 24px/1.2 "DM Sans",
-          sans-serif;
-        letter-spacing: -0.025em;
-        margin: 0 0 12px;
-        color: var(--gold);
-      }
-      .docs-body p,
-      .docs-body li {
-        font-size: 14px;
-        color: #c4c6cc;
-        line-height: 1.75;
-      }
-      .docs-body pre {
-        background: #111318;
-        border: 1px solid #343945;
-        border-radius: 8px;
-        padding: 14px 16px;
-        overflow-x: auto;
-        font-size: 12px;
-        line-height: 1.6;
-        color: #f5f3ef;
-      }
-      .docs-table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 13px;
-        margin-top: 10px;
-      }
-      .docs-table th,
-      .docs-table td {
-        padding: 9px 12px;
-        border-bottom: 1px solid var(--line);
-        text-align: left;
-      }
-      .docs-table th {
-        color: var(--gold);
-        font-size: 12px;
-        text-transform: uppercase;
-        letter-spacing: 1px;
-      }
-      html[data-color-scheme="light"] .docs-nav {
-        background: #fff;
-      }
-      html[data-color-scheme="light"] .docs-nav a,
-      html[data-color-scheme="light"] .docs-body p,
-      html[data-color-scheme="light"] .docs-body li {
-        color: #3c414a;
-      }
-      html[data-color-scheme="light"] .docs-body h2,
-      html[data-color-scheme="light"] .docs-nav h4,
-      html[data-color-scheme="light"] .docs-table th {
-        color: #874800;
-      }
-      html[data-color-scheme="light"] .docs-body pre {
-        background: #f0ede7;
-        border-color: #d7d2c9;
-        color: #24252a;
-      }
-      @media (max-width: 850px) {
-        .docs-shell {
-          grid-template-columns: 1fr;
-        }
-        .docs-nav {
-          position: static;
-        }
-      }
-    </style>
-  </head>
-  <body>
-    <header class="topbar">
-      <a class="brand" href="../">
-        <img src="../assets/firecraft-mark.png" alt="" />
-        <span>Fire<span class="brand-hot">Craft</span></span>
-      </a>
-      <button
-        class="nav-toggle"
-        type="button"
-        aria-label="Toggle navigation"
-        aria-expanded="false"
-      >
-        <span></span><span></span><span></span>
-      </button>
-      <nav class="nav">
-        <a href="../#features">Features</a>
-        <a href="../#download">Download</a>
-        <a href="./" class="nav-app">Docs</a>
-        <a href="../extensions.html">Extensions</a>
-        <a
-          href="https://github.com/aliasfoxkde/FireCraft/wiki"
-          target="_blank"
-          rel="noreferrer"
-          >Wiki ↗</a
-        >
-        <button class="theme-toggle" type="button" data-theme-toggle>
-          Theme: Auto
-        </button>
-        <a
-          class="nav-app"
-          href="https://firecraft-web.pages.dev/"
-          target="_blank"
-          rel="noreferrer"
-          >Open App ↗</a
-        >
-        <a
-          class="nav-github"
-          href="https://github.com/aliasfoxkde/FireCraft"
-          target="_blank"
-          rel="noreferrer"
-          >GitHub ↗</a
-        >
-      </nav>
-    </header>
-    <main id="main" class="section-wrap docs-shell">
-      <aside class="docs-nav">
-        <h4>Documentation</h4>
-        <a href="#getting-started">Getting Started</a>
-        <a href="#workspace">Workspace &amp; Panels</a>
-        <a href="#tools-fonts">Tools, Filters &amp; Fonts</a>
-        <a href="#web-slicing">Web Slicing &amp; Export</a>
-        <a href="#shortcuts">Keyboard Shortcuts</a>
-        <a href="#cli-mcp-sdk">CLI, MCP &amp; SDK</a>
-      </aside>
-      <article class="docs-body">
-        <section id="getting-started">
-          <h1>Build vector, bitmap &amp; web graphics in one workspace.</h1>
-          <p>
-            FireCraft is an open-source (Apache-2.0) Rust graphics editor
-            inspired by Adobe Fireworks CS6. Run it natively on Windows, macOS,
-            and Linux (AppImage/DEB/tarball), or launch it directly in the
-            browser via WebAssembly.
-          </p>
-        </section>
-        <section id="workspace">
-          <h2>Workspace &amp; Panels</h2>
-          <p>
-            FireCraft uses a docked multi-panel workspace with live tab-drag
-            previews, double-click divider reset, and CS6-aligned Document,
-            Object, Slice, and Symbol Properties.
-          </p>
-          <ul>
-            <li>
-              <strong>Dock &amp; Tabs:</strong> Drag any panel tab to re-group
-              or float with a live preview; double-click the dock edge, panel
-              splitters, or Properties grip to reset sizes.
-            </li>
-            <li>
-              <strong>View Modes:</strong> Switch between <code>Original</code>,
-              <code>Preview</code>, <code>2-Up</code>, and
-              <code>4-Up</code> comparison views directly on the document tab
-              bar.
-            </li>
-          </ul>
-        </section>
-        <section id="tools-fonts">
-          <h2>Tools, Live Filters &amp; Font Management</h2>
-          <ul>
-            <li>
-              <strong>Vector &amp; Bitmap:</strong> Pen, Subselect, Knife,
-              Freeform, Auto Shapes gallery, Boolean Combine/Alter paths, Brush,
-              Eraser, Dodge, Burn, Smudge, and Clone Stamp.
-            </li>
-            <li>
-              <strong>Live Filters:</strong> Non-destructive Drop Shadow, Inner
-              Shadow, Outer Glow, Inner Bevel, Gaussian Blur, and color
-              adjustments managed from the Properties Filters list.
-            </li>
-            <li>
-              <strong>Font Catalog:</strong> Desktop builds automatically scan
-              OS system fonts, support dynamic <code>.ttf</code>/<code
-                >.otf</code
-              >
-              loading, and include curated families from
-              <code>craft-font-index</code>.
-            </li>
-          </ul>
-        </section>
-        <section id="web-slicing">
-          <h2>Web Slicing &amp; Export</h2>
-          <p>
-            Use the side-by-side <strong>Slice</strong> and
-            <strong>Hotspot</strong> tools in the Web section along with
-            <strong>Hide/Show Slices</strong> toggles. Slices render with
-            full-canvas red guides, a center behavior handle (<code>⊕</code>),
-            and per-slice <code>Export</code>, <code>Link</code>,
-            <code>Alt</code>, and <code>Target</code> properties.
-          </p>
-        </section>
-        <section id="shortcuts">
-          <h2>Keyboard Shortcuts</h2>
-          <table class="docs-table">
-            <thead>
-              <tr>
-                <th>Action</th>
-                <th>Shortcut</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>Command Palette</td>
-                <td><code>Ctrl+K</code></td>
-              </tr>
-              <tr>
-                <td>Repeat Last Command / Replay</td>
-                <td><code>Ctrl+Shift+Y</code></td>
-              </tr>
-              <tr>
-                <td>Undo / Redo</td>
-                <td><code>Ctrl+Z</code> / <code>Ctrl+Y</code></td>
-              </tr>
-              <tr>
-                <td>Group / Ungroup</td>
-                <td><code>Ctrl+G</code> / <code>Ctrl+Shift+G</code></td>
-              </tr>
-              <tr>
-                <td>Fit in Window / Toggle Full Canvas</td>
-                <td><code>Ctrl+0</code> / <code>Tab</code></td>
-              </tr>
-              <tr>
-                <td>Convert to Symbol</td>
-                <td><code>F8</code></td>
-              </tr>
-            </tbody>
-          </table>
-        </section>
-        <section id="cli-mcp-sdk">
-          <h2>CLI, MCP &amp; Lightweight SDK</h2>
-          <p>
-            Automate FireCraft headlessly via <code>firecraft apply</code>, the
-            embedded <code>firecraft mcp</code> JSON-RPC 2.0 server, or the
-            zero-dependency Python and Node.js SDKs under <code>sdk/</code>:
-          </p>
-          <pre>
-from firecraft_sdk import FireCraftClient
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171918">
+  <meta name="description" content="FireCraft documentation: tutorials with screenshots, feature guides, live filters and textures, Animation Studio, Extensions, keyboard reference, and engineering docs.">
+  <title>FireCraft Documentation</title>
+  <link rel="icon" href="../assets/favicon.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="site.css">
+  <script type="module" src="site.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#article">Skip to documentation</a>
+  <header class="topbar">
+    <a class="brand" href="../index.html" aria-label="FireCraft home">
+      <img src="../assets/firecraft-mark.png" alt="">
+      <span>Fire<span class="brand-hot">Craft</span></span>
+    </a>
+    <nav id="primary-nav" class="nav" aria-label="Primary navigation">
+      <a href="../index.html#features">Features</a>
+      <a href="../index.html#showcase">Showcase</a>
+      <a href="../index.html#ai">AI &amp; Extensions</a>
+      <a href="../index.html#download">Download</a>
+      <a href="./" aria-current="page">Docs</a>
+      <a href="../extensions.html">Extensions</a>
+      <button class="theme-toggle" type="button" data-theme-toggle>Theme: Auto</button>
+      <a class="nav-app" href="https://firecraft-web.pages.dev/" target="_blank" rel="noreferrer">Open App ↗</a>
+      <a class="nav-github" href="https://github.com/aliasfoxkde/FireCraft" target="_blank" rel="noreferrer">GitHub ↗</a>
+    </nav>
+  </header>
 
-with FireCraftClient("firecraft") as fc:
-    fc.apply("document.demoShowcase")
-    fc.apply("align.centerCanvas")
-    fc.apply("commands.repeatLast")
-    fc.export("showcase.png")</pre
-          >
-        </section>
-      </article>
-    </main>
-    <footer class="footer-band">
-      <div class="footer-bottom section-wrap">
-        <small
-          >© <span id="year"></span> FireCraft contributors
-          (Apache-2.0).</small
-        >
-        <a class="back-to-top" href="#main">↑ Back to top</a>
+  <main>
+    <section class="intro" aria-labelledby="page-title">
+      <div class="intro-copy">
+        <p class="intro-kicker">Documentation · 42 guides &amp; references</p>
+        <h1 id="page-title">FireCraft Documentation</h1>
+        <p class="intro-lede">Tutorials with real screenshots, tool and panel references, live filter and texture guides, Animation Studio, Extension authoring, and desktop/web deployment notes.</p>
       </div>
-    </footer>
-    <script type="module" src="../app.js"></script>
-  </body>
+      <div class="intro-actions">
+        <a class="cta-primary" href="#doc=docs/tutorials/getting-started.md" data-doc="docs/tutorials/getting-started.md">Getting Started →</a>
+        <a class="cta-secondary" href="../extensions.html">Extension Catalog ↗</a>
+      </div>
+    </section>
+
+    <section class="featured" aria-labelledby="featured-title">
+      <div class="section-heading">
+        <h2 id="featured-title">Featured guides</h2>
+        <div class="carousel-controls" aria-label="Featured guide controls">
+          <button id="previous-slide" class="round-button" type="button" aria-label="Previous featured guide">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <button id="next-slide" class="round-button" type="button" aria-label="Next featured guide">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="carousel" id="featured-carousel" tabindex="0" aria-roledescription="carousel" aria-label="Featured documentation">
+        <div class="slide-stage" id="slide-stage" aria-live="polite" aria-atomic="true"></div>
+        <div class="carousel-footer">
+          <div id="slide-dots" class="slide-dots" aria-label="Choose featured guide"></div>
+          <span id="slide-count" class="slide-count"></span>
+        </div>
+      </div>
+    </section>
+
+    <div class="docs-layout">
+      <article id="article" class="article" tabindex="-1" aria-labelledby="article-title">
+        <div class="article-meta"><span id="article-section">Overview</span><span class="meta-rule"></span><a id="article-source" href="https://github.com/aliasfoxkde/FireCraft/blob/main/docs/README.md" target="_blank" rel="noopener noreferrer">Source Markdown ↗</a></div>
+        <h2 id="article-title">Start here</h2>
+        <p class="article-lede">Pick a tutorial, open a feature guide from the floating navigation on the right, or press <kbd>/</kbd> to search across all 42 pages.</p>
+        <div id="article-content" class="prose welcome-content">
+          <div class="welcome-links">
+            <a href="#doc=docs/tutorials/getting-started.md" data-doc="docs/tutorials/getting-started.md">
+              <strong>Getting Started</strong>
+              <span>Workspace tour, saving, panels</span>
+            </a>
+            <a href="#doc=docs/features/TOOLS-REFERENCE.md" data-doc="docs/features/TOOLS-REFERENCE.md">
+              <strong>All Tools Reference</strong>
+              <span>Select, Bitmap, Vector, Web, View</span>
+            </a>
+            <a href="#doc=docs/tutorials/keybindings.md" data-doc="docs/tutorials/keybindings.md">
+              <strong>Keybindings</strong>
+              <span>Shortcuts &amp; Command Palette</span>
+            </a>
+          </div>
+
+          <h3>Screenshots &amp; quick tours</h3>
+          <p>Click any screenshot to inspect it full-size, or jump straight to its guide.</p>
+          <div class="screenshot-grid">
+            <figure class="shot-card">
+              <img src="assets/screenshots/01-workspace-home.png" alt="FireCraft workspace with tool rail, canvas, right dock, and Properties inspector" loading="lazy">
+              <figcaption><strong>Workspace overview</strong> — <a href="#doc=docs/tutorials/getting-started.md" data-doc="docs/tutorials/getting-started.md">Getting Started →</a></figcaption>
+            </figure>
+            <figure class="shot-card">
+              <img src="assets/screenshots/04-tool-rectangle.png" alt="Shape and live filter editing in FireCraft" loading="lazy">
+              <figcaption><strong>Shapes, textures &amp; filters</strong> — <a href="#doc=docs/features/textures-and-styles.md" data-doc="docs/features/textures-and-styles.md">Textures &amp; Styles →</a></figcaption>
+            </figure>
+            <figure class="shot-card">
+              <img src="assets/screenshots/07-tool-brush.png" alt="Brush painting and bitmap tools in FireCraft" loading="lazy">
+              <figcaption><strong>Bitmap &amp; brush painting</strong> — <a href="#doc=docs/features/TOOLS-REFERENCE.md" data-doc="docs/features/TOOLS-REFERENCE.md">Tools Reference →</a></figcaption>
+            </figure>
+            <figure class="shot-card">
+              <img src="assets/screenshots/10-command-palette.png" alt="FireCraft Command Palette search modal" loading="lazy">
+              <figcaption><strong>Command Palette (Ctrl+K)</strong> — <a href="#doc=docs/tutorials/keybindings.md" data-doc="docs/tutorials/keybindings.md">Keybindings →</a></figcaption>
+            </figure>
+          </div>
+          <p class="source-note">Looking for opt-in plugins and community manifest specs? Open the <a href="../extensions.html">Extension Web Catalog ↗</a>.</p>
+        </div>
+        <div id="article-loading" class="article-loading" role="status" hidden>Loading this page…</div>
+        <div id="article-error" class="article-error" role="alert" hidden>This page did not load. Use the source link to open it on GitHub.</div>
+      </article>
+
+      <aside class="sidebar" aria-label="Documentation navigation">
+        <div class="sidebar-card">
+          <div class="sidebar-heading"><h2>On this site</h2><span id="page-total" class="page-total"></span></div>
+          <label class="search-box" for="doc-search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
+            <input id="doc-search" type="search" placeholder="Filter guides…" autocomplete="off">
+            <kbd>/</kbd>
+          </label>
+          <nav id="doc-navigation" class="doc-navigation" aria-label="Documentation pages"></nav>
+          <p id="empty-search" class="empty-search" hidden>No pages match that search.</p>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-main">
+      <div class="footer-brand"><a class="brand" href="../index.html"><img src="../assets/favicon.png" alt="" width="26" height="26"><span>FireCraft</span></a><p>Open-source raster and vector graphics editor.</p></div>
+      <div class="footer-column"><h2>Learn</h2><a href="#doc=docs/tutorials/README.md" data-doc="docs/tutorials/README.md">Tutorials</a><a href="#doc=docs/features/README.md" data-doc="docs/features/README.md">Feature guides</a><a href="#doc=docs/tutorials/keybindings.md" data-doc="docs/tutorials/keybindings.md">Keybindings</a></div>
+      <div class="footer-column"><h2>Project</h2><a href="#doc=docs/ROADMAP.md" data-doc="docs/ROADMAP.md">Roadmap</a><a href="#doc=docs/architecture.md" data-doc="docs/architecture.md">Architecture</a><a href="../extensions.html">Extensions catalog ↗</a></div>
+      <div class="footer-column"><h2>Get involved</h2><a href="https://github.com/aliasfoxkde/FireCraft/issues/new/choose">Report a problem ↗</a><a href="https://github.com/aliasfoxkde/FireCraft/blob/main/.github/CONTRIBUTING.md">Contribute ↗</a><a href="https://github.com/aliasfoxkde/FireCraft/releases">Releases ↗</a></div>
+    </div>
+    <div class="footer-bottom"><span>FireCraft · Open-source raster and vector graphics editor</span><a href="https://github.com/aliasfoxkde/FireCraft">View source ↗</a></div>
+  </footer>
+
+  <div id="lightbox" class="lightbox" hidden aria-modal="true" role="dialog" aria-label="Screenshot preview">
+    <button id="lightbox-close" class="lightbox-close" type="button" aria-label="Close preview">×</button>
+    <img id="lightbox-img" src="" alt="">
+    <p id="lightbox-caption"></p>
+  </div>
+</body>
 </html>

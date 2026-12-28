@@ -219,6 +219,7 @@ pub(super) fn shortcuts_with_deferred_close(
         app.show_shortcuts_dialog = false;
         app.show_html_setup_dialog = false;
         app.show_page_setup_dialog = false;
+        app.show_print_dialog = false;
         app.show_custom_theme_dialog = false;
         app.show_ai_settings = false;
         app.ai_chat_open = false;
@@ -229,6 +230,7 @@ pub(super) fn shortcuts_with_deferred_close(
         app.show_update_dialog = false;
         app.show_pwa_install_dialog = false;
         app.show_brush_studio = false;
+        app.show_animation_studio = false;
         app.show_quit_confirm = false;
         app.pending_close_tab = None;
         app.pending_close_after_save = None;
@@ -323,6 +325,7 @@ pub(super) fn shortcuts_with_deferred_close(
         return false;
     }
     let menu_open = app.active_menu.is_some();
+    let popup_open = egui::Popup::is_any_open(ui.ctx());
     let mut action = None;
     ui.input(|i| {
         for event in &i.events {
@@ -371,8 +374,8 @@ pub(super) fn shortcuts_with_deferred_close(
                         }
                     }
 
-                    // When a top-level menu is open, arrow keys, Enter, Space, and Escape belong to menu navigation
-                    if menu_open
+                    // When a top-level menu or dropdown popup is open, arrow keys, Enter, Space, and Escape belong to navigation
+                    if (menu_open || popup_open)
                         && matches!(
                             key,
                             Key::ArrowUp
@@ -697,7 +700,7 @@ pub(super) fn shortcuts_with_deferred_close(
                 app.context_menu_pos = None;
             }
         }
-        Some(Shortcut::Print) => app.print_document(),
+        Some(Shortcut::Print) => app.open_print_dialog(),
         Some(Shortcut::Copy) => crate::commands::CommandRegistry::run(app, "edit.copy"),
         Some(Shortcut::CopyCss) => app.copy_selected_css(),
         Some(Shortcut::Cut) => crate::commands::CommandRegistry::run(app, "edit.cut"),

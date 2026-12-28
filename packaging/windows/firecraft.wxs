@@ -9,10 +9,15 @@
     <MajorUpgrade DowngradeErrorMessage="A newer version of FireCraft is already installed." />
     <MediaTemplate EmbedCab="yes" />
 
-    <StandardDirectory Id="ProgramFiles6432Folder">
+    <Icon Id="FireCraftIcon" SourceFile="app\assets\firecraft.ico" />
+    <Property Id="ARPPRODUCTICON" Value="FireCraftIcon" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="FireCraft">
         <Component Id="MainExecutable" Guid="B41E8A29-3C7F-4D88-A16B-9E20C5F341D2">
           <File Id="FireCraftExe" Source="dist\windows\firecraft.exe" KeyPath="yes" />
+          <File Id="FireCraftCliExe" Source="dist\windows\firecraft-cli.exe" />
+          <File Id="ReadmeFile" Source="README.md" />
           <File Id="LicenseFile" Source="LICENSE" />
           <File Id="NoticeFile" Source="NOTICE" />
         </Component>
@@ -26,6 +31,7 @@
           Name="FireCraft"
           Description="Open Source Raster and Vector Graphics Editor"
           Target="[INSTALLFOLDER]firecraft.exe"
+          Icon="FireCraftIcon"
           WorkingDirectory="INSTALLFOLDER" />
         <RegistryValue
           Root="HKCU"

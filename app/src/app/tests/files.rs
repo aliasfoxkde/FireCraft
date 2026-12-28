@@ -48,7 +48,14 @@ fn file_menu_html_and_print_setup_generation() {
     app.page_setup.paper = PaperSize::A4;
     app.page_setup.landscape = true;
     app.page_setup.margin_in = 0.25;
+    app.page_setup.margin_top_in = 0.25;
+    app.page_setup.margin_right_in = 0.25;
+    app.page_setup.margin_bottom_in = 0.25;
+    app.page_setup.margin_left_in = 0.25;
     let print_html = app.build_print_html();
-    assert!(print_html.contains("@page { size: A4 landscape; margin: 0.25in; }"));
+    assert!(
+        print_html
+            .contains("@page { size: 11.690in 8.270in; margin: 0.250in 0.250in 0.250in 0.250in; }")
+    );
     assert!(print_html.contains("window.print()"));
 }

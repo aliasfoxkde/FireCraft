@@ -498,30 +498,115 @@ pub struct SavedSelection {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub enum PaperSize {
+pub enum PageUnit {
     #[default]
-    Letter,
-    A4,
-    Legal,
-    Tabloid,
+    Inches,
+    #[allow(dead_code)]
+    Millimeters,
+    #[allow(dead_code)]
+    Centimeters,
 }
 
-impl PaperSize {
-    pub fn label(self) -> &'static str {
+impl PageUnit {
+    #[allow(dead_code)]
+    pub fn suffix(self) -> &'static str {
         match self {
-            PaperSize::Letter => "Letter (8.5 × 11 in)",
-            PaperSize::A4 => "A4 (210 × 297 mm)",
-            PaperSize::Legal => "Legal (8.5 × 14 in)",
-            PaperSize::Tabloid => "Tabloid (11 × 17 in)",
+            PageUnit::Inches => " in",
+            PageUnit::Millimeters => " mm",
+            PageUnit::Centimeters => " cm",
         }
     }
 
-    pub fn css_name(self) -> &'static str {
+    #[allow(dead_code)]
+    pub fn inches_to_unit(self, inches: f32) -> f32 {
         match self {
-            PaperSize::Letter => "letter",
-            PaperSize::A4 => "A4",
-            PaperSize::Legal => "legal",
-            PaperSize::Tabloid => "tabloid",
+            PageUnit::Inches => inches,
+            PageUnit::Millimeters => inches * 25.4,
+            PageUnit::Centimeters => inches * 2.54,
+        }
+    }
+
+    #[allow(dead_code)]
+    pub fn to_inches(self, val: f32) -> f32 {
+        match self {
+            PageUnit::Inches => val,
+            PageUnit::Millimeters => val / 25.4,
+            PageUnit::Centimeters => val / 2.54,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[allow(dead_code)]
+pub enum PaperSize {
+    #[default]
+    Letter,
+    Legal,
+    Tabloid,
+    Executive,
+    A2,
+    A3,
+    A4,
+    A5,
+    Photo4x6,
+    Photo5x7,
+    Poster18x24,
+    Poster24x36,
+    Custom,
+}
+
+impl PaperSize {
+    #[allow(dead_code)]
+    pub const ALL: &'static [PaperSize] = &[
+        PaperSize::Letter,
+        PaperSize::Legal,
+        PaperSize::Tabloid,
+        PaperSize::Executive,
+        PaperSize::A5,
+        PaperSize::A4,
+        PaperSize::A3,
+        PaperSize::A2,
+        PaperSize::Photo4x6,
+        PaperSize::Photo5x7,
+        PaperSize::Poster18x24,
+        PaperSize::Poster24x36,
+        PaperSize::Custom,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            PaperSize::Letter => "Letter (8.5 × 11 in)",
+            PaperSize::Legal => "Legal (8.5 × 14 in)",
+            PaperSize::Tabloid => "Tabloid / Ledger (11 × 17 in)",
+            PaperSize::Executive => "Executive (7.25 × 10.5 in)",
+            PaperSize::A5 => "A5 (148 × 210 mm)",
+            PaperSize::A4 => "A4 (210 × 297 mm)",
+            PaperSize::A3 => "A3 (297 × 420 mm)",
+            PaperSize::A2 => "A2 (420 × 594 mm)",
+            PaperSize::Photo4x6 => "Photo 4 × 6 in",
+            PaperSize::Photo5x7 => "Photo 5 × 7 in",
+            PaperSize::Poster18x24 => "Poster 18 × 24 in",
+            PaperSize::Poster24x36 => "Poster 24 × 36 in",
+            PaperSize::Custom => "Custom Size…",
+        }
+    }
+
+    /// Physical portrait dimensions `(width_in, height_in)` in inches.
+    pub fn size_in(self) -> (f32, f32) {
+        match self {
+            PaperSize::Letter => (8.5, 11.0),
+            PaperSize::Legal => (8.5, 14.0),
+            PaperSize::Tabloid => (11.0, 17.0),
+            PaperSize::Executive => (7.25, 10.5),
+            PaperSize::A5 => (5.83, 8.27),
+            PaperSize::A4 => (8.27, 11.69),
+            PaperSize::A3 => (11.69, 16.54),
+            PaperSize::A2 => (16.54, 23.39),
+            PaperSize::Photo4x6 => (4.0, 6.0),
+            PaperSize::Photo5x7 => (5.0, 7.0),
+            PaperSize::Poster18x24 => (18.0, 24.0),
+            PaperSize::Poster24x36 => (24.0, 36.0),
+            PaperSize::Custom => (8.5, 11.0),
         }
     }
 }
@@ -529,22 +614,192 @@ impl PaperSize {
 #[derive(Clone, Debug)]
 pub struct PageSetupConfig {
     pub paper: PaperSize,
+    pub custom_width_in: f32,
+    pub custom_height_in: f32,
+    #[allow(dead_code)]
+    pub unit: PageUnit,
     pub landscape: bool,
     pub margin_in: f32,
+    pub margin_top_in: f32,
+    pub margin_right_in: f32,
+    pub margin_bottom_in: f32,
+    pub margin_left_in: f32,
+    #[allow(dead_code)]
+    pub margins_linked: bool,
+    #[allow(dead_code)]
+    pub bleed_in: f32,
+    pub crop_marks: bool,
+    pub registration_marks: bool,
+    pub color_bars: bool,
+    pub page_info_label: bool,
+    pub print_background: bool,
     pub fit_to_page: bool,
     pub scale_pct: f32,
+    pub center_horizontal: bool,
+    pub center_vertical: bool,
     pub print_guides_slices: bool,
+}
+
+impl PageSetupConfig {
+    /// Effective sheet `(width_in, height_in)` accounting for Custom size and orientation.
+    pub fn effective_size_in(&self) -> (f32, f32) {
+        let (w, h) = if self.paper == PaperSize::Custom {
+            (
+                self.custom_width_in.clamp(1.0, 100.0),
+                self.custom_height_in.clamp(1.0, 100.0),
+            )
+        } else {
+            self.paper.size_in()
+        };
+        if self.landscape { (h, w) } else { (w, h) }
+    }
+
+    /// Effective printable area `(width_in, height_in)` after subtracting margins.
+    pub fn printable_size_in(&self) -> (f32, f32) {
+        let (w, h) = self.effective_size_in();
+        let pw = (w - self.margin_left_in - self.margin_right_in).max(0.5);
+        let ph = (h - self.margin_top_in - self.margin_bottom_in).max(0.5);
+        (pw, ph)
+    }
 }
 
 impl Default for PageSetupConfig {
     fn default() -> Self {
         Self {
             paper: PaperSize::Letter,
+            custom_width_in: 8.5,
+            custom_height_in: 11.0,
+            unit: PageUnit::Inches,
             landscape: false,
             margin_in: 0.5,
+            margin_top_in: 0.5,
+            margin_right_in: 0.5,
+            margin_bottom_in: 0.5,
+            margin_left_in: 0.5,
+            margins_linked: true,
+            bleed_in: 0.0,
+            crop_marks: false,
+            registration_marks: false,
+            color_bars: false,
+            page_info_label: false,
+            print_background: true,
             fit_to_page: true,
             scale_pct: 100.0,
+            center_horizontal: true,
+            center_vertical: false,
             print_guides_slices: false,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum PrintColorMode {
+    #[default]
+    Color,
+    #[allow(dead_code)]
+    Grayscale,
+    #[allow(dead_code)]
+    BlackAndWhite,
+}
+
+impl PrintColorMode {
+    #[allow(dead_code)]
+    pub fn label(self) -> &'static str {
+        match self {
+            PrintColorMode::Color => "Color (Full RGB)",
+            PrintColorMode::Grayscale => "Grayscale",
+            PrintColorMode::BlackAndWhite => "Black & White",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum PrintDuplexMode {
+    #[default]
+    Simplex,
+    #[allow(dead_code)]
+    LongEdge,
+    #[allow(dead_code)]
+    ShortEdge,
+}
+
+impl PrintDuplexMode {
+    #[allow(dead_code)]
+    pub fn label(self) -> &'static str {
+        match self {
+            PrintDuplexMode::Simplex => "Single-Sided",
+            PrintDuplexMode::LongEdge => "Double-Sided (Long Edge)",
+            PrintDuplexMode::ShortEdge => "Double-Sided (Short Edge)",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum PrintQuality {
+    #[allow(dead_code)]
+    Draft150,
+    #[default]
+    Normal300,
+    #[allow(dead_code)]
+    High600,
+}
+
+impl PrintQuality {
+    #[allow(dead_code)]
+    pub fn label(self) -> &'static str {
+        match self {
+            PrintQuality::Draft150 => "Draft (150 DPI)",
+            PrintQuality::Normal300 => "Normal (300 DPI)",
+            PrintQuality::High600 => "High (600 DPI)",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum PrintPageRange {
+    #[default]
+    All,
+    Current,
+    #[allow(dead_code)]
+    Custom,
+}
+
+#[derive(Clone, Debug)]
+pub struct PrintConfig {
+    pub printer_name: String,
+    pub copies: u32,
+    #[allow(dead_code)]
+    pub collate: bool,
+    pub page_range: PrintPageRange,
+    pub custom_pages: String,
+    pub color_mode: PrintColorMode,
+    pub duplex: PrintDuplexMode,
+    pub quality: PrintQuality,
+    pub tile_enabled: bool,
+    pub tile_cols: u32,
+    pub tile_rows: u32,
+    pub tile_overlap_in: f32,
+    pub tile_cut_marks: bool,
+    pub tile_labels: bool,
+}
+
+impl Default for PrintConfig {
+    fn default() -> Self {
+        Self {
+            printer_name: "System Default Printer".to_string(),
+            copies: 1,
+            collate: true,
+            page_range: PrintPageRange::Current,
+            custom_pages: "1".to_string(),
+            color_mode: PrintColorMode::Color,
+            duplex: PrintDuplexMode::Simplex,
+            quality: PrintQuality::Normal300,
+            tile_enabled: false,
+            tile_cols: 2,
+            tile_rows: 2,
+            tile_overlap_in: 0.25,
+            tile_cut_marks: true,
+            tile_labels: true,
         }
     }
 }
@@ -873,8 +1128,11 @@ pub struct FireCraft {
     pub shortcuts_filter: String,
     pub show_html_setup_dialog: bool,
     pub show_page_setup_dialog: bool,
+    pub show_print_dialog: bool,
     pub html_setup: crate::formats::HtmlExportOptions,
     pub page_setup: PageSetupConfig,
+    pub print_config: PrintConfig,
+    pub installed_printers: Vec<String>,
     pub style_library: crate::doc::StyleLibrary,
     pub selected_style_idx: Option<usize>,
     pub selected_effect_idx: Option<usize>,
@@ -901,6 +1159,7 @@ pub struct FireCraft {
     pub show_update_dialog: bool,
     pub show_pwa_install_dialog: bool,
     pub show_brush_studio: bool,
+    pub show_animation_studio: bool,
     pub pending_eyedropper: Option<(EyedropperTarget, Tool)>,
     pub pending_close_tab: Option<usize>,
     /// Remaining tabs in a multi-tab close, already ordered highest index first so an earlier
@@ -1237,8 +1496,14 @@ impl FireCraft {
             shortcuts_filter: String::new(),
             show_html_setup_dialog: false,
             show_page_setup_dialog: false,
+            show_print_dialog: false,
             html_setup: crate::formats::HtmlExportOptions::default(),
             page_setup: PageSetupConfig::default(),
+            print_config: PrintConfig::default(),
+            installed_printers: vec![
+                "System Default Printer".to_string(),
+                "Save as PDF".to_string(),
+            ],
             style_library: crate::doc::StyleLibrary::DarkChrome,
             selected_style_idx: None,
             selected_effect_idx: None,
@@ -1265,6 +1530,7 @@ impl FireCraft {
             show_update_dialog: false,
             show_pwa_install_dialog: false,
             show_brush_studio: false,
+            show_animation_studio: false,
             pending_eyedropper: None,
             pending_close_tab: None,
             pending_close_tabs: Vec::new(),
@@ -2327,6 +2593,7 @@ impl FireCraft {
             || self.show_shortcuts_dialog
             || self.show_html_setup_dialog
             || self.show_page_setup_dialog
+            || self.show_print_dialog
             || self.show_custom_theme_dialog
             || self.show_color_management_dialog
             || self.show_ai_settings
@@ -2337,6 +2604,7 @@ impl FireCraft {
             || self.show_update_dialog
             || self.show_pwa_install_dialog
             || self.show_brush_studio
+            || self.show_animation_studio
             || self.show_quit_confirm
             || self.pending_close_tab.is_some()
             || self.show_file_dialog
@@ -3255,6 +3523,18 @@ impl FireCraft {
         self.push_undo(&format!("Add {label}"));
         self.last_effect = Some(effect.clone());
         self.with_selection_mut(|obj| obj.effects.push(effect.clone()));
+        if let Some(new_idx) = self
+            .selected_object()
+            .and_then(|obj| obj.effects.len().checked_sub(1))
+        {
+            self.selected_effect_idx = Some(new_idx);
+            self.ctx.data_mut(|d| {
+                d.insert_temp(
+                    egui::Id::unique("firecraft_open_effect_dialog_idx"),
+                    new_idx,
+                );
+            });
+        }
         self.status = format!("Added Live Filter: {label}");
     }
 
@@ -5215,18 +5495,47 @@ impl FireCraft {
     }
 
     fn bitmap_target_at(&self, pos: Vec2) -> bool {
-        self.doc().page().layers.iter().rev().any(|layer| {
-            layer.visible
-                && !layer.locked
-                && layer.objects.iter().rev().any(|obj| {
-                    matches!(obj.kind, Shape::Bitmap { .. })
-                        && obj.bounds().is_some_and(|(lo, hi)| {
-                            pos.x >= lo.x && pos.x <= hi.x && pos.y >= lo.y && pos.y <= hi.y
-                        })
-                        && !obj.locked
-                        && obj.visible
+        let Some(layer) = self.doc().page().layers.get(self.selected_layer) else {
+            return false;
+        };
+        if layer.is_web_layer || !layer.visible || layer.locked {
+            return false;
+        }
+        layer.objects.iter().rev().any(|obj| {
+            matches!(obj.kind, Shape::Bitmap { .. })
+                && obj.bounds().is_some_and(|(lo, hi)| {
+                    pos.x >= lo.x && pos.x <= hi.x && pos.y >= lo.y && pos.y <= hi.y
                 })
+                && !obj.locked
+                && obj.visible
         })
+    }
+
+    fn resolve_paint_layer_index(&mut self) -> Option<usize> {
+        let layers = &self.doc().page().layers;
+        if let Some(layer) = layers.get(self.selected_layer)
+            && !layer.is_web_layer
+            && layer.visible
+            && !layer.locked
+        {
+            return Some(self.selected_layer);
+        }
+        let fallback = layers
+            .iter()
+            .enumerate()
+            .rev()
+            .find(|(_, layer)| !layer.is_web_layer && layer.visible && !layer.locked)
+            .map(|(i, _)| i);
+        if let Some(idx) = fallback {
+            self.selected_layer = idx;
+            let name = self.doc().page().layers[idx].name.clone();
+            self.status = format!("Switched paint target to {name}");
+            Some(idx)
+        } else {
+            self.status = "No visible unlocked paint layer available (Web Layer cannot be painted)"
+                .to_string();
+            None
+        }
     }
 
     /// Weighted average colour of the bitmap under `doc_pos`, used by Smudge.
@@ -5304,10 +5613,10 @@ impl FireCraft {
         let Some(color) = self.sample_bitmap_color(from) else {
             return false;
         };
-        let saved_fill = self.fill;
-        self.fill = color;
+        let saved_stroke = self.stroke;
+        self.stroke = color;
         let painted = self.paint_brush_at_with_feather(to, None);
-        self.fill = saved_fill;
+        self.stroke = saved_stroke;
         painted
     }
 
@@ -5619,7 +5928,35 @@ impl FireCraft {
     }
 
     fn ensure_bitmap_target_at(&mut self, doc_pos: Vec2) {
-        if self.bitmap_target_at(doc_pos) {
+        let Some(layer_idx) = self.resolve_paint_layer_index() else {
+            return;
+        };
+        let needs_new_top = {
+            let layer = &self.doc().page().layers[layer_idx];
+            let top_bitmap = layer.objects.iter().enumerate().rev().find(|(_, obj)| {
+                matches!(obj.kind, Shape::Bitmap { .. })
+                    && obj.bounds().is_some_and(|(lo, hi)| {
+                        doc_pos.x >= lo.x
+                            && doc_pos.x <= hi.x
+                            && doc_pos.y >= lo.y
+                            && doc_pos.y <= hi.y
+                    })
+                    && !obj.locked
+                    && obj.visible
+            });
+            match top_bitmap {
+                None => true,
+                Some((bmp_idx, _)) => {
+                    let explicitly_selected =
+                        self.is_selected(bmp_idx) && self.selected_set.len() == 1;
+                    let occluded_above = layer.objects[bmp_idx + 1..]
+                        .iter()
+                        .any(|obj| obj.visible && !matches!(obj.kind, Shape::Bitmap { .. }));
+                    occluded_above && !explicitly_selected
+                }
+            }
+        };
+        if !needs_new_top {
             return;
         }
         let (pw, ph) = (
@@ -5646,6 +5983,15 @@ impl FireCraft {
         doc_pos: Vec2,
         feather_override: Option<f32>,
     ) -> bool {
+        self.paint_brush_dab_with_feather(doc_pos, feather_override, true)
+    }
+
+    fn paint_brush_dab_with_feather(
+        &mut self,
+        doc_pos: Vec2,
+        feather_override: Option<f32>,
+        flush: bool,
+    ) -> bool {
         let radius = (self.brush_size / 2.0).max(0.5);
         let feather = feather_override
             .unwrap_or(self.brush_feather)
@@ -5656,17 +6002,13 @@ impl FireCraft {
         let angle_rad = self.brush_angle_deg.to_radians();
         let (cos_a, sin_a) = (angle_rad.cos(), angle_rad.sin());
         let shape = self.brush_shape;
-        let fill = if self.tool == Tool::Pencil {
-            self.stroke
-        } else {
-            self.fill
-        };
+        let fill = self.stroke;
         let layer = self.selected_layer;
         let page = self.doc_mut().page_mut();
         let Some(layer_ref) = page.layers.get_mut(layer) else {
             return false;
         };
-        if !layer_ref.visible || layer_ref.locked {
+        if layer_ref.is_web_layer || !layer_ref.visible || layer_ref.locked {
             return false;
         }
         let Some(obj) = layer_ref.objects.iter_mut().rev().find(|obj| {
@@ -5699,6 +6041,7 @@ impl FireCraft {
         let radius_y = (radius * px_per_doc_y).ceil() as isize;
         let src_a = (fill.a() as f32 / 255.0) * opacity * flow;
         let [sr, sg, sb, _] = fill.to_srgba_unmultiplied();
+        let old_key = flush.then(|| Self::bitmap_texture_key(pixels, pixel_w, pixel_h));
         let mut changed = false;
         for y in (center_y.floor() as isize - radius_y).max(0)
             ..=(center_y.ceil() as isize + radius_y).min(pixel_h as isize - 1)
@@ -5746,9 +6089,11 @@ impl FireCraft {
                 }
             }
         }
-        if changed {
+        if changed && flush {
             page.sync_state();
-            self.textures.clear();
+            if let Some(key) = old_key {
+                self.textures.remove(&key);
+            }
         }
         changed
     }
@@ -5763,6 +6108,37 @@ impl FireCraft {
         let spacing = (self.brush_size * self.brush_spacing.clamp(0.05, 2.0)).clamp(0.5, 48.0);
         let scatter = self.brush_scatter.clamp(0.0, 2.0) * (self.brush_size * 0.5);
         let steps = (distance / spacing).ceil().max(1.0) as usize;
+        let old_key = self
+            .doc()
+            .page()
+            .layers
+            .get(self.selected_layer)
+            .filter(|l| !l.is_web_layer && l.visible && !l.locked)
+            .and_then(|l| {
+                l.objects.iter().rev().find(|obj| {
+                    matches!(obj.kind, Shape::Bitmap { .. })
+                        && obj.bounds().is_some_and(|(lo, hi)| {
+                            from.x >= lo.x && from.x <= hi.x && from.y >= lo.y && from.y <= hi.y
+                        })
+                        && !obj.locked
+                        && obj.visible
+                })
+            })
+            .and_then(|obj| {
+                if let Shape::Bitmap {
+                    pixels, pixel_size, ..
+                } = &obj.kind
+                {
+                    Some(Self::bitmap_texture_key(
+                        pixels,
+                        pixel_size.x as usize,
+                        pixel_size.y as usize,
+                    ))
+                } else {
+                    None
+                }
+            });
+        let mut any_changed = false;
         for step in 1..=steps {
             let t = step as f32 / steps as f32;
             let mut pos = from + (to - from) * t;
@@ -5780,7 +6156,13 @@ impl FireCraft {
                     - 1.0;
                 pos += Vec2::new(h1 * scatter, h2 * scatter);
             }
-            self.paint_brush_at_with_feather(pos, feather_override);
+            any_changed |= self.paint_brush_dab_with_feather(pos, feather_override, false);
+        }
+        if any_changed {
+            self.doc_mut().page_mut().sync_state();
+            if let Some(key) = old_key {
+                self.textures.remove(&key);
+            }
         }
     }
 
@@ -5821,6 +6203,7 @@ impl FireCraft {
         let snapshot = pixels.clone();
         let px_per_doc_x = pixel_w as f32 / size.x;
         let px_per_doc_y = pixel_h as f32 / size.y;
+        let old_key = Self::bitmap_texture_key(pixels, pixel_w, pixel_h);
         let center_x = (doc_pos.x - at.x) * px_per_doc_x;
         let center_y = (doc_pos.y - at.y) * px_per_doc_y;
         let off_px_x = offset.x * px_per_doc_x;
@@ -5876,7 +6259,7 @@ impl FireCraft {
         }
         if changed {
             page.sync_state();
-            self.textures.clear();
+            self.textures.remove(&old_key);
         }
         changed
     }
@@ -6066,6 +6449,10 @@ impl FireCraft {
                             );
                         }
                         _ => {}
+                    }
+                    if let Shape::Gradient { from, to, .. } = &mut obj.kind {
+                        *from = gradient.start;
+                        *to = gradient.end;
                     }
                 }
             });
@@ -6545,19 +6932,43 @@ impl FireCraft {
                                     1 | 5 => false,
                                     _ => (ratio_x - 1.0).abs() >= (ratio_y - 1.0).abs(),
                                 };
+                                let orig_center_x = (orig_lo.x + orig_hi.x) * 0.5;
+                                let orig_center_y = (orig_lo.y + orig_hi.y) * 0.5;
+                                // Anchor the opposite edge/corner based on the dragged handle so
+                                // Shift+Resize never drifts the shape away from its fixed side.
+                                let anchor_right = matches!(handle_idx, 0 | 6 | 7);
+                                let anchor_bottom = matches!(handle_idx, 0..=2);
                                 if drive_x {
                                     let new_h = orig_h * ratio_x;
-                                    if hi.y >= lo.y {
-                                        hi.y = lo.y + new_h;
-                                    } else {
-                                        lo.y = hi.y - new_h;
+                                    match handle_idx {
+                                        3 | 7 => {
+                                            lo.y = orig_center_y - new_h * 0.5;
+                                            hi.y = orig_center_y + new_h * 0.5;
+                                        }
+                                        _ if anchor_bottom => {
+                                            lo.y = orig_hi.y - new_h;
+                                            hi.y = orig_hi.y;
+                                        }
+                                        _ => {
+                                            lo.y = orig_lo.y;
+                                            hi.y = orig_lo.y + new_h;
+                                        }
                                     }
                                 } else {
                                     let new_w = orig_w * ratio_y;
-                                    if hi.x >= lo.x {
-                                        hi.x = lo.x + new_w;
-                                    } else {
-                                        lo.x = hi.x - new_w;
+                                    match handle_idx {
+                                        1 | 5 => {
+                                            lo.x = orig_center_x - new_w * 0.5;
+                                            hi.x = orig_center_x + new_w * 0.5;
+                                        }
+                                        _ if anchor_right => {
+                                            lo.x = orig_hi.x - new_w;
+                                            hi.x = orig_hi.x;
+                                        }
+                                        _ => {
+                                            lo.x = orig_lo.x;
+                                            hi.x = orig_lo.x + new_w;
+                                        }
                                     }
                                 }
                             }
@@ -6963,7 +7374,10 @@ impl FireCraft {
                     Tool::Slice | Tool::Hotspot | Tool::Gradient => (None, None),
                     _ => (Some(self.fill), Some(self.stroke)),
                 };
-                let obj = Obj::new(kind, fill, stroke);
+                let mut obj = Obj::new(kind, fill, stroke);
+                if self.tool == Tool::Gradient {
+                    obj.gradient = Some(GradientFill::new(self.fill, self.stroke));
+                }
                 let index = self.push_object(obj);
                 self.select_single(Some(index));
                 self.status = format!("{} created", self.tool.name());
@@ -7903,24 +8317,216 @@ impl FireCraft {
         }
     }
 
+    pub fn open_print_dialog(&mut self) {
+        self.refresh_installed_printers();
+        self.show_print_dialog = true;
+    }
+
+    pub fn refresh_installed_printers(&mut self) {
+        let mut list = vec![
+            "System Default Printer".to_string(),
+            "Save as PDF".to_string(),
+        ];
+        #[cfg(all(not(target_arch = "wasm32"), target_os = "windows"))]
+        {
+            if let Ok(out) = std::process::Command::new("powershell")
+                .args([
+                    "-NoProfile",
+                    "-NonInteractive",
+                    "-Command",
+                    "Get-Printer | Select-Object -ExpandProperty Name",
+                ])
+                .output()
+                && out.status.success()
+            {
+                for line in String::from_utf8_lossy(&out.stdout).lines() {
+                    let trimmed = line.trim();
+                    if !trimmed.is_empty() && !list.iter().any(|p| p == trimmed) {
+                        list.push(trimmed.to_string());
+                    }
+                }
+            }
+        }
+        #[cfg(all(not(target_arch = "wasm32"), not(target_os = "windows")))]
+        {
+            if let Ok(out) = std::process::Command::new("lpstat").arg("-e").output()
+                && out.status.success()
+            {
+                for line in String::from_utf8_lossy(&out.stdout).lines() {
+                    let trimmed = line.trim();
+                    if !trimmed.is_empty() && !list.iter().any(|p| p == trimmed) {
+                        list.push(trimmed.to_string());
+                    }
+                }
+            }
+        }
+        self.installed_printers = list;
+    }
+
+    fn selected_print_pages(&self) -> Vec<usize> {
+        let total = self.doc().pages.len().max(1);
+        match self.print_config.page_range {
+            PrintPageRange::All => (0..total).collect(),
+            PrintPageRange::Current => vec![self.doc().current_page.min(total - 1)],
+            PrintPageRange::Custom => {
+                let mut indices = Vec::new();
+                for part in self.print_config.custom_pages.split(',') {
+                    let part = part.trim();
+                    if part.is_empty() {
+                        continue;
+                    }
+                    if let Some((a, b)) = part.split_once('-') {
+                        if let (Ok(lo), Ok(hi)) =
+                            (a.trim().parse::<usize>(), b.trim().parse::<usize>())
+                        {
+                            for p in lo.min(hi)..=lo.max(hi) {
+                                if p >= 1 && p <= total && !indices.contains(&(p - 1)) {
+                                    indices.push(p - 1);
+                                }
+                            }
+                        }
+                    } else if let Ok(p) = part.parse::<usize>()
+                        && p >= 1
+                        && p <= total
+                        && !indices.contains(&(p - 1))
+                    {
+                        indices.push(p - 1);
+                    }
+                }
+                if indices.is_empty() {
+                    vec![self.doc().current_page.min(total - 1)]
+                } else {
+                    indices
+                }
+            }
+        }
+    }
+
     pub fn build_print_html(&self) -> String {
         let svg = crate::formats::export_svg(self.doc());
+        let (sheet_w, sheet_h) = self.page_setup.effective_size_in();
+        let (print_w, print_h) = self.page_setup.printable_size_in();
+        let mt = self.page_setup.margin_top_in.clamp(0.0, 3.0);
+        let mr = self.page_setup.margin_right_in.clamp(0.0, 3.0);
+        let mb = self.page_setup.margin_bottom_in.clamp(0.0, 3.0);
+        let ml = self.page_setup.margin_left_in.clamp(0.0, 3.0);
         let orient = if self.page_setup.landscape {
             "landscape"
         } else {
             "portrait"
         };
-        let paper = self.page_setup.paper.css_name();
-        let margin = self.page_setup.margin_in.clamp(0.0, 3.0);
-        let scale_css = if self.page_setup.fit_to_page {
-            "max-width: 100%; max-height: 92vh; width: auto; height: auto;".to_string()
-        } else {
-            let s = (self.page_setup.scale_pct / 100.0).clamp(0.1, 4.0);
-            format!("transform: scale({s:.3}); transform-origin: top left;")
+        let filter_css = match self.print_config.color_mode {
+            PrintColorMode::Color => "",
+            PrintColorMode::Grayscale => "filter: grayscale(100%);",
+            PrintColorMode::BlackAndWhite => "filter: grayscale(100%) contrast(400%);",
         };
+        let justify = if self.page_setup.center_horizontal {
+            "center"
+        } else {
+            "flex-start"
+        };
+        let align = if self.page_setup.center_vertical {
+            "center"
+        } else {
+            "flex-start"
+        };
+        let marks_css = if self.page_setup.crop_marks {
+            "border: 1px dashed #666;"
+        } else {
+            ""
+        };
+        let color_bar_html = if self.page_setup.color_bars {
+            "<div class=\"fc-color-bars\"><span style=\"background:#00a8e8\"></span><span style=\"background:#ec008c\"></span><span style=\"background:#fff200\"></span><span style=\"background:#111\"></span></div>"
+        } else {
+            ""
+        };
+        let reg_html = if self.page_setup.registration_marks {
+            "<span class=\"fc-reg fc-reg-tl\">+</span><span class=\"fc-reg fc-reg-tr\">+</span><span class=\"fc-reg fc-reg-bl\">+</span><span class=\"fc-reg fc-reg-br\">+</span>"
+        } else {
+            ""
+        };
+        let bg_css = if self.page_setup.print_background {
+            ""
+        } else {
+            "background: #fff !important;"
+        };
+        let pages = self.selected_print_pages();
+        let copies = self.print_config.copies.clamp(1, 99);
+        let mut body_sheets = String::new();
+        for _copy in 0..copies {
+            for &pi in &pages {
+                let page_name = self
+                    .doc()
+                    .pages
+                    .get(pi)
+                    .map(|pg| pg.name.as_str())
+                    .unwrap_or("Page");
+                if self.print_config.tile_enabled {
+                    let cols = self.print_config.tile_cols.clamp(1, 12);
+                    let rows = self.print_config.tile_rows.clamp(1, 12);
+                    let overlap = self.print_config.tile_overlap_in.clamp(0.0, 1.0);
+                    let tile_scale = format!(
+                        "width: {:.3}in; height: {:.3}in;",
+                        print_w * cols as f32 - overlap * cols.saturating_sub(1) as f32,
+                        print_h * rows as f32 - overlap * rows.saturating_sub(1) as f32,
+                    );
+                    for r in 0..rows {
+                        for c in 0..cols {
+                            let ox = c as f32 * (print_w - overlap);
+                            let oy = r as f32 * (print_h - overlap);
+                            let label = if self.print_config.tile_labels {
+                                format!(
+                                    "<div class=\"fc-tile-label\">{} — Tile R{}C{} ({}/{})</div>",
+                                    self.doc().name,
+                                    r + 1,
+                                    c + 1,
+                                    r * cols + c + 1,
+                                    rows * cols
+                                )
+                            } else {
+                                String::new()
+                            };
+                            let cut_css = if self.print_config.tile_cut_marks {
+                                "outline: 1px dashed #888;"
+                            } else {
+                                ""
+                            };
+                            body_sheets.push_str(&format!(
+                                "<section class=\"fc-sheet\" style=\"justify-content:flex-start;align-items:flex-start;{cut_css}\">{reg_html}{color_bar_html}<div class=\"fc-tile-clip\" style=\"width:{print_w:.3}in;height:{print_h:.3}in;overflow:hidden;position:relative;\"><div style=\"position:absolute;left:-{ox:.3}in;top:-{oy:.3}in;{tile_scale}{filter_css}\">{svg}</div></div>{label}</section>\n"
+                            ));
+                        }
+                    }
+                } else {
+                    let scale_css = if self.page_setup.fit_to_page {
+                        "max-width: 100%; max-height: 100%; width: auto; height: auto;".to_string()
+                    } else {
+                        let s = (self.page_setup.scale_pct / 100.0).clamp(0.1, 4.0);
+                        format!("transform: scale({s:.3}); transform-origin: top left;")
+                    };
+                    let info = if self.page_setup.page_info_label {
+                        format!(
+                            "<div class=\"fc-tile-label\">{} — {} ({})</div>",
+                            self.doc().name,
+                            page_name,
+                            self.page_setup.paper.label()
+                        )
+                    } else {
+                        String::new()
+                    };
+                    body_sheets.push_str(&format!(
+                        "<section class=\"fc-sheet\" style=\"justify-content:{justify};align-items:{align};{marks_css}\">{reg_html}{color_bar_html}<div class=\"fc-art\" style=\"{scale_css}{filter_css}{bg_css}\">{svg}</div>{info}</section>\n"
+                    ));
+                }
+            }
+        }
+        let duplex_note = self.print_config.duplex.label();
+        let quality_note = self.print_config.quality.label();
+        let printer_note = &self.print_config.printer_name;
         format!(
-            "<!DOCTYPE html>\n<html>\n<head>\n  <meta charset=\"utf-8\">\n  <title>Print — {}</title>\n  <style>\n    @page {{ size: {paper} {orient}; margin: {margin:.2}in; }}\n    body {{ margin: 0; background: #fff; display: flex; justify-content: center; align-items: flex-start; }}\n    .fc-print-sheet svg {{ {scale_css} display: block; }}\n  </style>\n</head>\n<body onload=\"window.print()\">\n  <div class=\"fc-print-sheet\">{svg}</div>\n</body>\n</html>\n",
-            self.doc().name
+            "<!DOCTYPE html>\n<html>\n<head>\n  <meta charset=\"utf-8\">\n  <title>Print — {}</title>\n  <style>\n    @page {{ size: {sheet_w:.3}in {sheet_h:.3}in; margin: {mt:.3}in {mr:.3}in {mb:.3}in {ml:.3}in; }}\n    * {{ box-sizing: border-box; }}\n    body {{ margin: 0; background: #e6e7ea; font-family: system-ui, sans-serif; }}\n    .fc-toolbar {{ position: sticky; top: 0; z-index: 10; display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 16px; background: #1c1f24; color: #f2f3f5; font-size: 13px; }}\n    .fc-toolbar button {{ background: #f28c28; color: #111; border: 0; border-radius: 5px; padding: 6px 14px; font-weight: 700; cursor: pointer; }}\n    .fc-sheet {{ position: relative; display: flex; flex-direction: column; width: {print_w:.3}in; min-height: {print_h:.3}in; margin: 18px auto; background: #fff; box-shadow: 0 6px 24px rgba(0,0,0,0.2); page-break-after: always; overflow: hidden; }}\n    .fc-art svg, .fc-tile-clip svg {{ display: block; width: 100%; height: 100%; }}\n    .fc-tile-label {{ position: absolute; bottom: 4px; right: 6px; font-size: 9px; color: #444; background: rgba(255,255,255,0.85); padding: 1px 4px; border-radius: 2px; }}\n    .fc-color-bars {{ position: absolute; top: 4px; left: 6px; display: flex; gap: 2px; z-index: 3; }}\n    .fc-color-bars span {{ width: 10px; height: 6px; display: inline-block; }}\n    .fc-reg {{ position: absolute; font-size: 11px; color: #333; line-height: 1; z-index: 3; }}\n    .fc-reg-tl {{ top: 2px; left: 2px; }} .fc-reg-tr {{ top: 2px; right: 2px; }} .fc-reg-bl {{ bottom: 2px; left: 2px; }} .fc-reg-br {{ bottom: 2px; right: 2px; }}\n    @media print {{ body {{ background: #fff; }} .fc-toolbar {{ display: none !important; }} .fc-sheet {{ margin: 0; box-shadow: none; }} }}\n  </style>\n</head>\n<body>\n  <div class=\"fc-toolbar\"><span><strong>{}</strong> · {} ({orient}) · {printer_note} · {duplex_note} · {quality_note} · {copies} copy/copies</span><button onclick=\"window.print()\">Print Now</button></div>\n  {body_sheets}\n</body>\n</html>\n",
+            self.doc().name,
+            self.doc().name,
+            self.page_setup.paper.label()
         )
     }
 
@@ -8316,24 +8922,57 @@ impl FireCraft {
         self.file_dialog_export_quality = self.doc().optimize.quality;
         self.file_dialog_export_transparent_bg = self.doc().page().transparent_bg;
         self.file_dialog_export_scale = 100;
-        // Windows File > Open uses the real shell dialog (network/UNC paths,
-        // places bar, recent folders). Other modes and platforms keep the
-        // in-app browser, which is the only option on the web. Never run a
-        // modal OS dialog under `cargo test`: it would block the suite.
+        // Windows File > Open / Import / Save use the native shell dialogs
+        // (float outside the app bounding box, network/UNC paths, places bar,
+        // recent folders, overwrite prompt). Never run a modal OS dialog under
+        // `cargo test`: it would block the suite.
         #[cfg(all(windows, not(test)))]
-        if mode == FileMode::Open {
-            match crate::shell_windows::open_file_dialog("Open Document") {
-                Ok(Some(path)) => {
-                    if let Err(error) = self.open_path(&path) {
-                        self.status = error;
+        match mode {
+            FileMode::Open | FileMode::Import => {
+                let title = if mode == FileMode::Open {
+                    "Open Document"
+                } else {
+                    "Import Image or Vector"
+                };
+                match crate::shell_windows::open_file_dialog(title) {
+                    Ok(Some(path)) => {
+                        let res = if mode == FileMode::Open {
+                            self.open_path(&path)
+                        } else {
+                            self.import_path(&path)
+                        };
+                        if let Err(error) = res {
+                            self.status = error;
+                        }
+                        return;
                     }
-                    return;
-                }
-                Ok(None) => return,
-                Err(error) => {
-                    self.status = format!("{error} - using the built-in file browser");
+                    Ok(None) => return,
+                    Err(error) => {
+                        self.status = format!("{error} - using the built-in file browser");
+                    }
                 }
             }
+            FileMode::Save => {
+                let default_name = self
+                    .current_path
+                    .as_ref()
+                    .and_then(|p| p.file_name())
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or_else(|| format!("{}.fw.png", self.doc().name));
+                match crate::shell_windows::save_file_dialog("Save Document As", &default_name) {
+                    Ok(Some(path)) => {
+                        if let Err(error) = self.save_to(&path) {
+                            self.status = error;
+                        }
+                        return;
+                    }
+                    Ok(None) => return,
+                    Err(error) => {
+                        self.status = format!("{error} - using the built-in file browser");
+                    }
+                }
+            }
+            FileMode::Export => {}
         }
         #[cfg(target_arch = "wasm32")]
         if matches!(mode, FileMode::Open | FileMode::Import) {
@@ -9750,17 +10389,19 @@ impl FireCraft {
                                     .to_string()
                             });
                         let clean_tag = tag.trim_start_matches('v');
-                        self.update_latest_version = Some(tag.clone());
                         self.update_release_url = Some(url);
                         if Self::parse_semver_tuple(clean_tag) > Self::parse_semver_tuple(cur) {
+                            self.update_latest_version = Some(tag.clone());
                             self.update_status =
                                 format!("Update available: {tag} (installed: v{display})");
                         } else if Self::parse_semver_tuple(clean_tag)
                             == Self::parse_semver_tuple(cur)
                         {
+                            self.update_latest_version = None;
                             self.update_status = format!("You are up to date (v{display}).");
                         } else {
                             // Local build is ahead of the latest release (dev/nightly).
+                            self.update_latest_version = None;
                             self.update_status = format!(
                                 "You are ahead of latest release {tag} (dev build v{display})."
                             );
@@ -10536,10 +11177,7 @@ impl FireCraft {
             let asset_name = {
                 #[cfg(target_os = "windows")]
                 {
-                    format!(
-                        "FireCraft-{}-windows-x86_64.msi",
-                        tag.trim_start_matches('v')
-                    )
+                    format!("FireCraft-{}-x86_64.msi", tag.trim_start_matches('v'))
                 }
                 #[cfg(target_os = "macos")]
                 {
@@ -10579,7 +11217,7 @@ impl FireCraft {
             let dest = temp_dir.join(&asset_name);
 
             let mut cmd = std::process::Command::new("curl");
-            cmd.args(["-sL", "--max-time", "120", "-o"]);
+            cmd.args(["-fsSL", "--max-time", "120", "-o"]);
             cmd.arg(&dest);
             cmd.arg(&download_url);
             #[cfg(target_os = "windows")]

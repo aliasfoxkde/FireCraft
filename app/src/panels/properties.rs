@@ -130,15 +130,21 @@ fn filter_color_picker_ui(
                 .color(p.text),
         );
         if ui
-            .small_button(if expanded { "Hide" } else { "Pick" })
+            .small_button(if expanded { "▾" } else { "▸" })
+            .on_hover_text(if expanded {
+                "Hide color picker"
+            } else {
+                "Expand color picker"
+            })
             .clicked()
         {
             expanded = !expanded;
         }
         let (eye_r, eye_resp) = ui.allocate_exact_size(Vec2::splat(18.0), Sense::click());
+        ui.painter().rect_filled(eye_r, 2.5, p.panel_alt);
         ui.painter().rect_stroke(
             eye_r,
-            2.0,
+            2.5,
             Stroke::new(
                 1.0,
                 if eye_resp.hovered() {
@@ -170,28 +176,39 @@ fn filter_color_picker_ui(
             });
         }
     });
-    // Quick-pick swatches row
+    // Quick-pick swatches row (opaque by default so clicking a swatch gives a solid color).
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
-        for &preset in &[
-            Color32::from_rgba_unmultiplied(0, 0, 0, color.a().max(160)),
-            Color32::from_rgba_unmultiplied(15, 23, 42, color.a().max(180)),
-            Color32::from_rgba_unmultiplied(255, 255, 255, color.a().max(180)),
-            Color32::from_rgba_unmultiplied(239, 68, 68, color.a().max(180)),
-            Color32::from_rgba_unmultiplied(245, 158, 11, color.a().max(180)),
-            Color32::from_rgba_unmultiplied(16, 185, 129, color.a().max(180)),
-            Color32::from_rgba_unmultiplied(59, 130, 246, color.a().max(180)),
-            Color32::from_rgba_unmultiplied(139, 92, 246, color.a().max(180)),
+        ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+        for &(swatch_name, preset) in &[
+            ("Black", Color32::BLACK),
+            ("Slate", Color32::from_rgb(15, 23, 42)),
+            ("White", Color32::WHITE),
+            ("Red", Color32::from_rgb(239, 68, 68)),
+            ("Amber", Color32::from_rgb(245, 158, 11)),
+            ("Emerald", Color32::from_rgb(16, 185, 129)),
+            ("Blue", Color32::from_rgb(59, 130, 246)),
+            ("Violet", Color32::from_rgb(139, 92, 246)),
         ] {
-            let (r, resp) = ui.allocate_exact_size(Vec2::splat(14.0), Sense::click());
-            ui.painter().rect_filled(r, 2.0, preset);
+            let (r, resp) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::click());
+            ui.painter().rect_filled(r, 2.5, preset);
+            let is_match = color.r() == preset.r()
+                && color.g() == preset.g()
+                && color.b() == preset.b()
+                && color.a() == 255;
             ui.painter().rect_stroke(
                 r,
-                2.0,
-                Stroke::new(1.0, if resp.hovered() { p.accent } else { p.stroke }),
+                2.5,
+                Stroke::new(
+                    if is_match { 1.5 } else { 1.0 },
+                    if is_match || resp.hovered() {
+                        p.accent
+                    } else {
+                        p.stroke
+                    },
+                ),
                 egui::StrokeKind::Inside,
             );
-            if resp.clicked() {
+            if resp.on_hover_text(swatch_name).clicked() {
                 *color = preset;
                 changed = true;
             }
@@ -201,14 +218,181 @@ fn filter_color_picker_ui(
         egui::Frame::new()
             .fill(p.well)
             .stroke(Stroke::new(1.0, p.stroke))
-            .corner_radius(3.0)
-            .inner_margin(egui::Margin::same(6))
+            .corner_radius(4.0)
+            .inner_margin(egui::Margin::same(8))
             .show(ui, |ui| {
-                changed |= egui::color_picker::color_picker_color32(
-                    ui,
-                    color,
-                    egui::color_picker::Alpha::OnlyBlend,
-                );
+                const PICKER_W: f32 = 204.0;
+                ui.set_width(PICKER_W);
+                ui.spacing_mut().item_spacing = Vec2::new(4.0, 6.0);
+                let mut hsva = egui::ecolor::Hsva::from(*color);
+
+                // 1) Saturation / Value gradient square
+                let (sv_rect, sv_resp) =
+                    ui.allocate_exact_size(Vec2::new(PICKER_W, 114.0), Sense::click_and_drag());
+                if (sv_resp.clicked() || sv_resp.dragged())
+                    && let Some(pos) = sv_resp.interact_pointer_pos()
+                {
+                    hsva.s = ((pos.x - sv_rect.left()) / sv_rect.width()).clamp(0.0, 1.0);
+                    hsva.v = (1.0 - (pos.y - sv_rect.top()) / sv_rect.height()).clamp(0.0, 1.0);
+                    *color = Color32::from(hsva);
+                    changed = true;
+                }
+                let hue_rgb = Color32::from(egui::ecolor::Hsva::new(hsva.h, 1.0, 1.0, 1.0));
+                {
+                    let mut mesh = egui::Mesh::default();
+                    let base = mesh.vertices.len() as u32;
+                    mesh.colored_vertex(sv_rect.left_top(), Color32::WHITE);
+                    mesh.colored_vertex(sv_rect.right_top(), hue_rgb);
+                    mesh.colored_vertex(sv_rect.left_bottom(), Color32::BLACK);
+                    mesh.colored_vertex(sv_rect.right_bottom(), Color32::BLACK);
+                    mesh.add_triangle(base, base + 1, base + 2);
+                    mesh.add_triangle(base + 1, base + 3, base + 2);
+                    ui.painter().add(mesh);
+                    ui.painter().rect_stroke(
+                        sv_rect,
+                        2.0,
+                        Stroke::new(1.0, p.stroke),
+                        egui::StrokeKind::Inside,
+                    );
+                    let marker = egui::pos2(
+                        sv_rect.left() + hsva.s * sv_rect.width(),
+                        sv_rect.top() + (1.0 - hsva.v) * sv_rect.height(),
+                    );
+                    ui.painter()
+                        .circle_stroke(marker, 5.5, Stroke::new(1.5, Color32::WHITE));
+                    ui.painter()
+                        .circle_stroke(marker, 4.0, Stroke::new(1.0, Color32::BLACK));
+                }
+
+                // 2) Horizontal Hue spectrum strip
+                let (h_rect, h_resp) =
+                    ui.allocate_exact_size(Vec2::new(PICKER_W, 12.0), Sense::click_and_drag());
+                if (h_resp.clicked() || h_resp.dragged())
+                    && let Some(pos) = h_resp.interact_pointer_pos()
+                {
+                    hsva.h = ((pos.x - h_rect.left()) / h_rect.width()).clamp(0.0, 1.0);
+                    *color = Color32::from(hsva);
+                    changed = true;
+                }
+                {
+                    let stops = [
+                        (0.0_f32, Color32::from_rgb(255, 0, 0)),
+                        (1.0 / 6.0, Color32::from_rgb(255, 255, 0)),
+                        (2.0 / 6.0, Color32::from_rgb(0, 255, 0)),
+                        (3.0 / 6.0, Color32::from_rgb(0, 255, 255)),
+                        (4.0 / 6.0, Color32::from_rgb(0, 0, 255)),
+                        (5.0 / 6.0, Color32::from_rgb(255, 0, 255)),
+                        (1.0, Color32::from_rgb(255, 0, 0)),
+                    ];
+                    let mut mesh = egui::Mesh::default();
+                    for i in 0..stops.len() - 1 {
+                        let (t0, c0) = stops[i];
+                        let (t1, c1) = stops[i + 1];
+                        let x0 = h_rect.left() + t0 * h_rect.width();
+                        let x1 = h_rect.left() + t1 * h_rect.width();
+                        let b = mesh.vertices.len() as u32;
+                        mesh.colored_vertex(egui::pos2(x0, h_rect.top()), c0);
+                        mesh.colored_vertex(egui::pos2(x1, h_rect.top()), c1);
+                        mesh.colored_vertex(egui::pos2(x0, h_rect.bottom()), c0);
+                        mesh.colored_vertex(egui::pos2(x1, h_rect.bottom()), c1);
+                        mesh.add_triangle(b, b + 1, b + 2);
+                        mesh.add_triangle(b + 1, b + 3, b + 2);
+                    }
+                    ui.painter().add(mesh);
+                    ui.painter().rect_stroke(
+                        h_rect,
+                        2.0,
+                        Stroke::new(1.0, p.stroke),
+                        egui::StrokeKind::Inside,
+                    );
+                    let hx = h_rect.left() + hsva.h * h_rect.width();
+                    let thumb = Rect::from_center_size(
+                        egui::pos2(hx, h_rect.center().y),
+                        Vec2::new(4.0, h_rect.height() + 4.0),
+                    );
+                    ui.painter().rect_filled(thumb, 1.5, Color32::WHITE);
+                    ui.painter().rect_stroke(
+                        thumb,
+                        1.5,
+                        Stroke::new(1.0, Color32::BLACK),
+                        egui::StrokeKind::Outside,
+                    );
+                }
+
+                // 3) Horizontal Opacity (Alpha) strip
+                let (a_rect, a_resp) =
+                    ui.allocate_exact_size(Vec2::new(PICKER_W, 12.0), Sense::click_and_drag());
+                if (a_resp.clicked() || a_resp.dragged())
+                    && let Some(pos) = a_resp.interact_pointer_pos()
+                {
+                    let na = ((pos.x - a_rect.left()) / a_rect.width()).clamp(0.0, 1.0);
+                    *color = Color32::from_rgba_unmultiplied(
+                        color.r(),
+                        color.g(),
+                        color.b(),
+                        (na * 255.0).round() as u8,
+                    );
+                    changed = true;
+                }
+                {
+                    paint_checkerboard(ui.painter(), a_rect, 4.0);
+                    let left_c =
+                        Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 0);
+                    let right_c =
+                        Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 255);
+                    let mut mesh = egui::Mesh::default();
+                    let b = mesh.vertices.len() as u32;
+                    mesh.colored_vertex(a_rect.left_top(), left_c);
+                    mesh.colored_vertex(a_rect.right_top(), right_c);
+                    mesh.colored_vertex(a_rect.left_bottom(), left_c);
+                    mesh.colored_vertex(a_rect.right_bottom(), right_c);
+                    mesh.add_triangle(b, b + 1, b + 2);
+                    mesh.add_triangle(b + 1, b + 3, b + 2);
+                    ui.painter().add(mesh);
+                    ui.painter().rect_stroke(
+                        a_rect,
+                        2.0,
+                        Stroke::new(1.0, p.stroke),
+                        egui::StrokeKind::Inside,
+                    );
+                    let ax = a_rect.left() + (color.a() as f32 / 255.0) * a_rect.width();
+                    let thumb = Rect::from_center_size(
+                        egui::pos2(ax, a_rect.center().y),
+                        Vec2::new(4.0, a_rect.height() + 4.0),
+                    );
+                    ui.painter().rect_filled(thumb, 1.5, Color32::WHITE);
+                    ui.painter().rect_stroke(
+                        thumb,
+                        1.5,
+                        Stroke::new(1.0, Color32::BLACK),
+                        egui::StrokeKind::Outside,
+                    );
+                }
+
+                // 4) Compact R / G / B / A numeric inputs
+                let mut r = color.r();
+                let mut g = color.g();
+                let mut b = color.b();
+                let mut a = color.a();
+                let mut rgba_changed = false;
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+                    for (lbl, val) in [("R", &mut r), ("G", &mut g), ("B", &mut b), ("A", &mut a)] {
+                        ui.label(RichText::new(lbl).small().color(p.text_dim));
+                        rgba_changed |= ui
+                            .add(
+                                egui::DragValue::new(val)
+                                    .range(0..=255)
+                                    .speed(1.0)
+                                    .clamp_existing_to_range(true),
+                            )
+                            .changed();
+                    }
+                });
+                if rgba_changed {
+                    *color = Color32::from_rgba_unmultiplied(r, g, b, a);
+                    changed = true;
+                }
             });
     }
     ui.ctx().data_mut(|d| d.insert_temp(open_id, expanded));
@@ -1286,157 +1470,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             }
                         });
 
-                        // Row 2: Edge (Hard / Anti-Alias / Feather) + Feather Radius
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
-                            ui.add_sized(
-                                [46.0, 18.0],
-                                egui::Label::new(RichText::new("Edge:").small().color(p.text_dim)),
-                            );
-                            let mut cur_edge = obj.fill_edge;
-                            let mut cur_feather = obj.fill_feather;
-                            let mut edge_changed = false;
-                            egui::ComboBox::from_id_salt("prop_fill_edge")
-                                .width(82.0)
-                                .selected_text(cur_edge.label())
-                                .show_ui(ui, |ui| {
-                                    for edge in crate::doc::FillEdge::ALL {
-                                        if ui
-                                            .selectable_label(cur_edge == edge, edge.label())
-                                            .clicked()
-                                        {
-                                            cur_edge = edge;
-                                            if edge == crate::doc::FillEdge::Feather
-                                                && cur_feather <= 0.0
-                                            {
-                                                cur_feather = 10.0;
-                                            }
-                                            edge_changed = true;
-                                        }
-                                    }
-                                });
-                            let feather_resp = ui
-                                .add_enabled(
-                                    cur_edge == crate::doc::FillEdge::Feather,
-                                    egui::DragValue::new(&mut cur_feather)
-                                        .speed(0.5)
-                                        .range(0.0..=100.0)
-                                        .suffix(" px"),
-                                )
-                                .on_hover_text("Feather radius");
-                            if feather_resp.drag_started() || feather_resp.gained_focus() {
-                                app.push_undo("Edit Fill Feather");
-                            }
-                            if feather_resp.changed() {
-                                edge_changed = true;
-                            }
-                            if edge_changed {
-                                app.set_selected_fill_edge(cur_edge, cur_feather);
-                            }
-                        });
-
-                        // Row 3: Texture dropdown + Amount % + Transparent
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
-                            ui.add_sized(
-                                [46.0, 18.0],
-                                egui::Label::new(
-                                    RichText::new("Texture:").small().color(p.text_dim),
-                                ),
-                            );
-                            let mut cur_tex = obj.fill_texture;
-                            let mut cur_amt = obj.fill_texture_amount;
-                            let mut cur_trans = obj.fill_texture_transparent;
-                            let mut tex_changed = false;
-                            egui::ComboBox::from_id_salt("prop_fill_texture")
-                                .width(82.0)
-                                .height(360.0)
-                                .selected_text(cur_tex.label())
-                                .show_ui(ui, |ui| {
-                                    ui.set_min_width(160.0);
-                                    if ui
-                                        .selectable_label(
-                                            cur_tex == crate::doc::FillTexture::None,
-                                            "None",
-                                        )
-                                        .clicked()
-                                    {
-                                        cur_tex = crate::doc::FillTexture::None;
-                                        tex_changed = true;
-                                    }
-                                    for &(cat_name, items) in crate::doc::FillTexture::CATEGORIES {
-                                        ui.separator();
-                                        ui.label(
-                                            RichText::new(cat_name)
-                                                .small()
-                                                .strong()
-                                                .color(p.accent),
-                                        );
-                                        for &tex in items {
-                                            if ui
-                                                .selectable_label(cur_tex == tex, tex.label())
-                                                .clicked()
-                                            {
-                                                cur_tex = tex;
-                                                if cur_amt <= 0.0 {
-                                                    cur_amt = 50.0;
-                                                }
-                                                tex_changed = true;
-                                            }
-                                        }
-                                    }
-                                });
-                            let amt_resp = ui
-                                .add_enabled(
-                                    cur_tex != crate::doc::FillTexture::None,
-                                    egui::DragValue::new(&mut cur_amt)
-                                        .speed(1.0)
-                                        .range(0.0..=100.0)
-                                        .suffix("%"),
-                                )
-                                .on_hover_text("Texture intensity");
-                            if amt_resp.drag_started() || amt_resp.gained_focus() {
-                                app.push_undo("Edit Fill Texture");
-                            }
-                            if amt_resp.changed() {
-                                tex_changed = true;
-                            }
-                            if ui
-                                .add_enabled(
-                                    cur_tex != crate::doc::FillTexture::None,
-                                    egui::Checkbox::new(
-                                        &mut cur_trans,
-                                        RichText::new("Transp.").small(),
-                                    ),
-                                )
-                                .on_hover_text("Transparent texture overlay")
-                                .changed()
-                            {
-                                tex_changed = true;
-                            }
-                            if tex_changed {
-                                app.set_selected_fill_texture(cur_tex, cur_amt, cur_trans);
-                            }
-                            if cur_tex != crate::doc::FillTexture::None {
-                                let mut cur_angle = obj.fill_texture_angle;
-                                let angle_resp = ui
-                                    .add(
-                                        egui::DragValue::new(&mut cur_angle)
-                                            .speed(1.0)
-                                            .range(-180.0..=180.0)
-                                            .suffix("°"),
-                                    )
-                                    .on_hover_text("Texture angle / orientation (-180° to 180°)");
-                                if angle_resp.drag_started() || angle_resp.gained_focus() {
-                                    app.push_undo("Edit Texture Angle");
-                                }
-                                if angle_resp.changed() {
-                                    app.set_selected_fill_texture_angle(cur_angle);
-                                }
-                            }
-                        });
-
-                        // Row 4: Compact Gradient summary bar + Floating Fireworks Gradient Editor trigger
+                        // Row 2: Gradient controls directly beneath Fill Type (when active)
                         if let Some(mut g) = obj.gradient.clone() {
                             g.normalize_stops();
                             g.normalize_opacity_stops();
@@ -1451,6 +1485,12 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
 
                             let bar_row = ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
+                                ui.add_sized(
+                                    [50.0, 18.0],
+                                    egui::Label::new(
+                                        RichText::new("Grad:").small().color(p.text_dim),
+                                    ),
+                                );
                                 egui::ComboBox::from_id_salt("prop_grad_kind")
                                     .width(74.0)
                                     .selected_text(g.kind.label())
@@ -1467,7 +1507,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     });
                                 // Clickable checkerboard-backed live gradient bar
                                 let (ramp_rect, ramp_resp) = ui.allocate_exact_size(
-                                    Vec2::new(88.0, 16.0),
+                                    Vec2::new(82.0, 16.0),
                                     egui::Sense::click(),
                                 );
                                 let painter = ui.painter();
@@ -1522,7 +1562,9 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                             .selected(grad_pop_open)
                                             .min_size(Vec2::new(30.0, 16.0)),
                                     )
-                                    .on_hover_text("Open floating Gradient Editor (color & opacity stops)")
+                                    .on_hover_text(
+                                        "Open floating Gradient Editor (color & opacity stops)",
+                                    )
                                     .clicked()
                                 {
                                     grad_pop_open = !grad_pop_open;
@@ -1572,6 +1614,209 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             if grad_changed {
                                 app.set_selected_gradient(Some(g));
                             }
+                        }
+
+                        // Row 3: Edge (Hard / Anti-Alias / Feather) + Feather Radius
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+                            ui.add_sized(
+                                [50.0, 18.0],
+                                egui::Label::new(RichText::new("Edge:").small().color(p.text_dim)),
+                            );
+                            let mut cur_edge = obj.fill_edge;
+                            let mut cur_feather = obj.fill_feather;
+                            let mut edge_changed = false;
+                            egui::ComboBox::from_id_salt("prop_fill_edge")
+                                .width(84.0)
+                                .selected_text(cur_edge.label())
+                                .show_ui(ui, |ui| {
+                                    for edge in crate::doc::FillEdge::ALL {
+                                        if ui
+                                            .selectable_label(cur_edge == edge, edge.label())
+                                            .clicked()
+                                        {
+                                            cur_edge = edge;
+                                            if edge == crate::doc::FillEdge::Feather
+                                                && cur_feather <= 0.0
+                                            {
+                                                cur_feather = 10.0;
+                                            }
+                                            edge_changed = true;
+                                        }
+                                    }
+                                });
+                            let feather_resp = ui
+                                .add_enabled(
+                                    cur_edge == crate::doc::FillEdge::Feather,
+                                    egui::DragValue::new(&mut cur_feather)
+                                        .speed(0.5)
+                                        .range(0.0..=100.0)
+                                        .suffix(" px"),
+                                )
+                                .on_hover_text("Feather radius");
+                            if feather_resp.drag_started() || feather_resp.gained_focus() {
+                                app.push_undo("Edit Fill Feather");
+                            }
+                            if feather_resp.changed() {
+                                edge_changed = true;
+                            }
+                            if edge_changed {
+                                app.set_selected_fill_edge(cur_edge, cur_feather);
+                            }
+                        });
+
+                        // Row 4: Texture dropdown + Intensity % + Transparent knockout
+                        let mut active_tex = obj.fill_texture;
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+                            ui.add_sized(
+                                [50.0, 18.0],
+                                egui::Label::new(
+                                    RichText::new("Texture:").small().color(p.text_dim),
+                                ),
+                            );
+                            let mut cur_tex = obj.fill_texture;
+                            let mut cur_amt = obj.fill_texture_amount;
+                            let mut cur_trans = obj.fill_texture_transparent;
+                            let mut tex_changed = false;
+                            egui::ComboBox::from_id_salt("prop_fill_texture")
+                                .width(84.0)
+                                .height(360.0)
+                                .selected_text(cur_tex.label())
+                                .show_ui(ui, |ui| {
+                                    ui.set_min_width(160.0);
+                                    if ui
+                                        .selectable_label(
+                                            cur_tex == crate::doc::FillTexture::None,
+                                            "None",
+                                        )
+                                        .clicked()
+                                    {
+                                        cur_tex = crate::doc::FillTexture::None;
+                                        tex_changed = true;
+                                    }
+                                    for &(cat_name, items) in crate::doc::FillTexture::CATEGORIES {
+                                        ui.separator();
+                                        ui.label(
+                                            RichText::new(cat_name)
+                                                .small()
+                                                .strong()
+                                                .color(p.accent),
+                                        );
+                                        for &tex in items {
+                                            if ui
+                                                .selectable_label(cur_tex == tex, tex.label())
+                                                .clicked()
+                                            {
+                                                cur_tex = tex;
+                                                if cur_amt <= 0.0 {
+                                                    cur_amt = 50.0;
+                                                }
+                                                tex_changed = true;
+                                            }
+                                        }
+                                    }
+                                });
+                            let amt_resp = ui
+                                .add_enabled(
+                                    cur_tex != crate::doc::FillTexture::None,
+                                    egui::DragValue::new(&mut cur_amt)
+                                        .speed(1.0)
+                                        .range(0.0..=100.0)
+                                        .suffix("%"),
+                                )
+                                .on_hover_text("Texture amount / intensity (0% to 100%)");
+                            if amt_resp.drag_started() || amt_resp.gained_focus() {
+                                app.push_undo("Edit Fill Texture");
+                            }
+                            if amt_resp.changed() {
+                                tex_changed = true;
+                            }
+                            if ui
+                                .add_enabled(
+                                    cur_tex != crate::doc::FillTexture::None,
+                                    egui::Checkbox::new(
+                                        &mut cur_trans,
+                                        RichText::new("Transp.").small(),
+                                    ),
+                                )
+                                .on_hover_text("Transparent texture alpha knockout")
+                                .changed()
+                            {
+                                tex_changed = true;
+                            }
+                            if tex_changed {
+                                active_tex = cur_tex;
+                                app.set_selected_fill_texture(cur_tex, cur_amt, cur_trans);
+                            }
+                        });
+
+                        // Row 5: Texture Coordinate Space (Object bbox vs Global canvas), Scale & Angle
+                        if active_tex != crate::doc::FillTexture::None {
+                            ui.horizontal(|ui| {
+                                ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+                                ui.add_space(50.0);
+                                let local = obj.fill_texture_local;
+                                if ui
+                                    .add(
+                                        egui::Button::new(RichText::new("Obj").small())
+                                            .selected(local)
+                                            .min_size(Vec2::new(28.0, 18.0)),
+                                    )
+                                    .on_hover_text(
+                                        "Object Space: anchor texture to this object's bounding box",
+                                    )
+                                    .clicked()
+                                    && !local
+                                {
+                                    app.set_selected_fill_texture_local(true);
+                                }
+                                if ui
+                                    .add(
+                                        egui::Button::new(RichText::new("Global").small())
+                                            .selected(!local)
+                                            .min_size(Vec2::new(38.0, 18.0)),
+                                    )
+                                    .on_hover_text(
+                                        "Global Space: anchor texture to the document canvas origin",
+                                    )
+                                    .clicked()
+                                    && local
+                                {
+                                    app.set_selected_fill_texture_local(false);
+                                }
+                                ui.add_space(3.0);
+                                let mut cur_scale = obj.fill_texture_scale;
+                                let scale_resp = ui
+                                    .add(
+                                        egui::DragValue::new(&mut cur_scale)
+                                            .speed(2.0)
+                                            .range(10.0..=400.0)
+                                            .suffix("%"),
+                                    )
+                                    .on_hover_text("Texture tile scale (10% to 400%)");
+                                if scale_resp.drag_started() || scale_resp.gained_focus() {
+                                    app.push_undo("Edit Texture Scale");
+                                }
+                                if scale_resp.changed() {
+                                    app.set_selected_fill_texture_scale(cur_scale);
+                                }
+                                let mut cur_angle = obj.fill_texture_angle;
+                                let angle_resp = ui
+                                    .add(
+                                        egui::DragValue::new(&mut cur_angle)
+                                            .speed(1.0)
+                                            .range(-180.0..=180.0)
+                                            .suffix("°"),
+                                    )
+                                    .on_hover_text("Texture angle / orientation (-180° to 180°)");
+                                if angle_resp.drag_started() || angle_resp.gained_focus() {
+                                    app.push_undo("Edit Texture Angle");
+                                }
+                                if angle_resp.changed() {
+                                    app.set_selected_fill_texture_angle(cur_angle);
+                                }
+                            });
                         }
                     });
 
@@ -1705,14 +1950,35 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                     // Row 3: Shape-specific parameters (Roundness, Smart Shape, Polygon/Star, Text, Slice, Group, etc.)
                     ui.horizontal_wrapped(|ui| {
                         if let Some(mut smart) = obj.smart_shape {
-                            ui.label(
-                                RichText::new(format!("◆ {}:", smart.kind.label()))
-                                    .small()
-                                    .strong()
-                                    .color(p.accent),
-                            );
                             let mut changed = false;
-                            match smart.kind {
+                            let mut do_convert = false;
+                            egui::Frame::new()
+                                .fill(p.panel_alt)
+                                .stroke(Stroke::new(1.0, p.stroke))
+                                .corner_radius(3.0)
+                                .inner_margin(egui::Margin::symmetric(6, 4))
+                                .show(ui, |ui| {
+                                    ui.spacing_mut().item_spacing = Vec2::new(4.0, 3.0);
+                                    ui.horizontal(|ui| {
+                                        ui.label(
+                                            RichText::new(format!("◆ {}", smart.kind.label()))
+                                                .small()
+                                                .strong()
+                                                .color(p.accent),
+                                        );
+                                        ui.add_space(6.0);
+                                        if ui
+                                            .small_button("Convert to Path")
+                                            .on_hover_text(
+                                                "Convert Smart Shape to editable Bezier Vector Path",
+                                            )
+                                            .clicked()
+                                        {
+                                            do_convert = true;
+                                        }
+                                    });
+                                    ui.horizontal_wrapped(|ui| {
+                                        match smart.kind {
                                 crate::doc::AutoShapeKind::RoundedRect
                                 | crate::doc::AutoShapeKind::BeveledRect
                                 | crate::doc::AutoShapeKind::ChamferRect => {
@@ -1881,11 +2147,9 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                         .changed();
                                 }
                             }
-                            if ui
-                                .small_button("Convert to Path")
-                                .on_hover_text("Convert Smart Shape to editable Bezier Vector Path")
-                                .clicked()
-                            {
+                                    });
+                                });
+                            if do_convert {
                                 app.convert_selected_to_path();
                                 return;
                             }
@@ -2285,13 +2549,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     app.ungroup_selected();
                                 }
                             }
-                            _ => {
-                                ui.label(
-                                    RichText::new(format!("Layer {}", app.selected_layer + 1))
-                                        .small()
-                                        .color(p.text_dim),
-                                );
-                            }
+                            _ => {}
                         };
                     });
                     if !is_bitmap_or_slice && !matches!(obj.kind, Shape::Group { .. }) {
@@ -2349,6 +2607,12 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     ui.close();
                                 }
                             });
+                            ui.add_space(4.0);
+                            ui.label(
+                                RichText::new(format!("Layer {}", app.selected_layer + 1))
+                                    .small()
+                                    .color(p.text_dim),
+                            );
                         });
                     }
 
@@ -2441,6 +2705,15 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             app.set_selected_opacity(op / 100.0);
                         }
                         if !matches!(obj.kind, Shape::Slice { .. }) {
+                            let combo_id = egui::Id::unique("prop_blend_mode");
+                            let was_open_id = egui::Id::unique("prop_blend_mode_was_open");
+                            let is_open_now = egui::Popup::is_id_open(ui.ctx(), combo_id);
+                            let was_open = ui
+                                .ctx()
+                                .data(|d| d.get_temp::<bool>(was_open_id).unwrap_or(false));
+                            let scroll_to_active = is_open_now && !was_open;
+                            ui.ctx()
+                                .data_mut(|d| d.insert_temp(was_open_id, is_open_now));
                             egui::ComboBox::from_id_salt("prop_blend_mode")
                                 .width(120.0)
                                 .height(320.0)
@@ -2452,13 +2725,13 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                             ui.separator();
                                         }
                                         for &mode in *group {
-                                            if ui
-                                                .selectable_label(
-                                                    obj.blend_mode == mode,
-                                                    mode.label(),
-                                                )
-                                                .clicked()
-                                            {
+                                            let is_selected = obj.blend_mode == mode;
+                                            let resp =
+                                                ui.selectable_label(is_selected, mode.label());
+                                            if is_selected && scroll_to_active {
+                                                resp.scroll_to_me(Some(egui::Align::Center));
+                                            }
+                                            if resp.clicked() {
                                                 app.set_selected_blend_mode(mode);
                                             }
                                         }
@@ -2643,7 +2916,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                         distance: 5.0,
                                         angle_deg: 45.0,
                                         blur: 5.0,
-                                        color: Color32::from_black_alpha(150),
+                                        color: Color32::BLACK,
                                         enabled: true,
                                     });
                                     ui.close();
@@ -2651,7 +2924,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 if ui.button("Outer Glow").clicked() {
                                     app.add_live_effect(LiveEffect::Glow {
                                         radius: 6.0,
-                                        color: Color32::from_rgba_unmultiplied(232, 163, 61, 180),
+                                        color: Color32::from_rgb(232, 163, 61),
                                         inner: false,
                                         enabled: true,
                                     });
@@ -2660,7 +2933,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 if ui.button("Inner Glow").clicked() {
                                     app.add_live_effect(LiveEffect::Glow {
                                         radius: 6.0,
-                                        color: Color32::from_rgba_unmultiplied(255, 255, 255, 160),
+                                        color: Color32::WHITE,
                                         inner: true,
                                         enabled: true,
                                     });
@@ -2670,7 +2943,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     app.add_live_effect(LiveEffect::InnerShadow {
                                         distance: 4.0,
                                         blur: 4.0,
-                                        color: Color32::from_black_alpha(140),
+                                        color: Color32::BLACK,
                                         enabled: true,
                                     });
                                     ui.close();
@@ -2679,7 +2952,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     app.add_live_effect(LiveEffect::SolidShadow {
                                         distance: 6.0,
                                         angle_deg: 45.0,
-                                        color: Color32::from_black_alpha(200),
+                                        color: Color32::BLACK,
                                         enabled: true,
                                     });
                                     ui.close();
@@ -2715,7 +2988,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                         distance: 7.0,
                                         angle_deg: 120.0,
                                         blur: 8.0,
-                                        color: Color32::from_black_alpha(175),
+                                        color: Color32::BLACK,
                                         enabled: true,
                                     });
                                     ui.close();
@@ -2724,7 +2997,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     app.add_live_effect(LiveEffect::InnerShadow {
                                         distance: 5.0,
                                         blur: 6.0,
-                                        color: Color32::from_black_alpha(165),
+                                        color: Color32::BLACK,
                                         enabled: true,
                                     });
                                     ui.close();
@@ -2732,7 +3005,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 if ui.button("Outer Glow (PS)").clicked() {
                                     app.add_live_effect(LiveEffect::Glow {
                                         radius: 10.0,
-                                        color: Color32::from_rgba_unmultiplied(255, 232, 140, 190),
+                                        color: Color32::from_rgb(255, 232, 140),
                                         inner: false,
                                         enabled: true,
                                     });
@@ -2741,7 +3014,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 if ui.button("Inner Glow (PS)").clicked() {
                                     app.add_live_effect(LiveEffect::Glow {
                                         radius: 8.0,
-                                        color: Color32::from_rgba_unmultiplied(255, 255, 255, 175),
+                                        color: Color32::WHITE,
                                         inner: true,
                                         enabled: true,
                                     });
@@ -3115,10 +3388,19 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
 
                 // ── Column 5: CS6 Combine Paths, Quick Style Dropdown & Arrange/Transform ──
                 ui.vertical(|ui| {
-                    ui.spacing_mut().item_spacing = Vec2::new(4.0, 3.0);
-                    // Row 1: 5 Combine Path vector icon buttons + Combine menu
+                    ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
+                    // Row 1: PATH — 5 Combine Path vector icon buttons + Combine menu
                     ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
+                        ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
+                        ui.add_sized(
+                            [38.0, 20.0],
+                            egui::Label::new(
+                                RichText::new("PATH")
+                                    .size(9.5)
+                                    .strong()
+                                    .color(p.text_dim),
+                            ),
+                        );
                         for (op, icon, tip) in [
                             ("union", icons::PathIcon::Union, "Combine Paths: Union"),
                             (
@@ -3144,7 +3426,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     2.0,
                                     Stroke::new(
                                         1.0,
-                                        if resp.hovered() { p.selection } else { p.stroke },
+                                        if resp.hovered() { p.accent } else { p.stroke },
                                     ),
                                     egui::StrokeKind::Inside,
                                 );
@@ -3154,7 +3436,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 app.combine_paths_op(op);
                             }
                         }
-                        ui.menu_button("Combine", |ui| {
+                        ui.menu_button("⋯", |ui| {
                             for (op, label) in [
                                 ("union", "Union"),
                                 ("intersect", "Intersect"),
@@ -3176,9 +3458,18 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         });
                     });
 
-                    // Row 2: CS6 Style dropdown ("No Style" + active library styles) + Save/Clear Style
+                    // Row 2: STYLE — dropdown ("No Style" + active library styles) + Save/Clear Style
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
+                        ui.add_sized(
+                            [38.0, 20.0],
+                            egui::Label::new(
+                                RichText::new("STYLE")
+                                    .size(9.5)
+                                    .strong()
+                                    .color(p.text_dim),
+                            ),
+                        );
                         let style_text = obj.style_name.as_deref().unwrap_or("No Style");
                         let presets: Vec<crate::doc::StylePreset> =
                             if app.style_library == crate::doc::StyleLibrary::CurrentDocument {
@@ -3187,7 +3478,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 crate::doc::StylePreset::library_styles(app.style_library)
                             };
                         egui::ComboBox::from_id_salt("prop_quick_style")
-                            .width(126.0)
+                            .width(106.0)
                             .selected_text(style_text)
                             .show_ui(ui, |ui| {
                                 if ui
@@ -3228,9 +3519,18 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         }
                     });
 
-                    // Row 3: Quick Transform & Canvas Align bar
+                    // Row 3: ALIGN — Quick Transform & Canvas Align bar
                     ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
+                        ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
+                        ui.add_sized(
+                            [38.0, 20.0],
+                            egui::Label::new(
+                                RichText::new("ALIGN")
+                                    .size(9.5)
+                                    .strong()
+                                    .color(p.text_dim),
+                            ),
+                        );
                         if ui
                             .add(
                                 egui::Button::new(RichText::new("⇄").small())
@@ -3721,7 +4021,7 @@ pub fn symbol_properties_panel(ui: &mut Ui, app: &mut FireCraft) {
 }
 
 /// Paint a fine transparency checkerboard inside `rect`.
-fn paint_checkerboard(painter: &egui::Painter, rect: egui::Rect, tile: f32) {
+pub fn paint_checkerboard(painter: &egui::Painter, rect: egui::Rect, tile: f32) {
     let tile = tile.max(3.0);
     let light = Color32::from_rgb(205, 205, 205);
     let dark = Color32::from_rgb(148, 148, 148);
@@ -4492,9 +4792,9 @@ fn show_gradient_editor_popover(
     (changed, keep_open)
 }
 
-struct BrushPresetSpec {
-    name: &'static str,
-    desc: &'static str,
+pub(super) struct BrushPresetSpec {
+    pub(super) name: &'static str,
+    pub(super) desc: &'static str,
     size: f32,
     feather: f32,
     opacity: f32,
@@ -4507,7 +4807,7 @@ struct BrushPresetSpec {
     shape: crate::app::BrushShape,
 }
 
-const BRUSH_PRESETS: &[BrushPresetSpec] = &[
+pub(super) const BRUSH_PRESETS: &[BrushPresetSpec] = &[
     BrushPresetSpec {
         name: "Soft Round",
         desc: "Smooth blended painting",
@@ -4650,7 +4950,7 @@ const BRUSH_PRESETS: &[BrushPresetSpec] = &[
     },
 ];
 
-fn apply_brush_preset(app: &mut FireCraft, preset: &BrushPresetSpec) {
+pub(super) fn apply_brush_preset(app: &mut FireCraft, preset: &BrushPresetSpec) {
     app.brush_preset_name = preset.name.to_string();
     app.brush_size = preset.size;
     app.brush_feather = preset.feather;
@@ -5078,6 +5378,7 @@ fn draw_brush_properties_bar(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::
 }
 
 /// Floating `Brush Settings` studio window opened from Brush Properties or `Window -> Brush Settings…`.
+#[allow(dead_code)]
 pub fn brush_studio_window(app: &mut FireCraft) {
     if !app.show_brush_studio {
         return;
@@ -5089,6 +5390,7 @@ pub fn brush_studio_window(app: &mut FireCraft) {
         (screen.left() + 88.0).max(16.0),
         (screen.top() + 88.0).max(48.0),
     );
+    let default_w = 376.0_f32.min((screen.width() - 24.0).max(300.0));
     egui::Window::new("Brush Settings")
         .id(egui::Id::unique("firecraft_brush_studio_window"))
         .open(&mut open)
@@ -5096,7 +5398,8 @@ pub fn brush_studio_window(app: &mut FireCraft) {
         .resizable(false)
         .default_pos(default_pos)
         .constrain_to(screen)
-        .default_width(376.0)
+        .fixed_size(Vec2::new(default_w, 0.0))
+        .max_size(Vec2::new(default_w, (screen.height() - 48.0).max(240.0)))
         .show(&app.ctx.clone(), |ui| {
             ui.spacing_mut().item_spacing = Vec2::new(6.0, 6.0);
             // Hero live Tip + Stroke preview banner
@@ -5113,10 +5416,8 @@ pub fn brush_studio_window(app: &mut FireCraft) {
                     app.fill,
                     p,
                 );
-                let (str_r, _) = ui.allocate_exact_size(
-                    Vec2::new((ui.available_width()).max(180.0), 64.0),
-                    Sense::hover(),
-                );
+                let stroke_w = (ui.available_width()).clamp(180.0, 296.0);
+                let (str_r, _) = ui.allocate_exact_size(Vec2::new(stroke_w, 64.0), Sense::hover());
                 paint_brush_stroke_preview(
                     ui.painter(),
                     str_r,

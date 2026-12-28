@@ -170,3 +170,129 @@ fn every_live_filter_kind_adds_toggles_and_clears_on_selection() {
         assert_eq!(obj.effects.len(), 1, "repeat-last on {i}");
     }
 }
+
+#[test]
+fn live_effect_labels_match_menu_items_and_add_opens_properties_dialog() {
+    use crate::doc::{LiveEffect, Obj, Shape};
+    use egui::{Color32, Vec2};
+    let cases = [
+        (
+            LiveEffect::ColorAdjust {
+                brightness: 0.0,
+                contrast: 0.0,
+                saturation: 25.0,
+                enabled: true,
+            },
+            "Hue/Saturation",
+        ),
+        (
+            LiveEffect::ColorAdjust {
+                brightness: 8.0,
+                contrast: 12.0,
+                saturation: 0.0,
+                enabled: true,
+            },
+            "Brightness/Contrast",
+        ),
+        (
+            LiveEffect::Curves {
+                points: vec![(0.0, 1.0), (1.0, 0.0)],
+                enabled: true,
+            },
+            "Invert",
+        ),
+        (
+            LiveEffect::Levels {
+                black: 12.0,
+                white: 242.0,
+                gamma: 1.05,
+                enabled: true,
+            },
+            "Auto Levels",
+        ),
+        (
+            LiveEffect::Bevel {
+                width: 4.0,
+                highlight: Color32::from_white_alpha(180),
+                shadow: Color32::from_black_alpha(165),
+                enabled: true,
+            },
+            "Outer Bevel",
+        ),
+        (
+            LiveEffect::Bevel {
+                width: 2.5,
+                highlight: Color32::from_white_alpha(220),
+                shadow: Color32::from_black_alpha(140),
+                enabled: true,
+            },
+            "Raised Emboss",
+        ),
+        (
+            LiveEffect::Bevel {
+                width: 2.5,
+                highlight: Color32::from_black_alpha(160),
+                shadow: Color32::from_white_alpha(190),
+                enabled: true,
+            },
+            "Inset Emboss",
+        ),
+        (
+            LiveEffect::GaussianBlur {
+                radius: 1.5,
+                enabled: true,
+            },
+            "Blur",
+        ),
+        (
+            LiveEffect::GaussianBlur {
+                radius: 3.5,
+                enabled: true,
+            },
+            "Blur More",
+        ),
+        (
+            LiveEffect::Sharpen {
+                amount: 1.5,
+                enabled: true,
+            },
+            "Sharpen More",
+        ),
+        (
+            LiveEffect::Sharpen {
+                amount: 2.2,
+                enabled: true,
+            },
+            "Unsharp Mask",
+        ),
+    ];
+    for (eff, expected) in cases {
+        assert_eq!(eff.label(), expected);
+    }
+
+    let mut app = FireCraft::new(None);
+    let idx = app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(10.0, 10.0),
+            max: Vec2::new(60.0, 60.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::from_rgb(80, 140, 220)),
+        None,
+    ));
+    app.select_single(Some(idx));
+    app.add_live_effect(LiveEffect::ColorAdjust {
+        brightness: 0.0,
+        contrast: 0.0,
+        saturation: 25.0,
+        enabled: true,
+    });
+    assert_eq!(app.selected_effect_idx, Some(0));
+    assert_eq!(
+        app.ctx
+            .data(|d| d.get_temp::<usize>(egui::Id::unique("firecraft_open_effect_dialog_idx"))),
+        Some(0)
+    );
+    assert_eq!(app.status, "Added Live Filter: Hue/Saturation");
+}

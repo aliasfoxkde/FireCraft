@@ -36,7 +36,11 @@ fn main() {
     // TARGET via CARGO_CFG_TARGET_OS at runtime.
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
     if target_os == "windows" {
+        println!("cargo:rerun-if-changed=assets/firecraft.rc");
         println!("cargo:rerun-if-changed=assets/firecraft.ico");
-        let _ = embed_resource::compile("assets/firecraft.ico", embed_resource::NONE);
+        let res = embed_resource::compile("assets/firecraft.rc", embed_resource::NONE);
+        if let Err(err) = res.manifest_required() {
+            panic!("failed to embed Windows icon resource assets/firecraft.rc: {err}");
+        }
     }
 }

@@ -405,6 +405,22 @@ fn is_false(v: &bool) -> bool {
     !*v
 }
 
+fn default_true() -> bool {
+    true
+}
+
+fn is_true(v: &bool) -> bool {
+    *v
+}
+
+fn default_texture_scale() -> f32 {
+    100.0
+}
+
+fn is_default_texture_scale(v: &f32) -> bool {
+    (*v - 100.0).abs() < 1e-3
+}
+
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Obj {
     pub kind: Shape,
@@ -423,6 +439,16 @@ pub struct Obj {
     pub fill_texture_transparent: bool,
     #[serde(default, skip_serializing_if = "is_zero_f32")]
     pub fill_texture_angle: f32,
+    #[serde(
+        default = "default_texture_scale",
+        skip_serializing_if = "is_default_texture_scale"
+    )]
+    pub fill_texture_scale: f32,
+    /// When `true` (default), texture coordinates are anchored to the object's
+    /// bounding box so the texture moves with the object at every angle.
+    /// When `false`, coordinates are anchored to the global canvas origin.
+    #[serde(default = "default_true", skip_serializing_if = "is_true")]
+    pub fill_texture_local: bool,
     pub stroke: Option<Color32>,
     pub width: f32,
     #[serde(default, skip_serializing_if = "StrokePosition::is_default")]
@@ -534,6 +560,8 @@ impl Obj {
             fill_texture_amount: 0.0,
             fill_texture_transparent: false,
             fill_texture_angle: 0.0,
+            fill_texture_scale: 100.0,
+            fill_texture_local: true,
             stroke,
             width: 1.0,
             stroke_position: StrokePosition::Center,
@@ -1055,6 +1083,12 @@ impl Obj {
                     }
                 }
             }
+        }
+        // Keep Smart/Auto Shape parametric bounds synchronized with resize transforms
+        // so adjusting any dynamic handle or slider never resets size or position.
+        if let Some(smart) = &mut self.smart_shape {
+            smart.center = lo + new_size * 0.5;
+            smart.half_size = (new_size * 0.5).max(Vec2::splat(1.0));
         }
     }
 }

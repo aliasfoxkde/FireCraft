@@ -8,7 +8,7 @@
 #   5. Generates release-wide SHA-256 checksums
 #   6. Generates the build provenance statement (provenance.intoto.json)
 #   7. Generates the machine-readable release manifest (release-manifest.json)
-#   8. Validates all 10 assets and creates a draft GitHub Release
+#   8. Validates all 11 release files and creates a draft GitHub Release
 #
 # What it does NOT do (operator handles):
 #   - Bumping versions (the app/Cargo.toml stamp)
@@ -21,8 +21,8 @@
 # only — and the draft release notes carry both the live and the
 # review-preview links for fast testing.
 #
-# Setup: ensure `CLOUDFLARE_API_TOKEN` is set in repo secrets for
-# `wrangler pages deploy` if the deploy step is uncommented below.
+# Setup: verify that the repository's `CLOUDFLARE_API_TOKEN` can deploy to
+# the `firecraft-web` Pages project before creating a production tag.
 
 ---
 name: Release
@@ -331,17 +331,36 @@ jobs:
 
       - name: Build Windows release binaries and installers
         shell: pwsh
+        env:
+          WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
         run: |
           cargo build --manifest-path app/Cargo.toml --locked --release
           $v = "${{ needs.build.outputs.version }}"
           New-Item -ItemType Directory -Force -Path dist/windows | Out-Null
           Copy-Item app/target/release/firecraft.exe dist/windows/firecraft.exe
           Copy-Item app/target/release/firecraft-cli.exe dist/windows/firecraft-cli.exe
-          Compress-Archive -Path dist/windows/firecraft.exe,dist/windows/firecraft-cli.exe,LICENSE,NOTICE -DestinationPath "dist/firecraft-$v-windows-x86_64.zip" -Force
+          # Optional Authenticode signing when repository secrets are configured.
+          if ($env:WINDOWS_CERT_PFX_BASE64 -and $env:WINDOWS_CERT_PASSWORD) {
+            $pfx = Join-Path $env:RUNNER_TEMP "firecraft-codesign.pfx"
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERT_PFX_BASE64))
+            $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin" -Recurse -Filter signtool.exe | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+            if (-not $signtool) { throw "signtool.exe not found on runner" }
+            & $signtool sign /f $pfx /p $env:WINDOWS_CERT_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 dist/windows/firecraft.exe dist/windows/firecraft-cli.exe
+            if ($LASTEXITCODE -ne 0) { throw "Authenticode signing failed for EXEs" }
+          }
+          Compress-Archive -Path dist/windows/firecraft.exe,dist/windows/firecraft-cli.exe,README.md,LICENSE,NOTICE -DestinationPath "dist/firecraft-$v-windows-x86_64.zip" -Force
           if (-not (Get-Command wix -ErrorAction SilentlyContinue)) {
             dotnet tool install --global wix --version 5.0.2
           }
-          wix build packaging/windows/firecraft.wxs -d "Version=$v" -o "dist/FireCraft-$v-x86_64.msi"
+          wix build -arch x64 packaging/windows/firecraft.wxs -d "Version=$v" -o "dist/FireCraft-$v-x86_64.msi"
+          if ($env:WINDOWS_CERT_PFX_BASE64 -and $env:WINDOWS_CERT_PASSWORD) {
+            $pfx = Join-Path $env:RUNNER_TEMP "firecraft-codesign.pfx"
+            $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin" -Recurse -Filter signtool.exe | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+            & $signtool sign /f $pfx /p $env:WINDOWS_CERT_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 "dist/FireCraft-$v-x86_64.msi"
+            if ($LASTEXITCODE -ne 0) { throw "Authenticode signing failed for MSI" }
+            Remove-Item -Force $pfx -ErrorAction SilentlyContinue
+          }
 
       - name: Upload Windows artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

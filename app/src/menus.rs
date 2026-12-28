@@ -28,22 +28,100 @@ const MENU_MIN_WIDTH: f32 = 220.0;
 const SUBMENU_MIN_WIDTH: f32 = 176.0;
 const MENU_FRAME_MARGIN_X: f32 = 3.0;
 const MENU_FRAME_MARGIN_Y: f32 = 4.0;
+const RELEASE_COMPARE_LINKS: [(&str, &str); 4] = [
+    ("v0.4.8", "Current stable release"),
+    ("v0.4.7", "Previous release"),
+    ("v0.4.6", "Prior release"),
+    ("v0.4.5", "Legacy baseline"),
+];
 
 /// Shared built-in document templates shown in both File > New from Template
 /// and the header Examples menu.
-const BUILTIN_TEMPLATES: [(&str, &str, f32, f32); 5] = [
+const BUILTIN_TEMPLATES: [(&str, &str, f32, f32); 18] = [
+    // Screen & Display
     (
         "Full HD Showcase (1920×1080)",
         "Full_HD_1080p_Showcase",
         1920.0,
         1080.0,
     ),
+    ("2K QHD Canvas (2560×1440)", "QHD_2K_Canvas", 2560.0, 1440.0),
     ("4K UHD Canvas (3840×2160)", "UHD_4K_Canvas", 3840.0, 2160.0),
+    (
+        "6K Display Canvas (6144×3456)",
+        "Display_6K_Canvas",
+        6144.0,
+        3456.0,
+    ),
+    ("8K UHD Canvas (7680×4320)", "UHD_8K_Canvas", 7680.0, 4320.0),
+    // Print — US (300 DPI)
+    (
+        "US Letter (8.5×11 in, 2550×3300)",
+        "Print_US_Letter",
+        2550.0,
+        3300.0,
+    ),
+    (
+        "US Legal (8.5×14 in, 2550×4200)",
+        "Print_US_Legal",
+        2550.0,
+        4200.0,
+    ),
+    (
+        "Tabloid / Ledger (11×17 in, 3300×5100)",
+        "Print_Tabloid",
+        3300.0,
+        5100.0,
+    ),
+    (
+        "Poster 18×24 in (5400×7200)",
+        "Print_Poster_18x24",
+        5400.0,
+        7200.0,
+    ),
+    (
+        "Poster 24×36 in (7,200×10,800)",
+        "Print_Poster_24x36",
+        7_200.0,
+        10_800.0,
+    ),
+    // Print — ISO (300 DPI)
+    (
+        "ISO A5 (148×210 mm, 1748×2480)",
+        "Print_ISO_A5",
+        1748.0,
+        2480.0,
+    ),
+    (
+        "ISO A4 (210×297 mm, 2480×3508)",
+        "Print_ISO_A4",
+        2480.0,
+        3508.0,
+    ),
+    (
+        "ISO A3 (297×420 mm, 3508×4961)",
+        "Print_ISO_A3",
+        3508.0,
+        4961.0,
+    ),
+    (
+        "ISO A2 (420×594 mm, 4961×7016)",
+        "Print_ISO_A2",
+        4961.0,
+        7016.0,
+    ),
+    // Web & Social
     (
         "Web Hero Banner (1200×628)",
         "Web_Hero_Banner",
         1200.0,
         628.0,
+    ),
+    (
+        "Square Social Post (1080×1080)",
+        "Social_Square_1080",
+        1080.0,
+        1080.0,
     ),
     (
         "Mobile App Screen (390×844)",
@@ -1475,7 +1553,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                             ui.separator();
                             if ui.button("Documentation & Tutorials ↗").clicked() {
                                 app.open_external_url(
-                                    "https://github.com/aliasfoxkde/FireCraft/tree/main/docs",
+                                    "https://aliasfoxkde.github.io/FireCraft/documentation/",
                                 );
                                 ui.close();
                             }
@@ -1918,12 +1996,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                             .strong()
                             .color(p.text_dim),
                     );
-                    for (tag, note) in [
-                        ("v0.4.7", "Current stable release"),
-                        ("v0.4.6", "Previous release"),
-                        ("v0.4.5", "Prior release"),
-                        ("v0.4.4", "Legacy baseline"),
-                    ] {
+                    for (tag, note) in RELEASE_COMPARE_LINKS {
                         if ui.button(format!("{tag} — {note} ↗")).clicked() {
                             app.open_external_url(&format!(
                                 "https://github.com/aliasfoxkde/FireCraft/releases/tag/{tag}"
@@ -2012,7 +2085,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                     ui.separator();
                     ui.hyperlink_to(
                         "All tutorials & documentation",
-                        "https://github.com/aliasfoxkde/FireCraft/tree/main/docs/tutorials",
+                        "https://aliasfoxkde.github.io/FireCraft/documentation/",
                     );
                     if ui.button("Keyboard Shortcuts (F1)").clicked() {
                         app.open_shortcuts_dialog();
@@ -2212,7 +2285,23 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.open_new_document_dialog();
     }
     nav.submenu(ui, p, app.frames as u64, "New from Template", |ui, nav| {
-        for (label, name, w, h) in BUILTIN_TEMPLATES {
+        for (i, (label, name, w, h)) in BUILTIN_TEMPLATES.iter().copied().enumerate() {
+            match i {
+                0 => nav.info_row(ui, p, "Screen & Display"),
+                5 => {
+                    nav.separator(ui, p);
+                    nav.info_row(ui, p, "Print — US (300 DPI)");
+                }
+                10 => {
+                    nav.separator(ui, p);
+                    nav.info_row(ui, p, "Print — ISO (300 DPI)");
+                }
+                14 => {
+                    nav.separator(ui, p);
+                    nav.info_row(ui, p, "Web & Social");
+                }
+                _ => {}
+            }
             if nav.row(ui, p, true, label, "") {
                 app.create_template_document(name, w, h);
             }
@@ -2299,7 +2388,7 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.show_page_setup_dialog = true;
     }
     if nav.row(ui, p, true, "Print…", "Ctrl+P") {
-        app.print_document();
+        app.open_print_dialog();
     }
     if nav.row(ui, p, true, "HTML Setup…", "") {
         app.show_html_setup_dialog = true;
@@ -3286,7 +3375,7 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
                     distance: 5.0,
                     angle_deg: 45.0,
                     blur: 5.0,
-                    color: Color32::from_black_alpha(150),
+                    color: Color32::BLACK,
                     enabled: true,
                 });
             }
@@ -3294,14 +3383,14 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
                 app.add_live_effect(LiveEffect::InnerShadow {
                     distance: 3.0,
                     blur: 4.0,
-                    color: Color32::from_black_alpha(140),
+                    color: Color32::BLACK,
                     enabled: true,
                 });
             }
             if nav.row(ui, p, true, "Outer Glow", "") {
                 app.add_live_effect(LiveEffect::Glow {
                     radius: 6.0,
-                    color: Color32::from_rgba_unmultiplied(255, 190, 40, 180),
+                    color: Color32::from_rgb(255, 190, 40),
                     inner: false,
                     enabled: true,
                 });
@@ -3309,7 +3398,7 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             if nav.row(ui, p, true, "Inner Glow", "") {
                 app.add_live_effect(LiveEffect::Glow {
                     radius: 5.0,
-                    color: Color32::from_rgba_unmultiplied(255, 240, 190, 170),
+                    color: Color32::from_rgb(255, 240, 190),
                     inner: true,
                     enabled: true,
                 });
@@ -3367,6 +3456,10 @@ fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     let mut brush_studio = app.show_brush_studio;
     if nav.check_row(ui, p, &mut brush_studio, "Brush Settings…", "") {
         app.show_brush_studio = brush_studio;
+    }
+    let mut anim_studio = app.show_animation_studio;
+    if nav.check_row(ui, p, &mut anim_studio, "Animation Studio…", "") {
+        app.show_animation_studio = anim_studio;
     }
     let mut intel = app.show_bottom_inspector && !app.bottom_collapsed && app.bottom_tab == 3;
     if nav.check_row(ui, p, &mut intel, "Intelligence", "") {
@@ -3495,6 +3588,19 @@ mod tests {
         assert!(!is_compact_header(1360.0));
         assert_eq!(MENU_TITLES.len(), 10);
         assert_eq!(MENU_TITLES.last().map(|menu| menu.0), Some("Help"));
+    }
+
+    #[test]
+    fn release_menu_marks_v0_4_8_as_current_stable() {
+        assert_eq!(
+            RELEASE_COMPARE_LINKS,
+            [
+                ("v0.4.8", "Current stable release"),
+                ("v0.4.7", "Previous release"),
+                ("v0.4.6", "Prior release"),
+                ("v0.4.5", "Legacy baseline"),
+            ],
+        );
     }
 
     #[test]

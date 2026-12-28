@@ -657,15 +657,24 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
     );
     // Pop-out / Dock button on the right edge of the Properties tab bar
     if collapse_rect.is_positive() {
-        let btn_w = if app.bottom_floating { 42.0 } else { 22.0 };
+        let btn_w = if app.bottom_floating { 42.0 } else { 20.0 };
+        let menu_w = 20.0;
         let btn_h = 18.0;
+        let menu_r = egui::Rect::from_min_size(
+            egui::pos2(
+                (ui.max_rect().right() - menu_w - 4.0).max(collapse_rect.right() + 6.0),
+                collapse_rect.center().y - btn_h * 0.5,
+            ),
+            Vec2::new(menu_w, btn_h),
+        );
         let btn_r = egui::Rect::from_min_size(
             egui::pos2(
-                (ui.max_rect().right() - btn_w - 6.0).max(collapse_rect.right() + 6.0),
+                (menu_r.left() - btn_w - 2.0).max(collapse_rect.right() + 4.0),
                 collapse_rect.center().y - btn_h * 0.5,
             ),
             Vec2::new(btn_w, btn_h),
         );
+        let p = app.palette;
         let mut pop_ui = ui.new_child(egui::UiBuilder::new().max_rect(btn_r));
         let label = if app.bottom_floating { "Dock" } else { "⧉" };
         let tip = if app.bottom_floating {
@@ -673,13 +682,11 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
         } else {
             "Pop out Properties into a movable floating window"
         };
-        let p = app.palette;
         if pop_ui
             .add(
-                egui::Button::new(RichText::new(label).small().color(p.text))
+                egui::Button::new(RichText::new(label).small().color(p.text_dim))
                     .min_size(Vec2::new(btn_w, btn_h))
-                    .fill(p.well)
-                    .stroke(egui::Stroke::new(1.0, p.stroke)),
+                    .frame(false),
             )
             .on_hover_cursor(egui::CursorIcon::PointingHand)
             .on_hover_text(tip)
@@ -690,6 +697,62 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
                 app.bottom_collapsed = false;
             }
         }
+        let mut menu_ui = ui.new_child(egui::UiBuilder::new().max_rect(menu_r));
+        menu_ui
+            .menu_button(RichText::new("≡").color(p.text_dim), |ui| {
+                ui.set_min_width(190.0);
+                if app.bottom_tab == 2 {
+                    if ui.button("Open Extensions Marketplace…").clicked() {
+                        app.code_workspace.marketplace_open = true;
+                        app.code_workspace.marketplace_minimized = false;
+                        ui.close();
+                    }
+                    if ui.button("Documentation ↗").clicked() {
+                        ui.ctx().open_url(egui::OpenUrl::new_tab(
+                            "https://aliasfoxkde.github.io/FireCraft/documentation/",
+                        ));
+                        ui.close();
+                    }
+                    ui.separator();
+                } else {
+                    if ui.button("Brush Settings…").clicked() {
+                        app.show_brush_studio = true;
+                        ui.close();
+                    }
+                    ui.separator();
+                }
+                if ui
+                    .button(if app.bottom_floating {
+                        "Dock Panel to Bottom"
+                    } else {
+                        "Pop Out Panel"
+                    })
+                    .clicked()
+                {
+                    app.bottom_floating = !app.bottom_floating;
+                    if app.bottom_floating {
+                        app.bottom_collapsed = false;
+                    }
+                    ui.close();
+                }
+                if ui
+                    .button(if app.bottom_collapsed {
+                        "Expand Panel"
+                    } else {
+                        "Collapse Panel"
+                    })
+                    .clicked()
+                {
+                    app.bottom_collapsed = !app.bottom_collapsed;
+                    ui.close();
+                }
+                if ui.button("Close Panel").clicked() {
+                    app.show_bottom_inspector = false;
+                    ui.close();
+                }
+            })
+            .response
+            .on_hover_text("Panel Options");
     }
     #[cfg(test)]
     {
@@ -700,6 +763,169 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
     }
     if app.bottom_tab == tab_before_body {
         app.bottom_tab = tab_ids[visible_tab.min(tab_ids.len() - 1)];
+    }
+
+    // Right-click context menu for ALL bottom dock tabs (Properties, Symbol Properties,
+    // Extensions, Intelligence, Notebook, Terminal, Debug).
+    let ctx_menu_id = egui::Id::unique(("panel_tab_ctx_menu", "Properties"));
+    if let Some((tab_pos, anchor)) = ui
+        .ctx()
+        .data(|d| d.get_temp::<(usize, egui::Pos2)>(ctx_menu_id))
+    {
+        let target_tab_id = tab_ids.get(tab_pos).copied().unwrap_or(0);
+        let target_label = tab_labels.get(tab_pos).copied().unwrap_or("Properties");
+        let mut close_menu = ui.input(|i| i.key_pressed(egui::Key::Escape));
+        let screen = ui.ctx().content_rect();
+        let safe_pos = egui::pos2(
+            anchor
+                .x
+                .min((screen.right() - 216.0).max(screen.left() + 4.0)),
+            anchor
+                .y
+                .min((screen.bottom() - 220.0).max(screen.top() + 4.0)),
+        );
+        let area_resp = egui::Area::new(egui::Id::unique("firecraft_bottom_tab_ctx_area"))
+            .order(egui::Order::Foreground)
+            .fixed_pos(safe_pos)
+            .show(ui.ctx(), |ui| {
+                egui::Frame::new()
+                    .fill(palette.panel)
+                    .stroke(egui::Stroke::new(1.0, palette.stroke))
+                    .corner_radius(4.0)
+                    .shadow(egui::Shadow {
+                        offset: [2, 4],
+                        blur: 10,
+                        spread: 0,
+                        color: egui::Color32::from_black_alpha(135),
+                    })
+                    .inner_margin(egui::Margin::symmetric(6, 6))
+                    .show(ui, |ui| {
+                        ui.set_min_width(196.0);
+                        ui.label(
+                            RichText::new(target_label)
+                                .small()
+                                .strong()
+                                .color(palette.accent),
+                        );
+                        ui.separator();
+                        if ui.button(format!("Switch to {target_label}")).clicked() {
+                            app.bottom_tab = target_tab_id;
+                            app.bottom_collapsed = false;
+                            close_menu = true;
+                        }
+                        match target_tab_id {
+                            0 | 1 => {
+                                if ui.button("Brush Settings…").clicked() {
+                                    app.show_brush_studio = true;
+                                    close_menu = true;
+                                }
+                                if ui
+                                    .button(if app.bottom_floating {
+                                        "Dock Properties to Bottom"
+                                    } else {
+                                        "Pop out Properties"
+                                    })
+                                    .clicked()
+                                {
+                                    app.bottom_floating = !app.bottom_floating;
+                                    close_menu = true;
+                                }
+                            }
+                            2 => {
+                                if ui.button("Open Extensions Marketplace…").clicked() {
+                                    app.code_workspace.marketplace_open = true;
+                                    app.code_workspace.marketplace_minimized = false;
+                                    close_menu = true;
+                                }
+                                if ui.button("Enable All Extensions").clicked() {
+                                    app.code_workspace.set_extensions_global_enabled(true);
+                                    for ext in &mut app.code_workspace.extensions {
+                                        ext.enabled = true;
+                                    }
+                                    close_menu = true;
+                                }
+                                if ui.button("Disable All Extensions").clicked() {
+                                    for ext in &mut app.code_workspace.extensions {
+                                        ext.enabled = false;
+                                    }
+                                    app.code_workspace.diagram_studio.open = false;
+                                    close_menu = true;
+                                }
+                            }
+                            3 => {
+                                if ui.button("Open AI Chat").clicked() {
+                                    app.ai_chat_open = true;
+                                    close_menu = true;
+                                }
+                                if ui.button("Configure API Keys…").clicked() {
+                                    app.show_ai_settings = true;
+                                    close_menu = true;
+                                }
+                                if ui.button("Open MCP Console…").clicked() {
+                                    app.show_mcp_dialog = true;
+                                    close_menu = true;
+                                }
+                                ui.separator();
+                                if ui.button("Disable Intelligence Extension").clicked() {
+                                    app.code_workspace
+                                        .set_extension_enabled("core.intelligence", false);
+                                    if app.bottom_tab == 3 {
+                                        app.bottom_tab = 0;
+                                    }
+                                    app.status = "Disabled Intelligence extension.".to_string();
+                                    close_menu = true;
+                                }
+                            }
+                            4..=6 => {
+                                let ext_id = match target_tab_id {
+                                    4 => "core.notebook",
+                                    5 => "core.terminal",
+                                    _ => "core.debug",
+                                };
+                                if ui.button("Open Extensions Marketplace…").clicked() {
+                                    app.code_workspace.marketplace_open = true;
+                                    app.code_workspace.marketplace_minimized = false;
+                                    close_menu = true;
+                                }
+                                ui.separator();
+                                if ui
+                                    .button(format!("Disable {target_label} Extension"))
+                                    .clicked()
+                                {
+                                    app.code_workspace.set_extension_enabled(ext_id, false);
+                                    if app.bottom_tab == target_tab_id {
+                                        app.bottom_tab = 0;
+                                    }
+                                    app.status = format!("Disabled {target_label} extension.");
+                                    close_menu = true;
+                                }
+                            }
+                            _ => {}
+                        }
+                        ui.separator();
+                        if ui
+                            .button(if app.bottom_collapsed {
+                                "Expand Bottom Dock"
+                            } else {
+                                "Collapse Bottom Dock"
+                            })
+                            .clicked()
+                        {
+                            app.bottom_collapsed = !app.bottom_collapsed;
+                            close_menu = true;
+                        }
+                    });
+            });
+        let clicked_outside = ui.input(|i| {
+            i.pointer.any_click()
+                && i.pointer
+                    .interact_pos()
+                    .is_some_and(|pt| !area_resp.response.rect.contains(pt))
+        });
+        if close_menu || clicked_outside {
+            ui.ctx()
+                .data_mut(|d| d.remove::<(usize, egui::Pos2)>(ctx_menu_id));
+        }
     }
 }
 

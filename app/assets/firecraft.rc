@@ -1,0 +1,3 @@
+// Windows application resource script for FireCraft.
+// Embedded into firecraft.exe by app/build.rs via embed-resource.
+1 ICON "firecraft.ico"

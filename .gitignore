@@ -55,6 +55,10 @@ test-results/
 
 # Playwright CLI session captures (generated, never tracked)
 .playwright-cli/
+# Generated documentation portal artifacts (built in CI by scripts/build_docs_site.py)
+/site/documentation/catalog.json
+/site/documentation/content/
+
 # ---------------------------------------------------------------------------
 # Rust / Cargo
 # ---------------------------------------------------------------------------
