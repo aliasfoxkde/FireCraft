@@ -69,6 +69,10 @@ fn anim_maximized_id() -> egui::Id {
     egui::Id::unique("firecraft_anim_studio_maximized")
 }
 
+fn anim_restore_once_id() -> egui::Id {
+    egui::Id::unique("firecraft_anim_studio_restore_once")
+}
+
 fn total_duration_secs(app: &FireCraft) -> f32 {
     let cs: u32 = app
         .doc()
@@ -252,6 +256,8 @@ pub fn animation_studio_window(app: &mut FireCraft) {
 
     let mut minimized = ctx.data(|d| d.get_temp::<bool>(anim_minimized_id()).unwrap_or(false));
     let mut maximized = ctx.data(|d| d.get_temp::<bool>(anim_maximized_id()).unwrap_or(false));
+    let was_maximized = maximized;
+    let restore_once = ctx.data(|d| d.get_temp::<bool>(anim_restore_once_id()).unwrap_or(false));
 
     // Minimized bottom-right floating pill (matching Extensions Marketplace).
     if minimized {
@@ -328,6 +334,11 @@ pub fn animation_studio_window(app: &mut FireCraft) {
     if maximized {
         let r = screen.shrink(6.0);
         win = win.fixed_pos(r.min).fixed_size(r.size());
+    } else if restore_once {
+        win = win
+            .current_pos(default_pos)
+            .fixed_size(Vec2::new(default_w, default_h));
+        ctx.data_mut(|d| d.remove::<bool>(anim_restore_once_id()));
     } else {
         win = win
             .default_pos(default_pos)
@@ -340,14 +351,25 @@ pub fn animation_studio_window(app: &mut FireCraft) {
 
         // ── Custom Titlebar (drag / double-click to maximize / Min / Max / Close) ──
         let title_bar_h = 26.0;
-        let (tb_rect, tb_resp) = ui.allocate_exact_size(
+        let (tb_rect, _) = ui.allocate_exact_size(
             Vec2::new(ui.available_width().max(320.0), title_bar_h),
-            Sense::click_and_drag(),
+            Sense::hover(),
         );
         ui.painter().rect_filled(tb_rect, 2.0, p.panel_alt);
         ui.painter().line_segment(
             [tb_rect.left_bottom(), tb_rect.right_bottom()],
             Stroke::new(1.0, p.stroke),
+        );
+        let btns_rect = Rect::from_min_max(
+            pos2(tb_rect.right() - 102.0, tb_rect.top() + 2.0),
+            pos2(tb_rect.right() - 4.0, tb_rect.bottom() - 2.0),
+        );
+        let drag_rect =
+            Rect::from_min_max(tb_rect.min, pos2(btns_rect.left() - 4.0, tb_rect.max.y));
+        let tb_resp = ui.interact(
+            drag_rect,
+            egui::Id::unique("firecraft_anim_studio_titlebar_drag"),
+            Sense::click_and_drag(),
         );
         ui.painter().text(
             pos2(tb_rect.left() + 10.0, tb_rect.center().y),
@@ -359,23 +381,23 @@ pub fn animation_studio_window(app: &mut FireCraft) {
         if tb_resp.double_clicked() {
             maximized = !maximized;
         }
-        let btns_rect = Rect::from_min_max(
-            pos2(tb_rect.right() - 84.0, tb_rect.top() + 2.0),
-            pos2(tb_rect.right() - 4.0, tb_rect.bottom() - 2.0),
-        );
         let mut btns_ui = ui.new_child(egui::UiBuilder::new().max_rect(btns_rect));
         btns_ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
+            ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
             if ui
-                .add(egui::Button::new(RichText::new("×").size(13.0)).frame(false))
+                .add_sized(
+                    [28.0, 22.0],
+                    egui::Button::new(RichText::new("×").size(13.5)).frame(false),
+                )
                 .on_hover_text("Close Animation Studio")
                 .clicked()
             {
                 close_req = true;
             }
             if ui
-                .add(
-                    egui::Button::new(RichText::new(if maximized { "❐" } else { "□" }).size(12.0))
+                .add_sized(
+                    [28.0, 22.0],
+                    egui::Button::new(RichText::new(if maximized { "❐" } else { "□" }).size(12.5))
                         .frame(false),
                 )
                 .on_hover_text(if maximized { "Restore" } else { "Maximize" })
@@ -384,7 +406,10 @@ pub fn animation_studio_window(app: &mut FireCraft) {
                 maximized = !maximized;
             }
             if ui
-                .add(egui::Button::new(RichText::new("─").size(12.0)).frame(false))
+                .add_sized(
+                    [28.0, 22.0],
+                    egui::Button::new(RichText::new("─").size(12.5)).frame(false),
+                )
                 .on_hover_text("Minimize")
                 .clicked()
             {
@@ -946,6 +971,9 @@ pub fn animation_studio_window(app: &mut FireCraft) {
             });
     });
 
+    if was_maximized && !maximized {
+        ctx.data_mut(|d| d.insert_temp(anim_restore_once_id(), true));
+    }
     ctx.data_mut(|d| {
         d.insert_temp(anim_minimized_id(), minimized);
         d.insert_temp(anim_maximized_id(), maximized);

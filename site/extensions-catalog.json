@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "catalogVersion": "2026.12.27",
+  "appVersion": "0.4.7",
+  "extensions": [
+    {
+      "id": "core.auto-grid",
+      "name": "Auto Grid Layout",
+      "version": "1.2.0",
+      "author": "FireCraft Core",
+      "category": "Layout",
+      "description": "Arranges all objects on the active layer into a clean, evenly spaced responsive grid.",
+      "bundled": true,
+      "defaultEnabled": false
+    },
+    {
+      "id": "core.palette-extractor",
+      "name": "Color Palette Extractor",
+      "version": "1.1.0",
+      "author": "FireCraft Core",
+      "category": "Color",
+      "description": "Scans visible objects and adds a labeled color swatch strip along the bottom edge.",
+      "bundled": true,
+      "defaultEnabled": false
+    },
+    {
+      "id": "core.css-tokens",
+      "name": "CSS Design Token Exporter",
+      "version": "1.0.4",
+      "author": "FireCraft Core",
+      "category": "Export",
+      "description": "Generates CSS custom properties (--fc-color-*, --fc-canvas-w/h) and copies them to clipboard.",
+      "bundled": true,
+      "defaultEnabled": false
+    },
+    {
+      "id": "core.artboard-pack",
+      "name": "Responsive Artboard Pack",
+      "version": "1.0.2",
+      "author": "FireCraft Core",
+      "category": "Layout",
+      "description": "Creates Mobile (390×844), Tablet (768×1024), and Desktop (1440×900) pages in one click.",
+      "bundled": true,
+      "defaultEnabled": false
+    },
+    {
+      "id": "core.vector-cleanup",
+      "name": "Smart Vector Cleanup",
+      "version": "1.0.0",
+      "author": "FireCraft Core",
+      "category": "Vector",
+      "description": "Snaps all vector object coordinates to crisp whole pixels and simplifies selected paths.",
+      "bundled": true,
+      "defaultEnabled": false
+    },
+    {
+      "id": "core.lorem-filler",
+      "name": "Lorem Ipsum Copy Filler",
+      "version": "1.0.1",
+      "author": "FireCraft Core",
+      "category": "Automation",
+      "description": "Inserts clean placeholder headline & body copy onto the active layer for UI mockups.",
+      "bundled": true,
+      "defaultEnabled": false
+    },
+    {
+      "id": "core.intelligence",
+      "name": "Intelligence",
+      "version": "1.0.0",
+      "author": "FireCraft Core",
+      "category": "Automation",
+      "description": "Opt-in AI assistant, TraceDraw SVG generation, bitmap vectorization, memory, and model settings tab.",
+      "bundled": true,
+      "defaultEnabled": false
+    },
+    {
+      "id": "core.notebook",
+      "name": "Notebook",
+      "version": "1.0.0",
+      "author": "FireCraft Core",
+      "category": "Automation",
+      "description": "Opt-in interactive canvas scripting notebook (.fcnb) dock tab.",
+      "bundled": true,
+      "defaultEnabled": false
+    },
+    {
+      "id": "core.terminal",
+      "name": "Terminal",
+      "version": "1.0.0",
+      "author": "FireCraft Core",
+      "category": "Automation",
+      "description": "Opt-in FireCraft command-line terminal dock tab.",
+      "bundled": true,
+      "defaultEnabled": false
+    },
+    {
+      "id": "core.debug",
+      "name": "Debug",
+      "version": "1.0.0",
+      "author": "FireCraft Core",
+      "category": "Automation",
+      "description": "Opt-in diagnostics, state inspector, and document validator dock tab.",
+      "bundled": true,
+      "defaultEnabled": false
+    },
+    {
+      "id": "org.firecraft.img2svg",
+      "name": "img2svg Integration",
+      "version": "1.0.0",
+      "author": "FireCraft Team",
+      "category": "Vector",
+      "description": "Advanced bitmap-to-vector tracing with gradient detection, path optimization, and SVG export. Integrates with the img2svg companion app.",
+      "bundled": true,
+      "defaultEnabled": false
+    },
+    {
+      "id": "org.firecraft.clearocr",
+      "name": "ClearOCR Integration",
+      "version": "1.0.0",
+      "author": "FireCraft Team",
+      "category": "Automation",
+      "description": "Optical character recognition for extracting text from bitmaps. Integrates with the ClearOCR companion app for high-accuracy text detection.",
+      "bundled": true,
+      "defaultEnabled": false
+    },
+    {
+      "id": "core.diagram-studio",
+      "name": "Diagram Studio",
+      "version": "0.1.0",
+      "author": "FireCraft Core",
+      "category": "Diagram",
+      "description": "Opt-in structured diagram templates, rule checks, Mermaid support, and editable vector-group output.",
+      "bundled": true,
+      "defaultEnabled": false
+    }
+  ]
+}

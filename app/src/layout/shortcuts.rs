@@ -204,6 +204,7 @@ pub(super) fn shortcuts_with_deferred_close(
         app.show_shortcuts_dialog = false;
         app.show_html_setup_dialog = false;
         app.show_page_setup_dialog = false;
+        app.show_print_dialog = false;
         app.show_custom_theme_dialog = false;
         app.show_ai_settings = false;
         app.ai_chat_open = false;
@@ -683,7 +684,7 @@ pub(super) fn shortcuts_with_deferred_close(
                 app.context_menu_pos = None;
             }
         }
-        Some(Shortcut::Print) => app.print_document(),
+        Some(Shortcut::Print) => app.open_print_dialog(),
         Some(Shortcut::Copy) => crate::commands::CommandRegistry::run(app, "edit.copy"),
         Some(Shortcut::CopyCss) => app.copy_selected_css(),
         Some(Shortcut::Cut) => crate::commands::CommandRegistry::run(app, "edit.cut"),

@@ -891,24 +891,25 @@ pub fn export_html_with_options(doc: &Document, opts: &HtmlExportOptions) -> Str
     } else {
         ""
     };
+    let preview_script = "  <script>\n    function fcSetZoom(z) {\n      var st = document.getElementById('fc-stage');\n      if (!st) return;\n      if (z === 'fit') {\n        var vw = Math.max(200, window.innerWidth - 48);\n        var vh = Math.max(200, window.innerHeight - 96);\n        var s = Math.min(1, vw / st.offsetWidth, vh / st.offsetHeight);\n        st.style.transform = 'scale(' + s.toFixed(4) + ')';\n      } else {\n        st.style.transform = 'scale(' + z + ')';\n      }\n      var lbl = document.getElementById('fc-zoom-label');\n      if (lbl) lbl.textContent = z === 'fit' ? 'Fit' : Math.round(z * 100) + '%';\n    }\n    window.addEventListener('resize', function() { if (document.getElementById('fc-zoom-label')?.textContent === 'Fit') fcSetZoom('fit'); });\n    window.addEventListener('DOMContentLoaded', function() { fcSetZoom('fit'); });\n  </script>\n";
     let body_bg = if opts.export_doc_bg && !page.transparent_bg {
         let [r, g, b, _] = page.bg_color.to_srgba_unmultiplied();
         format!("rgb({r},{g},{b})")
     } else {
-        "#222".to_string()
+        "repeating-conic-gradient(#2c2f36 0% 25%, #24272d 0% 50%) 50% / 20px 20px".to_string()
     };
     let body_layout = if opts.center_in_browser {
-        "display: flex; justify-content: center; padding: 24px;"
+        "display: flex; justify-content: center; align-items: flex-start; padding: 24px;"
     } else {
-        "padding: 12px;"
+        "padding: 16px;"
     };
     let stage_display = match opts.style {
         HtmlStyle::CssGrid => "display: grid; place-items: center;",
         HtmlStyle::Html5 | HtmlStyle::Xhtml1 => "",
     };
     format!(
-        "{doctype}\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">{viewport}\n  <title>{}</title>\n  <style>\n    body {{ margin: 0; background: {body_bg}; {body_layout} font-family: sans-serif; }}\n    .fw-stage {{ position: relative; {stage_display} width: {:.0}px; height: {:.0}px; box-shadow: 0 8px 24px rgba(0,0,0,0.45); }}\n    .fw-slice {{ position: absolute; display: block; text-decoration: none; }}\n  </style>\n</head>\n<body>\n  <div class=\"fw-stage\">\n{}\n{}  </div>\n{behavior_script}</body>\n</html>\n",
-        doc.name, page.width, page.height, svg, hotspots
+        "{doctype}\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">{viewport}\n  <title>{} — FireCraft Preview</title>\n  <style>\n    * {{ box-sizing: border-box; }}\n    body {{ margin: 0; background: #16181d; color: #f1f2f5; font-family: system-ui, -apple-system, sans-serif; min-height: 100vh; display: flex; flex-direction: column; }}\n    .fc-bar {{ position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; background: #1f232b; border-bottom: 1px solid #323744; font-size: 13px; }}\n    .fc-bar-actions {{ display: flex; align-items: center; gap: 6px; }}\n    .fc-bar button {{ border: 1px solid #444b5a; background: #2a2f3a; color: #eef0f4; border-radius: 5px; padding: 4px 10px; font-size: 12px; cursor: pointer; }}\n    .fc-bar button:hover {{ border-color: #f28c28; }}\n    .fc-bar .fc-print {{ background: #f28c28; color: #111; border-color: #f28c28; font-weight: 700; }}\n    .fc-viewport {{ flex: 1; overflow: auto; {body_layout} }}\n    .fc-stage {{ position: relative; {stage_display} width: {:.0}px; height: {:.0}px; background: {body_bg}; box-shadow: 0 12px 36px rgba(0,0,0,0.55); transform-origin: top center; transition: transform 120ms ease-out; }}\n    .fc-stage svg {{ display: block; width: 100%; height: 100%; }}\n    .fw-slice {{ position: absolute; display: block; text-decoration: none; }}\n    @media print {{ .fc-bar {{ display: none !important; }} .fc-viewport {{ padding: 0; }} .fc-stage {{ box-shadow: none; transform: none !important; }} }}\n  </style>\n</head>\n<body>\n  <div class=\"fc-bar\"><span><strong>{}</strong> &middot; {:.0}&times;{:.0} px</span><div class=\"fc-bar-actions\"><button type=\"button\" onclick=\"fcSetZoom('fit')\">Fit</button><button type=\"button\" onclick=\"fcSetZoom(1)\">100%</button><button type=\"button\" onclick=\"fcSetZoom(2)\">200%</button><span id=\"fc-zoom-label\" style=\"min-width:38px;text-align:center;color:#aeb4c0;font-size:12px;\">Fit</span><button type=\"button\" class=\"fc-print\" onclick=\"window.print()\">Print…</button></div></div>\n  <div class=\"fc-viewport\">\n    <div id=\"fc-stage\" class=\"fw-stage fc-stage\">\n{}\n{}    </div>\n  </div>\n{behavior_script}{preview_script}</body>\n</html>\n",
+        doc.name, page.width, page.height, doc.name, page.width, page.height, svg, hotspots
     )
 }
 

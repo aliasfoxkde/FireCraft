@@ -379,9 +379,26 @@ fn run_ci(full: Option<&str>, skip_fmt: bool) -> ExitCode {
             // Both shipped graphs are audited: the root workspace and the
             // standalone `app/` tree. `app/` is workspace-excluded, so a
             // root `cargo audit` never sees its lockfile (CT-44).
-            audit_graph("workspace", &["audit", "--json"])?;
+            // Temporary upstream-only ignore (review by 2027-01-31):
+            // RUSTSEC-2026-0724 affects zbus 5.19.0 (Linux-only transitive via
+            // eframe -> accesskit_unix -> atspi). No patched zbus 5.x exists yet
+            // (cargo update -p zbus locks 0 packages; zbus 6.x is semver-major).
+            audit_graph(
+                "workspace",
+                &["audit", "--json", "--ignore", "RUSTSEC-2026-0724"],
+            )?;
             if util::workspace_root().join("app/Cargo.lock").is_file() {
-                audit_graph("app", &["audit", "--json", "--file", "app/Cargo.lock"])?;
+                audit_graph(
+                    "app",
+                    &[
+                        "audit",
+                        "--json",
+                        "--file",
+                        "app/Cargo.lock",
+                        "--ignore",
+                        "RUSTSEC-2026-0724",
+                    ],
+                )?;
             }
             Ok(())
         }),

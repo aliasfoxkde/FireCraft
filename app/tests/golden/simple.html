@@ -3,15 +3,26 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Untitled-1.fw.png</title>
+  <title>Untitled-1.fw.png — FireCraft Preview</title>
   <style>
-    body { margin: 0; background: rgb(255,255,255); display: flex; justify-content: center; padding: 24px; font-family: sans-serif; }
-    .fw-stage { position: relative;  width: 64px; height: 48px; box-shadow: 0 8px 24px rgba(0,0,0,0.45); }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #16181d; color: #f1f2f5; font-family: system-ui, -apple-system, sans-serif; min-height: 100vh; display: flex; flex-direction: column; }
+    .fc-bar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; background: #1f232b; border-bottom: 1px solid #323744; font-size: 13px; }
+    .fc-bar-actions { display: flex; align-items: center; gap: 6px; }
+    .fc-bar button { border: 1px solid #444b5a; background: #2a2f3a; color: #eef0f4; border-radius: 5px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+    .fc-bar button:hover { border-color: #f28c28; }
+    .fc-bar .fc-print { background: #f28c28; color: #111; border-color: #f28c28; font-weight: 700; }
+    .fc-viewport { flex: 1; overflow: auto; display: flex; justify-content: center; align-items: flex-start; padding: 24px; }
+    .fc-stage { position: relative;  width: 64px; height: 48px; background: rgb(255,255,255); box-shadow: 0 12px 36px rgba(0,0,0,0.55); transform-origin: top center; transition: transform 120ms ease-out; }
+    .fc-stage svg { display: block; width: 100%; height: 100%; }
     .fw-slice { position: absolute; display: block; text-decoration: none; }
+    @media print { .fc-bar { display: none !important; } .fc-viewport { padding: 0; } .fc-stage { box-shadow: none; transform: none !important; } }
   </style>
 </head>
 <body>
-  <div class="fw-stage">
+  <div class="fc-bar"><span><strong>Untitled-1.fw.png</strong> &middot; 64&times;48 px</span><div class="fc-bar-actions"><button type="button" onclick="fcSetZoom('fit')">Fit</button><button type="button" onclick="fcSetZoom(1)">100%</button><button type="button" onclick="fcSetZoom(2)">200%</button><span id="fc-zoom-label" style="min-width:38px;text-align:center;color:#aeb4c0;font-size:12px;">Fit</span><button type="button" class="fc-print" onclick="window.print()">Print…</button></div></div>
+  <div class="fc-viewport">
+    <div id="fc-stage" class="fw-stage fc-stage">
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="48" viewBox="0 0 64 48">
   <rect width="100%" height="100%" fill="#FFFFFF"/>
   <g id="Layer 1" opacity="1.00">
@@ -19,6 +30,25 @@
   </g>
 </svg>
 
+    </div>
   </div>
+  <script>
+    function fcSetZoom(z) {
+      var st = document.getElementById('fc-stage');
+      if (!st) return;
+      if (z === 'fit') {
+        var vw = Math.max(200, window.innerWidth - 48);
+        var vh = Math.max(200, window.innerHeight - 96);
+        var s = Math.min(1, vw / st.offsetWidth, vh / st.offsetHeight);
+        st.style.transform = 'scale(' + s.toFixed(4) + ')';
+      } else {
+        st.style.transform = 'scale(' + z + ')';
+      }
+      var lbl = document.getElementById('fc-zoom-label');
+      if (lbl) lbl.textContent = z === 'fit' ? 'Fit' : Math.round(z * 100) + '%';
+    }
+    window.addEventListener('resize', function() { if (document.getElementById('fc-zoom-label')?.textContent === 'Fit') fcSetZoom('fit'); });
+    window.addEventListener('DOMContentLoaded', function() { fcSetZoom('fit'); });
+  </script>
 </body>
 </html>
