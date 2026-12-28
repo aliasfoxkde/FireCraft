@@ -648,6 +648,28 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             if down && dragged {
                 if app.tool == Tool::Path {
                     app.pen_update_active_handle(doc_pos);
+                } else if app
+                    .drag
+                    .as_ref()
+                    .is_some_and(|d| matches!(d.kind, DragKind::Paint | DragKind::Lasso))
+                {
+                    let mut samples: Vec<Vec2> = ui.input(|i| {
+                        i.events
+                            .iter()
+                            .filter_map(|ev| match ev {
+                                egui::Event::PointerMoved(p) => {
+                                    Some((*p - pointer_origin.to_pos2()) / zoom)
+                                }
+                                _ => None,
+                            })
+                            .collect()
+                    });
+                    if samples.is_empty() {
+                        samples.push(doc_pos);
+                    }
+                    for sample in samples {
+                        app.on_pointer_drag(sample, shift);
+                    }
                 } else {
                     app.on_pointer_drag(doc_pos, shift);
                 }

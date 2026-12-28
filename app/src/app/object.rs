@@ -856,6 +856,8 @@ impl FireCraft {
                 };
                 objs[first_idx].path_holes.clear();
                 objs[first_idx].smart_shape = None;
+                objs[first_idx].path_triangulation_cache =
+                    crate::geometry::PathTriangulationCache::default();
                 for &other_idx in indices[1..].iter().rev() {
                     objs.remove(other_idx);
                 }
@@ -887,6 +889,10 @@ impl FireCraft {
                     }
                     1 => {
                         let (ext, holes) = regions.into_iter().next().unwrap_or_default();
+                        if objs[first_idx].fill.is_none() {
+                            objs[first_idx].fill =
+                                indices[1..].iter().find_map(|&idx| objs[idx].fill);
+                        }
                         objs[first_idx].kind = Shape::Path {
                             points: ext,
                             closed: true,
@@ -894,6 +900,8 @@ impl FireCraft {
                         };
                         objs[first_idx].path_holes = holes;
                         objs[first_idx].smart_shape = None;
+                        objs[first_idx].path_triangulation_cache =
+                            crate::geometry::PathTriangulationCache::default();
                         for &other_idx in indices[1..].iter().rev() {
                             objs.remove(other_idx);
                         }
@@ -911,6 +919,8 @@ impl FireCraft {
                                 };
                                 child.path_holes = holes;
                                 child.smart_shape = None;
+                                child.path_triangulation_cache =
+                                    crate::geometry::PathTriangulationCache::default();
                                 child.name = "Path".to_string();
                                 child
                             })
@@ -918,6 +928,8 @@ impl FireCraft {
                         objs[first_idx].kind = Shape::Group { children };
                         objs[first_idx].path_holes.clear();
                         objs[first_idx].smart_shape = None;
+                        objs[first_idx].path_triangulation_cache =
+                            crate::geometry::PathTriangulationCache::default();
                         for &other_idx in indices[1..].iter().rev() {
                             objs.remove(other_idx);
                         }
