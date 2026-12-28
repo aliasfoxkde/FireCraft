@@ -4021,7 +4021,7 @@ pub fn symbol_properties_panel(ui: &mut Ui, app: &mut FireCraft) {
 }
 
 /// Paint a fine transparency checkerboard inside `rect`.
-fn paint_checkerboard(painter: &egui::Painter, rect: egui::Rect, tile: f32) {
+pub fn paint_checkerboard(painter: &egui::Painter, rect: egui::Rect, tile: f32) {
     let tile = tile.max(3.0);
     let light = Color32::from_rgb(205, 205, 205);
     let dark = Color32::from_rgb(148, 148, 148);
