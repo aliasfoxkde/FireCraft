@@ -1335,18 +1335,23 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                 .max_height(ui.available_height())
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing = Vec2::new(4.0, 3.0);
+                    let active_acc_key = ui.make_persistent_id("img_edit_active_accordion");
                     let accordion =
                         |ui: &mut Ui,
                          id: &str,
                          title: &str,
                          default_open: bool,
                          body: &mut dyn FnMut(&mut Ui)| {
-                            let key = ui.make_persistent_id(("img_edit_acc", id));
-                            let mut open = ui
+                            let active_opt = ui
                                 .ctx()
-                                .data(|d| d.get_temp::<bool>(key).unwrap_or(default_open));
+                                .data(|d| d.get_temp::<Option<String>>(active_acc_key));
+                            let open = match &active_opt {
+                                Some(Some(cur)) => cur == id,
+                                Some(None) => false,
+                                None => default_open,
+                            };
                             let (hdr_r, hdr_resp) = ui.allocate_exact_size(
-                                Vec2::new(ui.available_width().clamp(120.0, 360.0), 22.0),
+                                Vec2::new(ui.available_width().max(120.0), 22.0),
                                 Sense::click(),
                             );
                             let hp = ui.painter();
@@ -1378,8 +1383,8 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 p.text_dim,
                             );
                             if hdr_resp.clicked() {
-                                open = !open;
-                                ui.ctx().data_mut(|d| d.insert_temp(key, open));
+                                let next = if open { None } else { Some(id.to_string()) };
+                                ui.ctx().data_mut(|d| d.insert_temp(active_acc_key, next));
                             }
                             if open {
                                 egui::Frame::new()
@@ -1577,75 +1582,238 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                 });
         }
         3 => {
-            // Document Library & Symbols
-            if app.doc().symbols.is_empty() {
+            // Document Library & Symbols (responsive, filterable, full actions)
+            let filter_id = ui.make_persistent_id("doc_library_filter");
+            let mut filter = ui
+                .ctx()
+                .data(|d| d.get_temp::<String>(filter_id).unwrap_or_default());
+            let total_symbols = app.doc().symbols.len();
+            let graphic_count = app
+                .doc()
+                .symbols
+                .iter()
+                .filter(|s| s.kind.eq_ignore_ascii_case("graphic"))
+                .count();
+            let button_count = app
+                .doc()
+                .symbols
+                .iter()
+                .filter(|s| s.kind.eq_ignore_ascii_case("button"))
+                .count();
+
+            // Summary + quick actions header
+            ui.horizontal(|ui| {
                 ui.label(
-                    RichText::new("No symbols in Document Library yet.")
+                    RichText::new(format!(
+                        "{total_symbols} symbol{}",
+                        if total_symbols == 1 { "" } else { "s" }
+                    ))
+                    .small()
+                    .strong()
+                    .color(p.text),
+                );
+                if total_symbols > 0 {
+                    ui.label(
+                        RichText::new(format!("({graphic_count} graphic · {button_count} button)"))
+                            .small()
+                            .color(p.text_dim),
+                    );
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui
+                        .add_enabled(
+                            app.selected.is_some(),
+                            egui::Button::new("+ Symbol (F8)").small(),
+                        )
+                        .on_hover_text("Convert current selection to a reusable Symbol (F8)")
+                        .clicked()
+                    {
+                        app.convert_selection_to_symbol();
+                    }
+                });
+            });
+
+            if total_symbols > 0 {
+                ui.add_space(2.0);
+                ui.add(
+                    egui::TextEdit::singleline(&mut filter)
+                        .desired_width(ui.available_width())
+                        .hint_text("Filter symbols…"),
+                );
+                ui.ctx()
+                    .data_mut(|d| d.insert_temp(filter_id, filter.clone()));
+            }
+            ui.separator();
+
+            let needle = filter.trim().to_ascii_lowercase();
+            let visible_symbols: Vec<_> = app
+                .doc()
+                .symbols
+                .iter()
+                .filter(|s| {
+                    needle.is_empty()
+                        || s.name.to_ascii_lowercase().contains(&needle)
+                        || s.kind.to_ascii_lowercase().contains(&needle)
+                })
+                .cloned()
+                .collect();
+
+            if total_symbols == 0 {
+                egui::Frame::new()
+                    .fill(p.well.gamma_multiply(0.55))
+                    .stroke(Stroke::new(1.0, p.stroke))
+                    .corner_radius(3.0)
+                    .inner_margin(egui::Margin::symmetric(10, 10))
+                    .show(ui, |ui| {
+                        ui.set_min_width((ui.available_width() - 4.0).max(120.0));
+                        ui.vertical(|ui| {
+                            ui.label(
+                                RichText::new("Document Library is empty")
+                                    .small()
+                                    .strong()
+                                    .color(p.text),
+                            );
+                            ui.add_space(2.0);
+                            ui.label(
+                                RichText::new(
+                                    "Select any object(s) on the canvas and press F8 to turn them into reusable Graphic, Button, or Animation symbols.",
+                                )
+                                .small()
+                                .color(p.text_dim),
+                            );
+                            ui.add_space(6.0);
+                            if ui
+                                .add_enabled(
+                                    app.selected.is_some(),
+                                    egui::Button::new("+ Convert Selection to Symbol (F8)").small(),
+                                )
+                                .clicked()
+                            {
+                                app.convert_selection_to_symbol();
+                            }
+                        });
+                    });
+            } else if visible_symbols.is_empty() {
+                ui.label(
+                    RichText::new("No symbols match the current filter.")
                         .small()
                         .color(p.text_dim),
                 );
             } else {
-                for sym in app.doc().symbols.clone() {
-                    ui.horizontal(|ui| {
-                        let lbl_resp = ui.add(
-                            egui::Label::new(
-                                RichText::new(format!("◊ {} ({})", sym.name, sym.kind)).small(),
-                            )
-                            .sense(Sense::click()),
-                        );
-                        if lbl_resp.double_clicked() {
-                            app.place_symbol_instance(sym.id);
+                egui::ScrollArea::vertical()
+                    .id_salt("doc_library_scroll")
+                    .auto_shrink([false, true])
+                    .max_height((ui.available_height() - 4.0).max(96.0))
+                    .show(ui, |ui| {
+                        for sym in visible_symbols {
+                            let sym_id = sym.id;
+                            let sym_name = sym.name.clone();
+                            egui::Frame::new()
+                                .fill(p.panel_alt)
+                                .stroke(Stroke::new(1.0, p.stroke))
+                                .corner_radius(2.0)
+                                .inner_margin(egui::Margin::symmetric(6, 4))
+                                .show(ui, |ui| {
+                                    ui.horizontal(|ui| {
+                                        let lbl_resp = ui.add(
+                                            egui::Label::new(
+                                                RichText::new(format!("◊ {sym_name}"))
+                                                    .small()
+                                                    .strong(),
+                                            )
+                                            .sense(Sense::click()),
+                                        );
+                                        ui.label(
+                                            RichText::new(format!("[{}]", sym.kind))
+                                                .small()
+                                                .color(p.text_dim),
+                                        );
+                                        if lbl_resp.double_clicked() {
+                                            app.place_symbol_instance(sym_id);
+                                        }
+                                        lbl_resp.context_menu(|ui| {
+                                            if ui.button("Place Instance").clicked() {
+                                                app.place_symbol_instance(sym_id);
+                                                ui.close();
+                                            }
+                                            if ui.button("Duplicate Symbol").clicked() {
+                                                app.push_undo("Duplicate Symbol");
+                                                let mut dup = sym.clone();
+                                                let next_id = app
+                                                    .doc()
+                                                    .symbols
+                                                    .iter()
+                                                    .map(|s| s.id)
+                                                    .max()
+                                                    .unwrap_or(0)
+                                                    .saturating_add(1);
+                                                dup.id = next_id;
+                                                dup.name = format!("{} Copy", sym.name);
+                                                app.doc_mut().symbols.push(dup);
+                                                app.status =
+                                                    format!("Duplicated symbol '{}'", sym.name);
+                                                ui.close();
+                                            }
+                                            ui.separator();
+                                            if ui.button("Delete Symbol").clicked() {
+                                                app.push_undo("Delete Symbol");
+                                                app.doc_mut().symbols.retain(|s| s.id != sym_id);
+                                                app.status =
+                                                    format!("Deleted symbol '{}'", sym.name);
+                                                ui.close();
+                                            }
+                                        });
+                                        ui.with_layout(
+                                            egui::Layout::right_to_left(egui::Align::Center),
+                                            |ui| {
+                                                if ui
+                                                    .small_button("×")
+                                                    .on_hover_text("Delete Symbol")
+                                                    .clicked()
+                                                {
+                                                    app.push_undo("Delete Symbol");
+                                                    app.doc_mut()
+                                                        .symbols
+                                                        .retain(|s| s.id != sym_id);
+                                                    app.status =
+                                                        format!("Deleted symbol '{sym_name}'");
+                                                }
+                                                if ui
+                                                    .small_button("Dup")
+                                                    .on_hover_text("Duplicate Symbol")
+                                                    .clicked()
+                                                {
+                                                    app.push_undo("Duplicate Symbol");
+                                                    let mut dup = sym.clone();
+                                                    let next_id = app
+                                                        .doc()
+                                                        .symbols
+                                                        .iter()
+                                                        .map(|s| s.id)
+                                                        .max()
+                                                        .unwrap_or(0)
+                                                        .saturating_add(1);
+                                                    dup.id = next_id;
+                                                    dup.name = format!("{sym_name} Copy");
+                                                    app.doc_mut().symbols.push(dup);
+                                                    app.status =
+                                                        format!("Duplicated symbol '{sym_name}'");
+                                                }
+                                                if ui
+                                                    .small_button("Place")
+                                                    .on_hover_text("Place Instance on Canvas")
+                                                    .clicked()
+                                                {
+                                                    app.place_symbol_instance(sym_id);
+                                                }
+                                            },
+                                        );
+                                    });
+                                });
+                            ui.add_space(2.0);
                         }
-                        lbl_resp.context_menu(|ui| {
-                            if ui.button("Place Instance").clicked() {
-                                app.place_symbol_instance(sym.id);
-                                ui.close();
-                            }
-                            if ui.button("Duplicate Symbol").clicked() {
-                                app.push_undo("Duplicate Symbol");
-                                let mut dup = sym.clone();
-                                let next_id = app
-                                    .doc()
-                                    .symbols
-                                    .iter()
-                                    .map(|s| s.id)
-                                    .max()
-                                    .unwrap_or(0)
-                                    .saturating_add(1);
-                                dup.id = next_id;
-                                dup.name = format!("{} Copy", sym.name);
-                                app.doc_mut().symbols.push(dup);
-                                app.status = format!("Duplicated symbol '{}'", sym.name);
-                                ui.close();
-                            }
-                            ui.separator();
-                            if ui.button("Delete Symbol").clicked() {
-                                app.push_undo("Delete Symbol");
-                                app.doc_mut().symbols.retain(|s| s.id != sym.id);
-                                app.status = format!("Deleted symbol '{}'", sym.name);
-                                ui.close();
-                            }
-                        });
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.small_button("Place Instance").clicked() {
-                                app.place_symbol_instance(sym.id);
-                            }
-                        });
                     });
-                }
             }
-            ui.separator();
-            ui.horizontal(|ui| {
-                if ui
-                    .add_enabled(
-                        app.selected.is_some(),
-                        egui::Button::new("+ Convert Selection to Symbol (F8)").small(),
-                    )
-                    .clicked()
-                {
-                    app.convert_selection_to_symbol();
-                }
-            });
         }
         _ => {
             // CSS Properties panel (isolated from URL panel links)
