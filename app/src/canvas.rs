@@ -3798,6 +3798,7 @@ fn draw_checkerboard(painter: &Painter, rect: Rect) {
 
 #[path = "canvas/grid_rulers.rs"]
 mod grid_rulers;
+pub mod render;
 use grid_rulers::*;
 
 fn draw_page(
