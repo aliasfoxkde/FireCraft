@@ -20,8 +20,14 @@ pub(super) fn draw_document_inspector(ui: &mut Ui, app: &mut FireCraft, p: crate
         });
         ui.separator();
         ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(6.0, 3.0);
+            let label_w = 48.0;
+            let combo_w = (ui.available_width() - label_w - 12.0).clamp(160.0, 360.0);
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Canvas:").small().color(p.text_dim));
+                ui.add_sized(
+                    [label_w, 18.0],
+                    egui::Label::new(RichText::new("Canvas:").small().color(p.text_dim)),
+                );
                 let mut bg_c = app.doc().page().bg_color;
                 let mut opaque_bg = !app.doc().page().transparent_bg;
                 if cs6_color_button(
@@ -46,9 +52,12 @@ pub(super) fn draw_document_inspector(ui: &mut Ui, app: &mut FireCraft, p: crate
                 }
             });
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Export:").small().color(p.text_dim));
+                ui.add_sized(
+                    [label_w, 18.0],
+                    egui::Label::new(RichText::new("Export:").small().color(p.text_dim)),
+                );
                 egui::ComboBox::from_id_salt("inspector_export_format_combo")
-                    .width((ui.available_width() * 0.55).clamp(160.0, 460.0))
+                    .width(combo_w)
                     .selected_text(app.doc().optimize.format.as_str())
                     .show_ui(ui, |ui| {
                         for fmt in [
@@ -61,19 +70,12 @@ pub(super) fn draw_document_inspector(ui: &mut Ui, app: &mut FireCraft, p: crate
                             }
                         }
                     });
-                ui.label(
-                    RichText::new(format!(
-                        "{:.0}×{:.0} px @ {} dpi",
-                        app.doc().page().width,
-                        app.doc().page().height,
-                        app.doc().dpi
-                    ))
-                    .small()
-                    .color(p.text_dim),
-                );
             });
             ui.horizontal(|ui| {
-                ui.label(RichText::new("State:").small().color(p.text_dim));
+                ui.add_sized(
+                    [label_w, 18.0],
+                    egui::Label::new(RichText::new("State:").small().color(p.text_dim)),
+                );
                 let state_count = app.doc().page().states.len().max(1);
                 let cur_state = app.doc().page().current_state.min(state_count - 1);
                 let cur_state_name = app
@@ -84,7 +86,7 @@ pub(super) fn draw_document_inspector(ui: &mut Ui, app: &mut FireCraft, p: crate
                     .map(|s| s.name.clone())
                     .unwrap_or_else(|| format!("State {}", cur_state + 1));
                 egui::ComboBox::from_id_salt("inspector_state_combo")
-                    .width((ui.available_width() * 0.55).clamp(160.0, 460.0))
+                    .width(combo_w)
                     .selected_text(cur_state_name)
                     .show_ui(ui, |ui| {
                         for si in 0..state_count {
@@ -106,6 +108,25 @@ pub(super) fn draw_document_inspector(ui: &mut Ui, app: &mut FireCraft, p: crate
                             ui.close();
                         }
                     });
+            });
+            ui.horizontal(|ui| {
+                ui.add_space(label_w + 6.0);
+                let pg_count = app.doc().pages.len();
+                let layer_count = app.doc().page().layers.len();
+                ui.label(
+                    RichText::new(format!(
+                        "{:.0}×{:.0} px @ {} dpi  ·  {} {}  ·  {} {}",
+                        app.doc().page().width,
+                        app.doc().page().height,
+                        app.doc().dpi,
+                        pg_count,
+                        if pg_count == 1 { "page" } else { "pages" },
+                        layer_count,
+                        if layer_count == 1 { "layer" } else { "layers" }
+                    ))
+                    .small()
+                    .color(p.text_dim),
+                );
             });
         });
         ui.separator();
