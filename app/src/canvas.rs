@@ -2510,7 +2510,7 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                             distance: 5.0,
                             angle_deg: 45.0,
                             blur: 5.0,
-                            color: Color32::from_black_alpha(150),
+                            color: Color32::BLACK,
                             enabled: true,
                         });
                         close_menu = true;

@@ -3375,7 +3375,7 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
                     distance: 5.0,
                     angle_deg: 45.0,
                     blur: 5.0,
-                    color: Color32::from_black_alpha(150),
+                    color: Color32::BLACK,
                     enabled: true,
                 });
             }
@@ -3383,14 +3383,14 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
                 app.add_live_effect(LiveEffect::InnerShadow {
                     distance: 3.0,
                     blur: 4.0,
-                    color: Color32::from_black_alpha(140),
+                    color: Color32::BLACK,
                     enabled: true,
                 });
             }
             if nav.row(ui, p, true, "Outer Glow", "") {
                 app.add_live_effect(LiveEffect::Glow {
                     radius: 6.0,
-                    color: Color32::from_rgba_unmultiplied(255, 190, 40, 180),
+                    color: Color32::from_rgb(255, 190, 40),
                     inner: false,
                     enabled: true,
                 });
@@ -3398,7 +3398,7 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             if nav.row(ui, p, true, "Inner Glow", "") {
                 app.add_live_effect(LiveEffect::Glow {
                     radius: 5.0,
-                    color: Color32::from_rgba_unmultiplied(255, 240, 190, 170),
+                    color: Color32::from_rgb(255, 240, 190),
                     inner: true,
                     enabled: true,
                 });

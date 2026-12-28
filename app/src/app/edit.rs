@@ -104,8 +104,12 @@ impl FireCraft {
     }
 
     pub fn delete_selected(&mut self) {
-        if self.bitmap_selection.is_some() && self.clear_bitmap_selection_pixels("Delete Pixels") {
-            self.status = "Deleted selected pixels".to_string();
+        if self.bitmap_selection.is_some() {
+            if self.clear_bitmap_selection_pixels("Delete Pixels") {
+                self.status = "Deleted selected pixels".to_string();
+            } else {
+                self.status = "Nothing to delete inside marquee selection".to_string();
+            }
             return;
         }
         let mut indices = self.selected_set.clone();
@@ -432,8 +436,20 @@ impl FireCraft {
             .layers
             .get(sel.layer)
             .and_then(|l| l.objects.get(sel.object))
-            .is_some_and(|o| matches!(o.kind, Shape::Bitmap { .. }));
+            .is_some_and(|o| {
+                if let Shape::Bitmap {
+                    pixels, pixel_size, ..
+                } = &o.kind
+                {
+                    let pw = (pixel_size.x.round() as usize).max(1);
+                    let ph = (pixel_size.y.round() as usize).max(1);
+                    pw == sel.width && ph == sel.height && pixels.len() >= pw * ph * 4
+                } else {
+                    false
+                }
+            });
         if !valid {
+            self.bitmap_selection = Some(sel);
             return false;
         }
         self.push_undo(undo_label);
@@ -2253,5 +2269,37 @@ mod tests {
             FireCraft::clipboard_cut_status(1, false),
             "Cut 1 object(s) to FireCraft clipboard"
         );
+    }
+
+    #[test]
+    fn delete_with_active_marquee_never_deletes_object_on_repeated_press() {
+        let mut app = FireCraft::new(None);
+        *app.doc_mut() = Document::new(200.0, 200.0);
+        let rect_idx = app.push_object(Obj::new(
+            Shape::Rect {
+                min: Vec2::new(20.0, 20.0),
+                max: Vec2::new(80.0, 80.0),
+                corner_radius: 0.0,
+                filled: true,
+            },
+            Some(Color32::from_rgb(200, 40, 40)),
+            None,
+        ));
+        app.select_single(Some(rect_idx));
+        app.bitmap_selection = Some(BitmapSelection {
+            layer: app.selected_layer,
+            object: rect_idx,
+            width: 4,
+            height: 4,
+            mask: vec![true; 16],
+            outline: BitmapSelectionOutline::Rect {
+                min: Vec2::new(10.0, 10.0),
+                max: Vec2::new(50.0, 50.0),
+            },
+        });
+        app.delete_selected();
+        app.delete_selected();
+        assert_eq!(app.doc().page().layers[0].objects.len(), 1);
+        assert_eq!(app.status, "Nothing to delete inside marquee selection");
     }
 }

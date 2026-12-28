@@ -3502,6 +3502,18 @@ impl FireCraft {
         self.push_undo(&format!("Add {label}"));
         self.last_effect = Some(effect.clone());
         self.with_selection_mut(|obj| obj.effects.push(effect.clone()));
+        if let Some(new_idx) = self
+            .selected_object()
+            .and_then(|obj| obj.effects.len().checked_sub(1))
+        {
+            self.selected_effect_idx = Some(new_idx);
+            self.ctx.data_mut(|d| {
+                d.insert_temp(
+                    egui::Id::unique("firecraft_open_effect_dialog_idx"),
+                    new_idx,
+                );
+            });
+        }
         self.status = format!("Added Live Filter: {label}");
     }
 
