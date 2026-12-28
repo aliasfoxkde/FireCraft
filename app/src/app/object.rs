@@ -2867,7 +2867,7 @@ impl FireCraft {
             .map(|&(_, oi)| oi)
             .min()
             .unwrap_or(0);
-        {
+        let (flat_w, flat_h) = {
             let page = self.doc_mut().page_mut();
             for &(li, oi) in locations.iter().rev() {
                 if let Some(l) = page.layers.get_mut(li)
@@ -2877,29 +2877,62 @@ impl FireCraft {
                 }
             }
             if let Some(l) = page.layers.get_mut(layer) {
+                // Tightly trim fully transparent margins so flattening a full-page
+                // Paint Layer alongside shapes does not produce a full-page bbox.
+                let (iw, ih) = img.dimensions();
+                let mut min_x = iw;
+                let mut min_y = ih;
+                let mut max_x = 0u32;
+                let mut max_y = 0u32;
+                let mut has_opaque = false;
+                for (px, py, pixel) in img.enumerate_pixels() {
+                    if pixel[3] > 0 {
+                        has_opaque = true;
+                        min_x = min_x.min(px);
+                        min_y = min_y.min(py);
+                        max_x = max_x.max(px);
+                        max_y = max_y.max(py);
+                    }
+                }
+                let (flat_at, flat_w, flat_h, flat_pixels) = if has_opaque {
+                    let tw = max_x - min_x + 1;
+                    let th = max_y - min_y + 1;
+                    let cropped = image::imageops::crop_imm(&img, min_x, min_y, tw, th).to_image();
+                    (
+                        lo + Vec2::new(min_x as f32, min_y as f32),
+                        tw as f32,
+                        th as f32,
+                        cropped.into_raw(),
+                    )
+                } else {
+                    (lo, w, h, img.into_raw())
+                };
                 let mut flat = Obj::new(
                     Shape::Bitmap {
-                        at: lo,
-                        pixels: img.into_raw().into(),
-                        size: Vec2::new(w, h),
-                        pixel_size: Vec2::new(w, h),
+                        at: flat_at,
+                        pixels: flat_pixels.into(),
+                        size: Vec2::new(flat_w, flat_h),
+                        pixel_size: Vec2::new(flat_w, flat_h),
                     },
                     None,
                     None,
                 );
-                flat.name = format!("Flattened Bitmap ({:.0}×{:.0})", w, h);
+                flat.name = format!("Flattened Bitmap ({:.0}×{:.0})", flat_w, flat_h);
                 let insert_at = first_idx.min(l.objects.len());
                 l.objects.insert(insert_at, flat);
                 self.select_single(Some(insert_at));
+                (flat_w, flat_h)
+            } else {
+                (w, h)
             }
-        }
+        };
         self.doc_mut().page_mut().sync_state();
         self.textures.clear();
         self.status = format!(
             "Flattened {} object(s) to Bitmap ({:.0}×{:.0})",
             objs.len(),
-            w,
-            h
+            flat_w,
+            flat_h
         );
     }
 
