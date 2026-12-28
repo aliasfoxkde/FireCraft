@@ -37,7 +37,7 @@ The original supplied phone screenshot was used as the audit's before-state refe
 2. **Show controls on demand:** tools are discoverable in a horizontal shelf and overflow menu; secondary panels appear only after a bottom-navigation selection or deliberate gesture.
 3. **Consistent navigation:** phone and tablet share the same top menu, tool order, panel names and bottom navigation semantics.
 4. **Full editor, progressive disclosure:** mobile users still reach the full registered panel/tool set; the UI changes presentation, not functionality.
-5. **Orientation is presentation only:** rotating, resizing, browser chrome changes or entering split-screen may change layout and overlay geometry, but never mutate page dimensions, reset history, or silently discard the current zoom/pan.
+5. **Orientation is presentation only:** rotating, resizing, browser chrome changes or entering split-screen may change layout and overlay geometry, but never mutate page dimensions, reset history, or silently discard the current zoom/viewport drag.
 6. **Direct controls before gestures:** visible tap targets are always available. Swipe shortcuts are optional, edge/region scoped, cancellable and subordinate to canvas drawing.
 7. **Reuse, do not fork:** use existing tool definitions, panels, commands, document/session/history and persistence; no mobile-only duplicate editor state.
 8. **Accessible by default:** visible labels/tooltips where space permits, semantic accessible names/roles, keyboard and pen alternatives, sufficient touch targets, reduced-motion respect and predictable focus.
@@ -59,7 +59,7 @@ The header must not duplicate the desktop command registry. Every action dispatc
 
 - Occupies the complete region between the top header and lower navigation/tool controls.
 - No default rulers, document tabs, global status strip, canvas footer, side tools rail or permanently open properties panel.
-- Floating zoom in/out and fit controls overlay a corner/edge of the canvas; pinch-to-zoom and two-finger pan are supported without changing the active tool's one-finger gesture contract.
+- Floating zoom in/out and fit controls overlay a corner/edge of the canvas; pinch-to-zoom and two-finger viewport drag are supported without changing the active tool's one-finger gesture contract.
 - Context-sensitive selection affordances and object handles must be scaled/hit-tested for touch; they must not make the artboard itself smaller.
 - Rulers, guides, grid, status detail and document info remain reachable through menu/More or transient overlays.
 
@@ -122,7 +122,7 @@ These are initial product breakpoints, not hard device-model boundaries. Do not 
 ### Gestures
 
 - One-finger canvas interaction remains tool-owned (draw, select, drag, transform).
-- Pinch zoom and two-finger pan are viewport gestures; they must be recognized before a tool receives an accidental one-finger equivalent.
+- Pinch zoom and two-finger viewport drag are viewport gestures; they must be recognized before a tool receives an accidental one-finger equivalent.
 - Horizontal swipe to browse tools is confined to the tool shelf, not intercepted from the canvas.
 - Optional right-edge swipe opens the panel drawer only when it starts in a reserved narrow edge strip and passes a directional threshold; provide a setting to disable it.
 - Optional swipe-down dismisses a panel only when the gesture starts on its handle/header, never when it starts in the canvas.
@@ -158,7 +158,7 @@ Create a repeatable representative workload corpus and record a source-SHA-pinne
 - Empty/default page and representative vector-heavy artwork.
 - Large raster image(s), mixed raster/vector artwork and effects.
 - Many-layer documents, nested groups, long layer lists, multiple pages/states and multiple open documents.
-- Normal selection/transform/draw, pinch zoom/pan, tool-shelf horizontal scroll, panel open/close and document switch.
+- Normal selection/transform/draw, pinch zoom/viewport drag, tool-shelf horizontal scroll, panel open/close and document switch.
 - Cold and warm WASM/PWA launch; native startup separately.
 
 Capture, where measurable: p50/p95/p99 frame times, frame stalls/dropped frames, input-to-visible latency, canvas interaction latency, scroll smoothness, panel transition latency, CPU load, resident memory, GPU texture allocation/eviction, WASM transfer/compile/initialization duration and artifact size. State clearly which metrics cannot be collected on a given platform. Include battery/thermal observations where exposed and memory/cache behavior across repeated open/close cycles.
@@ -225,7 +225,7 @@ These are engineering targets to validate and tune after the Phase 0 baseline—
 ### Phase 1 — Responsive classifier and presentation state
 
 - Add tested width/height/orientation/input capability classifier and Auto/Phone/Tablet/Desktop override.
-- Recompute presentation when usable viewport changes without changing document/page size, history, active tool or zoom/pan.
+- Recompute presentation when usable viewport changes without changing document/page size, history, active tool or zoom/viewport drag.
 - Ensure automatic transitions do not overwrite the saved desktop workspace preset.
 - Add unit tests for phone portrait 390×844, phone landscape 844×390, tablet portrait 820×1180, tablet landscape 1180×820, narrow split-screen, desktop 1280×800, DPI scaling and explicit overrides.
 
@@ -271,7 +271,7 @@ These are engineering targets to validate and tune after the Phase 0 baseline—
 
 ### Phase 6 — Gestures, precision, performance and host viewport
 
-- Add pinch zoom/two-finger pan integration with current canvas navigation.
+- Add pinch zoom/two-finger viewport drag integration with current canvas navigation.
 - Add touch-specific selection tolerance/hit slop while preserving mouse/pen paths.
 - Profile the new responsive shell and canvas on the representative workload corpus. Optimize demonstrated hotspots in frame composition, repaint scheduling, layout/allocation, canvas paint/compose, GPU texture upload/cache invalidation, shelf scrolling and panel list rendering.
 - Bound caches/resource use and verify texture eviction/document-close lifecycle; respect GPU texture limits and preserve full-resolution source/export fidelity.
@@ -344,6 +344,6 @@ Before closing the workstream, independently review these cross-cutting concerns
 - **Small-target ergonomics:** active tool and document controls remain touchable at minimum supported widths; shelf scrolling never clips the fixed overflow control.
 - **State restoration:** responsive override, panel selection, active tool and open document restore correctly, while transient gestures are discarded safely.
 - **Input arbitration:** touch, pen/stylus, mouse, trackpad and keyboard paths remain distinct; cancellation never leaves a tool in a pressed/dragging state.
-- **Canvas stability:** overlays do not resize or reinitialize the document; rotation and safe-area changes do not reset pan/zoom after first-fit.
+- **Canvas stability:** overlays do not resize or reinitialize the document; rotation and safe-area changes do not reset viewport drag/zoom after first-fit.
 - **Quality and resources:** no hidden flattening, export-quality change, invalid texture reuse, cache leak or unnecessary repaint is introduced to hit a frame-time target.
 - **Evidence honesty:** mockups are concept assets; browser emulation is not physical-device validation; all final acceptance evidence points to the exact source SHA.

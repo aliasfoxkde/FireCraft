@@ -234,9 +234,9 @@ pci-cardholder-data	./app/src/canvas.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723
 pci-cardholder-data	./app/src/canvas.rs	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
 pci-cardholder-data	./app/src/dialogs/about.rs	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
 pci-cardholder-data	./app/src/doc/mod.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	2
-pci-cardholder-data	./app/src/harness_tests/at10.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	3
+pci-cardholder-data	./app/src/harness_tests/at10_tests/tools.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	3
 pci-cardholder-data	./app/src/layout.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
-pci-cardholder-data	./app/src/panels/code_workspace.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
+pci-cardholder-data	./app/src/panels/code_workspace/terminal.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
 pci-cardholder-data	./crates/app/src/canvas.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	15
 pci-cardholder-data	./crates/app/src/canvas.rs	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
 pci-cardholder-data	./crates/app/src/editor.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
@@ -260,11 +260,13 @@ pci-cardholder-data	./docs/archive/tasks/T22-screenshot-ui.md	00e37ffae0562ab681
 pci-cardholder-data	./docs/archive/tasks/phase-41-post-release-correctness-and-audit-closure.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
 pci-cardholder-data	./docs/audits/AUDIT-2026-11-27.md	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	2
 pci-cardholder-data	./docs/audits/CS6-COMPATIBILITY-FEATURE-COMPLETENESS-AUDIT-2026-12-21.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
+pci-cardholder-data	./docs/audits/RESPONSIVE-MOBILE-TABLET-AUDIT-2026-12-27.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
 pci-cardholder-data	./docs/audits/UI-INTERACTION-AND-VISUAL-QUALITY-AUDIT-2026-12-21.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
 pci-cardholder-data	./docs/decisions/0074-aegis-content-keyed-baseline.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
 pci-cardholder-data	./docs/decisions/0083-aegis-rebless-parity-matrix.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
 pci-cardholder-data	./docs/decisions/0084-aegis-rebless-slice-hotspot.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	3
 pci-cardholder-data	./docs/features/infinite-canvas.md	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
+pci-cardholder-data	./docs/performance/RESPONSIVE-MOBILE-TABLET-WORKLOAD-CORPUS.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	2
 pci-cardholder-data	./docs/planning/CS6-COMPATIBILITY-FEATURE-COMPLETENESS-PLAN-2026-12-21.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
 pci-cardholder-data	./docs/planning/IMPROVEMENTS.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
 pci-cardholder-data	./docs/planning/generated/parity.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	3
@@ -408,6 +410,7 @@ ssrf-localhost	./app/src/dialogs/mcp_cli.rs	49960de5880e8c687434170f6476605b8fe4
 ssrf-localhost	./app/src/panels/bodies_intelligence.rs	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
 ssrf-localhost	./app/src/panels/bodies_intelligence.rs	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
 ssrf-localhost	./app/src/persistence.rs	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
+ssrf-localhost	./app/tests/e2e/responsive_capture.py	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
 ssrf-localhost	./docs/SITE-DEPLOYMENT.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
 ssrf-localhost	./docs/archive/integration/2026-11-26-phase0-baseline.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
 ssrf-localhost	./docs/archive/legacy-plans/NEXT.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
@@ -507,10 +510,7 @@ xml-external-entity	./packaging/build-macos-dmg.sh	7b16906a7de9206c7488979eb86e8
 # geometry bounds, not postal data. The Windows OS build, SDK and Visual
 # Studio version numbers quoted by the Windows arm64 assessment and by
 # the decision and ticket that record the Aegis scan defect (19041,
-# 22621, 26100, 37710) are build identifiers, not postal data. The
-# paragraph-spacing clamp bound (10000.0) in the document model's
-# `TextStyle` sanitization is the same UI geometry bound as the setup
-# dialog's print-size ranges, not postal data. This
+# 22621, 26100, 37710) are build identifiers, not postal data. This
 # repository holds no postal data.
 zip-code	./.agents/skills/extract-taste/canvas/canvas.js	876c9b16254e157d1eb645390dcfae6f29b9d3cd394e73a91de8ee5d0e67ee43	1
 zip-code	./.agents/skills/extract-taste/measure.mjs	876c9b16254e157d1eb645390dcfae6f29b9d3cd394e73a91de8ee5d0e67ee43	2
@@ -518,16 +518,18 @@ zip-code	./app/src/ai_models.rs	6c370f5d4c81f6890cb7ed824f7dd2f95ba213642a532d2c
 zip-code	./app/src/api_server.rs	31ca35354082f3060183d0c3432a85c7cc3eea6b63d94c812676c8b15f01da27	1
 zip-code	./app/src/app.rs	8597f1e3043654da36e26467d59c6c6bbc9c44d498cc15ab2f91fc84440bbc35	1
 zip-code	./app/src/dialogs/ai.rs	6c370f5d4c81f6890cb7ed824f7dd2f95ba213642a532d2c080ad1fe6ba9c936	1
-zip-code	./app/src/dialogs/setup.rs	39e5b4830d4d9c14db7368a95b65d5463ea3d09520373723430c03a5a453b5df	3
+zip-code	./app/src/dialogs/setup.rs	39e5b4830d4d9c14db7368a95b65d5463ea3d09520373723430c03a5a453b5df	1
 zip-code	./app/src/dialogs/setup.rs	ca902d4a8acbdea132ada81a004081f51c5c9279d409cee414de5a39a139fab6	2
+zip-code	./app/src/dialogs/setup/image_size.rs	39e5b4830d4d9c14db7368a95b65d5463ea3d09520373723430c03a5a453b5df	2
 zip-code	./app/src/mcp.rs	0e5c81ceee464db1c0cb9ed801d134fab0dd2a28c0dc62e35aa21a8e13ff0ebc	1
 zip-code	./app/src/mcp.rs	20d70708103e5223b6f2fb00f00947832fb93d12ebef11eb10bc5599efefe184	1
 zip-code	./app/src/mcp.rs	5c812cd1578df0ae5bb0a76d1f1e68a81db12570ca3541b08771d0102758f8aa	1
 zip-code	./app/src/panels/bodies.rs	ca902d4a8acbdea132ada81a004081f51c5c9279d409cee414de5a39a139fab6	2
 zip-code	./app/src/panels/bodies_intelligence.rs	f2f89ede8e7d4b3d2243dea1ca96b8ece56f793811d9708b4a0181bf81a50011	1
-zip-code	./app/src/panels/code_workspace.rs	f2f89ede8e7d4b3d2243dea1ca96b8ece56f793811d9708b4a0181bf81a50011	3
-zip-code	./app/src/panels/properties.rs	ca902d4a8acbdea132ada81a004081f51c5c9279d409cee414de5a39a139fab6	2
+zip-code	./app/src/panels/code_workspace/terminal.rs	f2f89ede8e7d4b3d2243dea1ca96b8ece56f793811d9708b4a0181bf81a50011	3
+zip-code	./app/src/panels/properties/body.rs	ca902d4a8acbdea132ada81a004081f51c5c9279d409cee414de5a39a139fab6	2
 zip-code	./app/src/persistence.rs	d05e8ff14e2462fd192884d8815661cdc07e355459a8480d3bc1e4f421d1154e	2
+zip-code	./app/tests/e2e/responsive_capture.py	39e5b4830d4d9c14db7368a95b65d5463ea3d09520373723430c03a5a453b5df	1
 zip-code	./app/tests/mcp.rs	0e5c81ceee464db1c0cb9ed801d134fab0dd2a28c0dc62e35aa21a8e13ff0ebc	1
 zip-code	./app/tests/mcp.rs	20d70708103e5223b6f2fb00f00947832fb93d12ebef11eb10bc5599efefe184	1
 zip-code	./app/tests/mcp.rs	5c812cd1578df0ae5bb0a76d1f1e68a81db12570ca3541b08771d0102758f8aa	1

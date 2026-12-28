@@ -26,7 +26,7 @@
 | RMT-017 | 4 | P1 | RMT-015..016 | PLANNED | Add optional thresholded edge-open and handle/header-scoped dismiss gestures; direct buttons remain available and gesture can be disabled. |
 | RMT-018 | 5 | P0 | RMT-010, RMT-016 | PLANNED | Verify tablet portrait at 820×1180 and tablet landscape at 1180×820; tune header, tool shelf density, overlay bounds and nav spacing. |
 | RMT-019 | 5 | P1 | RMT-018 | PLANNED | Verify tablet stylus, pen, trackpad, mouse and hardware keyboard interaction; keep phone/tablet tool order and naming consistent. |
-| RMT-020 | 6 | P0 | RMT-008..019 | PLANNED | Integrate pinch-to-zoom and two-finger pan without stealing intended one-finger draw/select/transform operations. |
+| RMT-020 | 6 | P0 | RMT-008..019 | PLANNED | Integrate pinch-to-zoom and two-finger viewport drag without stealing intended one-finger draw/select/transform operations. |
 | RMT-021 | 6 | P1 | RMT-020 | PLANNED | Add touch-specific hit slop/selection tolerance and validate anchors/handles at multiple zoom levels; leave mouse/pen precision unchanged. |
 | RMT-022 | 6 | P1 | RMT-020 | PLANNED | Audit long-press/context menu and blank-canvas Undo/Redo touch access; ship only interactions supported by event traces and safety tests. |
 | RMT-023 | 6 | P0 | RMT-007..018 | IMPLEMENTED / ACCEPTANCE OPEN | `viewport-fit=cover`, dynamic viewport height and safe-area host padding added; installed browser/PWA behavior remains unverified. |
