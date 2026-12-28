@@ -26,6 +26,7 @@ pub use bodies::{intelligence_panel, start_panel};
 pub mod code_workspace;
 mod color;
 pub mod diagram_studio;
+pub mod extension_manager;
 mod properties;
 mod tools;
 pub use code_workspace::{
@@ -33,6 +34,7 @@ pub use code_workspace::{
     extensions_manager_panel, extensions_marketplace_window, notebook_bottom_panel, terminal_panel,
 };
 pub use color::*;
+pub use extension_manager::extension_manager_window;
 pub use properties::*;
 pub use tools::*;
 

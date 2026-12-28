@@ -151,6 +151,8 @@ pub struct CodeWorkspaceState {
     pub debug_lines: Vec<TerminalLine>,
     /// State owned by the optional Diagram Studio extension.
     pub diagram_studio: super::diagram_studio::DiagramStudioState,
+    /// State owned by the CS6-inspired Extension Manager (.mxp / .mxi).
+    pub ext_manager: super::extension_manager::ExtensionManagerState,
 }
 
 impl Default for CodeWorkspaceState {
@@ -377,6 +379,7 @@ impl Default for CodeWorkspaceState {
             marketplace_selected_id: None,
             debug_input: String::new(),
             diagram_studio: super::diagram_studio::DiagramStudioState::default(),
+            ext_manager: super::extension_manager::ExtensionManagerState::default(),
             debug_lines: vec![TerminalLine {
                 text: format!(
                     "FireCraft Debug Terminal v{} ({}) — click Dump State, Inspect Selection, Validate Doc, or type `help`.",
@@ -2921,6 +2924,15 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                 app.code_workspace.marketplace_open = true;
                 app.code_workspace.marketplace_minimized = false;
                 app.status = "Opened FireCraft Extensions Marketplace".to_string();
+            }
+            if ui
+                .small_button("Extension Manager")
+                .on_hover_text("Open the CS6-compatible Extension Manager (.mxp / .mxi packages)")
+                .clicked()
+            {
+                app.code_workspace.ext_manager.open = true;
+                app.code_workspace.ext_manager.minimized = false;
+                app.status = "Opened FireCraft Extension Manager".to_string();
             }
             if ui
                 .small_button("Documentation ↗")
