@@ -28,6 +28,9 @@ pub fn paint_solid_mesh(
     }
     painter.add(egui::Shape::mesh(mesh));
 }
+
+/// Subdivides a gradient mesh for smoother rendering.
+#[allow(dead_code)]
 pub fn subdivide_gradient_mesh(
     points: &[Pos2],
     triangles: &[[usize; 3]],
@@ -60,8 +63,12 @@ pub fn subdivide_gradient_mesh(
         }
         tris = next_tris;
     }
+#[allow(dead_code)]
     (pts, tris)
 }
+
+/// Paints a gradient mesh.
+#[allow(dead_code)]
 pub fn paint_gradient_mesh(
     painter: &Painter,
     bounds: Rect,
@@ -107,14 +114,21 @@ pub fn paint_gradient_mesh(
     }
     for [a, b, c] in sample_tris {
         mesh.add_triangle(*a as u32, *b as u32, *c as u32);
+#[allow(dead_code)]
     }
     painter.add(egui::Shape::mesh(mesh));
 }
+
+/// Generates gradient fan triangles.
+#[allow(dead_code)]
 pub fn gradient_fan_triangles(point_count: usize) -> Vec<[usize; 3]> {
     (0..point_count)
         .map(|index| [0, index + 1, ((index + 1) % point_count) + 1])
         .collect()
 }
+
+/// Generates rounded rectangle gradient points.
+#[allow(dead_code)]
 pub fn rounded_rect_gradient_points(rect: Rect, radius: f32) -> Vec<Pos2> {
     let radius = radius.clamp(0.0, rect.width().min(rect.height()) * 0.5);
     if radius <= 0.5 {
@@ -141,11 +155,15 @@ pub fn rounded_rect_gradient_points(rect: Rect, radius: f32) -> Vec<Pos2> {
             points.push(pos2(
                 center.x + radius * angle.cos(),
                 center.y + radius * angle.sin(),
+#[allow(dead_code)]
             ));
         }
     }
     points
 }
+
+/// Generates gradient handle points.
+#[allow(dead_code)]
 pub fn gradient_handle_points(obj: &Obj, gradient: &GradientFill) -> Option<(Vec2, Vec2)> {
     let (lo, hi) = obj.bounds()?;
     let size = hi - lo;

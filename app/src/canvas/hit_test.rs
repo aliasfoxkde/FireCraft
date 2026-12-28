@@ -7,6 +7,7 @@ use crate::doc::{GradientFill, Obj, Shape};
 use eframe::egui::{Pos2, Rect, Vec2, pos2};
 
 /// Returns the 8 resize handle positions (4 corners + 4 edge midpoints) for a selection rect.
+#[allow(dead_code)]
 pub fn selection_handles(sel: Rect) -> [Pos2; 8] {
     [
         sel.left_top(),
