@@ -440,16 +440,23 @@ pub(super) fn history_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
     let ctx = ui.ctx().clone();
 
-    let mut query = ctx.data(|d| d.get_temp::<String>(history_filter_id()).unwrap_or_default());
+    let mut query = ctx.data(|d| {
+        d.get_temp::<String>(history_filter_id())
+            .unwrap_or_default()
+    });
     let mut category = ctx.data(|d| {
         d.get_temp::<HistoryCategory>(history_category_id())
             .unwrap_or(HistoryCategory::All)
     });
-    let mut show_numbers =
-        ctx.data(|d| d.get_temp::<bool>(history_show_numbers_id()).unwrap_or(true));
+    let mut show_numbers = ctx.data(|d| {
+        d.get_temp::<bool>(history_show_numbers_id())
+            .unwrap_or(true)
+    });
     let mut show_redo = ctx.data(|d| d.get_temp::<bool>(history_show_redo_id()).unwrap_or(true));
-    let mut newest_first =
-        ctx.data(|d| d.get_temp::<bool>(history_newest_first_id()).unwrap_or(false));
+    let mut newest_first = ctx.data(|d| {
+        d.get_temp::<bool>(history_newest_first_id())
+            .unwrap_or(false)
+    });
     let mut show_badges =
         ctx.data(|d| d.get_temp::<bool>(history_show_badges_id()).unwrap_or(true));
 
@@ -622,97 +629,101 @@ pub(super) fn history_panel(ui: &mut Ui, app: &mut FireCraft) {
                     }
 
                     let show_initial = !filtering;
-                    let draw_initial = |ui: &mut Ui,
-                                        deferred_jump: &mut Option<usize>,
-                                        deferred_trim_redo: &mut bool,
-                                        deferred_clear: &mut bool| {
-                        let is_current = undo_count == 0;
-                        let (rect, resp) =
-                            ui.allocate_exact_size(Vec2::new(row_w, 22.0), Sense::click());
-                        let bg = if is_current {
-                            p.selection.gamma_multiply(0.32)
-                        } else if resp.hovered() {
-                            p.panel_alt
-                        } else {
-                            p.panel.gamma_multiply(0.35)
-                        };
-                        ui.painter().rect_filled(rect, 1.0, bg);
-                        if is_current {
-                            let bar = Rect::from_min_max(
-                                rect.min,
-                                Pos2::new(rect.min.x + 2.5, rect.max.y),
-                            );
-                            ui.painter().rect_filled(bar, 0.0, p.accent);
-                        }
-                        let mut x = rect.min.x + 7.0;
-                        if show_numbers {
-                            let g = ui.painter().layout_no_wrap(
-                                "00".to_string(),
-                                egui::FontId::monospace(10.0),
+                    let draw_initial =
+                        |ui: &mut Ui,
+                         deferred_jump: &mut Option<usize>,
+                         deferred_trim_redo: &mut bool,
+                         deferred_clear: &mut bool| {
+                            let is_current = undo_count == 0;
+                            let (rect, resp) =
+                                ui.allocate_exact_size(Vec2::new(row_w, 22.0), Sense::click());
+                            let bg = if is_current {
+                                p.selection.gamma_multiply(0.32)
+                            } else if resp.hovered() {
+                                p.panel_alt
+                            } else {
+                                p.panel.gamma_multiply(0.35)
+                            };
+                            ui.painter().rect_filled(rect, 1.0, bg);
+                            if is_current {
+                                let bar = Rect::from_min_max(
+                                    rect.min,
+                                    Pos2::new(rect.min.x + 2.5, rect.max.y),
+                                );
+                                ui.painter().rect_filled(bar, 0.0, p.accent);
+                            }
+                            let mut x = rect.min.x + 7.0;
+                            if show_numbers {
+                                let g = ui.painter().layout_no_wrap(
+                                    "00".to_string(),
+                                    egui::FontId::monospace(10.0),
+                                    p.text_dim,
+                                );
+                                ui.painter().galley(
+                                    Pos2::new(x, rect.center().y - g.size().y * 0.5),
+                                    g,
+                                    p.text_dim,
+                                );
+                                x += 22.0;
+                            }
+                            ui.painter().circle_filled(
+                                Pos2::new(x + 3.0, rect.center().y),
+                                2.5,
                                 p.text_dim,
+                            );
+                            x += 12.0;
+                            let title_color = if is_current { p.text } else { p.text_dim };
+                            let g = ui.painter().layout_no_wrap(
+                                "Initial State".to_string(),
+                                egui::FontId::proportional(11.5),
+                                title_color,
                             );
                             ui.painter().galley(
                                 Pos2::new(x, rect.center().y - g.size().y * 0.5),
                                 g,
-                                p.text_dim,
+                                title_color,
                             );
-                            x += 22.0;
-                        }
-                        ui.painter()
-                            .circle_filled(Pos2::new(x + 3.0, rect.center().y), 2.5, p.text_dim);
-                        x += 12.0;
-                        let title_color = if is_current { p.text } else { p.text_dim };
-                        let g = ui.painter().layout_no_wrap(
-                            "Initial State".to_string(),
-                            egui::FontId::proportional(11.5),
-                            title_color,
-                        );
-                        ui.painter().galley(
-                            Pos2::new(x, rect.center().y - g.size().y * 0.5),
-                            g,
-                            title_color,
-                        );
-                        if is_current && show_badges {
-                            let badge = ui.painter().layout_no_wrap(
-                                "CURRENT".to_string(),
-                                egui::FontId::proportional(9.0),
-                                p.accent,
-                            );
-                            ui.painter().galley(
-                                Pos2::new(
-                                    rect.max.x - badge.size().x - 6.0,
-                                    rect.center().y - badge.size().y * 0.5,
-                                ),
-                                badge,
-                                p.accent,
-                            );
-                        }
-                        if resp.clicked() {
-                            *deferred_jump = Some(0);
-                        }
-                        resp.on_hover_text("Click to jump back to the initial state")
-                            .context_menu(|ui| {
-                                if ui.button("Jump to Initial State").clicked() {
-                                    *deferred_jump = Some(0);
-                                    ui.close();
-                                }
-                                ui.separator();
-                                if ui
-                                    .add_enabled(
-                                        redo_count > 0,
-                                        egui::Button::new("Trim Redo Steps"),
-                                    )
-                                    .clicked()
-                                {
-                                    *deferred_trim_redo = true;
-                                    ui.close();
-                                }
-                                if ui.button("Clear History").clicked() {
-                                    *deferred_clear = true;
-                                    ui.close();
-                                }
-                            });
-                    };
+                            if is_current && show_badges {
+                                let badge = ui.painter().layout_no_wrap(
+                                    "CURRENT".to_string(),
+                                    egui::FontId::proportional(9.0),
+                                    p.accent,
+                                );
+                                ui.painter().galley(
+                                    Pos2::new(
+                                        rect.max.x - badge.size().x - 6.0,
+                                        rect.center().y - badge.size().y * 0.5,
+                                    ),
+                                    badge,
+                                    p.accent,
+                                );
+                            }
+                            if resp.clicked() {
+                                *deferred_jump = Some(0);
+                            }
+                            resp.on_hover_text("Click to jump back to the initial state")
+                                .context_menu(|ui| {
+                                    if ui.button("Jump to Initial State").clicked() {
+                                        *deferred_jump = Some(0);
+                                        ui.close();
+                                    }
+                                    ui.separator();
+                                    if ui
+                                        .add_enabled(
+                                            redo_count > 0,
+                                            egui::Button::new("Trim Redo Steps"),
+                                        )
+                                        .clicked()
+                                    {
+                                        *deferred_trim_redo = true;
+                                        ui.close();
+                                    }
+                                    if ui.button("Clear History").clicked() {
+                                        *deferred_clear = true;
+                                        ui.close();
+                                    }
+                                });
+                        };
 
                     if show_initial && !newest_first {
                         draw_initial(
@@ -790,8 +801,11 @@ pub(super) fn history_panel(ui: &mut Ui, app: &mut FireCraft) {
                             } else {
                                 row.category.dot_color(p)
                             };
-                            ui.painter()
-                                .circle_filled(Pos2::new(x + 3.0, rect.center().y), 2.5, dot_color);
+                            ui.painter().circle_filled(
+                                Pos2::new(x + 3.0, rect.center().y),
+                                2.5,
+                                dot_color,
+                            );
                             x += 12.0;
 
                             let mut right_reserve = 6.0;

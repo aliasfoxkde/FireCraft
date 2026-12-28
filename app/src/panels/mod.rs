@@ -646,13 +646,26 @@ pub fn auto_shape_props_panel(ui: &mut Ui, app: &mut FireCraft) {
                 .inner_margin(egui::Margin::symmetric(7, 5))
                 .show(ui, |ui| {
                     ui.set_max_width((section_w - 14.0).max(100.0));
-                    ui.label(RichText::new("GEOMETRY").size(9.5).strong().color(p.text_dim));
+                    ui.label(
+                        RichText::new("GEOMETRY")
+                            .size(9.5)
+                            .strong()
+                            .color(p.text_dim),
+                    );
                     ui.add_space(2.0);
                     if let Some((lo, hi)) = obj.bounds() {
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing = Vec2::new(6.0, 0.0);
-                            ui.label(RichText::new(format!("X {:.0}", lo.x)).small().color(p.text_dim));
-                            ui.label(RichText::new(format!("Y {:.0}", lo.y)).small().color(p.text_dim));
+                            ui.label(
+                                RichText::new(format!("X {:.0}", lo.x))
+                                    .small()
+                                    .color(p.text_dim),
+                            );
+                            ui.label(
+                                RichText::new(format!("Y {:.0}", lo.y))
+                                    .small()
+                                    .color(p.text_dim),
+                            );
                             ui.label(
                                 RichText::new(format!("W {:.0}", hi.x - lo.x))
                                     .small()
@@ -732,10 +745,7 @@ pub fn auto_shape_props_panel(ui: &mut Ui, app: &mut FireCraft) {
                             ui.horizontal(|ui| {
                                 ui.label(RichText::new("Inner Ratio").small());
                                 if ui
-                                    .add(
-                                        egui::Slider::new(&mut inner, 0.1..=1.0)
-                                            .fixed_decimals(2),
-                                    )
+                                    .add(egui::Slider::new(&mut inner, 0.1..=1.0).fixed_decimals(2))
                                     .changed()
                                 {
                                     changed = true;
@@ -791,11 +801,7 @@ pub fn auto_shape_props_panel(ui: &mut Ui, app: &mut FireCraft) {
                         ui.label(RichText::new("Stroke Width").small());
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             if ui
-                                .add(
-                                    egui::DragValue::new(&mut w)
-                                        .range(0.0..=64.0)
-                                        .suffix(" px"),
-                                )
+                                .add(egui::DragValue::new(&mut w).range(0.0..=64.0).suffix(" px"))
                                 .changed()
                             {
                                 app.set_selected_width(w);
@@ -821,7 +827,11 @@ pub fn auto_shape_props_panel(ui: &mut Ui, app: &mut FireCraft) {
                         }
                     });
                     ui.horizontal(|ui| {
-                        let fill_txt = if obj.fill.is_some() { "Fill: On" } else { "Fill: None" };
+                        let fill_txt = if obj.fill.is_some() {
+                            "Fill: On"
+                        } else {
+                            "Fill: None"
+                        };
                         let stroke_txt = if obj.stroke.is_some() {
                             "Stroke: On"
                         } else {
@@ -1021,12 +1031,7 @@ pub fn url_panel(ui: &mut Ui, app: &mut FireCraft) {
     ui.add_space(4.0);
 
     // Combine saved document URLs + active library presets (deduped).
-    let mut urls: Vec<(String, bool)> = app
-        .doc()
-        .urls
-        .iter()
-        .map(|u| (u.clone(), true))
-        .collect();
+    let mut urls: Vec<(String, bool)> = app.doc().urls.iter().map(|u| (u.clone(), true)).collect();
     for preset in default_presets {
         if !urls.iter().any(|(u, _)| u == preset) {
             urls.push(((*preset).to_string(), false));
@@ -1129,7 +1134,11 @@ pub fn url_panel(ui: &mut Ui, app: &mut FireCraft) {
                             url.clone(),
                             egui::TextFormat {
                                 font_id: egui::FontId::proportional(11.0),
-                                color: if is_selected { p.text } else { p.text.gamma_multiply(0.9) },
+                                color: if is_selected {
+                                    p.text
+                                } else {
+                                    p.text.gamma_multiply(0.9)
+                                },
                                 ..Default::default()
                             },
                         );
@@ -1229,7 +1238,10 @@ pub fn url_panel(ui: &mut Ui, app: &mut FireCraft) {
                 app.status = format!("Copied URL: {current_input}");
             }
             if ui
-                .add_enabled(!current_input.is_empty(), egui::Button::new("Assign").small())
+                .add_enabled(
+                    !current_input.is_empty(),
+                    egui::Button::new("Assign").small(),
+                )
                 .on_hover_text("Assign current URL to selected slice / hotspot")
                 .clicked()
             {

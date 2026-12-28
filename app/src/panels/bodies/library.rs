@@ -4,7 +4,9 @@ use super::draw_auto_shape_preview;
 use crate::app::{FireCraft, Tool};
 use crate::icons;
 use crate::panels::AutoShapeKind;
-use eframe::egui::{Align2, Color32, FontId, Rect, RichText, Sense, Stroke, StrokeKind, Ui, Vec2, pos2};
+use eframe::egui::{
+    Align2, Color32, FontId, Rect, RichText, Sense, Stroke, StrokeKind, Ui, Vec2, pos2,
+};
 
 pub fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
@@ -678,7 +680,9 @@ fn matches_symbol_filter(sym: &crate::doc::SymbolDef, query: &str, kind: &str) -
     if q.is_empty() {
         return true;
     }
-    sym.name.to_ascii_lowercase().contains(&q.to_ascii_lowercase())
+    sym.name
+        .to_ascii_lowercase()
+        .contains(&q.to_ascii_lowercase())
         || sym
             .kind
             .to_ascii_lowercase()
@@ -691,14 +695,19 @@ fn doc_library_panel_body(ui: &mut Ui, app: &mut FireCraft) {
     let panel_w = ui.available_width().max(160.0);
     ui.set_max_width(panel_w);
 
-    let mut query = ctx.data(|d| d.get_temp::<String>(doc_lib_filter_id()).unwrap_or_default());
+    let mut query = ctx.data(|d| {
+        d.get_temp::<String>(doc_lib_filter_id())
+            .unwrap_or_default()
+    });
     let mut kind_filter = ctx.data(|d| {
         d.get_temp::<String>(doc_lib_kind_id())
             .unwrap_or_else(|| "All".to_string())
     });
     let mut selected_sym: Option<usize> = ctx.data(|d| d.get_temp(doc_lib_selected_id()));
-    let mut show_thumbs = ctx.data(|d| d.get_temp::<bool>(doc_lib_show_thumbs_id()).unwrap_or(true));
-    let mut show_counts = ctx.data(|d| d.get_temp::<bool>(doc_lib_show_counts_id()).unwrap_or(true));
+    let mut show_thumbs =
+        ctx.data(|d| d.get_temp::<bool>(doc_lib_show_thumbs_id()).unwrap_or(true));
+    let mut show_counts =
+        ctx.data(|d| d.get_temp::<bool>(doc_lib_show_counts_id()).unwrap_or(true));
     let mut renaming: Option<usize> = ctx.data(|d| d.get_temp(doc_lib_renaming_id()));
     let mut rename_buf = ctx.data(|d| {
         d.get_temp::<String>(doc_lib_rename_buf_id())
@@ -947,9 +956,7 @@ fn doc_library_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                                                         RichText::new("Place").small(),
                                                     ),
                                                 )
-                                                .on_hover_text(
-                                                    "Place a new instance on the canvas",
-                                                )
+                                                .on_hover_text("Place a new instance on the canvas")
                                                 .clicked()
                                             {
                                                 deferred_place = Some(sym.id);
@@ -1038,10 +1045,7 @@ fn doc_library_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                 deferred_new_button = true;
             }
             if ui
-                .add_enabled(
-                    app.selected.is_some(),
-                    egui::Button::new("+ F8").small(),
-                )
+                .add_enabled(app.selected.is_some(), egui::Button::new("+ F8").small())
                 .on_hover_text("Convert selection to Symbol (F8)")
                 .clicked()
             {
@@ -1358,8 +1362,7 @@ fn css_panel_body(ui: &mut Ui, app: &mut FireCraft) {
         return;
     }
 
-    let mut line_numbers =
-        ctx.data(|d| d.get_temp::<bool>(css_line_numbers_id()).unwrap_or(true));
+    let mut line_numbers = ctx.data(|d| d.get_temp::<bool>(css_line_numbers_id()).unwrap_or(true));
     let mut syntax_colors =
         ctx.data(|d| d.get_temp::<bool>(css_syntax_colors_id()).unwrap_or(true));
     let mut wrap_lines = ctx.data(|d| d.get_temp::<bool>(css_wrap_lines_id()).unwrap_or(false));
@@ -1507,16 +1510,17 @@ fn css_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                             draft.clone()
                         };
                         let code_w = (ui.available_width() - 4.0).max(100.0);
-                        let mut layouter = |ui: &Ui, buf: &dyn egui::TextBuffer, wrap_width: f32| {
-                            let job = build_css_highlight_job(
-                                buf.as_str(),
-                                syntax_colors,
-                                wrap_lines,
-                                wrap_width,
-                                p,
-                            );
-                            ui.fonts_mut(|f| f.layout_job(job))
-                        };
+                        let mut layouter =
+                            |ui: &Ui, buf: &dyn egui::TextBuffer, wrap_width: f32| {
+                                let job = build_css_highlight_job(
+                                    buf.as_str(),
+                                    syntax_colors,
+                                    wrap_lines,
+                                    wrap_width,
+                                    p,
+                                );
+                                ui.fonts_mut(|f| f.layout_job(job))
+                            };
                         let te = ui.add(
                             egui::TextEdit::multiline(&mut editable_buf)
                                 .frame(egui::Frame::NONE)
@@ -1595,7 +1599,11 @@ fn css_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                 draft = generated_css.clone();
                 ctx.data_mut(|d| d.insert_temp(draft_id, draft.clone()));
             }
-            if ui.small_button("HTML").on_hover_text("Copy HTML + CSS").clicked() {
+            if ui
+                .small_button("HTML")
+                .on_hover_text("Copy HTML + CSS")
+                .clicked()
+            {
                 app.ctx.copy_text(generated_html.clone());
                 app.status = "HTML + CSS snippet copied to clipboard".to_string();
             }
