@@ -144,7 +144,7 @@
       "defaultEnabled": false,
       "status": "planned",
       "manifestOnly": true,
-      "mvpSummary": "A native-feeling, read-only GLB/GLTF viewer embedded in FireCraft: orbit, pan, zoom, fit, axes/grid, wireframe/material modes, scene hierarchy and model metadata.",
+      "mvpSummary": "A native-feeling, read-only GLB/GLTF viewer embedded in FireCraft: orbit, camera drag, zoom, fit, axes/grid, wireframe/material modes, scene hierarchy and model metadata.",
       "docsPath": "docs/extensions/intuitive-3d-viewer.md"
     },
     {

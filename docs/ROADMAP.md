@@ -65,7 +65,7 @@ This roadmap outlines the journey from the current MVP through to the 1.0 releas
 - [ ] Keep macOS unsupported/deferred unless it passes an independent qualification cycle.
 
 ### v0.4.12 — Performance Overhaul & Refinement
-- [ ] Establish reproducible startup, load/save, render, zoom/pan, undo/redo, import/export and peak-memory baselines.
+- [ ] Establish reproducible startup, load/save, render, zoom/scroll, undo/redo, import/export and peak-memory baselines.
 - [ ] Add lazy initialization/loading and bounded, invalidation-aware caches.
 - [ ] Optimize render invalidation, batching, image/texture upload, serialization and large-document traversal.
 - [ ] Profile hot paths before applying SIMD and parallelism; retain portable scalar fallbacks and deterministic output.
