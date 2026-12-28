@@ -112,14 +112,81 @@ impl LiveEffect {
             LiveEffect::InnerShadow { .. } => "Inner Shadow",
             LiveEffect::Glow { inner: false, .. } => "Outer Glow",
             LiveEffect::Glow { inner: true, .. } => "Inner Glow",
-            LiveEffect::Bevel { .. } => "Inner Bevel",
-            LiveEffect::GaussianBlur { .. } => "Gaussian Blur",
-            LiveEffect::ColorAdjust { .. } => "Brightness/Contrast",
-            LiveEffect::Levels { .. } => "Levels",
-            LiveEffect::Curves { .. } => "Curves",
+            LiveEffect::Bevel {
+                width,
+                highlight,
+                shadow,
+                ..
+            } => {
+                if highlight.r() < shadow.r() {
+                    "Inset Emboss"
+                } else if (*width - 4.0).abs() < 1e-3 && highlight.a() == 180 && shadow.a() == 165 {
+                    "Outer Bevel"
+                } else if (*width - 2.5).abs() < 1e-3 && highlight.a() == 220 {
+                    "Raised Emboss"
+                } else {
+                    "Inner Bevel"
+                }
+            }
+            LiveEffect::GaussianBlur { radius, .. } => {
+                if (*radius - 1.5).abs() < 1e-3 {
+                    "Blur"
+                } else if (*radius - 3.5).abs() < 1e-3 {
+                    "Blur More"
+                } else {
+                    "Gaussian Blur"
+                }
+            }
+            LiveEffect::ColorAdjust {
+                brightness,
+                contrast,
+                saturation,
+                ..
+            } => {
+                if saturation.abs() > 1e-4 && brightness.abs() <= 1e-4 && contrast.abs() <= 1e-4 {
+                    "Hue/Saturation"
+                } else {
+                    "Brightness/Contrast"
+                }
+            }
+            LiveEffect::Levels {
+                black,
+                white,
+                gamma,
+                ..
+            } => {
+                if (*black - 12.0).abs() < 1e-3
+                    && (*white - 242.0).abs() < 1e-3
+                    && (*gamma - 1.05).abs() < 1e-3
+                {
+                    "Auto Levels"
+                } else {
+                    "Levels"
+                }
+            }
+            LiveEffect::Curves { points, .. } => {
+                if points.len() == 2
+                    && (points[0].0 - 0.0).abs() < 1e-3
+                    && (points[0].1 - 1.0).abs() < 1e-3
+                    && (points[1].0 - 1.0).abs() < 1e-3
+                    && (points[1].1 - 0.0).abs() < 1e-3
+                {
+                    "Invert"
+                } else {
+                    "Curves"
+                }
+            }
             LiveEffect::AddNoise { .. } => "Add Noise",
             LiveEffect::Median { .. } => "Remove Noise (Median)",
-            LiveEffect::Sharpen { .. } => "Sharpen",
+            LiveEffect::Sharpen { amount, .. } => {
+                if (*amount - 1.5).abs() < 1e-3 {
+                    "Sharpen More"
+                } else if (*amount - 2.2).abs() < 1e-3 {
+                    "Unsharp Mask"
+                } else {
+                    "Sharpen"
+                }
+            }
             LiveEffect::FindEdges { .. } => "Find Edges",
             LiveEffect::ConvertToAlpha { .. } => "Convert to Alpha",
             LiveEffect::MotionBlur { .. } => "Motion Blur",
