@@ -32,7 +32,7 @@ const RELEASE_COMPARE_LINKS: [(&str, &str); 4] = [
     ("v0.4.9", "Current stable release"),
     ("v0.4.8", "Previous release"),
     ("v0.4.7", "Prior release"),
-    ("v0.4.6", "Legacy baseline"),
+    ("v0.4.5", "Legacy baseline"),
 ];
 
 /// Shared built-in document templates shown in both File > New from Template
@@ -1991,23 +1991,21 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                     }
                     ui.separator();
                     ui.label(
-                        egui::RichText::new("RELEASE NOTES & DOWNLOADS (GITHUB)")
+                        egui::RichText::new("SWITCH APP VERSION")
                             .small()
                             .strong()
                             .color(p.text_dim),
                     );
-                    ui.label(
-                        egui::RichText::new(
-                            "Web app always runs latest; older versions open GitHub downloads.",
-                        )
-                        .small()
-                        .color(p.text_dim),
-                    );
                     for (tag, note) in RELEASE_COMPARE_LINKS {
-                        if ui.button(format!("{tag} — {note} ↗")).clicked() {
-                            app.open_external_url(&format!(
-                                "https://github.com/aliasfoxkde/FireCraft/releases/tag/{tag}"
-                            ));
+                        if ui.button(format!("{tag} — {note}")).clicked() {
+                            let version_url = format!(
+                                "https://aliasfoxkde.github.io/FireCraft/app/versions/{tag}/"
+                            );
+                            #[cfg(target_arch = "wasm32")]
+                            crate::navigate_browser_url(&version_url);
+                            #[cfg(not(target_arch = "wasm32"))]
+                            app.open_external_url(&version_url);
+                            app.status = format!("Switching to FireCraft {tag}…");
                             ui.close();
                         }
                     }
@@ -3605,7 +3603,7 @@ mod tests {
                 ("v0.4.9", "Current stable release"),
                 ("v0.4.8", "Previous release"),
                 ("v0.4.7", "Prior release"),
-                ("v0.4.6", "Legacy baseline"),
+                ("v0.4.5", "Legacy baseline"),
             ],
         );
     }
