@@ -501,11 +501,14 @@ pub struct SavedSelection {
 pub enum PageUnit {
     #[default]
     Inches,
+    #[allow(dead_code)]
     Millimeters,
+    #[allow(dead_code)]
     Centimeters,
 }
 
 impl PageUnit {
+    #[allow(dead_code)]
     pub fn suffix(self) -> &'static str {
         match self {
             PageUnit::Inches => " in",
@@ -514,6 +517,7 @@ impl PageUnit {
         }
     }
 
+    #[allow(dead_code)]
     pub fn inches_to_unit(self, inches: f32) -> f32 {
         match self {
             PageUnit::Inches => inches,
@@ -522,6 +526,7 @@ impl PageUnit {
         }
     }
 
+    #[allow(dead_code)]
     pub fn to_inches(self, val: f32) -> f32 {
         match self {
             PageUnit::Inches => val,
@@ -532,6 +537,7 @@ impl PageUnit {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[allow(dead_code)]
 pub enum PaperSize {
     #[default]
     Letter,
@@ -550,6 +556,7 @@ pub enum PaperSize {
 }
 
 impl PaperSize {
+    #[allow(dead_code)]
     pub const ALL: &'static [PaperSize] = &[
         PaperSize::Letter,
         PaperSize::Legal,
@@ -609,6 +616,7 @@ pub struct PageSetupConfig {
     pub paper: PaperSize,
     pub custom_width_in: f32,
     pub custom_height_in: f32,
+    #[allow(dead_code)]
     pub unit: PageUnit,
     pub landscape: bool,
     pub margin_in: f32,
@@ -616,7 +624,9 @@ pub struct PageSetupConfig {
     pub margin_right_in: f32,
     pub margin_bottom_in: f32,
     pub margin_left_in: f32,
+    #[allow(dead_code)]
     pub margins_linked: bool,
+    #[allow(dead_code)]
     pub bleed_in: f32,
     pub crop_marks: bool,
     pub registration_marks: bool,
@@ -686,11 +696,14 @@ impl Default for PageSetupConfig {
 pub enum PrintColorMode {
     #[default]
     Color,
+    #[allow(dead_code)]
     Grayscale,
+    #[allow(dead_code)]
     BlackAndWhite,
 }
 
 impl PrintColorMode {
+    #[allow(dead_code)]
     pub fn label(self) -> &'static str {
         match self {
             PrintColorMode::Color => "Color (Full RGB)",
@@ -704,11 +717,14 @@ impl PrintColorMode {
 pub enum PrintDuplexMode {
     #[default]
     Simplex,
+    #[allow(dead_code)]
     LongEdge,
+    #[allow(dead_code)]
     ShortEdge,
 }
 
 impl PrintDuplexMode {
+    #[allow(dead_code)]
     pub fn label(self) -> &'static str {
         match self {
             PrintDuplexMode::Simplex => "Single-Sided",
@@ -720,13 +736,16 @@ impl PrintDuplexMode {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum PrintQuality {
+    #[allow(dead_code)]
     Draft150,
     #[default]
     Normal300,
+    #[allow(dead_code)]
     High600,
 }
 
 impl PrintQuality {
+    #[allow(dead_code)]
     pub fn label(self) -> &'static str {
         match self {
             PrintQuality::Draft150 => "Draft (150 DPI)",
@@ -741,6 +760,7 @@ pub enum PrintPageRange {
     #[default]
     All,
     Current,
+    #[allow(dead_code)]
     Custom,
 }
 
@@ -748,6 +768,7 @@ pub enum PrintPageRange {
 pub struct PrintConfig {
     pub printer_name: String,
     pub copies: u32,
+    #[allow(dead_code)]
     pub collate: bool,
     pub page_range: PrintPageRange,
     pub custom_pages: String,
