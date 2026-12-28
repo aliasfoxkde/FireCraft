@@ -1084,6 +1084,12 @@ impl Obj {
                 }
             }
         }
+        // Keep Smart/Auto Shape parametric bounds synchronized with resize transforms
+        // so adjusting any dynamic handle or slider never resets size or position.
+        if let Some(smart) = &mut self.smart_shape {
+            smart.center = lo + new_size * 0.5;
+            smart.half_size = (new_size * 0.5).max(Vec2::splat(1.0));
+        }
     }
 }
 

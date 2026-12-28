@@ -414,19 +414,34 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: Palette) {
             edit_stroke = true;
         }
         st_sw_resp.on_hover_text("Edit Stroke color");
-        let mut st_hex = colors::hex_of(app.stroke);
-        if ui
-            .add(
-                TextEdit::singleline(&mut st_hex)
-                    .desired_width(64.0)
-                    .font(FontId::monospace(11.0))
-                    .text_color(if edit_stroke { p.text } else { p.text_dim }),
-            )
-            .changed()
-            && let Some(c) = colors::from_hex(&st_hex)
-        {
-            edit_stroke = true;
-            apply_active_color(app, true, c);
+        let st_hex_id = egui::Id::unique("palette_stroke_hex_buf");
+        let mut st_hex = ui
+            .ctx()
+            .data(|d| d.get_temp::<String>(st_hex_id))
+            .unwrap_or_else(|| colors::hex_of(app.stroke));
+        let st_resp = ui.add(
+            TextEdit::singleline(&mut st_hex)
+                .id(st_hex_id)
+                .desired_width(64.0)
+                .font(FontId::monospace(11.0))
+                .text_color(if edit_stroke { p.text } else { p.text_dim }),
+        );
+        if st_resp.has_focus() {
+            if st_resp.changed() {
+                edit_stroke = true;
+                if let Some(c) = colors::from_hex(&st_hex) {
+                    apply_active_color(app, true, c);
+                }
+            }
+            ui.ctx().data_mut(|d| d.insert_temp(st_hex_id, st_hex));
+        } else {
+            if st_resp.lost_focus()
+                && let Some(c) = colors::from_hex(&st_hex)
+            {
+                edit_stroke = true;
+                apply_active_color(app, true, c);
+            }
+            ui.ctx().data_mut(|d| d.remove::<String>(st_hex_id));
         }
 
         ui.add_space(6.0);
@@ -455,19 +470,34 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: Palette) {
             edit_stroke = false;
         }
         fl_sw_resp.on_hover_text("Edit Fill color");
-        let mut fl_hex = colors::hex_of(app.fill);
-        if ui
-            .add(
-                TextEdit::singleline(&mut fl_hex)
-                    .desired_width(64.0)
-                    .font(FontId::monospace(11.0))
-                    .text_color(if !edit_stroke { p.text } else { p.text_dim }),
-            )
-            .changed()
-            && let Some(c) = colors::from_hex(&fl_hex)
-        {
-            edit_stroke = false;
-            apply_active_color(app, false, c);
+        let fl_hex_id = egui::Id::unique("palette_fill_hex_buf");
+        let mut fl_hex = ui
+            .ctx()
+            .data(|d| d.get_temp::<String>(fl_hex_id))
+            .unwrap_or_else(|| colors::hex_of(app.fill));
+        let fl_resp = ui.add(
+            TextEdit::singleline(&mut fl_hex)
+                .id(fl_hex_id)
+                .desired_width(64.0)
+                .font(FontId::monospace(11.0))
+                .text_color(if !edit_stroke { p.text } else { p.text_dim }),
+        );
+        if fl_resp.has_focus() {
+            if fl_resp.changed() {
+                edit_stroke = false;
+                if let Some(c) = colors::from_hex(&fl_hex) {
+                    apply_active_color(app, false, c);
+                }
+            }
+            ui.ctx().data_mut(|d| d.insert_temp(fl_hex_id, fl_hex));
+        } else {
+            if fl_resp.lost_focus()
+                && let Some(c) = colors::from_hex(&fl_hex)
+            {
+                edit_stroke = false;
+                apply_active_color(app, false, c);
+            }
+            ui.ctx().data_mut(|d| d.remove::<String>(fl_hex_id));
         }
     });
 

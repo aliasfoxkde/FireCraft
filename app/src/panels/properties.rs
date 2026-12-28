@@ -1766,14 +1766,35 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                     // Row 3: Shape-specific parameters (Roundness, Smart Shape, Polygon/Star, Text, Slice, Group, etc.)
                     ui.horizontal_wrapped(|ui| {
                         if let Some(mut smart) = obj.smart_shape {
-                            ui.label(
-                                RichText::new(format!("◆ {}:", smart.kind.label()))
-                                    .small()
-                                    .strong()
-                                    .color(p.accent),
-                            );
                             let mut changed = false;
-                            match smart.kind {
+                            let mut do_convert = false;
+                            egui::Frame::new()
+                                .fill(p.panel_alt)
+                                .stroke(Stroke::new(1.0, p.stroke))
+                                .corner_radius(3.0)
+                                .inner_margin(egui::Margin::symmetric(6, 4))
+                                .show(ui, |ui| {
+                                    ui.spacing_mut().item_spacing = Vec2::new(4.0, 3.0);
+                                    ui.horizontal(|ui| {
+                                        ui.label(
+                                            RichText::new(format!("◆ {}", smart.kind.label()))
+                                                .small()
+                                                .strong()
+                                                .color(p.accent),
+                                        );
+                                        ui.add_space(6.0);
+                                        if ui
+                                            .small_button("Convert to Path")
+                                            .on_hover_text(
+                                                "Convert Smart Shape to editable Bezier Vector Path",
+                                            )
+                                            .clicked()
+                                        {
+                                            do_convert = true;
+                                        }
+                                    });
+                                    ui.horizontal_wrapped(|ui| {
+                                        match smart.kind {
                                 crate::doc::AutoShapeKind::RoundedRect
                                 | crate::doc::AutoShapeKind::BeveledRect
                                 | crate::doc::AutoShapeKind::ChamferRect => {
@@ -1942,11 +1963,9 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                         .changed();
                                 }
                             }
-                            if ui
-                                .small_button("Convert to Path")
-                                .on_hover_text("Convert Smart Shape to editable Bezier Vector Path")
-                                .clicked()
-                            {
+                                    });
+                                });
+                            if do_convert {
                                 app.convert_selected_to_path();
                                 return;
                             }

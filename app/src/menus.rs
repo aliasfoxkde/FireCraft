@@ -37,19 +37,91 @@ const RELEASE_COMPARE_LINKS: [(&str, &str); 4] = [
 
 /// Shared built-in document templates shown in both File > New from Template
 /// and the header Examples menu.
-const BUILTIN_TEMPLATES: [(&str, &str, f32, f32); 5] = [
+const BUILTIN_TEMPLATES: [(&str, &str, f32, f32); 18] = [
+    // Screen & Display
     (
         "Full HD Showcase (1920×1080)",
         "Full_HD_1080p_Showcase",
         1920.0,
         1080.0,
     ),
+    ("2K QHD Canvas (2560×1440)", "QHD_2K_Canvas", 2560.0, 1440.0),
     ("4K UHD Canvas (3840×2160)", "UHD_4K_Canvas", 3840.0, 2160.0),
+    (
+        "6K Display Canvas (6144×3456)",
+        "Display_6K_Canvas",
+        6144.0,
+        3456.0,
+    ),
+    ("8K UHD Canvas (7680×4320)", "UHD_8K_Canvas", 7680.0, 4320.0),
+    // Print — US (300 DPI)
+    (
+        "US Letter (8.5×11 in, 2550×3300)",
+        "Print_US_Letter",
+        2550.0,
+        3300.0,
+    ),
+    (
+        "US Legal (8.5×14 in, 2550×4200)",
+        "Print_US_Legal",
+        2550.0,
+        4200.0,
+    ),
+    (
+        "Tabloid / Ledger (11×17 in, 3300×5100)",
+        "Print_Tabloid",
+        3300.0,
+        5100.0,
+    ),
+    (
+        "Poster 18×24 in (5400×7200)",
+        "Print_Poster_18x24",
+        5400.0,
+        7200.0,
+    ),
+    (
+        "Poster 24×36 in (7,200×10,800)",
+        "Print_Poster_24x36",
+        7_200.0,
+        10_800.0,
+    ),
+    // Print — ISO (300 DPI)
+    (
+        "ISO A5 (148×210 mm, 1748×2480)",
+        "Print_ISO_A5",
+        1748.0,
+        2480.0,
+    ),
+    (
+        "ISO A4 (210×297 mm, 2480×3508)",
+        "Print_ISO_A4",
+        2480.0,
+        3508.0,
+    ),
+    (
+        "ISO A3 (297×420 mm, 3508×4961)",
+        "Print_ISO_A3",
+        3508.0,
+        4961.0,
+    ),
+    (
+        "ISO A2 (420×594 mm, 4961×7016)",
+        "Print_ISO_A2",
+        4961.0,
+        7016.0,
+    ),
+    // Web & Social
     (
         "Web Hero Banner (1200×628)",
         "Web_Hero_Banner",
         1200.0,
         628.0,
+    ),
+    (
+        "Square Social Post (1080×1080)",
+        "Social_Square_1080",
+        1080.0,
+        1080.0,
     ),
     (
         "Mobile App Screen (390×844)",
@@ -2213,7 +2285,23 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.open_new_document_dialog();
     }
     nav.submenu(ui, p, app.frames as u64, "New from Template", |ui, nav| {
-        for (label, name, w, h) in BUILTIN_TEMPLATES {
+        for (i, (label, name, w, h)) in BUILTIN_TEMPLATES.iter().copied().enumerate() {
+            match i {
+                0 => nav.info_row(ui, p, "Screen & Display"),
+                5 => {
+                    nav.separator(ui, p);
+                    nav.info_row(ui, p, "Print — US (300 DPI)");
+                }
+                10 => {
+                    nav.separator(ui, p);
+                    nav.info_row(ui, p, "Print — ISO (300 DPI)");
+                }
+                14 => {
+                    nav.separator(ui, p);
+                    nav.info_row(ui, p, "Web & Social");
+                }
+                _ => {}
+            }
             if nav.row(ui, p, true, label, "") {
                 app.create_template_document(name, w, h);
             }
@@ -2300,7 +2388,7 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.show_page_setup_dialog = true;
     }
     if nav.row(ui, p, true, "Print…", "Ctrl+P") {
-        app.print_document();
+        app.open_print_dialog();
     }
     if nav.row(ui, p, true, "HTML Setup…", "") {
         app.show_html_setup_dialog = true;

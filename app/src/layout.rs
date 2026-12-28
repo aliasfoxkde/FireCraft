@@ -640,6 +640,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         let area = egui::Area::new(ui.make_persistent_id(("floating_pg", gid)))
             .order(egui::Order::Middle)
             .movable(!stacked)
+            .constrain_to(ui.ctx().content_rect())
             .default_pos(fpos);
         let area = if stacked {
             area.current_pos(fpos)
@@ -933,6 +934,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     dialogs::keyboard_shortcuts_dialog(app);
     dialogs::html_setup_dialog(app);
     dialogs::page_setup_dialog(app);
+    dialogs::print_dialog(app);
     dialogs::find_replace_dialog(app);
     dialogs::saved_commands_dialog(app);
     dialogs::quit_confirm_dialog(app);
@@ -1477,7 +1479,7 @@ fn main_toolbar(ui: &mut Ui, app: &mut FireCraft, is_floating: bool) {
             app.begin_file_dialog(FileMode::Export);
         }
         if canvas::tool_button(ui, icons::Icon::Print, false, "Print (Ctrl+P)").clicked() {
-            app.print_document();
+            app.open_print_dialog();
         }
         if canvas::tool_button(ui, icons::Icon::Undo, false, "Undo (Ctrl+Z)").clicked() {
             app.undo_action();
@@ -2344,8 +2346,11 @@ fn dock_column(ui: &mut Ui, app: &mut FireCraft, zone: crate::app::DockZone) {
         }
         return;
     }
+    ui.spacing_mut().scroll.floating = false;
+    ui.spacing_mut().scroll.bar_width = 8.0;
     egui::ScrollArea::vertical()
         .id_salt(("dock_scroll", zone as u8))
+        .auto_shrink([false, false])
         .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
         .show(ui, |ui| {
             for idx in indices {

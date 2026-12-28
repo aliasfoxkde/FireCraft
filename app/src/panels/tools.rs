@@ -362,6 +362,35 @@ fn all_groups() -> Vec<&'static ToolGroup> {
         .collect()
 }
 
+/// Uniform active/hover chrome shared across every button in the Tools rail
+/// (main tool groups, screen-mode buttons, slice visibility toggles, and bottom rail buttons).
+fn paint_tool_selection_chrome(
+    painter: &egui::Painter,
+    rect: Rect,
+    active: bool,
+    hovered: bool,
+    visuals: &egui::Visuals,
+) {
+    const RADIUS: f32 = 2.0;
+    if active {
+        painter.rect_filled(rect, RADIUS, visuals.selection.bg_fill.gamma_multiply(0.38));
+        painter.rect_stroke(
+            rect,
+            RADIUS,
+            Stroke::new(1.0, visuals.selection.stroke.color),
+            egui::StrokeKind::Inside,
+        );
+    } else if hovered {
+        painter.rect_filled(rect, RADIUS, visuals.widgets.hovered.bg_fill);
+        painter.rect_stroke(
+            rect,
+            RADIUS,
+            Stroke::new(1.0, visuals.widgets.hovered.bg_stroke.color),
+            egui::StrokeKind::Inside,
+        );
+    }
+}
+
 fn palette_tool_button(
     ui: &mut Ui,
     spec: ToolSpec,
@@ -374,25 +403,7 @@ fn palette_tool_button(
     let size = Vec2::new(side, side);
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
     if ui.is_rect_visible(rect) {
-        if active {
-            ui.painter()
-                .rect_filled(rect, 0.0, p.selection.bg_fill.gamma_multiply(0.38));
-            ui.painter().rect_stroke(
-                rect,
-                0.0,
-                Stroke::new(1.0, p.selection.stroke.color),
-                egui::StrokeKind::Inside,
-            );
-        } else if response.hovered() {
-            ui.painter()
-                .rect_filled(rect, 0.0, p.widgets.hovered.bg_fill);
-            ui.painter().rect_stroke(
-                rect,
-                0.0,
-                Stroke::new(1.0, p.widgets.hovered.bg_stroke.color),
-                egui::StrokeKind::Inside,
-            );
-        }
+        paint_tool_selection_chrome(ui.painter(), rect, active, response.hovered(), &p);
         let color = if active {
             Color32::WHITE
         } else {
@@ -547,18 +558,9 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                     };
                     let (rect, resp) =
                         ui.allocate_exact_size(Vec2::new(btn_w, 16.0), Sense::click());
+                    let visuals = ui.visuals().clone();
                     let painter = ui.painter();
-                    if is_active {
-                        painter.rect_filled(rect, 0.0, p.selection.gamma_multiply(0.38));
-                        painter.rect_stroke(
-                            rect,
-                            0.0,
-                            Stroke::new(1.0, p.selection),
-                            egui::StrokeKind::Inside,
-                        );
-                    } else if resp.hovered() {
-                        painter.rect_filled(rect, 0.0, p.well);
-                    }
+                    paint_tool_selection_chrome(painter, rect, is_active, resp.hovered(), &visuals);
                     let fg = if is_active {
                         Color32::WHITE
                     } else {
@@ -641,7 +643,7 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                     let flyout = group.members.len() > 1
                         || matches!(
                             group.name,
-                            "Hotspot" | "Magic Wand" | "Brush" | "Pencil" | "Eraser"
+                            "Hotspot" | "Magic Wand" | "Brush" | "Pencil" | "Eraser" | "Line"
                         );
                     let (response, rect) =
                         palette_tool_button(ui, shown, active, flyout, compact);
@@ -731,18 +733,15 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                     let active = app.show_slices == show_val;
                     let (rect, resp) = ui.allocate_exact_size(Vec2::splat(side), Sense::click());
                     if ui.is_rect_visible(rect) {
+                        let visuals = ui.visuals().clone();
                         let painter = ui.painter();
-                        if active {
-                            painter.rect_filled(rect, 2.0, ui.visuals().widgets.active.bg_fill);
-                            painter.rect_stroke(
-                                rect,
-                                2.0,
-                                egui::Stroke::new(1.0, ui.visuals().selection.stroke.color),
-                                egui::StrokeKind::Middle,
-                            );
-                        } else if resp.hovered() {
-                            painter.rect_filled(rect, 2.0, ui.visuals().widgets.hovered.bg_fill);
-                        }
+                        paint_tool_selection_chrome(
+                            painter,
+                            rect,
+                            active,
+                            resp.hovered(),
+                            &visuals,
+                        );
                         let col = if active {
                             Color32::WHITE
                         } else {
@@ -807,24 +806,9 @@ fn ai_tools_section(
      -> (egui::Response, Rect) {
         let (rect, resp) = ui.allocate_exact_size(Vec2::splat(side), Sense::click());
         if ui.is_rect_visible(rect) {
+            let visuals = ui.visuals().clone();
             let painter = ui.painter();
-            if active {
-                painter.rect_filled(rect, 0.0, p.selection.gamma_multiply(0.38));
-                painter.rect_stroke(
-                    rect,
-                    0.0,
-                    Stroke::new(1.0, p.selection),
-                    egui::StrokeKind::Inside,
-                );
-            } else if resp.hovered() {
-                painter.rect_filled(rect, 0.0, p.well);
-                painter.rect_stroke(
-                    rect,
-                    0.0,
-                    Stroke::new(1.0, p.accent),
-                    egui::StrokeKind::Inside,
-                );
-            }
+            paint_tool_selection_chrome(painter, rect, active, resp.hovered(), &visuals);
             let fg = if active { Color32::WHITE } else { p.text };
             icons::draw(painter, rect, icon, fg, 1.3);
             if flyout {
@@ -1692,6 +1676,65 @@ fn tool_group_flyout(ui: &mut Ui, app: &mut FireCraft, opened_now: bool) {
                             app.stroke_smoothing = 0.35;
                             app.set_tool(Tool::Pencil);
                             app.status = "Reset Pencil to defaults (2 px, 35% smooth)".to_string();
+                            custom_close = true;
+                        }
+                    } else if group.name == "Line" {
+                        for (w, label, tip) in [
+                            (0.5_f32, "Hairline (0.5 px)", "Ultra-fine crisp vector rule"),
+                            (1.0, "Thin Solid (1 px)", "Clean 1px wireframe or divider"),
+                            (2.0, "Standard (2 px)", "Balanced default vector line"),
+                            (4.0, "Medium (4 px)", "Strong accent rule or connector"),
+                            (6.0, "Bold (6 px)", "Heavy graphic stroke line"),
+                            (10.0, "Heavy Rule (10 px)", "Thick banner or bar divider"),
+                            (16.0, "Extra Heavy (16 px)", "Poster-scale bar line"),
+                        ] {
+                            let sel = app.tool == Tool::Line && (app.brush_size - w).abs() < 0.2;
+                            if draw_flyout_row(ui, fly_w, icons::Icon::Line, label, tip, sel) {
+                                app.brush_size = w;
+                                app.set_selected_width(w);
+                                app.set_tool(Tool::Line);
+                                app.status = format!("Line preset: {label}");
+                                custom_close = true;
+                            }
+                        }
+                        draw_flyout_sep(ui, fly_w);
+                        for (kind, icon, label, tip) in [
+                            (
+                                crate::doc::AutoShapeKind::ArrowLine,
+                                icons::Icon::Line,
+                                "Arrow Line",
+                                "Insert a smart vector arrow line",
+                            ),
+                            (
+                                crate::doc::AutoShapeKind::ConnectorLine,
+                                icons::Icon::Pen,
+                                "Connector Line",
+                                "Insert a smart elbow connector line",
+                            ),
+                            (
+                                crate::doc::AutoShapeKind::MeasureTool,
+                                icons::Icon::Line,
+                                "Measure / Dimension Line",
+                                "Insert a smart dimension line with end ticks",
+                            ),
+                        ] {
+                            if draw_flyout_row(ui, fly_w, icon, label, tip, false) {
+                                chosen_smart_shape = Some(kind);
+                            }
+                        }
+                        draw_flyout_sep(ui, fly_w);
+                        if draw_flyout_row(
+                            ui,
+                            fly_w,
+                            icons::Icon::Undo,
+                            "Reset Line (2 px)",
+                            "Reset Line stroke width to 2 px",
+                            false,
+                        ) {
+                            app.brush_size = 2.0;
+                            app.set_selected_width(2.0);
+                            app.set_tool(Tool::Line);
+                            app.status = "Reset Line tool to 2 px".to_string();
                             custom_close = true;
                         }
                     } else if group.name == "Eraser" {
