@@ -15,7 +15,8 @@ fn main() {
         std::process::exit(code);
     }
     eprintln!(
-        "No headless command given. Run `firecraft-cli --help` for the available verbs, \
+        "No valid headless command given. Run `firecraft-cli --help` for the available verbs, \
          or start the GUI with `firecraft`."
     );
+    std::process::exit(2);
 }

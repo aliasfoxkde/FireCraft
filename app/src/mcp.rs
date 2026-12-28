@@ -1089,6 +1089,93 @@ pub fn extract_json_str(json: &str, key: &str) -> Option<String> {
     find_json_str(&value, key)
 }
 
+fn parse_export_flags(
+    args: &[String],
+    start: usize,
+) -> (Option<u8>, u16, Option<bool>, Option<usize>) {
+    let mut quality: Option<u8> = None;
+    let mut scale: u16 = 100;
+    let mut transparent: Option<bool> = None;
+    let mut page: Option<usize> = None;
+    let mut i = start;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--quality" | "-q" if i + 1 < args.len() => {
+                if let Ok(q) = args[i + 1].parse::<u8>() {
+                    quality = Some(q.clamp(1, 100));
+                }
+                i += 2;
+            }
+            "--scale" | "-s" if i + 1 < args.len() => {
+                if let Ok(s) = args[i + 1].trim_end_matches('%').parse::<u16>() {
+                    scale = s.clamp(1, 1000);
+                }
+                i += 2;
+            }
+            "--transparent" => {
+                transparent = Some(true);
+                i += 1;
+            }
+            "--opaque" => {
+                transparent = Some(false);
+                i += 1;
+            }
+            "--page" if i + 1 < args.len() => {
+                if let Ok(p) = args[i + 1].parse::<usize>() {
+                    page = Some(p);
+                }
+                i += 2;
+            }
+            _ => i += 1,
+        }
+    }
+    (quality, scale, transparent, page)
+}
+
+fn apply_doc_export_options(
+    doc: &mut Document,
+    quality: Option<u8>,
+    transparent: Option<bool>,
+    page: Option<usize>,
+) {
+    if let Some(q) = quality {
+        doc.optimize.quality = q;
+    }
+    if let Some(idx) = page
+        && idx < doc.pages.len()
+    {
+        doc.current_page = idx;
+    }
+    if let Some(tr) = transparent {
+        doc.page_mut().transparent_bg = tr;
+    }
+}
+
+fn save_with_options(doc: &Document, output: &Path, scale_pct: u16) -> Result<(), String> {
+    let bytes = formats::save_bytes_with_scale(doc, output, scale_pct, None)?;
+    if let Some(parent) = output.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| format!("Could not create output directory: {e}"))?;
+    }
+    std::fs::write(output, bytes).map_err(|e| format!("Could not write the file: {e}"))
+}
+
+fn collect_files(dir: &Path, recursive: bool, out: &mut Vec<PathBuf>) -> Result<(), String> {
+    let entries =
+        std::fs::read_dir(dir).map_err(|e| format!("cannot read {}: {e}", dir.display()))?;
+    for entry in entries.flatten() {
+        let p = entry.path();
+        if p.is_file() {
+            out.push(p);
+        } else if recursive && p.is_dir() {
+            collect_files(&p, true, out)?;
+        }
+    }
+    Ok(())
+}
+
 /// Run the headless CLI or MCP stdio loop when a CLI subcommand is passed on the command line.
 /// Returns `Some(exit_code)` if a CLI command handled execution, or `None` to launch the GUI.
 #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
@@ -1103,22 +1190,40 @@ pub fn try_run_cli(args: &[String]) -> Option<i32> {
             println!("Usage:");
             println!("  firecraft [--demo] [--screenshot <out.png>]     Launch Desktop GUI");
             println!(
-                "  firecraft info <file>                           Print document JSON summary"
+                "  firecraft-cli new <out> [--width W] [--height H] [--dpi D] [--transparent] [--name N]"
             );
-            println!("  firecraft export <in> <out.(png|jpg|gif|webp|tiff|bmp|ico|svg|html)>");
-            println!("  firecraft convert <in> <out>                    Convert between formats");
-            println!("  firecraft batch <dir> --format <ext> [--out <dir>]");
+            println!("  firecraft-cli info <file|--demo> [--pretty] [--layers]");
             println!(
-                "  firecraft apply <command-id> [--out <out-file>] Run a catalog command headless"
+                "  firecraft-cli export <in|--demo> <out> [--quality 1-100] [--scale %] [--transparent|--opaque] [--page N]"
             );
+            println!("  firecraft-cli convert <in|--demo> <out> [same flags as export]");
             println!(
-                "  firecraft list-commands                         List all {} catalog commands",
-                COMMAND_CATALOG.len()
+                "  firecraft-cli batch <dir> [--format ext] [--out dir] [--recursive] [--dry-run] [--skip-existing] [--quality 1-100] [--scale %] [--transparent|--opaque] [--json]"
             );
             println!(
-                "  firecraft mcp [file]                            Start MCP JSON-RPC 2.0 stdio server"
+                "  firecraft-cli apply <command-id> [--in <file|--demo>] [--out <out>] [--quality 1-100] [--scale %] [--transparent|--opaque]"
             );
-            println!("  firecraft --version                             Print version");
+            println!("  firecraft-cli list-commands [--filter <text>] [--json]");
+            println!("  firecraft-cli formats [--json]");
+            println!(
+                "  firecraft-cli mcp [file|--demo]                 Start MCP JSON-RPC 2.0 stdio server"
+            );
+            println!("  firecraft-cli --version                         Print version");
+            println!();
+            println!("Examples:");
+            println!(
+                "  firecraft-cli new banner.fw.png --width 1200 --height 630 --dpi 144 --transparent"
+            );
+            println!(
+                "  firecraft-cli export banner.fw.png banner@2x.webp --scale 200 --quality 85"
+            );
+            println!("  firecraft-cli list-commands --filter path. --json");
+            println!(
+                "  firecraft-cli batch ./assets --format webp --out ./dist --recursive --skip-existing --json"
+            );
+            println!(
+                "  firecraft-cli apply document.fitCanvas --in design.fw.png --out design-fit.png"
+            );
             Some(0)
         }
         "--version" | "-V" | "version" => {
@@ -1128,15 +1233,160 @@ pub fn try_run_cli(args: &[String]) -> Option<i32> {
             );
             Some(0)
         }
+        "formats" => {
+            let as_json = args.iter().any(|a| a == "--json");
+            let list: &[(&str, &str, &str)] = &[
+                (
+                    "fw.png",
+                    "rw",
+                    "Fireworks layered PNG (preserves pages, layers, vectors, filters)",
+                ),
+                ("png", "rw", "Portable Network Graphics"),
+                ("jpg", "rw", "JPEG image (--quality supported)"),
+                ("jpeg", "rw", "JPEG image (--quality supported)"),
+                ("webp", "rw", "WebP image (--quality supported)"),
+                ("gif", "rw", "GIF / animated GIF (multi-state documents)"),
+                ("tiff", "rw", "TIFF image"),
+                ("bmp", "rw", "Windows Bitmap"),
+                ("ico", "rw", "Windows Icon"),
+                ("svg", "rw", "Scalable Vector Graphics"),
+                (
+                    "html",
+                    "w",
+                    "HTML/CSS interactive preview with slices & hotspots",
+                ),
+                ("mp4", "w", "MP4 animation video (multi-state documents)"),
+                ("webm", "w", "WebM animation video (multi-state documents)"),
+            ];
+            if as_json {
+                let items: Vec<serde_json::Value> = list
+                    .iter()
+                    .map(|(ext, mode, desc)| {
+                        serde_json::json!({ "ext": ext, "mode": mode, "description": desc })
+                    })
+                    .collect();
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&items).unwrap_or_else(|_| "[]".to_string())
+                );
+            } else {
+                for (ext, mode, desc) in list {
+                    println!("{ext:<8} [{mode:<2}] {desc}");
+                }
+            }
+            Some(0)
+        }
+        "new" => {
+            let Some(out_path) = args.get(2) else {
+                eprintln!(
+                    "usage: firecraft-cli new <out> [--width W] [--height H] [--dpi D] [--transparent] [--name N]"
+                );
+                return Some(1);
+            };
+            let mut width = 1920.0_f32;
+            let mut height = 1080.0_f32;
+            let mut dpi = 144_u32;
+            let mut transparent = false;
+            let mut name_override: Option<String> = None;
+            let mut i = 3;
+            while i < args.len() {
+                match args[i].as_str() {
+                    "--width" | "-w" if i + 1 < args.len() => {
+                        if let Ok(w) = args[i + 1].parse::<f32>() {
+                            width = w.clamp(1.0, 16_384.0);
+                        }
+                        i += 2;
+                    }
+                    "--height" | "-h" if i + 1 < args.len() => {
+                        if let Ok(h) = args[i + 1].parse::<f32>() {
+                            height = h.clamp(1.0, 16_384.0);
+                        }
+                        i += 2;
+                    }
+                    "--dpi" if i + 1 < args.len() => {
+                        if let Ok(d) = args[i + 1].parse::<u32>() {
+                            dpi = d.clamp(1, 2400);
+                        }
+                        i += 2;
+                    }
+                    "--transparent" => {
+                        transparent = true;
+                        i += 1;
+                    }
+                    "--name" if i + 1 < args.len() => {
+                        name_override = Some(args[i + 1].clone());
+                        i += 2;
+                    }
+                    _ => i += 1,
+                }
+            }
+            let mut doc = Document::new(width, height);
+            doc.dpi = dpi;
+            doc.page_mut().transparent_bg = transparent;
+            if let Some(n) = name_override {
+                doc.name = n;
+            } else if let Some(file_name) = Path::new(out_path).file_name().and_then(|s| s.to_str())
+            {
+                doc.name = file_name.to_string();
+            }
+            match save_with_options(&doc, Path::new(out_path), 100) {
+                Ok(()) => {
+                    println!(
+                        "Created {out_path} ({:.0}x{:.0} px @ {dpi} dpi{})",
+                        width,
+                        height,
+                        if transparent { ", transparent" } else { "" }
+                    );
+                    Some(0)
+                }
+                Err(e) => {
+                    eprintln!("firecraft new failed: {e}");
+                    Some(1)
+                }
+            }
+        }
         "list-commands" => {
-            for (id, desc) in COMMAND_CATALOG {
-                println!("{id:<30} {desc}");
+            let as_json = args.iter().any(|a| a == "--json");
+            let filter = args
+                .windows(2)
+                .find(|w| w[0] == "--filter" || w[0] == "-f")
+                .map(|w| w[1].to_ascii_lowercase());
+            let matched: Vec<(&str, &str)> = COMMAND_CATALOG
+                .iter()
+                .copied()
+                .filter(|(id, desc)| match &filter {
+                    Some(needle) => {
+                        id.to_ascii_lowercase().contains(needle)
+                            || desc.to_ascii_lowercase().contains(needle)
+                    }
+                    None => true,
+                })
+                .collect();
+            if as_json {
+                let items: Vec<serde_json::Value> = matched
+                    .iter()
+                    .map(|(id, desc)| serde_json::json!({ "id": id, "description": desc }))
+                    .collect();
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&items).unwrap_or_else(|_| "[]".to_string())
+                );
+            } else {
+                for (id, desc) in matched {
+                    println!("{id:<30} {desc}");
+                }
             }
             Some(0)
         }
         "info" => {
+            let pretty = args.iter().any(|a| a == "--pretty");
+            let include_layers = args.iter().any(|a| a == "--layers");
+            let target = args
+                .get(2)
+                .map(String::as_str)
+                .filter(|s| !s.starts_with("--") || *s == "--demo");
             let mut app = FireCraft::new(None);
-            if let Some(path) = args.get(2) {
+            if let Some(path) = target {
                 if path == "--demo" {
                     app.load_demo_showcase();
                 } else if let Err(e) = app.open_path(Path::new(path)) {
@@ -1146,14 +1396,48 @@ pub fn try_run_cli(args: &[String]) -> Option<i32> {
             } else {
                 app.load_demo_showcase();
             }
-            println!("{}", summarize_document_json(app.doc()));
+            let raw = summarize_document_json(app.doc());
+            if pretty || include_layers {
+                let mut val: serde_json::Value =
+                    serde_json::from_str(&raw).unwrap_or_else(|_| serde_json::json!({}));
+                if include_layers {
+                    let layers: Vec<serde_json::Value> = app
+                        .doc()
+                        .page()
+                        .layers
+                        .iter()
+                        .map(|l| {
+                            serde_json::json!({
+                                "name": l.name,
+                                "visible": l.visible,
+                                "locked": l.locked,
+                                "isWebLayer": l.is_web_layer,
+                                "objects": l.objects.len(),
+                            })
+                        })
+                        .collect();
+                    if let Some(obj) = val.as_object_mut() {
+                        obj.insert("layerDetails".to_string(), serde_json::Value::Array(layers));
+                    }
+                }
+                if pretty {
+                    println!("{}", serde_json::to_string_pretty(&val).unwrap_or(raw));
+                } else {
+                    println!("{}", serde_json::to_string(&val).unwrap_or(raw));
+                }
+            } else {
+                println!("{raw}");
+            }
             Some(0)
         }
         "export" | "convert" => {
             let (Some(input), Some(output)) = (args.get(2), args.get(3)) else {
-                eprintln!("usage: firecraft {sub} <input|--demo> <output>");
+                eprintln!(
+                    "usage: firecraft-cli {sub} <input|--demo> <output> [--quality 1-100] [--scale %] [--transparent|--opaque] [--page N]"
+                );
                 return Some(1);
             };
+            let (quality, scale, transparent, page) = parse_export_flags(args, 4);
             let mut app = FireCraft::new(None);
             if input == "--demo" {
                 app.load_demo_showcase();
@@ -1161,9 +1445,10 @@ pub fn try_run_cli(args: &[String]) -> Option<i32> {
                 eprintln!("firecraft {sub}: {e}");
                 return Some(1);
             }
-            match formats::save(app.doc(), Path::new(output)) {
+            apply_doc_export_options(app.doc_mut(), quality, transparent, page);
+            match save_with_options(app.doc(), Path::new(output), scale) {
                 Ok(()) => {
-                    println!("Exported {} -> {}", input, output);
+                    println!("Exported {} -> {} (scale {}%)", input, output, scale);
                     Some(0)
                 }
                 Err(e) => {
@@ -1175,12 +1460,16 @@ pub fn try_run_cli(args: &[String]) -> Option<i32> {
         "batch" => {
             let Some(dir) = args.get(2) else {
                 eprintln!(
-                    "usage: firecraft batch <dir> [--format <png|jpg|webp|svg|html>] [--out <out-dir>]"
+                    "usage: firecraft-cli batch <dir> [--format <ext>] [--out <dir>] [--recursive] [--dry-run] [--skip-existing] [--quality 1-100] [--scale %] [--transparent|--opaque] [--json]"
                 );
                 return Some(1);
             };
             let mut fmt_ext = "png".to_string();
             let mut out_dir = PathBuf::from(dir);
+            let mut recursive = false;
+            let mut dry_run = false;
+            let mut skip_existing = false;
+            let mut as_json = false;
             let mut i = 3;
             while i < args.len() {
                 match args[i].as_str() {
@@ -1192,52 +1481,147 @@ pub fn try_run_cli(args: &[String]) -> Option<i32> {
                         out_dir = PathBuf::from(&args[i + 1]);
                         i += 2;
                     }
+                    "--recursive" | "-r" => {
+                        recursive = true;
+                        i += 1;
+                    }
+                    "--dry-run" => {
+                        dry_run = true;
+                        i += 1;
+                    }
+                    "--skip-existing" => {
+                        skip_existing = true;
+                        i += 1;
+                    }
+                    "--json" => {
+                        as_json = true;
+                        i += 1;
+                    }
                     _ => i += 1,
                 }
             }
+            let (quality, scale, transparent, page) = parse_export_flags(args, 3);
             if !Path::new(dir).is_dir() {
                 eprintln!("firecraft batch: cannot read {dir}: not a directory");
                 return Some(1);
             }
-            let _ = std::fs::create_dir_all(&out_dir);
-            let entries = match std::fs::read_dir(dir) {
-                Ok(rd) => rd,
-                Err(e) => {
-                    eprintln!("firecraft batch: cannot read {dir}: {e}");
-                    return Some(1);
+            if !dry_run {
+                let _ = std::fs::create_dir_all(&out_dir);
+            }
+            let mut files = Vec::new();
+            if let Err(e) = collect_files(Path::new(dir), recursive, &mut files) {
+                eprintln!("firecraft batch: {e}");
+                return Some(1);
+            }
+            files.sort();
+            let mut processed = 0usize;
+            let mut skipped = 0usize;
+            let mut failed = 0usize;
+            let mut errors: Vec<String> = Vec::new();
+            for p in files {
+                let stem = p
+                    .file_name()
+                    .and_then(|s| s.to_str())
+                    .and_then(|name| {
+                        let lower = name.to_ascii_lowercase();
+                        if lower.ends_with(".fw.png") {
+                            Some(&name[..name.len() - 7])
+                        } else {
+                            None
+                        }
+                    })
+                    .or_else(|| p.file_stem().and_then(|s| s.to_str()))
+                    .unwrap_or("converted");
+                let rel_parent = p
+                    .parent()
+                    .and_then(|par| par.strip_prefix(Path::new(dir)).ok())
+                    .unwrap_or_else(|| Path::new(""));
+                let dest = out_dir.join(rel_parent).join(format!("{stem}.{fmt_ext}"));
+                if skip_existing && dest.exists() {
+                    skipped += 1;
+                    continue;
                 }
-            };
-            let mut count = 0usize;
-            for entry in entries.flatten() {
-                let p = entry.path();
-                if p.is_file()
-                    && let Ok(doc) = formats::open(&p)
-                {
-                    let stem = p
-                        .file_stem()
-                        .and_then(|s| s.to_str())
-                        .unwrap_or("converted");
-                    let dest = out_dir.join(format!("{stem}.{fmt_ext}"));
-                    if formats::save(&doc, &dest).is_ok() {
-                        count += 1;
+                if dry_run {
+                    processed += 1;
+                    if !as_json {
+                        println!("[dry-run] {} -> {}", p.display(), dest.display());
+                    }
+                    continue;
+                }
+                match formats::open(&p) {
+                    Ok(mut doc) => {
+                        apply_doc_export_options(&mut doc, quality, transparent, page);
+                        match save_with_options(&doc, &dest, scale) {
+                            Ok(()) => processed += 1,
+                            Err(e) => {
+                                failed += 1;
+                                errors.push(format!("{}: {e}", p.display()));
+                            }
+                        }
+                    }
+                    Err(_) => {
+                        skipped += 1;
                     }
                 }
             }
-            println!("Batch processed {count} file(s) into {}", out_dir.display());
-            Some(0)
+            if as_json {
+                let report = serde_json::json!({
+                    "processed": processed,
+                    "skipped": skipped,
+                    "failed": failed,
+                    "dryRun": dry_run,
+                    "outDir": out_dir.display().to_string(),
+                    "format": fmt_ext,
+                    "scale": scale,
+                    "errors": errors,
+                });
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&report).unwrap_or_else(|_| "{}".to_string())
+                );
+            } else {
+                println!(
+                    "Batch {}: {processed} processed, {skipped} skipped, {failed} failed (out: {})",
+                    if dry_run { "dry-run" } else { "complete" },
+                    out_dir.display()
+                );
+                for err in &errors {
+                    eprintln!("  error: {err}");
+                }
+            }
+            Some(if failed > 0 { 1 } else { 0 })
         }
         "apply" => {
             let Some(cmd) = args.get(2) else {
-                eprintln!("usage: firecraft apply <command-id> [--out <out-file>]");
+                eprintln!(
+                    "usage: firecraft-cli apply <command-id> [--in <file|--demo>] [--out <out-file>] [--quality 1-100] [--scale %] [--transparent|--opaque]"
+                );
                 return Some(1);
             };
+            let in_path = args
+                .windows(2)
+                .find(|w| w[0] == "--in" || w[0] == "-i")
+                .map(|w| w[1].as_str());
+            let out_path = args
+                .windows(2)
+                .find(|w| w[0] == "--out" || w[0] == "-o")
+                .map(|w| w[1].as_str());
+            let (quality, scale, transparent, page) = parse_export_flags(args, 3);
             let mut app = FireCraft::new(None);
-            app.load_demo_showcase();
+            match in_path {
+                Some("--demo") | None => app.load_demo_showcase(),
+                Some(path) => {
+                    if let Err(e) = app.open_path(Path::new(path)) {
+                        eprintln!("firecraft apply open failed: {e}");
+                        return Some(1);
+                    }
+                }
+            }
             match crate::commands::CommandRegistry::execute(&mut app, cmd) {
                 Ok(msg) => {
-                    if let Some(pos) = args.iter().position(|a| a == "--out")
-                        && let Some(out_path) = args.get(pos + 1)
-                        && let Err(e) = formats::save(app.doc(), Path::new(out_path))
+                    apply_doc_export_options(app.doc_mut(), quality, transparent, page);
+                    if let Some(dest) = out_path
+                        && let Err(e) = save_with_options(app.doc(), Path::new(dest), scale)
                     {
                         eprintln!("firecraft apply save failed: {e}");
                         return Some(1);
@@ -1332,5 +1716,125 @@ mod tests {
         )
         .unwrap();
         assert!(info.contains("width"));
+    }
+
+    #[test]
+    fn cli_new_info_formats_list_commands_and_batch_flags() {
+        let dir = std::env::temp_dir().join(format!("firecraft-cli-test-{}", std::process::id()));
+        let sub = dir.join("nested");
+        let out_dir = dir.join("out");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&sub).unwrap();
+
+        let doc_path = sub.join("card.fw.png");
+        let s = |v: &[&str]| v.iter().map(|x| (*x).to_string()).collect::<Vec<_>>();
+
+        // formats --json
+        assert_eq!(
+            try_run_cli(&s(&["firecraft-cli", "formats", "--json"])),
+            Some(0)
+        );
+        // list-commands --filter --json
+        assert_eq!(
+            try_run_cli(&s(&[
+                "firecraft-cli",
+                "list-commands",
+                "--filter",
+                "path.",
+                "--json"
+            ])),
+            Some(0)
+        );
+        // new with dimensions, dpi, transparent
+        assert_eq!(
+            try_run_cli(&s(&[
+                "firecraft-cli",
+                "new",
+                doc_path.to_str().unwrap(),
+                "--width",
+                "640",
+                "--height",
+                "360",
+                "--dpi",
+                "96",
+                "--transparent",
+            ])),
+            Some(0)
+        );
+        assert!(doc_path.is_file());
+
+        // info --pretty --layers
+        assert_eq!(
+            try_run_cli(&s(&[
+                "firecraft-cli",
+                "info",
+                doc_path.to_str().unwrap(),
+                "--pretty",
+                "--layers",
+            ])),
+            Some(0)
+        );
+
+        // apply --in --out
+        let applied_path = dir.join("applied.png");
+        assert_eq!(
+            try_run_cli(&s(&[
+                "firecraft-cli",
+                "apply",
+                "layer.add",
+                "--in",
+                doc_path.to_str().unwrap(),
+                "--out",
+                applied_path.to_str().unwrap(),
+                "--scale",
+                "50",
+            ])),
+            Some(0)
+        );
+        assert!(applied_path.is_file());
+
+        // batch --recursive --dry-run
+        assert_eq!(
+            try_run_cli(&s(&[
+                "firecraft-cli",
+                "batch",
+                dir.to_str().unwrap(),
+                "--format",
+                "webp",
+                "--out",
+                out_dir.to_str().unwrap(),
+                "--recursive",
+                "--dry-run",
+                "--json",
+            ])),
+            Some(0)
+        );
+        assert!(!out_dir.exists(), "dry-run must not create output files");
+
+        // batch --recursive --quality --scale
+        assert_eq!(
+            try_run_cli(&s(&[
+                "firecraft-cli",
+                "batch",
+                dir.to_str().unwrap(),
+                "--format",
+                "png",
+                "--out",
+                out_dir.to_str().unwrap(),
+                "--recursive",
+                "--quality",
+                "80",
+                "--scale",
+                "50",
+                "--json",
+            ])),
+            Some(0)
+        );
+        assert!(out_dir.join("nested").join("card.png").is_file());
+
+        // unknown command returns None so firecraft-cli exits with code 2
+        assert_eq!(try_run_cli(&s(&["firecraft-cli", "no-such-cmd"])), None);
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
