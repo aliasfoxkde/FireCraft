@@ -1103,7 +1103,18 @@ fn markdown_split_pane(ui: &mut Ui, app: &mut FireCraft) {
     });
 }
 
-fn render_markdown_inline(ui: &mut Ui, line: &str, base_size: f32, p: crate::theme::Palette) {
+/// Parse inline markdown (`**bold**`, `*italic*`, `~~strike~~`, `` `code` ``)
+/// into a [`LayoutJob`], stripping the markup markers.
+///
+/// Extracted from [`render_markdown_inline`] so heading lines (MD-01) and the
+/// list/paragraph path share one parser, and so marker-stripping is unit-testable
+/// without a `Ui`.
+fn markdown_inline_job(
+    line: &str,
+    base_size: f32,
+    p: crate::theme::Palette,
+    text_color: Color32,
+) -> egui::text::LayoutJob {
     let mut job = egui::text::LayoutJob::default();
     let base_font = FontId::proportional(base_size);
     let mono_font = FontId::monospace((base_size - 1.0).max(10.0));
@@ -1130,7 +1141,7 @@ fn render_markdown_inline(ui: &mut Ui, line: &str, base_size: f32, p: crate::the
         } else {
             egui::TextFormat {
                 font_id: base_font.clone(),
-                color: if s { p.text_dim } else { p.text },
+                color: if s { p.text_dim } else { text_color },
                 italics: i,
                 strikethrough: if s {
                     Stroke::new(1.0, p.text_dim)
@@ -1173,7 +1184,35 @@ fn render_markdown_inline(ui: &mut Ui, line: &str, base_size: f32, p: crate::the
         buf.push(ch);
     }
     flush(&mut job, &mut buf, cur_fmt(bold, italic, strike, code));
+    job
+}
+fn render_markdown_inline(
+    ui: &mut Ui,
+    line: &str,
+    base_size: f32,
+    p: crate::theme::Palette,
+    text_color: Color32,
+) {
+    let job = markdown_inline_job(line, base_size, p, text_color);
     ui.label(job);
+}
+
+/// Classify a trimmed markdown line as a heading, returning `(level, text)`.
+///
+/// Extracted so the heading routing in [`render_markdown_preview`] is
+/// unit-testable: MD-01 requires every heading level to hand its text to the
+/// shared inline parser, and this pins which lines count as headings.
+fn markdown_heading_line(trimmed: &str) -> Option<(u8, &str)> {
+    // Longest prefix first so `#### deep` is not misread as `### ` + `# deep`.
+    if let Some(text) = trimmed.strip_prefix("### ") {
+        Some((3, text))
+    } else if let Some(text) = trimmed.strip_prefix("## ") {
+        Some((2, text))
+    } else if let Some(text) = trimmed.strip_prefix("# ") {
+        Some((1, text))
+    } else {
+        None
+    }
 }
 
 fn render_markdown_preview(ui: &mut Ui, src: &str, base_size: f32, p: crate::theme::Palette) {
@@ -1213,30 +1252,24 @@ fn render_markdown_preview(ui: &mut Ui, src: &str, base_size: f32, p: crate::the
             ui.add_space(3.0);
             ui.separator();
             ui.add_space(3.0);
-        } else if let Some(h1) = trimmed.strip_prefix("# ") {
-            ui.label(
-                RichText::new(h1)
-                    .size(base_size + 6.5)
-                    .strong()
-                    .color(p.text),
-            );
-            ui.separator();
-        } else if let Some(h2) = trimmed.strip_prefix("## ") {
-            ui.add_space(3.0);
-            ui.label(
-                RichText::new(h2)
-                    .size(base_size + 3.5)
-                    .strong()
-                    .color(p.text),
-            );
-        } else if let Some(h3) = trimmed.strip_prefix("### ") {
-            ui.add_space(2.0);
-            ui.label(
-                RichText::new(h3)
-                    .size(base_size + 1.5)
-                    .strong()
-                    .color(p.accent),
-            );
+        } else if let Some((level, text)) = markdown_heading_line(trimmed) {
+            // MD-01: route heading text through the shared inline parser so
+            // `**bold**`/`*italic*`/`` `code` `` inside a heading render as
+            // formatting instead of literal markers.
+            match level {
+                1 => {
+                    render_markdown_inline(ui, text, base_size + 6.5, p, p.text);
+                    ui.separator();
+                }
+                2 => {
+                    ui.add_space(3.0);
+                    render_markdown_inline(ui, text, base_size + 3.5, p, p.text);
+                }
+                _ => {
+                    ui.add_space(2.0);
+                    render_markdown_inline(ui, text, base_size + 1.5, p, p.accent);
+                }
+            }
         } else if let Some(q) = trimmed.strip_prefix("> ") {
             let resp = Frame::new()
                 .fill(p.well)
@@ -1266,12 +1299,12 @@ fn render_markdown_preview(ui: &mut Ui, src: &str, base_size: f32, p: crate::the
                         .size(base_size)
                         .color(Color32::from_rgb(72, 187, 120)),
                 );
-                render_markdown_inline(ui, task, base_size, p);
+                render_markdown_inline(ui, task, base_size, p, p.text);
             });
         } else if let Some(task) = trimmed.strip_prefix("- [ ] ") {
             ui.horizontal(|ui| {
                 ui.label(RichText::new("☐").size(base_size).color(p.text_dim));
-                render_markdown_inline(ui, task, base_size, p);
+                render_markdown_inline(ui, task, base_size, p, p.text);
             });
         } else if let Some(item) = trimmed
             .strip_prefix("- ")
@@ -1279,12 +1312,12 @@ fn render_markdown_preview(ui: &mut Ui, src: &str, base_size: f32, p: crate::the
         {
             ui.horizontal(|ui| {
                 ui.label(RichText::new("•").size(base_size).color(p.accent));
-                render_markdown_inline(ui, item, base_size, p);
+                render_markdown_inline(ui, item, base_size, p, p.text);
             });
         } else if trimmed.is_empty() {
             ui.add_space(5.0);
         } else {
-            render_markdown_inline(ui, trimmed, base_size, p);
+            render_markdown_inline(ui, trimmed, base_size, p, p.text);
         }
     }
     if in_code_block && !code_buf.is_empty() {
@@ -1692,5 +1725,82 @@ mod tests {
         assert!(msg.contains("1 active"));
         assert!(other.extension_enabled("core.notebook"));
         assert!(!other.ext_allow_community_manifests);
+    }
+
+    #[test]
+    fn markdown_inline_job_strips_markers_and_applies_formats() {
+        let p = crate::theme::DARK;
+
+        // Plain text passes through unchanged as a single section.
+        let job = markdown_inline_job("plain text", 14.0, p, p.text);
+        assert_eq!(job.text, "plain text");
+        assert_eq!(job.sections.len(), 1);
+
+        // All inline markers are stripped from the rendered text.
+        let job = markdown_inline_job("**bold** *italic* ~~strike~~ `code`", 14.0, p, p.text);
+        assert_eq!(job.text, "bold italic strike code");
+        assert!(!job.text.contains('*'));
+        assert!(!job.text.contains('~'));
+        assert!(!job.text.contains('`'));
+
+        // Each formatted span carries the matching TextFormat flag. Map each
+        // section back to its slice of the stripped text via its byte range.
+        let secs: Vec<(String, bool, f32, u8)> = job
+            .sections
+            .iter()
+            .map(|s| {
+                (
+                    job.text[s.byte_range.start.0..s.byte_range.end.0].to_string(),
+                    s.format.italics,
+                    s.format.strikethrough.width,
+                    s.format.background.a(),
+                )
+            })
+            .collect();
+        let italic = secs
+            .iter()
+            .find(|(t, _, _, _)| t == "italic")
+            .expect("italic");
+        assert!(italic.1, "italic span should set italics");
+        let strike = secs
+            .iter()
+            .find(|(t, _, _, _)| t == "strike")
+            .expect("strike");
+        assert!(strike.2 > 0.0, "strike span should set strikethrough");
+        let code = secs.iter().find(|(t, _, _, _)| t == "code").expect("code");
+        assert!(code.3 > 0, "code span should set a background");
+    }
+
+    #[test]
+    fn markdown_heading_inline_markup_does_not_leak_markers() {
+        // MD-01 regression: heading lines are routed through the shared inline
+        // parser, so `**bold**` inside a heading must render as formatting,
+        // not literal `**` markers.
+        let p = crate::theme::DARK;
+        let job = markdown_inline_job("Heading **world** and `code`", 20.5, p, p.text);
+        assert_eq!(job.text, "Heading world and code");
+        assert!(!job.text.contains("**"));
+        assert!(!job.text.contains('`'));
+    }
+
+    #[test]
+    fn markdown_heading_line_routes_every_level_to_the_inline_parser() {
+        // MD-01 routing: all three heading levels must be classified as
+        // headings with the marker stripped, and non-headings must not match.
+        assert_eq!(
+            markdown_heading_line("# **Bold** heading"),
+            Some((1, "**Bold** heading"))
+        );
+        assert_eq!(
+            markdown_heading_line("## *Italic* sub"),
+            Some((2, "*Italic* sub"))
+        );
+        assert_eq!(
+            markdown_heading_line("### `Code` third"),
+            Some((3, "`Code` third"))
+        );
+        assert_eq!(markdown_heading_line("#### too deep"), None);
+        assert_eq!(markdown_heading_line("#no space"), None);
+        assert_eq!(markdown_heading_line("plain paragraph"), None);
     }
 }

@@ -23,6 +23,17 @@ const FLOATING_TOOLS_OUTER_WIDTH: f32 = 58.0;
 const FLOATING_TOOLS_FRAME_INSET: f32 = 8.0;
 const DOCKED_TOOLS_OUTER_WIDTH: f32 = 66.0;
 
+/// Default width for the floating Properties inspector.
+///
+/// CS6's five-column inspector needs roughly 1040px to show Column 5
+/// (Combine / Style / Transform) without horizontal clipping. The old 980px
+/// cap clipped Column 5 on a 1280px viewport (UI-PROP-05), so the cap is
+/// raised to 1160px while still leaving a side margin and respecting the
+/// 360px floor on tiny viewports.
+fn floating_properties_default_width(screen_width: f32) -> f32 {
+    (screen_width - 32.0).clamp(360.0, 1160.0)
+}
+
 /// Draw the whole editor for one frame.
 pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     let ctx = ui.ctx().clone();
@@ -318,10 +329,14 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     if app.show_bottom_inspector {
         if app.bottom_floating {
             let screen = ui.ctx().content_rect();
-            let default_w = (screen.width() - 32.0).clamp(360.0, 980.0);
+            let default_w = floating_properties_default_width(screen.width());
             let mut open = true;
             egui::Window::new("Properties")
-                .id(egui::Id::unique("properties_floating_window_v2"))
+                // v3 (UI-PROP-05): egui persists window size under the id, so a
+                // user who last saved the old ~980px default would keep the
+                // clipped width forever. Bumping the id retires the stale
+                // memory and lets the new 1160px default apply once.
+                .id(egui::Id::unique("properties_floating_window_v3"))
                 .open(&mut open)
                 .resizable(true)
                 .movable(true)
@@ -1925,5 +1940,30 @@ mod floating_tools_tests {
         let floating_inner_width = FLOATING_TOOLS_OUTER_WIDTH - FLOATING_TOOLS_FRAME_INSET;
         assert_eq!(floating_inner_width, 50.0);
         assert_eq!(DOCKED_TOOLS_OUTER_WIDTH, 66.0);
+    }
+}
+
+#[cfg(test)]
+mod properties_width_tests {
+    use super::floating_properties_default_width;
+
+    /// UI-PROP-05: the floating Properties inspector must stay wide enough
+    /// for Column 5 (Combine / Style / Transform) on a 1280px viewport.
+    ///
+    /// This guards the width constant and clamp arithmetic, not the rendered
+    /// layout itself; the consumer-visible check is the build-matched capture
+    /// `docs/planning/v1-quality-program/evidence/parity-closeout-2026-12-27/
+    /// ui-prop-05-floating-properties-1280.png`.
+    #[test]
+    fn floating_properties_default_width_fits_column_five_at_1280() {
+        // Column 5 needs ~1040px; the old 980px cap clipped it.
+        assert!(
+            floating_properties_default_width(1280.0) >= 1040.0,
+            "1280px viewport must leave room for Properties Column 5"
+        );
+        // Tiny viewports still respect the 360px floor (400 - 32 = 368).
+        assert_eq!(floating_properties_default_width(400.0), 368.0);
+        // Very wide viewports cap at the new 1160px ceiling.
+        assert_eq!(floating_properties_default_width(2560.0), 1160.0);
     }
 }
