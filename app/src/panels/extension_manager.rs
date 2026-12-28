@@ -218,6 +218,7 @@ pub fn parse_mxi_xml(xml: &str, source_label: &str) -> Result<MxpPackage, String
 /// - Plain UTF-8 `.mxi` XML is parsed directly.
 /// - ZIP-wrapped `.zxp`/`.mxp` packages (PK signature) scan local headers for a stored `.mxi`.
 /// - Legacy proprietary binary Macromedia `.mxp` wrappers return a clear actionable error.
+#[cfg_attr(any(not(windows), test), allow(dead_code))]
 pub fn parse_mxp_bytes(bytes: &[u8], source_label: &str) -> Result<MxpPackage, String> {
     if bytes.is_empty() {
         return Err("File is empty.".to_string());
