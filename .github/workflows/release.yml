@@ -8,7 +8,7 @@
 #   5. Generates release-wide SHA-256 checksums
 #   6. Generates the build provenance statement (provenance.intoto.json)
 #   7. Generates the machine-readable release manifest (release-manifest.json)
-#   8. Validates all 10 assets and creates a draft GitHub Release
+#   8. Validates all 11 release files and creates a draft GitHub Release
 #
 # What it does NOT do (operator handles):
 #   - Bumping versions (the app/Cargo.toml stamp)
@@ -21,8 +21,8 @@
 # only — and the draft release notes carry both the live and the
 # review-preview links for fast testing.
 #
-# Setup: ensure `CLOUDFLARE_API_TOKEN` is set in repo secrets for
-# `wrangler pages deploy` if the deploy step is uncommented below.
+# Setup: verify that the repository's `CLOUDFLARE_API_TOKEN` can deploy to
+# the `firecraft-web` Pages project before creating a production tag.
 
 ---
 name: Release

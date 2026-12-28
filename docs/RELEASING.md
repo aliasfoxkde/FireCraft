@@ -208,27 +208,30 @@ jobs:
 1. **`build artifacts`** — derives the version once from `cargo
    metadata`; `dist --native`, `dist --web`, `dist --source`,
    `dist --sbom`; zips the web bundle; writes `dist/RELEASE_SHA256.txt`
-   over the seven digested files plus `MANIFEST.sha256`; writes
+   over the seven built release artifacts plus `MANIFEST.sha256`; writes
    `dist/release-manifest.json` with `dist --manifest` and re-verifies
-   it with `dist --verify-manifest`; uploads nine paths as one artifact.
+   it with `dist --verify-manifest`; uploads the 11 release files as one
+   artifact.
 2. **`create draft release`** — downloads that artifact, flattens it
    with `packaging/release-assets.sh stage`, runs a **fail-closed
    aggregate validation** (`scripts/validate_release_aggregate.sh`:
-   all nine required artifacts present and non-empty, nothing else in
+   all 11 required release files present and non-empty, nothing else in
    the release set, `sha256sum -c RELEASE_SHA256.txt` passing, the
    release manifest agreeing with the assets it describes, and every
    required platform represented), classifies the tag's release mode,
    then creates a **draft** GitHub release with the assets passed as
    positional arguments.
 
-The workflow does **not** publish the release, does not bump versions,
-does not run `xtask changelog`, and does not deploy to Cloudflare Pages
-(the Pages step is commented out).
+The workflow does **not** publish the release, bump versions, or run
+`xtask changelog`. Production tag runs deploy the exact built web bundle
+to Cloudflare Pages as described below; rehearsal runs skip deployment.
 
-> **The workflow has never produced a release.** Every recorded run of
-> the old workflow failed, and all six published releases were created
-> by hand. The repaired workflow on this branch is unproven end to end:
-> its first real run is itself the receipt this repository lacks.
+> **Release history:** workflow run [49730586539](https://github.com/aliasfoxkde/FireCraft/actions/runs/49730586539)
+> completed the v0.4.4 build, aggregate validation, draft creation, and
+> Cloudflare Pages deploy. Runs for v0.4.5 and v0.4.7 failed. The current
+> v0.4.8 candidate has not yet passed its exact-head checks or rehearsal;
+> use those receipts to confirm the repaired path before creating a
+> production tag.
 
 ### Release modes
 
