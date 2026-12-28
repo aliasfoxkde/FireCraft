@@ -6,12 +6,11 @@
 use crate::app::{DragKind, FireCraft, Tool};
 use crate::doc::{GradientFill, LiveEffect, Obj, Shape};
 
+use super::hit_test::{GradientHandle, auto_handle_for, hit_test_gradient_handle};
 use super::{
-    elide_to_width, fill_polygon, paint_bitmap_alpha_shadow, paint_fill_texture_mesh,
-    paint_inset_contour, paint_silhouette, paint_styled_polyline, draw_transform_box,
-    mask_rgba_alpha,
+    draw_transform_box, elide_to_width, fill_polygon, mask_rgba_alpha, paint_bitmap_alpha_shadow,
+    paint_fill_texture_mesh, paint_inset_contour, paint_silhouette, paint_styled_polyline,
 };
-use super::hit_test::{auto_handle_for, hit_test_gradient_handle, GradientHandle};
 use super::render::{
     gradient_fan_triangles, gradient_handle_points, paint_gradient_mesh, paint_solid_mesh,
     rounded_rect_gradient_points, to_screen,
