@@ -755,7 +755,7 @@ fn at10_brush_paints_and_eraser_clears_pixels() {
     let mut harness = Harness::new();
     blank(&mut harness);
     harness.app.brush_size = 20.0;
-    harness.app.fill = egui::Color32::from_rgb(230, 30, 30);
+    harness.app.stroke = egui::Color32::from_rgb(230, 30, 30);
     harness.app.set_tool(crate::app::Tool::Brush);
     drag(
         &mut harness,
@@ -1007,7 +1007,7 @@ fn at10_stamp_clones_pixels_from_an_alt_clicked_source() {
     let mut harness = Harness::new();
     blank(&mut harness);
     harness.app.brush_size = 20.0;
-    harness.app.fill = egui::Color32::from_rgb(40, 200, 40);
+    harness.app.stroke = egui::Color32::from_rgb(40, 200, 40);
     harness.app.set_tool(crate::app::Tool::Brush);
     drag(
         &mut harness,
@@ -1095,7 +1095,7 @@ fn at10_red_eye_removal_neutralizes_red_pixels() {
     let mut harness = Harness::new();
     blank(&mut harness);
     harness.app.brush_size = 24.0;
-    harness.app.fill = egui::Color32::from_rgb(220, 20, 20);
+    harness.app.stroke = egui::Color32::from_rgb(220, 20, 20);
     harness.app.set_tool(crate::app::Tool::Brush);
     drag(
         &mut harness,
@@ -1316,7 +1316,7 @@ fn at10_dodge_brightens_and_burn_darkens_a_bitmap() {
     let mut harness = Harness::new();
     blank(&mut harness);
     harness.app.brush_size = 24.0;
-    harness.app.fill = egui::Color32::from_rgb(120, 20, 20);
+    harness.app.stroke = egui::Color32::from_rgb(120, 20, 20);
     harness.app.set_tool(crate::app::Tool::Brush);
     drag(
         &mut harness,

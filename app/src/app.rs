@@ -6367,6 +6367,10 @@ impl FireCraft {
                         }
                         _ => {}
                     }
+                    if let Shape::Gradient { from, to, .. } = &mut obj.kind {
+                        *from = gradient.start;
+                        *to = gradient.end;
+                    }
                 }
             });
             self.status = "Gradient direction updated".to_string();
@@ -7287,7 +7291,10 @@ impl FireCraft {
                     Tool::Slice | Tool::Hotspot | Tool::Gradient => (None, None),
                     _ => (Some(self.fill), Some(self.stroke)),
                 };
-                let obj = Obj::new(kind, fill, stroke);
+                let mut obj = Obj::new(kind, fill, stroke);
+                if self.tool == Tool::Gradient {
+                    obj.gradient = Some(GradientFill::new(self.fill, self.stroke));
+                }
                 let index = self.push_object(obj);
                 self.select_single(Some(index));
                 self.status = format!("{} created", self.tool.name());
@@ -8832,24 +8839,57 @@ impl FireCraft {
         self.file_dialog_export_quality = self.doc().optimize.quality;
         self.file_dialog_export_transparent_bg = self.doc().page().transparent_bg;
         self.file_dialog_export_scale = 100;
-        // Windows File > Open uses the real shell dialog (network/UNC paths,
-        // places bar, recent folders). Other modes and platforms keep the
-        // in-app browser, which is the only option on the web. Never run a
-        // modal OS dialog under `cargo test`: it would block the suite.
+        // Windows File > Open / Import / Save use the native shell dialogs
+        // (float outside the app bounding box, network/UNC paths, places bar,
+        // recent folders, overwrite prompt). Never run a modal OS dialog under
+        // `cargo test`: it would block the suite.
         #[cfg(all(windows, not(test)))]
-        if mode == FileMode::Open {
-            match crate::shell_windows::open_file_dialog("Open Document") {
-                Ok(Some(path)) => {
-                    if let Err(error) = self.open_path(&path) {
-                        self.status = error;
+        match mode {
+            FileMode::Open | FileMode::Import => {
+                let title = if mode == FileMode::Open {
+                    "Open Document"
+                } else {
+                    "Import Image or Vector"
+                };
+                match crate::shell_windows::open_file_dialog(title) {
+                    Ok(Some(path)) => {
+                        let res = if mode == FileMode::Open {
+                            self.open_path(&path)
+                        } else {
+                            self.import_path(&path)
+                        };
+                        if let Err(error) = res {
+                            self.status = error;
+                        }
+                        return;
                     }
-                    return;
-                }
-                Ok(None) => return,
-                Err(error) => {
-                    self.status = format!("{error} - using the built-in file browser");
+                    Ok(None) => return,
+                    Err(error) => {
+                        self.status = format!("{error} - using the built-in file browser");
+                    }
                 }
             }
+            FileMode::Save => {
+                let default_name = self
+                    .current_path
+                    .as_ref()
+                    .and_then(|p| p.file_name())
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or_else(|| format!("{}.fw.png", self.doc().name));
+                match crate::shell_windows::save_file_dialog("Save Document As", &default_name) {
+                    Ok(Some(path)) => {
+                        if let Err(error) = self.save_to(&path) {
+                            self.status = error;
+                        }
+                        return;
+                    }
+                    Ok(None) => return,
+                    Err(error) => {
+                        self.status = format!("{error} - using the built-in file browser");
+                    }
+                }
+            }
+            FileMode::Export => {}
         }
         #[cfg(target_arch = "wasm32")]
         if matches!(mode, FileMode::Open | FileMode::Import) {

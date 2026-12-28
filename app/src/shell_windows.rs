@@ -204,3 +204,89 @@ pub fn open_file_dialog(title: &str) -> Result<Option<PathBuf>, String> {
         Ok(Some(PathBuf::from(path)))
     }
 }
+
+/// Shows the native Windows Save As dialog. `Ok(None)` means the user cancelled.
+#[cfg_attr(test, allow(dead_code))]
+pub fn save_file_dialog(title: &str, default_name: &str) -> Result<Option<PathBuf>, String> {
+    fn wide(text: &str) -> Vec<u16> {
+        text.encode_utf16().chain(std::iter::once(0)).collect()
+    }
+
+    let dialog: windows::Win32::UI::Shell::IFileSaveDialog = unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        CoCreateInstance(
+            &windows::Win32::UI::Shell::FileSaveDialog,
+            None,
+            CLSCTX_INPROC_SERVER,
+        )
+        .map_err(|e| format!("Could not create the Windows Save dialog: {e}"))?
+    };
+    unsafe {
+        let mut options = dialog
+            .GetOptions()
+            .map_err(|e| format!("Could not configure the Windows Save dialog: {e}"))?;
+        options |= windows::Win32::UI::Shell::FOS_FORCEFILESYSTEM
+            | windows::Win32::UI::Shell::FOS_OVERWRITEPROMPT
+            | windows::Win32::UI::Shell::FOS_PATHMUSTEXIST;
+        dialog
+            .SetOptions(options)
+            .map_err(|e| format!("Could not configure the Windows Save dialog: {e}"))?;
+        let title_wide = wide(title);
+        dialog
+            .SetTitle(windows::core::PCWSTR(title_wide.as_ptr()))
+            .map_err(|e| format!("Could not configure the Windows Save dialog: {e}"))?;
+        if !default_name.is_empty() {
+            let name_wide = wide(default_name);
+            let _ = dialog.SetFileName(windows::core::PCWSTR(name_wide.as_ptr()));
+        }
+        let ext_wide = wide("fw.png");
+        let _ = dialog.SetDefaultExtension(windows::core::PCWSTR(ext_wide.as_ptr()));
+
+        let fw_name = wide("Fireworks Layered PNG (*.fw.png)");
+        let fw_spec = wide("*.fw.png");
+        let png_name = wide("PNG Image (*.png)");
+        let png_spec = wide("*.png");
+        let svg_name = wide("SVG Vector (*.svg)");
+        let svg_spec = wide("*.svg");
+        let all_name = wide("All files (*.*)");
+        let all_spec = wide("*.*");
+        let filters = [
+            windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC {
+                pszName: windows::core::PCWSTR(fw_name.as_ptr()),
+                pszSpec: windows::core::PCWSTR(fw_spec.as_ptr()),
+            },
+            windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC {
+                pszName: windows::core::PCWSTR(png_name.as_ptr()),
+                pszSpec: windows::core::PCWSTR(png_spec.as_ptr()),
+            },
+            windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC {
+                pszName: windows::core::PCWSTR(svg_name.as_ptr()),
+                pszSpec: windows::core::PCWSTR(svg_spec.as_ptr()),
+            },
+            windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC {
+                pszName: windows::core::PCWSTR(all_name.as_ptr()),
+                pszSpec: windows::core::PCWSTR(all_spec.as_ptr()),
+            },
+        ];
+        dialog
+            .SetFileTypes(&filters)
+            .map_err(|e| format!("Could not configure the Windows Save dialog: {e}"))?;
+
+        match dialog.Show(None) {
+            Ok(()) => {}
+            Err(e) if e.code().0 == 0x8007_04C7u32 as i32 => return Ok(None),
+            Err(e) => return Err(format!("The Windows Save dialog failed: {e}")),
+        }
+
+        let item = dialog
+            .GetResult()
+            .map_err(|e| format!("Could not read the chosen save path: {e}"))?;
+        let name = item
+            .GetDisplayName(windows::Win32::UI::Shell::SIGDN_FILESYSPATH)
+            .map_err(|e| format!("Could not read the chosen save path: {e}"))?;
+        let path = name
+            .to_string()
+            .map_err(|e| format!("Could not decode the chosen save path: {e}"))?;
+        Ok(Some(PathBuf::from(path)))
+    }
+}

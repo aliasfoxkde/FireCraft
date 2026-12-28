@@ -57,9 +57,8 @@ pub fn file_dialog(app: &mut FireCraft) {
         .open(&mut open)
         .pivot(egui::Align2::CENTER_CENTER)
         .collapsible(false)
-        // Position from the center anchor and cap the window ourselves. egui's automatic
-        // edge constraint relocates a large existing window to an edge after viewport resize.
-        .constrain(false)
+        // Keep fallback in-app file dialogs strictly inside the window bounds.
+        .constrain(true)
         .movable(true)
         .resizable(true)
         .default_size(dialog_size)
