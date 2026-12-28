@@ -1311,4 +1311,3 @@ fn help_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.active_menu = None;
     }
 }
-
