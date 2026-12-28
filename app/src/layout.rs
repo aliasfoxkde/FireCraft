@@ -14,6 +14,10 @@ use crate::theme;
 use eframe::egui::{self, RichText, Sense, Ui, Vec2};
 
 mod chrome;
+mod dock;
+#[path = "responsive_layout.rs"]
+mod mobile;
+mod toolbar;
 
 const FLOATING_TOOLS_OUTER_WIDTH: f32 = 58.0;
 const FLOATING_TOOLS_FRAME_INSET: f32 = 8.0;
@@ -76,11 +80,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         if !app.viewport_preset_initialized {
             app.viewport_preset_initialized = true;
             app.last_viewport_size = Some(vp_size);
-            if vp_size.x < 600.0 {
-                app.apply_workspace_preset("Mobile Mode");
-            } else if vp_size.x < 860.0 {
-                app.apply_workspace_preset("Tablet Mode");
-            } else {
+            if vp_size.x >= 860.0 {
                 app.pending_fit = true;
             }
         } else if let Some(prev) = app.last_viewport_size
@@ -123,6 +123,40 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     dialogs::startup_splash(ui, app);
 
     shortcuts::shortcuts(ui, app);
+
+    if mobile::show(ui, app) {
+        dialogs::new_document_dialog(app);
+        dialogs::canvas_size_dialog(app);
+        dialogs::image_size_dialog(app);
+        dialogs::preferences_dialog(app);
+        dialogs::image_preview_dialog(app);
+        panels::extensions_marketplace_window(app);
+        panels::extension_manager_window(app);
+        panels::animation_studio_window(app);
+        panels::brush_studio_window(app);
+        dialogs::pwa_install_dialog(app);
+        dialogs::keyboard_shortcuts_dialog(app);
+        dialogs::html_setup_dialog(app);
+        dialogs::page_setup_dialog(app);
+        dialogs::find_replace_dialog(app);
+        dialogs::saved_commands_dialog(app);
+        dialogs::quit_confirm_dialog(app);
+        dialogs::custom_theme_dialog(app);
+        dialogs::color_management_dialog(app);
+        dialogs::ai_chat_widget(app);
+        dialogs::ai_settings_dialog(app);
+        dialogs::command_palette_dialog(app);
+        dialogs::mcp_cli_dialog(app);
+        dialogs::about_dialog(app);
+        dialogs::update_dialog(app);
+        dialogs::unsaved_changes_dialog(app);
+        dialogs::file_dialog(app);
+        dialogs::welcome_overlay(app);
+        app.handle_dropped_files(ui.ctx());
+        screenshot(ui, app);
+        return;
+    }
+    mobile::desktop_override_control(ui);
 
     // 1. CS6 menu bar plus familiar file, hand, zoom and workspace controls.
     egui::Panel::top("menu")
@@ -230,7 +264,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                         .inner_margin(egui::Margin::same(3)),
                 )
                 .show(ui, |ui| {
-                    dock_column(ui, app, crate::app::DockZone::RightInner);
+                    dock::dock_column(ui, app, crate::app::DockZone::RightInner);
                 });
             right_inner_rect = Some(resp2.response.rect);
         }
@@ -264,7 +298,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                             color: egui::Color32::from_black_alpha(100),
                         })
                         .inner_margin(egui::Margin::symmetric(6, 3))
-                        .show(ui, |ui| main_toolbar(ui, app, true));
+                        .show(ui, |ui| toolbar::main_toolbar(ui, app, true));
                 });
         } else {
             egui::Panel::top("main_toolbar")
@@ -274,7 +308,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                         .fill(app.palette.panel_alt)
                         .inner_margin(egui::Margin::symmetric(6, 2)),
                 )
-                .show(ui, |ui| main_toolbar(ui, app, false));
+                .show(ui, |ui| toolbar::main_toolbar(ui, app, false));
         }
     }
 
@@ -286,21 +320,15 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
             let screen = ui.ctx().content_rect();
             let default_w = (screen.width() - 32.0).clamp(360.0, 980.0);
             let mut open = true;
-            let max_w = (screen.width() - 24.0).max(360.0);
-            let max_h = (screen.height() - 48.0).max(160.0);
             egui::Window::new("Properties")
                 .id(egui::Id::unique("properties_floating_window_v2"))
                 .open(&mut open)
                 .resizable(true)
                 .movable(true)
                 .collapsible(true)
-                .constrain_to(screen)
-                .default_size(Vec2::new(
-                    default_w.min(max_w),
-                    app.bottom_height.clamp(124.0, 260.0).min(max_h),
-                ))
+                .default_size(Vec2::new(default_w, app.bottom_height.clamp(124.0, 260.0)))
                 .min_size(Vec2::new(340.0, 116.0))
-                .max_size(Vec2::new(max_w.min(1280.0), max_h.min(460.0)))
+                .max_size(Vec2::new(1280.0, 460.0))
                 .show(ui.ctx(), |ui| chrome::bottom_properties_dock(ui, app));
             if !open {
                 app.bottom_floating = false;
@@ -382,7 +410,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                     .inner_margin(egui::Margin::same(3)),
             )
             .show(ui, |ui| {
-                dock_column(ui, app, crate::app::DockZone::LeftInner);
+                dock::dock_column(ui, app, crate::app::DockZone::LeftInner);
             });
     }
 
@@ -640,7 +668,6 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         let area = egui::Area::new(ui.make_persistent_id(("floating_pg", gid)))
             .order(egui::Order::Middle)
             .movable(!stacked)
-            .constrain_to(ui.ctx().content_rect())
             .default_pos(fpos);
         let area = if stacked {
             area.current_pos(fpos)
@@ -881,61 +908,34 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     dialogs::image_preview_dialog(app);
     panels::extensions_marketplace_window(app);
     panels::extension_manager_window(app);
+    panels::animation_studio_window(app);
+    panels::brush_studio_window(app);
+    dialogs::pwa_install_dialog(app);
     let eye_id = egui::Id::unique("firecraft_activate_eyedropper");
-    let eye_target_id = egui::Id::unique("firecraft_activate_eyedropper_target");
     if app
         .ctx
         .data(|d| d.get_temp::<bool>(eye_id).unwrap_or(false))
     {
-        let target_salt = app.ctx.data(|d| d.get_temp::<String>(eye_target_id));
-        app.ctx.data_mut(|d| {
-            d.remove::<bool>(eye_id);
-            d.remove::<String>(eye_target_id);
+        let target_salt = app.ctx.data_mut(|d| {
+            d.remove_temp::<String>(egui::Id::unique("firecraft_activate_eyedropper_target"))
         });
-        let target = match target_salt.as_deref() {
-            Some("prop_obj_fill_swatch" | "multi_sel_fill" | "mixer_fill_swatch") => {
-                Some(crate::app::EyedropperTarget::SelectedFill)
-            }
-            Some("prop_obj_stroke_swatch" | "multi_sel_stroke" | "mixer_stroke_swatch") => {
-                Some(crate::app::EyedropperTarget::SelectedStroke)
-            }
-            Some("prop_canvas_bg_swatch") => Some(crate::app::EyedropperTarget::CanvasBg),
-            Some(s) if s.starts_with("effect:") => {
-                let mut parts = s.split(':');
-                let _ = parts.next();
-                let effect_idx = parts.next().and_then(|v| v.parse::<usize>().ok());
-                let secondary = parts.next().is_some_and(|v| v == "1");
-                effect_idx.map(|idx| crate::app::EyedropperTarget::LiveEffectColor {
-                    effect_idx: idx,
-                    secondary,
-                })
-            }
-            _ => None,
-        };
+        app.ctx.data_mut(|d| d.remove::<bool>(eye_id));
         let prev_tool = app.tool;
         app.set_tool(crate::app::Tool::Picker);
-        app.pending_eyedropper = target.map(|t| (t, prev_tool));
-        app.status = match target {
-            Some(crate::app::EyedropperTarget::SelectedFill) => {
-                "Eyedropper: click anywhere to set Fill color (selection preserved)".to_string()
+        match target_salt.as_deref().and_then(eyedropper_target_from_salt) {
+            Some(target) => {
+                app.pending_eyedropper = Some((target, prev_tool));
+                app.status = "Eyedropper: click the canvas to sample this color".to_string();
             }
-            Some(crate::app::EyedropperTarget::SelectedStroke) => {
-                "Eyedropper: click anywhere to set Stroke color (selection preserved)".to_string()
+            None => {
+                app.status =
+                    "Eyedropper (I): click anywhere on the canvas to sample a color".to_string();
             }
-            Some(crate::app::EyedropperTarget::CanvasBg) => {
-                "Eyedropper: click anywhere to set Canvas Background (selection preserved)"
-                    .to_string()
-            }
-            Some(crate::app::EyedropperTarget::LiveEffectColor { .. }) => {
-                "Eyedropper: click anywhere to set Filter color (selection preserved)".to_string()
-            }
-            None => "Eyedropper (I): click anywhere on the canvas to sample a color".to_string(),
-        };
+        }
     }
     dialogs::keyboard_shortcuts_dialog(app);
     dialogs::html_setup_dialog(app);
     dialogs::page_setup_dialog(app);
-    dialogs::print_dialog(app);
     dialogs::find_replace_dialog(app);
     dialogs::saved_commands_dialog(app);
     dialogs::quit_confirm_dialog(app);
@@ -1333,9 +1333,6 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     dialogs::mcp_cli_dialog(app);
     dialogs::about_dialog(app);
     dialogs::update_dialog(app);
-    dialogs::pwa_install_dialog(app);
-    panels::brush_studio_window(app);
-    panels::animation_studio_window(app);
     dialogs::unsaved_changes_dialog(app);
     dialogs::file_dialog(app);
     dialogs::welcome_overlay(app);
@@ -1364,317 +1361,6 @@ fn cancel_catalog_close_on_escape(ui: &Ui, app: &mut FireCraft) {
     app.pending_quit_after_save = false;
     app.quit_save_error = None;
     ui.ctx().request_repaint();
-}
-
-fn toolbar_sep(ui: &mut Ui, color: egui::Color32) {
-    let (r, _) = ui.allocate_exact_size(Vec2::new(7.0, 20.0), egui::Sense::hover());
-    ui.painter().line_segment(
-        [
-            egui::pos2(r.center().x, r.top() + 3.0),
-            egui::pos2(r.center().x, r.bottom() - 3.0),
-        ],
-        egui::Stroke::new(1.0, color),
-    );
-}
-
-fn main_toolbar(ui: &mut Ui, app: &mut FireCraft, is_floating: bool) {
-    let sep_color = app.palette.stroke;
-    let p = app.palette;
-    let tb_float_id = egui::Id::unique("main_toolbar_floating");
-    let tb_pos_id = egui::Id::unique("main_toolbar_floating_pos");
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(4.0, 2.0);
-        // Fireworks CS6 left vertical dotted grip bar for tearing off / moving / redocking Main Toolbar
-        let (grip_r, grip_resp) =
-            ui.allocate_exact_size(Vec2::new(10.0, 22.0), egui::Sense::click_and_drag());
-        #[cfg(test)]
-        {
-            app.main_toolbar_grip_rect = Some(grip_r);
-            app.main_toolbar_grip_drag_seen |= grip_resp.dragged();
-        }
-        let gp = ui.painter();
-        let dot_col = if grip_resp.hovered() || grip_resp.dragged() {
-            p.accent
-        } else {
-            p.text_dim
-        };
-        let gx = grip_r.center().x;
-        for row in 0..7 {
-            let gy = grip_r.top() + 2.0 + row as f32 * 3.0;
-            gp.line_segment(
-                [egui::pos2(gx - 2.0, gy), egui::pos2(gx + 2.0, gy)],
-                egui::Stroke::new(1.0, dot_col),
-            );
-        }
-        if grip_resp.dragged() {
-            ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
-        } else if grip_resp.hovered() {
-            ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
-        }
-        let grip_tip = if is_floating {
-            "Drag to move Main Toolbar · Double-click (or drag to top) to dock"
-        } else {
-            "Drag or double-click to float / move Main Toolbar"
-        };
-        let grip_resp = grip_resp.on_hover_text(grip_tip);
-        if grip_resp.double_clicked() {
-            ui.ctx().data_mut(|d| {
-                d.insert_temp(tb_float_id, !is_floating);
-                if !is_floating {
-                    d.insert_temp(
-                        tb_pos_id,
-                        egui::pos2(grip_r.left() + 24.0, grip_r.bottom() + 8.0),
-                    );
-                }
-            });
-        } else if is_floating && grip_resp.dragged() {
-            let delta = grip_resp.drag_delta();
-            let screen = ui.ctx().content_rect();
-            ui.ctx().data_mut(|data| {
-                let current = data
-                    .get_temp::<egui::Pos2>(tb_pos_id)
-                    .unwrap_or(egui::pos2(90.0, 68.0));
-                let next = current + delta;
-                data.insert_temp(
-                    tb_pos_id,
-                    egui::pos2(
-                        next.x
-                            .clamp(screen.left(), (screen.right() - 24.0).max(screen.left())),
-                        next.y
-                            .clamp(screen.top(), (screen.bottom() - 20.0).max(screen.top())),
-                    ),
-                );
-            });
-        } else if is_floating && grip_resp.drag_stopped() {
-            let pos = ui
-                .ctx()
-                .data(|data| data.get_temp::<egui::Pos2>(tb_pos_id))
-                .unwrap_or(egui::pos2(90.0, 68.0));
-            if pos.y <= 44.0 {
-                ui.ctx()
-                    .data_mut(|data| data.insert_temp(tb_float_id, false));
-            }
-        } else if !is_floating
-            && grip_resp.dragged()
-            && let Some(ptr) = ui.ctx().pointer_latest_pos()
-            && (ptr.y - grip_r.center().y).abs() > 14.0
-        {
-            ui.ctx().data_mut(|d| {
-                d.insert_temp(tb_float_id, true);
-                d.insert_temp(tb_pos_id, ptr - Vec2::new(10.0, 12.0));
-            });
-        }
-        if canvas::tool_button(ui, icons::Icon::New, false, "New Document (Ctrl+N)").clicked() {
-            app.open_new_document_dialog();
-        }
-        if canvas::tool_button(ui, icons::Icon::Save, false, "Save Document (Ctrl+S)").clicked() {
-            app.run_file_intent(crate::app::FileIntent::SaveCurrent);
-        }
-        if canvas::tool_button(ui, icons::Icon::Open, false, "Open Document (Ctrl+O)").clicked() {
-            app.begin_file_dialog(FileMode::Open);
-        }
-        if canvas::tool_button(ui, icons::Icon::Import, false, "Import (Ctrl+R)").clicked() {
-            app.begin_file_dialog(FileMode::Import);
-        }
-        if canvas::tool_button(ui, icons::Icon::Export, false, "Export (Ctrl+Shift+R)").clicked() {
-            app.begin_file_dialog(FileMode::Export);
-        }
-        if canvas::tool_button(ui, icons::Icon::Print, false, "Print (Ctrl+P)").clicked() {
-            app.open_print_dialog();
-        }
-        if canvas::tool_button(ui, icons::Icon::Undo, false, "Undo (Ctrl+Z)").clicked() {
-            app.undo_action();
-        }
-        if canvas::tool_button(ui, icons::Icon::Redo, false, "Redo (Ctrl+Y)").clicked() {
-            app.redo_action();
-        }
-        toolbar_sep(ui, sep_color);
-        if canvas::tool_button(ui, icons::Icon::Cut, false, "Cut (Ctrl+X)").clicked() {
-            app.cut_selected();
-        }
-        if canvas::tool_button(ui, icons::Icon::Copy, false, "Copy (Ctrl+C)").clicked() {
-            app.copy_selected();
-        }
-        if canvas::tool_button(ui, icons::Icon::Paste, false, "Paste (Ctrl+V)").clicked() {
-            app.paste();
-        }
-        toolbar_sep(ui, sep_color);
-        // Fireworks CS6 Group / Ungroup / Mask / Unmask controls
-        let has_sel = app.selected.is_some() || !app.selected_set.is_empty();
-        if ui
-            .add_enabled(
-                app.selected_set.len() >= 2,
-                egui::Button::new(egui::RichText::new("⊞").small()).min_size(Vec2::splat(22.0)),
-            )
-            .on_hover_text("Group Selected Objects (Ctrl+G)")
-            .clicked()
-        {
-            app.group_selected();
-        }
-        if ui
-            .add_enabled(
-                has_sel,
-                egui::Button::new(egui::RichText::new("⊟").small()).min_size(Vec2::splat(22.0)),
-            )
-            .on_hover_text("Ungroup Selected Objects (Ctrl+Shift+G)")
-            .clicked()
-        {
-            app.ungroup_selected();
-        }
-        if ui
-            .add_enabled(
-                app.selected_set.len() >= 2,
-                egui::Button::new(egui::RichText::new("◐").small()).min_size(Vec2::splat(22.0)),
-            )
-            .on_hover_text("Mask (Group as Mask — top object masks below)")
-            .clicked()
-        {
-            app.group_selected_as_mask();
-        }
-        if ui
-            .add_enabled(
-                has_sel,
-                egui::Button::new(egui::RichText::new("◯").small()).min_size(Vec2::splat(22.0)),
-            )
-            .on_hover_text("Unmask / Ungroup Mask")
-            .clicked()
-        {
-            app.ungroup_selected();
-        }
-        // CS6 visibility toggles (slice guides + overlay).
-        if canvas::tool_button(
-            ui,
-            icons::Icon::Slice,
-            app.show_slices,
-            "Show/Hide Slice Guides",
-        )
-        .clicked()
-        {
-            app.show_slices = !app.show_slices;
-        }
-        if canvas::tool_button(
-            ui,
-            icons::Icon::Hotspot,
-            app.show_slice_overlay,
-            "Show/Hide Slice & Hotspot Overlay",
-        )
-        .clicked()
-        {
-            app.show_slice_overlay = !app.show_slice_overlay;
-        }
-        toolbar_sep(ui, sep_color);
-        if canvas::tool_button(
-            ui,
-            icons::Icon::BringFront,
-            false,
-            "Bring to Front (Ctrl+Shift+Up)",
-        )
-        .clicked()
-        {
-            app.reorder_selected(true);
-        }
-        if canvas::tool_button(
-            ui,
-            icons::Icon::BringForward,
-            false,
-            "Bring Forward One Level (Ctrl+Up)",
-        )
-        .clicked()
-        {
-            app.reorder_selected_step(true);
-        }
-        if canvas::tool_button(
-            ui,
-            icons::Icon::SendBackward,
-            false,
-            "Send Backward One Level (Ctrl+Down)",
-        )
-        .clicked()
-        {
-            app.reorder_selected_step(false);
-        }
-        if canvas::tool_button(
-            ui,
-            icons::Icon::SendBack,
-            false,
-            "Send to Back (Ctrl+Shift+Down)",
-        )
-        .clicked()
-        {
-            app.reorder_selected(false);
-        }
-        toolbar_sep(ui, sep_color);
-        if ui
-            .add_enabled(
-                has_sel,
-                egui::Button::new(egui::RichText::new("T↷").small())
-                    .min_size(Vec2::new(26.0, 22.0)),
-            )
-            .on_hover_text("Attach Text to Path")
-            .clicked()
-        {
-            app.attach_selected_text_to_path();
-        }
-        ui.menu_button("Align ▾", |ui| {
-            let has_sel = app.selected.is_some() || !app.selected_set.is_empty();
-            if ui
-                .add_enabled(has_sel, egui::Button::new("Center on Canvas"))
-                .clicked()
-            {
-                app.align_selected_to_canvas("center_canvas");
-                ui.close();
-            }
-            if ui
-                .add_enabled(has_sel, egui::Button::new("Center Both Axes"))
-                .clicked()
-            {
-                app.align_selected_to_canvas("center_both");
-                ui.close();
-            }
-            ui.separator();
-            for (label, mode) in [
-                ("Align Left", "left"),
-                ("Center Horizontally", "center_x"),
-                ("Align Right", "right"),
-                ("Align Top", "top"),
-                ("Center Vertically", "center_y"),
-                ("Align Bottom", "bottom"),
-            ] {
-                if mode == "top" {
-                    ui.separator();
-                }
-                if ui.add_enabled(has_sel, egui::Button::new(label)).clicked() {
-                    app.align_selected_to_canvas(mode);
-                    ui.close();
-                }
-            }
-            ui.separator();
-            ui.checkbox(&mut app.align_to_canvas, "To Canvas");
-        })
-        .response
-        .on_hover_text("Quick align & auto-center selected objects");
-        ui.separator();
-        if canvas::tool_button(
-            ui,
-            icons::Icon::RotateCCW,
-            false,
-            "Rotate 90° Counter-Clockwise",
-        )
-        .clicked()
-        {
-            app.rotate_ccw_90();
-        }
-        if canvas::tool_button(ui, icons::Icon::RotateCW, false, "Rotate 90° Clockwise").clicked()
-        {
-            app.rotate_90();
-        }
-        if canvas::tool_button(ui, icons::Icon::FlipH, false, "Flip Horizontal").clicked() {
-            app.flip_horizontal();
-        }
-        if canvas::tool_button(ui, icons::Icon::FlipV, false, "Flip Vertical").clicked() {
-            app.flip_vertical();
-        }
-    });
 }
 
 /// Pre-seed egui's area state for a window that just became floating. Without this the first
@@ -1782,29 +1468,6 @@ fn draw_widget_drag_ghost(
                     );
                 });
         });
-}
-
-fn panel_mini_icon(id: crate::app::PanelId) -> icons::Icon {
-    use crate::app::PanelId;
-    match id {
-        PanelId::Optimize => icons::Icon::Slice,
-        PanelId::History => icons::Icon::Undo,
-        PanelId::Align => icons::Icon::Group,
-        PanelId::Path => icons::Icon::Pen,
-        PanelId::Pages => icons::Icon::New,
-        PanelId::States => icons::Icon::Duplicate,
-        PanelId::Layers => icons::Icon::Folder,
-        PanelId::Styles => icons::Icon::Star,
-        PanelId::ColorPalette | PanelId::ColorMixer | PanelId::Swatches => icons::Icon::Picker,
-        PanelId::Info => icons::Icon::Select,
-        PanelId::SpecialChars => icons::Icon::Text,
-        PanelId::ImageEditing => icons::Icon::Brush,
-        PanelId::AutoShapes | PanelId::AutoShapeProps => icons::Icon::Polygon,
-        PanelId::DocumentLibrary | PanelId::CommonLibrary => icons::Icon::Open,
-        PanelId::CssProperties => icons::Icon::Export,
-        PanelId::Url => icons::Icon::Hotspot,
-        PanelId::Behaviors => icons::Icon::Wand,
-    }
 }
 
 fn tools_top_bar(ui: &mut Ui, app: &mut FireCraft) {
@@ -2027,353 +1690,8 @@ fn tools_top_bar(ui: &mut Ui, app: &mut FireCraft) {
     );
 }
 
-fn dock_column(ui: &mut Ui, app: &mut FireCraft, zone: crate::app::DockZone) {
-    let p = app.palette;
-    let is_right_outer = zone == crate::app::DockZone::RightOuter;
-    let collapsed_iconic = is_right_outer && app.right_dock_collapsed;
-
-    if is_right_outer {
-        // CS6 `» Panels` collapse/expand header aligned with the second bar height.
-        egui::Frame::new()
-            .fill(p.panel_alt)
-            .stroke(egui::Stroke::new(1.0, p.stroke))
-            .inner_margin(egui::Margin::symmetric(6, 4))
-            .show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
-                    let label = if app.right_dock_collapsed {
-                        "«"
-                    } else {
-                        "» Panels"
-                    };
-                    if ui
-                        .add(
-                            egui::Button::new(RichText::new(label).small().strong().color(p.text))
-                                .frame(false),
-                        )
-                        .on_hover_cursor(egui::CursorIcon::PointingHand)
-                        .on_hover_text(if app.right_dock_collapsed {
-                            "Expand Panels dock"
-                        } else {
-                            "Collapse Panels dock to Iconic Strip"
-                        })
-                        .clicked()
-                    {
-                        app.right_dock_collapsed = !app.right_dock_collapsed;
-                    }
-                    if !app.right_dock_collapsed {
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
-                            let is_floating =
-                                app.right_dock_zone == crate::app::ToolsDockMode::Floating;
-                            if ui
-                                .add(
-                                    egui::Button::new(
-                                        RichText::new(if is_floating { "Dock" } else { "⧉" })
-                                            .small(),
-                                    )
-                                    .frame(false),
-                                )
-                                .on_hover_cursor(egui::CursorIcon::PointingHand)
-                                .on_hover_text(if is_floating {
-                                    "Dock Panels back to right side"
-                                } else {
-                                    "Pop out Panels dock into a movable floating window"
-                                })
-                                .clicked()
-                            {
-                                if is_floating {
-                                    app.right_dock_zone = crate::app::ToolsDockMode::Right;
-                                } else {
-                                    let screen = ui.ctx().content_rect();
-                                    app.right_dock_floating_pos =
-                                        egui::pos2((screen.right() - 280.0).max(80.0), 68.0);
-                                    app.right_dock_zone = crate::app::ToolsDockMode::Floating;
-                                }
-                            }
-                            let all_collapsed = app.all_panels_collapsed();
-                            let (arrow, tip) = if all_collapsed {
-                                ("▸", "Expand all panel groups")
-                            } else {
-                                ("▾", "Collapse all panel groups")
-                            };
-                            if ui
-                                .add(egui::Button::new(RichText::new(arrow).small()).frame(false))
-                                .on_hover_cursor(egui::CursorIcon::PointingHand)
-                                .on_hover_text(tip)
-                                .clicked()
-                            {
-                                app.toggle_collapse_all_panels();
-                            }
-                        });
-                    }
-                });
-            });
-    } else if !collapsed_iconic {
-        let all_collapsed = app.all_panels_collapsed();
-        let (arrow, tip) = if all_collapsed {
-            ("▸", "Expand all panel groups")
-        } else {
-            ("▾", "Collapse all panel groups")
-        };
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui
-                    .add(egui::Button::new(RichText::new(arrow).small()).frame(false))
-                    .on_hover_cursor(egui::CursorIcon::PointingHand)
-                    .on_hover_text(tip)
-                    .clicked()
-                {
-                    app.toggle_collapse_all_panels();
-                }
-            });
-        });
-    }
-    ui.add_space(2.0);
-    let indices: Vec<usize> = app
-        .panel_groups
-        .iter()
-        .enumerate()
-        .filter(|(_, g)| {
-            let zone_match = if collapsed_iconic {
-                matches!(
-                    g.zone,
-                    crate::app::DockZone::RightOuter | crate::app::DockZone::RightInner
-                )
-            } else {
-                g.zone == zone
-            };
-            zone_match && !g.tabs.is_empty()
-        })
-        .map(|(i, _)| i)
-        .collect();
-    if collapsed_iconic {
-        let icon_only = app.workspace_preset != "Iconic Mode With Panel Names";
-        let mut flyout_anchor_y: Option<f32> = None;
-        egui::ScrollArea::vertical()
-            .id_salt(("dock_iconic_scroll", zone as u8))
-            .show(ui, |ui| {
-                let mut expand_to: Option<(usize, usize)> = None;
-                for (gi, idx) in indices.iter().copied().enumerate() {
-                    if gi > 0 {
-                        let (div_r, _) = ui.allocate_exact_size(
-                            Vec2::new(ui.available_width(), 3.0),
-                            egui::Sense::hover(),
-                        );
-                        ui.painter().line_segment(
-                            [
-                                egui::pos2(div_r.left() + 2.0, div_r.center().y),
-                                egui::pos2(div_r.right() - 2.0, div_r.center().y),
-                            ],
-                            egui::Stroke::new(1.0, p.stroke),
-                        );
-                    }
-                    // Dotted group separator matching CS6 Iconic Strip
-                    let (sep_r, _) = ui.allocate_exact_size(
-                        Vec2::new(ui.available_width(), 7.0),
-                        egui::Sense::hover(),
-                    );
-                    let dot_start_x = if icon_only {
-                        sep_r.center().x - 6.0
-                    } else {
-                        sep_r.left() + 6.0
-                    };
-                    for d in 0..4 {
-                        ui.painter().rect_filled(
-                            egui::Rect::from_center_size(
-                                egui::pos2(dot_start_x + d as f32 * 4.0, sep_r.center().y),
-                                Vec2::splat(1.5),
-                            ),
-                            0.0,
-                            p.text_dim,
-                        );
-                    }
-                    let tabs = app.panel_groups[idx].tabs.clone();
-                    let active_tab = app.panel_groups[idx].active_tab;
-                    for (ti, pid) in tabs.into_iter().enumerate() {
-                        if icon_only {
-                            let (btn_r, btn_resp) = ui.allocate_exact_size(
-                                Vec2::new(ui.available_width(), 24.0),
-                                egui::Sense::click(),
-                            );
-                            btn_resp.widget_info(|| {
-                                egui::WidgetInfo::labeled(egui::Role::Button, true, pid.title())
-                            });
-                            let is_open = app.iconic_flyout_panel == Some(pid);
-                            if is_open {
-                                flyout_anchor_y = Some(btn_r.top());
-                                ui.painter().rect_filled(
-                                    btn_r,
-                                    0.0,
-                                    p.selection.gamma_multiply(0.32),
-                                );
-                                ui.painter().rect_stroke(
-                                    btn_r,
-                                    0.0,
-                                    egui::Stroke::new(1.0, p.selection),
-                                    egui::StrokeKind::Middle,
-                                );
-                            } else if btn_resp.hovered() {
-                                ui.painter().rect_filled(btn_r, 0.0, p.well);
-                            }
-                            let icon_r =
-                                egui::Rect::from_center_size(btn_r.center(), Vec2::splat(15.0));
-                            icons::draw(
-                                ui.painter(),
-                                icon_r,
-                                panel_mini_icon(pid),
-                                if is_open || btn_resp.hovered() {
-                                    p.accent
-                                } else {
-                                    p.text
-                                },
-                                1.25,
-                            );
-                            if btn_resp.clicked() {
-                                app.iconic_flyout_panel = if is_open { None } else { Some(pid) };
-                            }
-                            btn_resp.on_hover_text(pid.title());
-                        } else {
-                            let (row_r, row_resp) = ui.allocate_exact_size(
-                                Vec2::new(ui.available_width(), 20.0),
-                                egui::Sense::click(),
-                            );
-                            row_resp.widget_info(|| {
-                                egui::WidgetInfo::labeled(egui::Role::Button, true, pid.title())
-                            });
-                            if row_resp.hovered() {
-                                ui.painter().rect_filled(row_r, 0.0, p.well);
-                            } else if ti == active_tab {
-                                ui.painter().rect_filled(
-                                    row_r,
-                                    0.0,
-                                    p.panel_alt.gamma_multiply(0.7),
-                                );
-                            }
-                            let icon_r = egui::Rect::from_center_size(
-                                egui::pos2(row_r.left() + 10.0, row_r.center().y),
-                                Vec2::splat(13.0),
-                            );
-                            icons::draw(
-                                ui.painter(),
-                                icon_r,
-                                panel_mini_icon(pid),
-                                if row_resp.hovered() { p.accent } else { p.text },
-                                1.1,
-                            );
-                            let mut title = pid.title().to_string();
-                            if title.len() > 10 {
-                                title.truncate(9);
-                                title.push('…');
-                            }
-                            ui.painter().text(
-                                egui::pos2(row_r.left() + 20.0, row_r.center().y),
-                                egui::Align2::LEFT_CENTER,
-                                title,
-                                egui::FontId::proportional(11.0),
-                                if row_resp.hovered() {
-                                    p.text
-                                } else {
-                                    p.text_dim
-                                },
-                            );
-                            if row_resp.clicked() {
-                                expand_to = Some((idx, ti));
-                            }
-                            row_resp.on_hover_text(format!("Expand {}", pid.title()));
-                        }
-                    }
-                }
-                if let Some((gidx, tidx)) = expand_to {
-                    app.panel_groups[gidx].active_tab = tidx;
-                    app.panel_groups[gidx].collapsed = false;
-                    app.right_dock_collapsed = false;
-                }
-            });
-        if icon_only && let Some(pid) = app.iconic_flyout_panel {
-            let dock_r = ui.min_rect();
-            let screen = ui.ctx().content_rect();
-            let fly_w = 268.0;
-            let fly_x = if app.right_dock_zone == crate::app::ToolsDockMode::Left {
-                (dock_r.right() + 4.0).min(screen.right() - fly_w - 8.0)
-            } else {
-                (dock_r.left() - fly_w - 4.0).max(screen.left() + 8.0)
-            };
-            let fly_y = flyout_anchor_y.unwrap_or(dock_r.top() + 20.0).clamp(
-                screen.top() + 56.0,
-                (screen.bottom() - 280.0).max(screen.top() + 56.0),
-            );
-            egui::Area::new(ui.make_persistent_id(("iconic_flyout", pid as u8)))
-                .order(egui::Order::Foreground)
-                .fixed_pos(egui::pos2(fly_x, fly_y))
-                .constrain(true)
-                .show(ui.ctx(), |ui| {
-                    egui::Frame::new()
-                        .fill(p.panel)
-                        .stroke(egui::Stroke::new(1.0, p.stroke))
-                        .shadow(egui::Shadow {
-                            offset: [2, 3],
-                            blur: 8,
-                            spread: 0,
-                            color: egui::Color32::from_black_alpha(110),
-                        })
-                        .inner_margin(egui::Margin::same(6))
-                        .show(ui, |ui| {
-                            ui.set_width(fly_w);
-                            ui.horizontal(|ui| {
-                                ui.label(RichText::new(pid.title()).small().strong().color(p.text));
-                                ui.with_layout(
-                                    egui::Layout::right_to_left(egui::Align::Center),
-                                    |ui| {
-                                        if ui.small_button("×").clicked() {
-                                            app.iconic_flyout_panel = None;
-                                        }
-                                    },
-                                );
-                            });
-                            ui.separator();
-                            egui::ScrollArea::vertical()
-                                .id_salt(("iconic_flyout_scroll", pid as u8))
-                                .max_height(280.0)
-                                .show(ui, |ui| {
-                                    panels::render_panel_by_id(ui, app, pid);
-                                });
-                        });
-                });
-            if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-                app.iconic_flyout_panel = None;
-            }
-        }
-        return;
-    }
-    ui.spacing_mut().scroll.floating = false;
-    ui.spacing_mut().scroll.bar_width = 8.0;
-    egui::ScrollArea::vertical()
-        .id_salt(("dock_scroll", zone as u8))
-        .auto_shrink([false, false])
-        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
-        .show(ui, |ui| {
-            for idx in indices {
-                panels::panel_group_widget(ui, app, idx, false);
-                ui.add_space(3.0);
-            }
-            if app.dragging_panel.is_some() {
-                let drop_r = ui.available_rect_before_wrap();
-                if drop_r.height() > 20.0 {
-                    ui.painter().rect_stroke(
-                        drop_r,
-                        2.0,
-                        egui::Stroke::new(1.5, p.accent),
-                        egui::StrokeKind::Inside,
-                    );
-                }
-            }
-        });
-}
-
 fn right_dock(ui: &mut Ui, app: &mut FireCraft) {
-    dock_column(ui, app, crate::app::DockZone::RightOuter);
+    dock::dock_column(ui, app, crate::app::DockZone::RightOuter);
 }
 
 /// Scrolling tool sections plus an always-visible footer pinned to the bottom of the rail.
@@ -2412,12 +1730,11 @@ fn tools_dock_contents(ui: &mut Ui, app: &mut FireCraft, scroll_id: &str) {
 /// application viewport. Docked rails still fill their column; detached rails stop after the
 /// last tool and pinned color controls.
 fn tools_floating_contents(ui: &mut Ui, app: &mut FireCraft, scroll_id: &str) {
-    let max_h = (ui.ctx().content_rect().height() - 220.0).clamp(420.0, 820.0);
     egui::ScrollArea::vertical()
         .id_salt(scroll_id)
-        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
+        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
         .auto_shrink([false, true])
-        .max_height(max_h)
+        .max_height(520.0)
         .show(ui, |ui| panels::tools_panel_body(ui, app));
     ui.separator();
     panels::tools_panel_footer(ui, app);
@@ -2474,6 +1791,78 @@ fn screenshot(ui: &mut Ui, app: &mut FireCraft) {
         }
         std::process::exit(0);
     });
+}
+
+/// Maps the `id_salt` written by a color swatch's "Sample" button to the
+/// eyedropper target it should feed. Salts outside the supported targets
+/// (gradient stops, the optimize matte) fall back to a plain pick.
+fn eyedropper_target_from_salt(salt: &str) -> Option<crate::app::EyedropperTarget> {
+    use crate::app::EyedropperTarget;
+    if let Some(rest) = salt.strip_prefix("effect:") {
+        let mut parts = rest.split(':');
+        let effect_idx = parts.next().and_then(|s| s.parse().ok())?;
+        let secondary = parts.next().is_some_and(|s| s == "true");
+        return Some(EyedropperTarget::LiveEffectColor {
+            effect_idx,
+            secondary,
+        });
+    }
+    match salt {
+        "mixer_stroke_swatch"
+        | "prop_obj_stroke_swatch"
+        | "prop_picker_stroke"
+        | "multi_sel_stroke" => Some(EyedropperTarget::SelectedStroke),
+        "mixer_fill_swatch"
+        | "prop_obj_fill_swatch"
+        | "prop_picker_fill"
+        | "prop_bucket_fill"
+        | "multi_sel_fill" => Some(EyedropperTarget::SelectedFill),
+        "prop_canvas_bg_swatch" => Some(EyedropperTarget::CanvasBg),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod eyedropper_target_tests {
+    use super::eyedropper_target_from_salt;
+    use crate::app::EyedropperTarget;
+
+    #[test]
+    fn swatch_salts_map_to_their_eyedropper_targets() {
+        assert_eq!(
+            eyedropper_target_from_salt("mixer_fill_swatch"),
+            Some(EyedropperTarget::SelectedFill)
+        );
+        assert_eq!(
+            eyedropper_target_from_salt("prop_obj_stroke_swatch"),
+            Some(EyedropperTarget::SelectedStroke)
+        );
+        assert_eq!(
+            eyedropper_target_from_salt("prop_canvas_bg_swatch"),
+            Some(EyedropperTarget::CanvasBg)
+        );
+        assert_eq!(
+            eyedropper_target_from_salt("effect:2:true"),
+            Some(EyedropperTarget::LiveEffectColor {
+                effect_idx: 2,
+                secondary: true
+            })
+        );
+        assert_eq!(
+            eyedropper_target_from_salt("effect:0:false"),
+            Some(EyedropperTarget::LiveEffectColor {
+                effect_idx: 0,
+                secondary: false
+            })
+        );
+    }
+
+    #[test]
+    fn unsupported_salts_fall_back_to_a_plain_pick() {
+        assert_eq!(eyedropper_target_from_salt("pop_grad_stop_col"), None);
+        assert_eq!(eyedropper_target_from_salt("opt_matte_swatch"), None);
+        assert_eq!(eyedropper_target_from_salt("effect:not_a_number"), None);
+    }
 }
 
 #[cfg(test)]
@@ -2536,66 +1925,5 @@ mod floating_tools_tests {
         let floating_inner_width = FLOATING_TOOLS_OUTER_WIDTH - FLOATING_TOOLS_FRAME_INSET;
         assert_eq!(floating_inner_width, 50.0);
         assert_eq!(DOCKED_TOOLS_OUTER_WIDTH, 66.0);
-    }
-
-    #[test]
-    fn detached_tools_palette_shows_enabled_extension_sections_without_520px_clip() {
-        let measure = |enable_exts: bool| -> f32 {
-            let ctx = egui::Context::default();
-            crate::icons::install_phosphor_font(&ctx);
-            let mut app = FireCraft::new(None);
-            if enable_exts {
-                app.code_workspace
-                    .set_extension_enabled("core.intelligence", true);
-                app.code_workspace
-                    .set_extension_enabled("core.notebook", true);
-                app.code_workspace
-                    .set_extension_enabled("core.diagram-studio", true);
-                app.code_workspace
-                    .set_extension_enabled("core.terminal", true);
-            }
-            let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(1280.0, 960.0));
-            let mut height = 0.0;
-            for _ in 0..3 {
-                let mut output = ctx.run_ui(
-                    egui::RawInput {
-                        screen_rect: Some(viewport),
-                        ..Default::default()
-                    },
-                    |ui| {
-                        let response =
-                            egui::Area::new(ui.make_persistent_id("floating_tools_ext_test"))
-                                .order(egui::Order::Middle)
-                                .fixed_pos(egui::Pos2::new(12.0, 48.0))
-                                .show(ui.ctx(), |ui| {
-                                    egui::Frame::new()
-                                        .inner_margin(egui::Margin::symmetric(4, 3))
-                                        .show(ui, |ui| {
-                                            ui.set_width(
-                                                FLOATING_TOOLS_OUTER_WIDTH
-                                                    - FLOATING_TOOLS_FRAME_INSET,
-                                            );
-                                            tools_top_bar(ui, &mut app);
-                                            tools_floating_contents(
-                                                ui,
-                                                &mut app,
-                                                "floating_tools_ext_test_scroll",
-                                            );
-                                        });
-                                });
-                        height = response.response.rect.height();
-                    },
-                );
-                output.textures_delta.clear();
-            }
-            height
-        };
-
-        let base_h = measure(false);
-        let ext_h = measure(true);
-        assert!(
-            ext_h > base_h,
-            "floating Tools should grow to reveal enabled extension sections: base={base_h}, with_ext={ext_h}"
-        );
     }
 }

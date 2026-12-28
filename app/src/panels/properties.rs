@@ -4021,7 +4021,7 @@ pub fn symbol_properties_panel(ui: &mut Ui, app: &mut FireCraft) {
 }
 
 /// Paint a fine transparency checkerboard inside `rect`.
-fn paint_checkerboard(painter: &egui::Painter, rect: egui::Rect, tile: f32) {
+pub fn paint_checkerboard(painter: &egui::Painter, rect: egui::Rect, tile: f32) {
     let tile = tile.max(3.0);
     let light = Color32::from_rgb(205, 205, 205);
     let dark = Color32::from_rgb(148, 148, 148);
@@ -5378,6 +5378,7 @@ fn draw_brush_properties_bar(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::
 }
 
 /// Floating `Brush Settings` studio window opened from Brush Properties or `Window -> Brush Settings…`.
+#[allow(dead_code)]
 pub fn brush_studio_window(app: &mut FireCraft) {
     if !app.show_brush_studio {
         return;
