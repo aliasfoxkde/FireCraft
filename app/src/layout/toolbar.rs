@@ -1,0 +1,318 @@
+//! CS6 Main Toolbar: file operations, edit commands, group/mask controls,
+//! slice visibility, z-order, text-to-path, align, and rotate/flip.
+
+use crate::app::{FileMode, FireCraft};
+use crate::canvas;
+use crate::icons;
+use eframe::egui::{self, Ui, Vec2};
+
+pub(super) fn toolbar_sep(ui: &mut Ui, color: egui::Color32) {
+    let (r, _) = ui.allocate_exact_size(Vec2::new(7.0, 20.0), egui::Sense::hover());
+    ui.painter().line_segment(
+        [
+            egui::pos2(r.center().x, r.top() + 3.0),
+            egui::pos2(r.center().x, r.bottom() - 3.0),
+        ],
+        egui::Stroke::new(1.0, color),
+    );
+}
+
+pub(super) fn main_toolbar(ui: &mut Ui, app: &mut FireCraft, is_floating: bool) {
+    let sep_color = app.palette.stroke;
+    let p = app.palette;
+    let tb_float_id = egui::Id::unique("main_toolbar_floating");
+    let tb_pos_id = egui::Id::unique("main_toolbar_floating_pos");
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(4.0, 2.0);
+        // Fireworks CS6 left vertical dotted grip bar for tearing off / moving / redocking Main Toolbar
+        let (grip_r, grip_resp) =
+            ui.allocate_exact_size(Vec2::new(10.0, 22.0), egui::Sense::click_and_drag());
+        #[cfg(test)]
+        {
+            app.main_toolbar_grip_rect = Some(grip_r);
+            app.main_toolbar_grip_drag_seen |= grip_resp.dragged();
+        }
+        let gp = ui.painter();
+        let dot_col = if grip_resp.hovered() || grip_resp.dragged() {
+            p.accent
+        } else {
+            p.text_dim
+        };
+        let gx = grip_r.center().x;
+        for row in 0..7 {
+            let gy = grip_r.top() + 2.0 + row as f32 * 3.0;
+            gp.line_segment(
+                [egui::pos2(gx - 2.0, gy), egui::pos2(gx + 2.0, gy)],
+                egui::Stroke::new(1.0, dot_col),
+            );
+        }
+        if grip_resp.dragged() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+        } else if grip_resp.hovered() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+        }
+        let grip_tip = if is_floating {
+            "Drag to move Main Toolbar · Double-click (or drag to top) to dock"
+        } else {
+            "Drag or double-click to float / move Main Toolbar"
+        };
+        let grip_resp = grip_resp.on_hover_text(grip_tip);
+        if grip_resp.double_clicked() {
+            ui.ctx().data_mut(|d| {
+                d.insert_temp(tb_float_id, !is_floating);
+                if !is_floating {
+                    d.insert_temp(
+                        tb_pos_id,
+                        egui::pos2(grip_r.left() + 24.0, grip_r.bottom() + 8.0),
+                    );
+                }
+            });
+        } else if is_floating && grip_resp.dragged() {
+            let delta = grip_resp.drag_delta();
+            let screen = ui.ctx().content_rect();
+            ui.ctx().data_mut(|data| {
+                let current = data
+                    .get_temp::<egui::Pos2>(tb_pos_id)
+                    .unwrap_or(egui::pos2(90.0, 68.0));
+                let next = current + delta;
+                data.insert_temp(
+                    tb_pos_id,
+                    egui::pos2(
+                        next.x
+                            .clamp(screen.left(), (screen.right() - 24.0).max(screen.left())),
+                        next.y
+                            .clamp(screen.top(), (screen.bottom() - 20.0).max(screen.top())),
+                    ),
+                );
+            });
+        } else if is_floating && grip_resp.drag_stopped() {
+            let pos = ui
+                .ctx()
+                .data(|data| data.get_temp::<egui::Pos2>(tb_pos_id))
+                .unwrap_or(egui::pos2(90.0, 68.0));
+            if pos.y <= 44.0 {
+                ui.ctx()
+                    .data_mut(|data| data.insert_temp(tb_float_id, false));
+            }
+        } else if !is_floating
+            && grip_resp.dragged()
+            && let Some(ptr) = ui.ctx().pointer_latest_pos()
+            && (ptr.y - grip_r.center().y).abs() > 14.0
+        {
+            ui.ctx().data_mut(|d| {
+                d.insert_temp(tb_float_id, true);
+                d.insert_temp(tb_pos_id, ptr - Vec2::new(10.0, 12.0));
+            });
+        }
+        if canvas::tool_button(ui, icons::Icon::New, false, "New Document (Ctrl+N)").clicked() {
+            app.open_new_document_dialog();
+        }
+        if canvas::tool_button(ui, icons::Icon::Save, false, "Save Document (Ctrl+S)").clicked() {
+            app.run_file_intent(crate::app::FileIntent::SaveCurrent);
+        }
+        if canvas::tool_button(ui, icons::Icon::Open, false, "Open Document (Ctrl+O)").clicked() {
+            app.begin_file_dialog(FileMode::Open);
+        }
+        if canvas::tool_button(ui, icons::Icon::Import, false, "Import (Ctrl+R)").clicked() {
+            app.begin_file_dialog(FileMode::Import);
+        }
+        if canvas::tool_button(ui, icons::Icon::Export, false, "Export (Ctrl+Shift+R)").clicked() {
+            app.begin_file_dialog(FileMode::Export);
+        }
+        if canvas::tool_button(ui, icons::Icon::Print, false, "Print (Ctrl+P)").clicked() {
+            app.print_document();
+        }
+        if canvas::tool_button(ui, icons::Icon::Undo, false, "Undo (Ctrl+Z)").clicked() {
+            app.undo_action();
+        }
+        if canvas::tool_button(ui, icons::Icon::Redo, false, "Redo (Ctrl+Y)").clicked() {
+            app.redo_action();
+        }
+        toolbar_sep(ui, sep_color);
+        if canvas::tool_button(ui, icons::Icon::Cut, false, "Cut (Ctrl+X)").clicked() {
+            app.cut_selected();
+        }
+        if canvas::tool_button(ui, icons::Icon::Copy, false, "Copy (Ctrl+C)").clicked() {
+            app.copy_selected();
+        }
+        if canvas::tool_button(ui, icons::Icon::Paste, false, "Paste (Ctrl+V)").clicked() {
+            app.paste();
+        }
+        toolbar_sep(ui, sep_color);
+        // Fireworks CS6 Group / Ungroup / Mask / Unmask controls
+        let has_sel = app.selected.is_some() || !app.selected_set.is_empty();
+        if ui
+            .add_enabled(
+                app.selected_set.len() >= 2,
+                egui::Button::new(egui::RichText::new("⊞").small()).min_size(Vec2::splat(22.0)),
+            )
+            .on_hover_text("Group Selected Objects (Ctrl+G)")
+            .clicked()
+        {
+            app.group_selected();
+        }
+        if ui
+            .add_enabled(
+                has_sel,
+                egui::Button::new(egui::RichText::new("⊟").small()).min_size(Vec2::splat(22.0)),
+            )
+            .on_hover_text("Ungroup Selected Objects (Ctrl+Shift+G)")
+            .clicked()
+        {
+            app.ungroup_selected();
+        }
+        if ui
+            .add_enabled(
+                app.selected_set.len() >= 2,
+                egui::Button::new(egui::RichText::new("◐").small()).min_size(Vec2::splat(22.0)),
+            )
+            .on_hover_text("Mask (Group as Mask — top object masks below)")
+            .clicked()
+        {
+            app.group_selected_as_mask();
+        }
+        if ui
+            .add_enabled(
+                has_sel,
+                egui::Button::new(egui::RichText::new("◯").small()).min_size(Vec2::splat(22.0)),
+            )
+            .on_hover_text("Unmask / Ungroup Mask")
+            .clicked()
+        {
+            app.ungroup_selected();
+        }
+        // CS6 visibility toggles (slice guides + overlay).
+        if canvas::tool_button(
+            ui,
+            icons::Icon::Slice,
+            app.show_slices,
+            "Show/Hide Slice Guides",
+        )
+        .clicked()
+        {
+            app.show_slices = !app.show_slices;
+        }
+        if canvas::tool_button(
+            ui,
+            icons::Icon::Hotspot,
+            app.show_slice_overlay,
+            "Show/Hide Slice & Hotspot Overlay",
+        )
+        .clicked()
+        {
+            app.show_slice_overlay = !app.show_slice_overlay;
+        }
+        toolbar_sep(ui, sep_color);
+        if canvas::tool_button(
+            ui,
+            icons::Icon::BringFront,
+            false,
+            "Bring to Front (Ctrl+Shift+Up)",
+        )
+        .clicked()
+        {
+            app.reorder_selected(true);
+        }
+        if canvas::tool_button(
+            ui,
+            icons::Icon::BringForward,
+            false,
+            "Bring Forward One Level (Ctrl+Up)",
+        )
+        .clicked()
+        {
+            app.reorder_selected_step(true);
+        }
+        if canvas::tool_button(
+            ui,
+            icons::Icon::SendBackward,
+            false,
+            "Send Backward One Level (Ctrl+Down)",
+        )
+        .clicked()
+        {
+            app.reorder_selected_step(false);
+        }
+        if canvas::tool_button(
+            ui,
+            icons::Icon::SendBack,
+            false,
+            "Send to Back (Ctrl+Shift+Down)",
+        )
+        .clicked()
+        {
+            app.reorder_selected(false);
+        }
+        toolbar_sep(ui, sep_color);
+        if ui
+            .add_enabled(
+                has_sel,
+                egui::Button::new(egui::RichText::new("T↷").small())
+                    .min_size(Vec2::new(26.0, 22.0)),
+            )
+            .on_hover_text("Attach Text to Path")
+            .clicked()
+        {
+            app.attach_selected_text_to_path();
+        }
+        ui.menu_button("Align ▾", |ui| {
+            let has_sel = app.selected.is_some() || !app.selected_set.is_empty();
+            if ui
+                .add_enabled(has_sel, egui::Button::new("Center on Canvas"))
+                .clicked()
+            {
+                app.align_selected_to_canvas("center_canvas");
+                ui.close();
+            }
+            if ui
+                .add_enabled(has_sel, egui::Button::new("Center Both Axes"))
+                .clicked()
+            {
+                app.align_selected_to_canvas("center_both");
+                ui.close();
+            }
+            ui.separator();
+            for (label, mode) in [
+                ("Align Left", "left"),
+                ("Center Horizontally", "center_x"),
+                ("Align Right", "right"),
+                ("Align Top", "top"),
+                ("Center Vertically", "center_y"),
+                ("Align Bottom", "bottom"),
+            ] {
+                if mode == "top" {
+                    ui.separator();
+                }
+                if ui.add_enabled(has_sel, egui::Button::new(label)).clicked() {
+                    app.align_selected_to_canvas(mode);
+                    ui.close();
+                }
+            }
+            ui.separator();
+            ui.checkbox(&mut app.align_to_canvas, "To Canvas");
+        })
+        .response
+        .on_hover_text("Quick align & auto-center selected objects");
+        ui.separator();
+        if canvas::tool_button(
+            ui,
+            icons::Icon::RotateCCW,
+            false,
+            "Rotate 90° Counter-Clockwise",
+        )
+        .clicked()
+        {
+            app.rotate_ccw_90();
+        }
+        if canvas::tool_button(ui, icons::Icon::RotateCW, false, "Rotate 90° Clockwise").clicked()
+        {
+            app.rotate_90();
+        }
+        if canvas::tool_button(ui, icons::Icon::FlipH, false, "Flip Horizontal").clicked() {
+            app.flip_horizontal();
+        }
+        if canvas::tool_button(ui, icons::Icon::FlipV, false, "Flip Vertical").clicked() {
+            app.flip_vertical();
+        }
+    });
+}
