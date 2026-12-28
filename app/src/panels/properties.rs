@@ -11,6 +11,18 @@ pub use gradient::show_gradient_editor_popover;
 mod body;
 pub(super) use body::properties_body;
 
+#[path = "properties/tool_controls.rs"]
+mod tool_controls;
+use tool_controls::draw_tool_controls;
+
+#[path = "properties/document_inspector.rs"]
+mod document_inspector;
+use document_inspector::draw_document_inspector;
+
+#[path = "properties/stroke_shape_column.rs"]
+mod stroke_shape_column;
+use stroke_shape_column::draw_stroke_shape_column;
+
 use super::*;
 
 fn live_filter_context_menu(
@@ -457,7 +469,6 @@ pub fn properties_panel(ui: &mut Ui, app: &mut FireCraft) {
         .auto_shrink([false, false])
         .show(ui, |ui| properties_body(ui, app));
 }
-
 
 /// Paint a fine transparency checkerboard inside `rect`.
 fn paint_checkerboard(painter: &egui::Painter, rect: egui::Rect, tile: f32) {
