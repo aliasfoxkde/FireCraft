@@ -10,6 +10,7 @@ pub fn to_screen(origin: Vec2, zoom: f32, p: Vec2) -> Pos2 {
 }
 
 /// Paints a solid-colored mesh from points and triangles.
+#[allow(dead_code)]
 pub fn paint_solid_mesh(
     painter: &Painter,
     points: &[Pos2],
