@@ -533,77 +533,395 @@ pub fn render_panel_by_id(ui: &mut Ui, app: &mut FireCraft, id: PanelId) {
     }
 }
 
+fn shape_type_badge(shape: &Shape) -> (&'static str, Color32) {
+    match shape {
+        Shape::Rect { .. } => ("RECT", Color32::from_rgb(0x4E, 0x9A, 0xF1)),
+        Shape::Ellipse { .. } => ("OVAL", Color32::from_rgb(0x7D, 0xD3, 0xC8)),
+        Shape::Polygon { star_inner, .. } if *star_inner < 0.99 => {
+            ("STAR", Color32::from_rgb(0xF0, 0x9E, 0x45))
+        }
+        Shape::Polygon { .. } => ("POLY", Color32::from_rgb(0xF0, 0x9E, 0x45)),
+        Shape::Line { .. } => ("LINE", Color32::from_rgb(0x8C, 0x9B, 0xAD)),
+        Shape::Text { .. } => ("TEXT", Color32::from_rgb(0xB3, 0x7F, 0xEB)),
+        Shape::SymbolInstance { .. } => ("SYMB", Color32::from_rgb(0x47, 0xB8, 0x81)),
+        Shape::Bitmap { .. } => ("BMAP", Color32::from_rgb(0xE8, 0x82, 0xA5)),
+        Shape::Path { .. } => ("PATH", Color32::from_rgb(0x3B, 0xC2, 0xD6)),
+        _ => ("OBJ", Color32::from_rgb(0x8C, 0x9B, 0xAD)),
+    }
+}
+
 pub fn auto_shape_props_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
+    let panel_w = ui.available_width().max(160.0);
+    ui.set_max_width(panel_w);
+
     let Some(obj) = app.selected_object() else {
-        ui.label(
-            RichText::new("Select an Auto Shape (Rect, Polygon, Star) to edit live geometry.")
-                .small()
-                .color(p.text_dim),
-        );
+        egui::Frame::new()
+            .fill(p.well)
+            .stroke(Stroke::new(1.0, p.stroke))
+            .corner_radius(2.0)
+            .inner_margin(egui::Margin::same(12))
+            .show(ui, |ui| {
+                ui.set_min_width(ui.available_width());
+                ui.vertical_centered(|ui| {
+                    ui.label(
+                        RichText::new("No object selected.")
+                            .small()
+                            .strong()
+                            .color(p.text_dim),
+                    );
+                    ui.add_space(2.0);
+                    ui.label(
+                        RichText::new("Select an Auto Shape or object to edit live properties.")
+                            .small()
+                            .color(p.text_dim.gamma_multiply(0.78)),
+                    );
+                });
+            });
         return;
     };
-    ui.label(
-        RichText::new(format!("Shape: {}", obj.name))
-            .strong()
-            .small(),
-    );
+
+    let (badge, badge_color) = shape_type_badge(&obj.kind);
+
+    // ── Header Card: Name + Type Badge + Quick Info ─────────────────────────
+    egui::Frame::new()
+        .fill(p.well)
+        .stroke(Stroke::new(1.0, p.stroke))
+        .corner_radius(2.0)
+        .inner_margin(egui::Margin::symmetric(7, 5))
+        .show(ui, |ui| {
+            ui.set_max_width((ui.available_width()).max(120.0));
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(6.0, 0.0);
+                let (brect, _) = ui.allocate_exact_size(Vec2::new(34.0, 16.0), Sense::hover());
+                ui.painter()
+                    .rect_filled(brect, 2.0, badge_color.gamma_multiply(0.22));
+                ui.painter().rect_stroke(
+                    brect,
+                    2.0,
+                    Stroke::new(1.0, badge_color),
+                    egui::StrokeKind::Inside,
+                );
+                ui.painter().text(
+                    brect.center(),
+                    egui::Align2::CENTER_CENTER,
+                    badge,
+                    egui::FontId::monospace(8.5),
+                    badge_color,
+                );
+                ui.add(
+                    egui::Label::new(RichText::new(&obj.name).small().strong().color(p.text))
+                        .truncate(),
+                );
+                if let Some((lo, hi)) = obj.bounds() {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.label(
+                            RichText::new(format!("{:.0}×{:.0}", hi.x - lo.x, hi.y - lo.y))
+                                .font(egui::FontId::monospace(9.5))
+                                .color(p.text_dim),
+                        );
+                    });
+                }
+            });
+        });
+
     ui.add_space(4.0);
-    match obj.kind {
-        Shape::Rect { corner_radius, .. } => {
-            let mut r = corner_radius;
-            ui.horizontal(|ui| {
-                ui.label(RichText::new("Corner Radius:").small());
-                if ui
-                    .add(
-                        egui::DragValue::new(&mut r)
-                            .range(0.0..=120.0)
-                            .suffix(" px"),
-                    )
-                    .changed()
-                {
-                    app.set_selected_corner_radius(r);
-                }
-            });
-        }
-        Shape::Polygon {
-            sides, star_inner, ..
-        } => {
-            let mut s = sides;
-            let mut inner = star_inner;
-            let mut changed = false;
-            ui.horizontal(|ui| {
-                ui.label(RichText::new("Sides:").small());
-                if ui.add(egui::DragValue::new(&mut s).range(3..=36)).changed() {
-                    changed = true;
-                }
-            });
-            ui.horizontal(|ui| {
-                ui.label(RichText::new("Inner Ratio:").small());
-                if ui
-                    .add(egui::Slider::new(&mut inner, 0.1..=1.0).fixed_decimals(2))
-                    .changed()
-                {
-                    changed = true;
-                }
-            });
-            if changed {
-                app.set_selected_polygon_params(s, inner);
+
+    // ── Scrollable Body: Geometry + Appearance + Effects ────────────────────
+    let footer_h = 30.0;
+    let body_h = (ui.available_height() - footer_h - 4.0).max(56.0);
+    egui::ScrollArea::vertical()
+        .id_salt("auto_shape_props_scroll")
+        .max_height(body_h)
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            let section_w = ui.available_width().max(120.0);
+            ui.set_max_width(section_w);
+
+            // Geometry / Dynamic Shape Params
+            egui::Frame::new()
+                .fill(p.panel.gamma_multiply(0.55))
+                .stroke(Stroke::new(1.0, p.stroke.gamma_multiply(0.8)))
+                .corner_radius(2.0)
+                .inner_margin(egui::Margin::symmetric(7, 5))
+                .show(ui, |ui| {
+                    ui.set_max_width((section_w - 14.0).max(100.0));
+                    ui.label(RichText::new("GEOMETRY").size(9.5).strong().color(p.text_dim));
+                    ui.add_space(2.0);
+                    if let Some((lo, hi)) = obj.bounds() {
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing = Vec2::new(6.0, 0.0);
+                            ui.label(RichText::new(format!("X {:.0}", lo.x)).small().color(p.text_dim));
+                            ui.label(RichText::new(format!("Y {:.0}", lo.y)).small().color(p.text_dim));
+                            ui.label(
+                                RichText::new(format!("W {:.0}", hi.x - lo.x))
+                                    .small()
+                                    .color(p.text_dim),
+                            );
+                            ui.label(
+                                RichText::new(format!("H {:.0}", hi.y - lo.y))
+                                    .small()
+                                    .color(p.text_dim),
+                            );
+                        });
+                    }
+                    match obj.kind {
+                        Shape::Rect { corner_radius, .. } => {
+                            let mut r = corner_radius;
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new("Corner Radius").small());
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        if ui
+                                            .add(
+                                                egui::DragValue::new(&mut r)
+                                                    .range(0.0..=120.0)
+                                                    .suffix(" px"),
+                                            )
+                                            .changed()
+                                        {
+                                            app.set_selected_corner_radius(r);
+                                        }
+                                    },
+                                );
+                            });
+                            let mut sr = r;
+                            if ui
+                                .add(egui::Slider::new(&mut sr, 0.0..=80.0).show_value(false))
+                                .changed()
+                            {
+                                app.set_selected_corner_radius(sr);
+                            }
+                            ui.horizontal_wrapped(|ui| {
+                                ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
+                                for preset in [0.0_f32, 4.0, 8.0, 16.0, 32.0] {
+                                    let active = (r - preset).abs() < 0.25;
+                                    if ui
+                                        .selectable_label(
+                                            active,
+                                            RichText::new(format!("{preset:.0}")).small(),
+                                        )
+                                        .clicked()
+                                    {
+                                        app.set_selected_corner_radius(preset);
+                                    }
+                                }
+                            });
+                        }
+                        Shape::Polygon {
+                            sides, star_inner, ..
+                        } => {
+                            let mut s = sides;
+                            let mut inner = star_inner;
+                            let mut changed = false;
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new("Sides").small());
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        if ui
+                                            .add(egui::DragValue::new(&mut s).range(3..=36))
+                                            .changed()
+                                        {
+                                            changed = true;
+                                        }
+                                    },
+                                );
+                            });
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new("Inner Ratio").small());
+                                if ui
+                                    .add(
+                                        egui::Slider::new(&mut inner, 0.1..=1.0)
+                                            .fixed_decimals(2),
+                                    )
+                                    .changed()
+                                {
+                                    changed = true;
+                                }
+                            });
+                            ui.horizontal_wrapped(|ui| {
+                                ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
+                                for (lbl, ps, pi) in [
+                                    ("Tri", 3, 1.0_f32),
+                                    ("Pent", 5, 1.0),
+                                    ("Hex", 6, 1.0),
+                                    ("Star 5", 5, 0.45),
+                                    ("Star 8", 8, 0.50),
+                                ] {
+                                    let active = s == ps && (inner - pi).abs() < 0.05;
+                                    if ui
+                                        .selectable_label(active, RichText::new(lbl).small())
+                                        .clicked()
+                                    {
+                                        s = ps;
+                                        inner = pi;
+                                        changed = true;
+                                    }
+                                }
+                            });
+                            if changed {
+                                app.set_selected_polygon_params(s, inner);
+                            }
+                        }
+                        _ => {}
+                    }
+                });
+
+            ui.add_space(4.0);
+
+            // Appearance: Stroke Width, Opacity, Fill/Stroke indicator
+            egui::Frame::new()
+                .fill(p.panel.gamma_multiply(0.55))
+                .stroke(Stroke::new(1.0, p.stroke.gamma_multiply(0.8)))
+                .corner_radius(2.0)
+                .inner_margin(egui::Margin::symmetric(7, 5))
+                .show(ui, |ui| {
+                    ui.set_max_width((section_w - 14.0).max(100.0));
+                    ui.label(
+                        RichText::new("APPEARANCE")
+                            .size(9.5)
+                            .strong()
+                            .color(p.text_dim),
+                    );
+                    ui.add_space(2.0);
+                    let mut w = obj.width;
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new("Stroke Width").small());
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ui
+                                .add(
+                                    egui::DragValue::new(&mut w)
+                                        .range(0.0..=64.0)
+                                        .suffix(" px"),
+                                )
+                                .changed()
+                            {
+                                app.set_selected_width(w);
+                            }
+                        });
+                    });
+                    let mut pct = (obj.opacity * 100.0).round();
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new("Opacity").small());
+                        if ui
+                            .add(
+                                egui::Slider::new(&mut pct, 0.0..=100.0)
+                                    .suffix("%")
+                                    .fixed_decimals(0),
+                            )
+                            .changed()
+                        {
+                            app.push_undo("Opacity");
+                            app.with_selected_mut(|o| {
+                                o.opacity = (pct / 100.0).clamp(0.0, 1.0);
+                            });
+                            app.doc_mut().dirty = true;
+                        }
+                    });
+                    ui.horizontal(|ui| {
+                        let fill_txt = if obj.fill.is_some() { "Fill: On" } else { "Fill: None" };
+                        let stroke_txt = if obj.stroke.is_some() {
+                            "Stroke: On"
+                        } else {
+                            "Stroke: None"
+                        };
+                        ui.label(RichText::new(fill_txt).small().color(p.text_dim));
+                        ui.separator();
+                        ui.label(RichText::new(stroke_txt).small().color(p.text_dim));
+                    });
+                });
+
+            ui.add_space(4.0);
+
+            // Live Effects / Filters quick actions
+            egui::Frame::new()
+                .fill(p.panel.gamma_multiply(0.55))
+                .stroke(Stroke::new(1.0, p.stroke.gamma_multiply(0.8)))
+                .corner_radius(2.0)
+                .inner_margin(egui::Margin::symmetric(7, 5))
+                .show(ui, |ui| {
+                    ui.set_max_width((section_w - 14.0).max(100.0));
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            RichText::new(format!("FILTERS ({})", obj.effects.len()))
+                                .size(9.5)
+                                .strong()
+                                .color(p.text_dim),
+                        );
+                        if !obj.effects.is_empty() {
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    if ui.small_button("Clear").clicked() {
+                                        app.push_undo("Clear Filters");
+                                        app.with_selected_mut(|o| o.effects.clear());
+                                        app.doc_mut().dirty = true;
+                                        app.status = "Cleared filters".to_string();
+                                    }
+                                },
+                            );
+                        }
+                    });
+                    ui.add_space(2.0);
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
+                        if ui.small_button("+ Shadow").clicked() {
+                            app.add_live_effect(crate::doc::LiveEffect::DropShadow {
+                                distance: 4.0,
+                                angle_deg: 45.0,
+                                blur: 6.0,
+                                color: Color32::BLACK,
+                                enabled: true,
+                            });
+                        }
+                        if ui.small_button("+ Glow").clicked() {
+                            app.add_live_effect(crate::doc::LiveEffect::Glow {
+                                radius: 6.0,
+                                color: Color32::from_rgb(0x4E, 0x9A, 0xF1),
+                                inner: false,
+                                enabled: true,
+                            });
+                        }
+                        if ui.small_button("+ Blur").clicked() {
+                            app.add_live_effect(crate::doc::LiveEffect::GaussianBlur {
+                                radius: 3.0,
+                                enabled: true,
+                            });
+                        }
+                    });
+                });
+        });
+
+    // ── Bottom Footer Toolbar ───────────────────────────────────────────────
+    ui.add_space(3.0);
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(badge).small().color(p.text_dim));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
+            if ui
+                .small_button("Duplicate")
+                .on_hover_text("Duplicate selected object (Ctrl+D)")
+                .clicked()
+            {
+                app.duplicate_selected();
             }
-        }
-        _ => {
-            let mut w = obj.width;
-            ui.horizontal(|ui| {
-                ui.label(RichText::new("Stroke Width:").small());
-                if ui
-                    .add(egui::DragValue::new(&mut w).range(0.0..=64.0).suffix(" px"))
-                    .changed()
-                {
-                    app.set_selected_width(w);
-                }
-            });
-        }
-    }
+            if ui
+                .small_button("Reset")
+                .on_hover_text("Reset stroke width and opacity to defaults")
+                .clicked()
+            {
+                app.push_undo("Reset Shape Properties");
+                app.with_selected_mut(|o| {
+                    o.width = 1.0;
+                    o.opacity = 1.0;
+                });
+                app.doc_mut().dirty = true;
+                app.status = "Reset shape properties".to_string();
+            }
+        });
+    });
 }
 
 fn url_type_badge(url: &str) -> (&'static str, Color32) {

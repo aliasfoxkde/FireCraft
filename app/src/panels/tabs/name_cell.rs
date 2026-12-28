@@ -617,7 +617,7 @@ pub fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                 .show(ui, |ui| {
                     egui::ScrollArea::vertical()
                         .id_salt("layers_tab_scroll")
-                        .max_height((ui.available_height() - 42.0).max(110.0))
+                        .max_height((ui.available_height() - 30.0).max(110.0))
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
                             for (li, layer) in layers.iter().enumerate().rev() {
