@@ -1,0 +1,53 @@
+# Systematic Enhancements Plan — 2026-12-28
+
+**Execution branch:** `work/systematic-enhancements-2026-12-28`  
+**Worktree:** `/nas/Temp/worktrees/firecraft-systematic-enhancements-2026-12-28`  
+**Baseline:** `main` at `817c5f3e99e345a880c3457d3551793e36b7beaf`  
+**Scope:** close verified quality gaps, then integrate and accept the requested mobile, Whiteboard, IDE/Hybrid Editor, SimpleSculpt3D and Diagram Studio work in dependency order.
+
+This plan is the cross-workstream index. Existing specialized plans and ledgers remain authoritative for their detailed acceptance criteria. A status is closed only with evidence tied to the exact source SHA.
+
+## Integration findings
+
+- The baseline tree is clean and the branch is unique to this worktree. Other worktrees and their uncommitted changes remain untouched.
+- The IDE/mobile reference branch (`b488c63a0707f3307011673c3c51dc0810e1af95`) is 20 commits behind main and 69 commits ahead. A dry-run merge conflicts in shared application files, Pages workflow and task ledgers; it is not a safe atomic merge. Review changes by feature and interface instead.
+- Mobile code has useful implementation and browser evidence, but its latest ledger still leaves P0 browser, accessibility, lifecycle, physical-device and performance acceptance open. Older evidence does not close the latest branch head.
+- IDE and Hybrid Editor are bundled and disabled by default on their branch, with local browser smoke evidence. Remote exact-head CI and accessible/mobile acceptance are missing; “agentic” execution, project trees and LSP are not implemented and must not be advertised as such.
+- Whiteboard has uncommitted source in a separate worktree. Its window uses a per-frame unique egui ID, and its manifest/default-disabled lifecycle and focused tests are incomplete. Preserve that worktree and review/copy only its feature files after stabilizing the seam.
+- SimpleSculpt3D is currently a launcher integration. FireCraft-native canonical mesh editing and round-trip fidelity are not implemented. SculptGL Pages deployment is live, but GitHub Actions were blocked by account billing and the output still needs device/accessibility/performance acceptance.
+- Diagram Studio PR #344 is merged. Its exact-head pilot/undo/lifecycle checks exist, but semantic save/reopen, complete editing, later format support, data adapters and sandbox certification remain open in its task ledger.
+- The v0.4.10 quality branch’s latest module extraction (`d569b60275b5a4db2c069ac505a739e9a58849cb`) fails a fresh `cargo test --offline --manifest-path app/Cargo.toml --no-run`: `app/edit/mod.rs` has an inner-doc-comment placement error and `app/edit/edit_ops.rs` has an unclosed delimiter. Its static orphan scan also flags `app/object_tests.rs`, which is wired on the baseline through `app/object.rs`; a duplicate inclusion in this branch was caught by strict Clippy and removed. Treat the checker's results as candidates until path resolution is cross-checked with the actual module declaration and a fresh compiler run. Do not transplant the extraction until fixed and retested.
+
+## Ordered execution gates
+
+| Gate | Dependencies | Work | Exit evidence |
+|---|---|---|---|
+| G0 — provenance and baseline | none | Keep this branch isolated; pin the base and every candidate SHA; reconcile ledgers against current main; preserve dirty worktrees. | Clean-tree receipt, branch/worktree inventory, exact-head CI links. |
+| G1 — source/test integrity | G0 | Validate the orphan checker; restore only source-backed tests or modules confirmed absent from the live module tree; fix persistence/data-loss defects before UI expansion. | Fresh app test/Clippy evidence; checker self-test and exact scan; regression cases for each fix. |
+| G2 — shared architecture | G1 | Reuse `crates/doc`, `crates/engine::Session`, `History`, `Delta` and `CommandRegistry`; keep one canonical document, session, mutation and undo authority. | Production call-path audit and cross-surface undo/save/reopen tests; no parallel stores. |
+| G3 — mobile acceptance | G2 | Reconcile mobile changes into small commits, then finish responsive UI, gestures, PWA lifecycle, viewport/orientation, accessibility, performance and device acceptance. | RMT ledger closed only with exact-SHA native/WASM/browser/device receipts and no desktop regressions. |
+| G4 — extension foundations | G2 | Add persistent extension settings; ensure every bundled extension is disabled by default; define capability and persistence contracts before expanding UI. | Default-disabled lifecycle tests, revocation tests, permission review and saved-document compatibility evidence. |
+| G5 — Whiteboard and Hybrid Editor | G4 | Integrate Whiteboard and Hybrid Notepad/Markdown/Rich Text first; then Monaco-based IDE as a separate extension. Keep editor content in canonical documents and use local assets. | Focused UI/undo/save/reopen/browser tests; autosave settings default to 15 minutes; no code execution or remote dependency surprises. |
+| G6 — SimpleSculpt3D | G2, G4 | Define the canonical mesh model and bridge, then implement the small editing/painter MVP and explicit OxyBrush interchange options. | Native/WASM round trip, unsupported-option loss report, file fixtures, hostile-input tests; never claim unimplemented mesh capabilities. |
+| G7 — Diagram Studio | G2, G4 | Complete semantic persistence before broad editing; then pages/layers/ports, layouts/rules, subprocesses, interchange, data and SDK phases in the scoped ledger’s order. | DIA-020 onward acceptance with format-specific fixtures; no VBA/SVG/community code execution. |
+| G8 — release certification | G3–G7 | Fuzzing, performance, accessibility, native/WASM parity, supply chain and documentation review. | Exact-SHA CI and platform receipts; claims match demonstrated support; no unresolved P0 data-loss/security defects. |
+
+## Non-negotiable invariants
+
+- `app/` is the product GUI tree; root crates remain shared domain/engine/codec authorities.
+- There is one canonical document model and one undo/history authority.
+- Extensions remain bundled and disabled by default unless the owner changes that policy.
+- Save/reopen preserves supported semantic data; lossy conversions report what was lost.
+- SVG scripts, VBA and untrusted community code are never executed.
+- Do not add a dependency or claim format/platform support without review and independent evidence.
+- Update the scoped ledger and documentation in the same phase as source changes.
+- A task is `VERIFIED` only when the acceptance evidence names the exact tested commit.
+
+## Evidence log
+
+| Date | Source SHA | Result |
+|---|---|---|
+| 2026-12-28 | `817c5f3e99e345a880c3457d3551793e36b7beaf` | Clean mainline baseline and branch point. Existing main CI has successful exact-SHA runs; no open PRs were found at audit time. |
+| 2026-12-28 | `b488c63a0707f3307011673c3c51dc0810e1af95` | IDE/mobile integration reference; local checks reported by its ledger, no remote exact-head CI; merge dry-run conflict set spans shared UI, Pages and task docs. |
+| 2026-12-28 | `d569b60275b5a4db2c069ac505a739e9a58849cb` | Quality branch module extraction build failed with E0753 in `src/app/edit/mod.rs` and an unclosed delimiter in `src/app/edit/edit_ops.rs`; output was from `cargo test --no-run` under the managed host lease. |
+

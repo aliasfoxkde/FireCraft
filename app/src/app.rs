@@ -8323,6 +8323,7 @@ impl FireCraft {
     }
 
     pub fn refresh_installed_printers(&mut self) {
+        #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
         let mut list = vec![
             "System Default Printer".to_string(),
             "Save as PDF".to_string(),

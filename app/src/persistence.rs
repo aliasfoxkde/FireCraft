@@ -49,6 +49,18 @@ fn default_ai_system_prompt() -> String {
     "You are FireCraft's design assistant. Answer concisely and use the supplied editor context. Never claim to have changed the document.".to_string()
 }
 
+fn default_extensions_global_enabled() -> bool {
+    true
+}
+
+fn default_community_manifests_allowed() -> bool {
+    true
+}
+
+fn default_manifest_verification_required() -> bool {
+    true
+}
+
 #[derive(Serialize, Deserialize, Clone)]
 struct PersistedCommunityExtension {
     id: String,
@@ -102,6 +114,12 @@ struct WorkspaceSnapshot {
     mcp_third_party_servers: Vec<(String, String, bool)>,
     #[serde(default)]
     enabled_extensions: Vec<String>,
+    #[serde(default = "default_extensions_global_enabled")]
+    extensions_global_enabled: bool,
+    #[serde(default = "default_community_manifests_allowed")]
+    ext_allow_community_manifests: bool,
+    #[serde(default = "default_manifest_verification_required")]
+    ext_require_manifest_verify: bool,
     #[serde(default)]
     installed_community_extensions: Vec<PersistedCommunityExtension>,
     documents: Vec<Document>,
@@ -218,6 +236,10 @@ fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
         app.api_config = restored;
     }
     app.mcp_third_party_servers = snap.mcp_third_party_servers.clone();
+    app.code_workspace
+        .set_extensions_global_enabled(snap.extensions_global_enabled);
+    app.code_workspace.ext_allow_community_manifests = snap.ext_allow_community_manifests;
+    app.code_workspace.ext_require_manifest_verify = snap.ext_require_manifest_verify;
     for ce in &snap.installed_community_extensions {
         if !app.code_workspace.extensions.iter().any(|e| e.id == ce.id) {
             app.code_workspace
@@ -310,6 +332,9 @@ fn build_workspace_snapshot(
             .filter(|e| e.enabled)
             .map(|e| e.id.clone())
             .collect(),
+        extensions_global_enabled: app.code_workspace.extensions_global_enabled,
+        ext_allow_community_manifests: app.code_workspace.ext_allow_community_manifests,
+        ext_require_manifest_verify: app.code_workspace.ext_require_manifest_verify,
         installed_community_extensions: app
             .code_workspace
             .extensions
@@ -723,6 +748,11 @@ mod tests {
             "http://127.0.0.1:9876".to_string(),
             true,
         )];
+        app.code_workspace
+            .set_extension_enabled("core.diagram-studio", true);
+        app.code_workspace.set_extensions_global_enabled(false);
+        app.code_workspace.ext_allow_community_manifests = false;
+        app.code_workspace.ext_require_manifest_verify = false;
         app.api_config.bearer_token = "test-token-123".to_string();
         app.api_config.port = 17421;
         app.custom_canvas_presets = vec![("Hero".to_string(), 1200.0, 628.0)];
@@ -755,6 +785,14 @@ mod tests {
         );
         assert_eq!(restored.mcp_third_party_servers.len(), 1);
         assert_eq!(restored.mcp_third_party_servers[0].0, "local-tools");
+        assert!(!restored.code_workspace.extensions_global_enabled);
+        assert!(!restored.code_workspace.ext_allow_community_manifests);
+        assert!(!restored.code_workspace.ext_require_manifest_verify);
+        assert!(
+            !restored
+                .code_workspace
+                .extension_enabled("core.diagram-studio")
+        );
         assert_eq!(restored.api_config.bearer_token, "test-token-123");
         assert_eq!(restored.api_config.port, 17421);
         assert_eq!(
@@ -900,6 +938,9 @@ mod tests {
         obj.insert("version".to_string(), serde_json::Value::from(0u32));
         obj.remove("infinite_canvas");
         obj.remove("show_guides");
+        obj.remove("extensions_global_enabled");
+        obj.remove("ext_allow_community_manifests");
+        obj.remove("ext_require_manifest_verify");
         let v0_json = serde_json::to_string(&val).expect("serialize v0");
 
         let mut restored = FireCraft::new(None);
@@ -907,6 +948,9 @@ mod tests {
         assert!(restore_str_with_migration(&v0_json, &mut restored).expect("v0 migrates"));
         assert!(!restored.infinite_canvas);
         assert!(restored.show_guides);
+        assert!(restored.code_workspace.extensions_global_enabled);
+        assert!(restored.code_workspace.ext_allow_community_manifests);
+        assert!(restored.code_workspace.ext_require_manifest_verify);
     }
 
     #[test]

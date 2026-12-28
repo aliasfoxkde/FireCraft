@@ -1,0 +1,28 @@
+# Systematic Enhancements — Atomic Task Ledger
+
+Authority: [plan](../planning/SYSTEMATIC-ENHANCEMENTS-PLAN-2026-12-28.md). Scoped ledgers remain authoritative for mobile and Diagram Studio details. Evidence must name the exact source SHA.
+
+| ID | Priority | Depends | Status | Acceptance |
+|---|---:|---|---|---|
+| SE-001 | P0 | — | VERIFIED | Record isolated branch/worktree, baseline SHA, other worktree preservation and exact-head CI state. Local exact-head CI for the integration branch remains a later gate. |
+| SE-002 | P0 | SE-001 | IN PROGRESS | Reconcile orphan checker against fresh compiler evidence; update inaccurate “15 orphan files” claim and preserve every legitimate source module. |
+| SE-003 | P0 | SE-002 | VERIFIED | Reconcile omitted-test claims against source; baseline object tests are already wired through `app/object.rs`. Full app tests and strict Clippy pass. |
+| SE-004 | P0 | SE-003 | IN PROGRESS | Audit native and browser persistence for atomicity, quotas and failed-save recovery; extension preference round-trip and legacy-default cases are now covered, broader save safety remains open. |
+| SE-005 | P0 | SE-003 | PLANNED | Verify all product mutation paths use canonical document/session/engine command and undo authority; no duplicate stores. |
+| SE-006 | P0 | SE-005 | PLANNED | Reconcile mobile implementation and close RMT P0 gates: viewport/orientation, gestures, save/undo, lifecycle, accessibility, performance and exact-head CI. |
+| SE-007 | P0 | SE-005 | IMPLEMENTED / ACCEPTANCE OPEN | Existing global extension enablement and community-manifest policy settings now persist with backward-compatible defaults. Extension-specific settings and full permission/revocation acceptance remain open. |
+| SE-008 | P1 | SE-007 | PLANNED | Integrate Whiteboard with stable UI identity, touch/keyboard controls, canonical edits, undo and semantic save/reopen. |
+| SE-009 | P1 | SE-007 | PLANNED | Integrate Hybrid Notepad/Markdown/Rich Text modes with shared content model, conversion behavior, autosave and persistence tests. |
+| SE-010 | P1 | SE-007, SE-009 | PLANNED | Integrate Monaco-based IDE as a separate bundled extension; local asset/build, language styling, completion, preview and configurable 15-minute default autosave. No code execution. |
+| SE-011 | P1 | SE-005, SE-007 | PLANNED | Define and implement SimpleSculpt3D native mesh ownership, painter integration and OxyBrush import/export with explicit option/loss mapping. |
+| SE-012 | P1 | SE-005, SE-007 | PLANNED | Complete Diagram Studio semantic persistence and editing in DIA dependency order; keep codecs/data/community execution gated. |
+| SE-013 | P0 | SE-006..012 | PLANNED | Complete security, fuzz, accessibility, performance and native/WASM certification; reconcile documentation and release claims. |
+
+## Receipts
+
+| Task | Exact source SHA | Evidence |
+|---|---|---|
+| SE-001 | `817c5f3e99e345a880c3457d3551793e36b7beaf` (base) | Dedicated worktree `/nas/Temp/worktrees/firecraft-systematic-enhancements-2026-12-28`; branch `work/systematic-enhancements-2026-12-28`. |
+| SE-003 | pending commit | Full `app/Cargo.toml` test command and strict all-target Clippy passed; see plan evidence after commit. |
+| SE-007 | pending commit | Snapshot round-trip and v0 migration defaults are tested in `app/src/persistence.rs`; full app test suite passed. |
+
