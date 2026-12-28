@@ -114,7 +114,6 @@ pub fn paint_gradient_mesh(
     }
     for [a, b, c] in sample_tris {
         mesh.add_triangle(*a as u32, *b as u32, *c as u32);
-#[allow(dead_code)]
     }
     painter.add(egui::Shape::mesh(mesh));
 }
