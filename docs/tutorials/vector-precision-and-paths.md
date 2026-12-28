@@ -2,7 +2,6 @@
 
 **Level:** Intermediate · **Evidence:** Draft; verify on the exact candidate build.
 
-![FireCraft vector workspace and shape tools](../../../assets/screenshots/04-tool-rectangle.png)
 
 ## Outcome
 

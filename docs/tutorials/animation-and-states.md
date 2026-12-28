@@ -2,7 +2,6 @@
 
 **Level:** Intermediate · **Evidence:** Draft; validate timing and codec behavior on the exact release candidate.
 
-![FireCraft workspace overview](../../../assets/screenshots/01-workspace-home.png)
 
 ## Outcome
 

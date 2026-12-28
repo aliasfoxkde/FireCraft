@@ -2,7 +2,6 @@
 
 **Level:** Beginner–Intermediate · **Evidence:** Draft; screenshots and workflow need exact-build review.
 
-![FireCraft brush and bitmap editing](../../../assets/screenshots/07-tool-brush.png)
 
 ## Outcome
 

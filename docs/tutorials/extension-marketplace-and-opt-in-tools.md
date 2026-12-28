@@ -2,7 +2,6 @@
 
 **Level:** Beginner–Advanced · **Evidence:** Draft; review lifecycle control labels on the candidate build.
 
-![FireCraft command palette](../../../assets/screenshots/10-command-palette.png)
 
 ## Outcome
 
