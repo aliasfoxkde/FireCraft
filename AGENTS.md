@@ -27,6 +27,7 @@ Clean-room reimplementation of Adobe Fireworks CS6 in pure Rust (Apache-2.0).
 - **No rubber-stamping:** Never mark any feature `PASS` in `docs/planning/v1-quality-program/` without build-matched functional + visual screenshot evidence.
 - **Aegis PII gate:** Avoid the standalone 3-letter word `p-a-n` in docs/comments (`xtask aegis` flags it under `pci-cardholder-data`; use `scroll` or `viewport drag`).
 - **Remotes & commits:** Conventional commits (`fix(ui): ...`); push `gitforge` first (if configured), then `origin`.
+- **Issue closure policy:** NEVER close GitHub issues opened by other users. Only issues created by the repo owner or by this agent may be updated or auto-closed. For user-reported issues: investigate, comment with findings, and leave them open for the reporter to verify and close. Closing a user's issue without their confirmation is a process violation.
 
 
 ## Architecture & integration program
