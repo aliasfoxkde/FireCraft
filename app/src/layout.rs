@@ -131,6 +131,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         dialogs::preferences_dialog(app);
         dialogs::image_preview_dialog(app);
         panels::extensions_marketplace_window(app);
+        panels::extension_manager_window(app);
         panels::animation_studio_window(app);
         panels::brush_studio_window(app);
         dialogs::pwa_install_dialog(app);
@@ -906,6 +907,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     dialogs::preferences_dialog(app);
     dialogs::image_preview_dialog(app);
     panels::extensions_marketplace_window(app);
+    panels::extension_manager_window(app);
     panels::animation_studio_window(app);
     panels::brush_studio_window(app);
     dialogs::pwa_install_dialog(app);

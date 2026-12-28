@@ -167,6 +167,8 @@ pub struct CodeWorkspaceState {
     pub debug_lines: Vec<TerminalLine>,
     /// State owned by the optional Diagram Studio extension.
     pub diagram_studio: super::diagram_studio::DiagramStudioState,
+    /// State owned by the CS6-inspired Extension Manager (.mxp / .mxi).
+    pub ext_manager: super::extension_manager::ExtensionManagerState,
 }
 
 impl Default for CodeWorkspaceState {
@@ -393,6 +395,7 @@ impl Default for CodeWorkspaceState {
             marketplace_selected_id: None,
             debug_input: String::new(),
             diagram_studio: super::diagram_studio::DiagramStudioState::default(),
+            ext_manager: super::extension_manager::ExtensionManagerState::default(),
             debug_lines: vec![TerminalLine {
                 text: format!(
                     "FireCraft Debug Terminal v{} ({}) — click Dump State, Inspect Selection, Validate Doc, or type `help`.",
