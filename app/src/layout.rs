@@ -880,6 +880,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     dialogs::preferences_dialog(app);
     dialogs::image_preview_dialog(app);
     panels::extensions_marketplace_window(app);
+    panels::extension_manager_window(app);
     let eye_id = egui::Id::unique("firecraft_activate_eyedropper");
     let eye_target_id = egui::Id::unique("firecraft_activate_eyedropper_target");
     if app
