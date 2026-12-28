@@ -362,6 +362,35 @@ fn all_groups() -> Vec<&'static ToolGroup> {
         .collect()
 }
 
+/// Uniform active/hover chrome shared across every button in the Tools rail
+/// (main tool groups, screen-mode buttons, slice visibility toggles, and bottom rail buttons).
+fn paint_tool_selection_chrome(
+    painter: &egui::Painter,
+    rect: Rect,
+    active: bool,
+    hovered: bool,
+    visuals: &egui::Visuals,
+) {
+    const RADIUS: f32 = 2.0;
+    if active {
+        painter.rect_filled(rect, RADIUS, visuals.selection.bg_fill.gamma_multiply(0.38));
+        painter.rect_stroke(
+            rect,
+            RADIUS,
+            Stroke::new(1.0, visuals.selection.stroke.color),
+            egui::StrokeKind::Inside,
+        );
+    } else if hovered {
+        painter.rect_filled(rect, RADIUS, visuals.widgets.hovered.bg_fill);
+        painter.rect_stroke(
+            rect,
+            RADIUS,
+            Stroke::new(1.0, visuals.widgets.hovered.bg_stroke.color),
+            egui::StrokeKind::Inside,
+        );
+    }
+}
+
 fn palette_tool_button(
     ui: &mut Ui,
     spec: ToolSpec,
@@ -374,25 +403,7 @@ fn palette_tool_button(
     let size = Vec2::new(side, side);
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
     if ui.is_rect_visible(rect) {
-        if active {
-            ui.painter()
-                .rect_filled(rect, 0.0, p.selection.bg_fill.gamma_multiply(0.38));
-            ui.painter().rect_stroke(
-                rect,
-                0.0,
-                Stroke::new(1.0, p.selection.stroke.color),
-                egui::StrokeKind::Inside,
-            );
-        } else if response.hovered() {
-            ui.painter()
-                .rect_filled(rect, 0.0, p.widgets.hovered.bg_fill);
-            ui.painter().rect_stroke(
-                rect,
-                0.0,
-                Stroke::new(1.0, p.widgets.hovered.bg_stroke.color),
-                egui::StrokeKind::Inside,
-            );
-        }
+        paint_tool_selection_chrome(ui.painter(), rect, active, response.hovered(), &p);
         let color = if active {
             Color32::WHITE
         } else {
@@ -547,18 +558,9 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                     };
                     let (rect, resp) =
                         ui.allocate_exact_size(Vec2::new(btn_w, 16.0), Sense::click());
+                    let visuals = ui.visuals().clone();
                     let painter = ui.painter();
-                    if is_active {
-                        painter.rect_filled(rect, 0.0, p.selection.gamma_multiply(0.38));
-                        painter.rect_stroke(
-                            rect,
-                            0.0,
-                            Stroke::new(1.0, p.selection),
-                            egui::StrokeKind::Inside,
-                        );
-                    } else if resp.hovered() {
-                        painter.rect_filled(rect, 0.0, p.well);
-                    }
+                    paint_tool_selection_chrome(painter, rect, is_active, resp.hovered(), &visuals);
                     let fg = if is_active {
                         Color32::WHITE
                     } else {
@@ -731,18 +733,15 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                     let active = app.show_slices == show_val;
                     let (rect, resp) = ui.allocate_exact_size(Vec2::splat(side), Sense::click());
                     if ui.is_rect_visible(rect) {
+                        let visuals = ui.visuals().clone();
                         let painter = ui.painter();
-                        if active {
-                            painter.rect_filled(rect, 2.0, ui.visuals().widgets.active.bg_fill);
-                            painter.rect_stroke(
-                                rect,
-                                2.0,
-                                egui::Stroke::new(1.0, ui.visuals().selection.stroke.color),
-                                egui::StrokeKind::Middle,
-                            );
-                        } else if resp.hovered() {
-                            painter.rect_filled(rect, 2.0, ui.visuals().widgets.hovered.bg_fill);
-                        }
+                        paint_tool_selection_chrome(
+                            painter,
+                            rect,
+                            active,
+                            resp.hovered(),
+                            &visuals,
+                        );
                         let col = if active {
                             Color32::WHITE
                         } else {
@@ -807,24 +806,9 @@ fn ai_tools_section(
      -> (egui::Response, Rect) {
         let (rect, resp) = ui.allocate_exact_size(Vec2::splat(side), Sense::click());
         if ui.is_rect_visible(rect) {
+            let visuals = ui.visuals().clone();
             let painter = ui.painter();
-            if active {
-                painter.rect_filled(rect, 0.0, p.selection.gamma_multiply(0.38));
-                painter.rect_stroke(
-                    rect,
-                    0.0,
-                    Stroke::new(1.0, p.selection),
-                    egui::StrokeKind::Inside,
-                );
-            } else if resp.hovered() {
-                painter.rect_filled(rect, 0.0, p.well);
-                painter.rect_stroke(
-                    rect,
-                    0.0,
-                    Stroke::new(1.0, p.accent),
-                    egui::StrokeKind::Inside,
-                );
-            }
+            paint_tool_selection_chrome(painter, rect, active, resp.hovered(), &visuals);
             let fg = if active { Color32::WHITE } else { p.text };
             icons::draw(painter, rect, icon, fg, 1.3);
             if flyout {
