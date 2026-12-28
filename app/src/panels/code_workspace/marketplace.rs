@@ -274,7 +274,7 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
             ui.add_space(4.0);
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(6.0, 4.0);
-                for (code, lbl) in [(0u8, "All"), (1u8, "Enabled"), (2u8, "Disabled")] {
+                for (code, lbl) in [(0u8, "All"), (1u8, "Enabled"), (2u8, "Disabled"), (3u8, "Planned")] {
                     if ui
                         .selectable_label(app.code_workspace.marketplace_status_filter == code, lbl)
                         .clicked()
@@ -442,34 +442,42 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                                         ui.add_space(4.0);
                                         ui.label(RichText::new(&ext.description).color(p.text));
                                         ui.add_space(6.0);
-                                        ui.horizontal(|ui| {
-                                            let next = !ext.enabled;
-                                            if ui
-                                                .button(if ext.enabled {
-                                                    "Disable Plugin"
-                                                } else {
-                                                    "Enable Plugin"
-                                                })
-                                                .clicked()
-                                            {
-                                                toggle_id = Some((ext.id.clone(), next));
-                                            }
-                                            if !ext.manifest_only
-                                                && ui
-                                                    .add_enabled(
-                                                        ext.enabled,
-                                                        egui::Button::new("▶ Launch / Run"),
-                                                    )
+                                        if ext.planned {
+                                            ui.colored_label(
+                                                p.accent,
+                                                "ROADMAP PREVIEW · metadata only · not installable",
+                                            );
+                                            ui.small("The MVP scope is documented in the FireCraft documentation hub. This listing cannot be enabled or executed.");
+                                        } else {
+                                            ui.horizontal(|ui| {
+                                                let next = !ext.enabled;
+                                                if ui
+                                                    .button(if ext.enabled {
+                                                        "Disable Plugin"
+                                                    } else {
+                                                        "Enable Plugin"
+                                                    })
                                                     .clicked()
-                                            {
-                                                run_idx = Some(sel_idx);
-                                            }
-                                            if ext.manifest_only
-                                                && ui.button("Uninstall").clicked()
-                                            {
-                                                remove_id = Some(ext.id.clone());
-                                            }
-                                        });
+                                                {
+                                                    toggle_id = Some((ext.id.clone(), next));
+                                                }
+                                                if !ext.manifest_only
+                                                    && ui
+                                                        .add_enabled(
+                                                            ext.enabled,
+                                                            egui::Button::new("▶ Launch / Run"),
+                                                        )
+                                                        .clicked()
+                                                {
+                                                    run_idx = Some(sel_idx);
+                                                }
+                                                if ext.manifest_only
+                                                    && ui.button("Uninstall").clicked()
+                                                {
+                                                    remove_id = Some(ext.id.clone());
+                                                }
+                                            });
+                                        }
                                     });
                                 ui.add_space(10.0);
                             } else if cat_filter == ExtensionCategory::All && query.is_empty() {
@@ -616,8 +624,9 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                                     let cat_ok = cat_filter == ExtensionCategory::All
                                         || e.category == cat_filter;
                                     let st_ok = match st_filter {
-                                        1 => e.enabled,
-                                        2 => !e.enabled,
+                                        1 => e.enabled && !e.planned,
+                                        2 => !e.enabled && !e.planned,
+                                        3 => e.planned,
                                         _ => true,
                                     };
                                     let q_ok = query.is_empty()
@@ -714,13 +723,15 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                                                         .color(p.accent),
                                                 );
                                                 ui.label(
-                                                    RichText::new(if ext.enabled {
+                                                    RichText::new(if ext.planned {
+                                                        "· Roadmap"
+                                                    } else if ext.enabled {
                                                         "· Active"
                                                     } else {
                                                         "· Installed"
                                                     })
                                                     .small()
-                                                    .color(if ext.enabled {
+                                                    .color(if ext.planned || ext.enabled {
                                                         p.accent
                                                     } else {
                                                         p.text_dim
@@ -771,22 +782,29 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                                             );
                                             foot_ui.spacing_mut().item_spacing =
                                                 Vec2::new(6.0, 0.0);
-                                            let next = !ext.enabled;
-                                            if foot_ui
-                                                .small_button(if ext.enabled {
-                                                    "Disable"
-                                                } else {
-                                                    "Enable"
-                                                })
-                                                .clicked()
-                                            {
-                                                toggle_id = Some((ext.id.clone(), next));
-                                            }
-                                            if !ext.manifest_only
-                                                && ext.enabled
-                                                && foot_ui.small_button("▶ Run").clicked()
-                                            {
-                                                run_idx = Some(idx);
+                                            if ext.planned {
+                                                if foot_ui.small_button("MVP scope").clicked() {
+                                                    app.code_workspace.marketplace_selected_id =
+                                                        Some(ext.id.clone());
+                                                }
+                                            } else {
+                                                let next = !ext.enabled;
+                                                if foot_ui
+                                                    .small_button(if ext.enabled {
+                                                        "Disable"
+                                                    } else {
+                                                        "Enable"
+                                                    })
+                                                    .clicked()
+                                                {
+                                                    toggle_id = Some((ext.id.clone(), next));
+                                                }
+                                                if !ext.manifest_only
+                                                    && ext.enabled
+                                                    && foot_ui.small_button("▶ Run").clicked()
+                                                {
+                                                    run_idx = Some(idx);
+                                                }
                                             }
                                             if foot_ui.small_button("Details").clicked() {
                                                 app.code_workspace.marketplace_selected_id =

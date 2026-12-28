@@ -640,6 +640,56 @@ a {
   justify-content: center;
 }
 
+/* Creative extension roadmap */
+.creative-roadmap-section {
+  background: var(--bg2);
+  border-top: 1px solid var(--line);
+}
+.roadmap-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 40px;
+}
+.roadmap-card {
+  min-height: 268px;
+}
+.roadmap-card h3 {
+  min-height: 2.6em;
+}
+.roadmap-card p {
+  flex: 1;
+}
+.roadmap-card-link {
+  display: inline-block;
+  align-self: flex-start;
+  margin-top: 15px;
+  color: #f4b45c;
+  font-size: 12px;
+  font-weight: 700;
+}
+.roadmap-card-link:hover,
+.roadmap-card-link:focus-visible {
+  color: #ffd28b;
+  text-decoration: underline;
+}
+@media (max-width: 1100px) {
+  .roadmap-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 620px) {
+  .roadmap-grid {
+    grid-template-columns: 1fr;
+  }
+  .roadmap-card {
+    min-height: 0;
+  }
+  .roadmap-card h3 {
+    min-height: 0;
+  }
+}
+
 /* Download */
 .download-section {
   background: var(--bg2);

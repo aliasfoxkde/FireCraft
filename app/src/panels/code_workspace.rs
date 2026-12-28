@@ -95,6 +95,10 @@ pub enum ExtensionCategory {
     Vector,
     Diagram,
     Automation,
+    ThreeD,
+    Integration,
+    Creative,
+    Assets,
 }
 
 impl ExtensionCategory {
@@ -106,6 +110,10 @@ impl ExtensionCategory {
         Self::Vector,
         Self::Diagram,
         Self::Automation,
+        Self::ThreeD,
+        Self::Integration,
+        Self::Creative,
+        Self::Assets,
     ];
 
     fn label(self) -> &'static str {
@@ -117,6 +125,10 @@ impl ExtensionCategory {
             Self::Vector => "Vector",
             Self::Diagram => "Diagram",
             Self::Automation => "Automation",
+            Self::ThreeD => "3D",
+            Self::Integration => "Integration",
+            Self::Creative => "Creative",
+            Self::Assets => "Assets",
         }
     }
 }
@@ -132,6 +144,8 @@ pub struct ExtensionEntry {
     pub enabled: bool,
     pub run_count: usize,
     pub manifest_only: bool,
+    /// Roadmap-only catalog entry. It is visible for planning but cannot be enabled or run.
+    pub planned: bool,
 }
 
 /// All state for Notebook, Markdown Editor, Terminal, and Extensions.
@@ -241,6 +255,7 @@ impl Default for CodeWorkspaceState {
                     enabled: false,
                     run_count: 0,
                     manifest_only: false,
+                    planned: false,
                 },
                 ExtensionEntry {
                     id: "core.palette-extractor".to_string(),
@@ -252,6 +267,7 @@ impl Default for CodeWorkspaceState {
                     enabled: false,
                     run_count: 0,
                     manifest_only: false,
+planned: false,
                 },
                 ExtensionEntry {
                     id: "core.css-tokens".to_string(),
@@ -263,6 +279,7 @@ impl Default for CodeWorkspaceState {
                     enabled: false,
                     run_count: 0,
                     manifest_only: false,
+planned: false,
                 },
                 ExtensionEntry {
                     id: "core.artboard-pack".to_string(),
@@ -274,6 +291,7 @@ impl Default for CodeWorkspaceState {
                     enabled: false,
                     run_count: 0,
                     manifest_only: false,
+planned: false,
                 },
                 ExtensionEntry {
                     id: "core.vector-cleanup".to_string(),
@@ -285,6 +303,7 @@ impl Default for CodeWorkspaceState {
                     enabled: false,
                     run_count: 0,
                     manifest_only: false,
+planned: false,
                 },
                 ExtensionEntry {
                     id: "core.lorem-filler".to_string(),
@@ -296,6 +315,7 @@ impl Default for CodeWorkspaceState {
                     enabled: false,
                     run_count: 0,
                     manifest_only: false,
+planned: false,
                 },
                 ExtensionEntry {
                     id: "core.intelligence".to_string(),
@@ -307,6 +327,7 @@ impl Default for CodeWorkspaceState {
                     enabled: false,
                     run_count: 0,
                     manifest_only: false,
+planned: false,
                 },
                 ExtensionEntry {
                     id: "core.notebook".to_string(),
@@ -318,6 +339,7 @@ impl Default for CodeWorkspaceState {
                     enabled: false,
                     run_count: 0,
                     manifest_only: false,
+planned: false,
                 },
                 ExtensionEntry {
                     id: "core.terminal".to_string(),
@@ -329,6 +351,7 @@ impl Default for CodeWorkspaceState {
                     enabled: false,
                     run_count: 0,
                     manifest_only: false,
+planned: false,
                 },
                 ExtensionEntry {
                     id: "core.debug".to_string(),
@@ -340,6 +363,7 @@ impl Default for CodeWorkspaceState {
                     enabled: false,
                     run_count: 0,
                     manifest_only: false,
+planned: false,
                 },
                 ExtensionEntry {
                     id: "org.firecraft.img2svg".to_string(),
@@ -351,6 +375,7 @@ impl Default for CodeWorkspaceState {
                     enabled: false,
                     run_count: 0,
                     manifest_only: false,
+planned: false,
                 },
                 ExtensionEntry {
                     id: "org.firecraft.clearocr".to_string(),
@@ -362,6 +387,7 @@ impl Default for CodeWorkspaceState {
                     enabled: false,
                     run_count: 0,
                     manifest_only: false,
+planned: false,
                 },
                 ExtensionEntry {
                     id: "core.diagram-studio".to_string(),
@@ -373,6 +399,91 @@ impl Default for CodeWorkspaceState {
                     enabled: false,
                     run_count: 0,
                     manifest_only: false,
+planned: false,
+                },
+                ExtensionEntry {
+                    id: "planned.intuitive-3d-viewer".to_string(),
+                    name: "Intuitive 3D Viewer".to_string(),
+                    version: "0.1.0".to_string(),
+                    author: "FireCraft Core".to_string(),
+                    category: ExtensionCategory::ThreeD,
+                    description: "Open and inspect GLB/GLTF assets with orbit, pan, zoom, wireframe/material modes and a model-information panel. Roadmap preview only; not yet executable.".to_string(),
+                    enabled: false,
+                    run_count: 0,
+                    manifest_only: true,
+                    planned: true,
+                },
+                ExtensionEntry {
+                    id: "planned.godot-integration".to_string(),
+                    name: "Godot 3D Engine Integration".to_string(),
+                    version: "0.1.0".to_string(),
+                    author: "FireCraft Core".to_string(),
+                    category: ExtensionCategory::Integration,
+                    description: "Package FireCraft artwork and 3D exports for Godot 4 projects, with texture atlases, metadata and a generated import manifest. Roadmap preview only; not yet executable.".to_string(),
+                    enabled: false,
+                    run_count: 0,
+                    manifest_only: true,
+                    planned: true,
+                },
+                ExtensionEntry {
+                    id: "planned.sprite-character-sheets".to_string(),
+                    name: "Sprite & Character Sheet Creator".to_string(),
+                    version: "0.1.0".to_string(),
+                    author: "FireCraft Core".to_string(),
+                    category: ExtensionCategory::Creative,
+                    description: "Build sprite sheets from pages, states and layers with frame ordering, trimming, pivots, padding, animation preview and metadata export. Roadmap preview only; not yet executable.".to_string(),
+                    enabled: false,
+                    run_count: 0,
+                    manifest_only: true,
+                    planned: true,
+                },
+                ExtensionEntry {
+                    id: "planned.storyboard-creator".to_string(),
+                    name: "Storyboard Creator".to_string(),
+                    version: "0.1.0".to_string(),
+                    author: "FireCraft Core".to_string(),
+                    category: ExtensionCategory::Creative,
+                    description: "Arrange visual shot cards with sketches, camera and action notes, dialogue, timing, sequence ordering and PDF/PNG export. Roadmap preview only; not yet executable.".to_string(),
+                    enabled: false,
+                    run_count: 0,
+                    manifest_only: true,
+                    planned: true,
+                },
+                ExtensionEntry {
+                    id: "planned.manga-comic-creator".to_string(),
+                    name: "Manga & Comic Creator".to_string(),
+                    version: "0.1.0".to_string(),
+                    author: "FireCraft Core".to_string(),
+                    category: ExtensionCategory::Creative,
+                    description: "Compose comic pages with panel layouts, gutters, speech balloons, narration, sound effects, reading order and print-safe export. Roadmap preview only; not yet executable.".to_string(),
+                    enabled: false,
+                    run_count: 0,
+                    manifest_only: true,
+                    planned: true,
+                },
+                ExtensionEntry {
+                    id: "planned.sculta-integration".to_string(),
+                    name: "Sculta 3D Integration".to_string(),
+                    version: "0.1.0".to_string(),
+                    author: "FireCraft Core".to_string(),
+                    category: ExtensionCategory::ThreeD,
+                    description: "Connect to a separate Sculta CLI/MCP process for model generation, inspection and interchange without bundling its GPL-3.0 engine. Roadmap preview only; not yet executable.".to_string(),
+                    enabled: false,
+                    run_count: 0,
+                    manifest_only: true,
+                    planned: true,
+                },
+                ExtensionEntry {
+                    id: "planned.file-manager-media-organizer".to_string(),
+                    name: "File Manager & Media Organizer".to_string(),
+                    version: "0.1.0".to_string(),
+                    author: "FireCraft Core".to_string(),
+                    category: ExtensionCategory::Assets,
+                    description: "Organize user-selected project folders with thumbnails, metadata, tags, collections, search and safe bulk asset operations. Roadmap preview only; not yet executable.".to_string(),
+                    enabled: false,
+                    run_count: 0,
+                    manifest_only: true,
+                    planned: true,
                 },
             ],
             extensions_global_enabled: true,
@@ -426,7 +537,11 @@ impl CodeWorkspaceState {
     }
 
     pub fn set_extension_enabled(&mut self, id: &str, enabled: bool) {
-        if let Some(ext) = self.extensions.iter_mut().find(|e| e.id == id) {
+        if let Some(ext) = self
+            .extensions
+            .iter_mut()
+            .find(|e| e.id == id && !e.planned)
+        {
             ext.enabled = enabled;
         }
         if id == "core.diagram-studio" && !enabled {
@@ -479,7 +594,7 @@ impl CodeWorkspaceState {
             let wanted: std::collections::HashSet<&str> =
                 ids.iter().filter_map(|v| v.as_str()).collect();
             for ext in &mut self.extensions {
-                let enable = wanted.contains(ext.id.as_str());
+                let enable = wanted.contains(ext.id.as_str()) && !ext.planned;
                 ext.enabled = enable;
                 if enable {
                     matched += 1;
@@ -519,6 +634,7 @@ impl CodeWorkspaceState {
             enabled: false,
             run_count: 0,
             manifest_only: true,
+            planned: false,
         });
         Ok(format!(
             "Installed `{name}` (disabled by default — enable in the Marketplace)"
@@ -601,6 +717,13 @@ pub fn run_extension(app: &mut FireCraft, ext_idx: usize) {
     let Some(ext) = app.code_workspace.extensions.get(ext_idx).cloned() else {
         return;
     };
+    if ext.planned {
+        app.status = format!(
+            "'{}' is a roadmap preview and is not available to run yet",
+            ext.name
+        );
+        return;
+    }
     if !ext.enabled {
         app.status = format!("Enable '{}' before running it", ext.name);
         return;

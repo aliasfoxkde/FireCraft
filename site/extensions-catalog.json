@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "catalogVersion": "2026.12.27",
-  "appVersion": "0.4.7",
+  "appVersion": "0.4.8",
   "extensions": [
     {
       "id": "core.auto-grid",
@@ -132,6 +132,104 @@
       "description": "Opt-in structured diagram templates, rule checks, Mermaid support, and editable vector-group output.",
       "bundled": true,
       "defaultEnabled": false
+    },
+    {
+      "id": "planned.intuitive-3d-viewer",
+      "name": "Intuitive 3D Viewer",
+      "version": "0.1.0",
+      "author": "FireCraft Core",
+      "category": "3D",
+      "description": "Inspect 3D assets without leaving a creative project. First MVP is a read-only viewer, not a mesh editor or renderer.",
+      "bundled": true,
+      "defaultEnabled": false,
+      "status": "planned",
+      "manifestOnly": true,
+      "mvpSummary": "A native-feeling, read-only GLB/GLTF viewer embedded in FireCraft: orbit, pan, zoom, fit, axes/grid, wireframe/material modes, scene hierarchy and model metadata.",
+      "docsPath": "docs/extensions/intuitive-3d-viewer.md"
+    },
+    {
+      "id": "planned.godot-integration",
+      "name": "Godot 3D Engine Integration",
+      "version": "0.1.0",
+      "author": "FireCraft Core",
+      "category": "Integration",
+      "description": "Move authored 2D/3D assets into Godot projects with repeatable naming and import settings. Start one-way; bidirectional editing is a later milestone.",
+      "bundled": true,
+      "defaultEnabled": false,
+      "status": "planned",
+      "manifestOnly": true,
+      "mvpSummary": "A predictable export bridge from FireCraft to Godot 4: texture atlases, sprite metadata, GLB assets, resource manifests and a small Godot EditorPlugin/import helper.",
+      "docsPath": "docs/extensions/godot-integration.md"
+    },
+    {
+      "id": "planned.sprite-character-sheets",
+      "name": "Sprite & Character Sheet Creator",
+      "version": "0.1.0",
+      "author": "FireCraft Core",
+      "category": "Creative",
+      "description": "Produce game-ready sprite sheets and character animation strips from editable FireCraft artwork without requiring a separate animation package.",
+      "bundled": true,
+      "defaultEnabled": false,
+      "status": "planned",
+      "manifestOnly": true,
+      "mvpSummary": "Compose ordered frames from document pages, states or selected layers; configure cell size, trim, padding, pivots, names, animation preview and JSON metadata export.",
+      "docsPath": "docs/extensions/sprite-character-sheet-creator.md"
+    },
+    {
+      "id": "planned.storyboard-creator",
+      "name": "Storyboard Creator",
+      "version": "0.1.0",
+      "author": "FireCraft Core",
+      "category": "Creative",
+      "description": "Plan scenes visually using native FireCraft shapes and bitmap assets. Keep the first release useful for a solo creator and small team.",
+      "bundled": true,
+      "defaultEnabled": false,
+      "status": "planned",
+      "manifestOnly": true,
+      "mvpSummary": "A multi-board sequence editor with shot cards, sketch areas, camera/action/dialogue/timing notes, ordering, sequence preview and PDF/PNG/JSON output.",
+      "docsPath": "docs/extensions/storyboard-creator.md"
+    },
+    {
+      "id": "planned.manga-comic-creator",
+      "name": "Manga & Comic Creator",
+      "version": "0.1.0",
+      "author": "FireCraft Core",
+      "category": "Creative",
+      "description": "A page-oriented comic composition workflow built on the existing vector, bitmap, text and page model; advanced lettering and print production follow later.",
+      "bundled": true,
+      "defaultEnabled": false,
+      "status": "planned",
+      "manifestOnly": true,
+      "mvpSummary": "Page presets, panel layouts, gutters, speech/thought balloons, narration, sound effects, reading order, trim/bleed guides and print-safe page export.",
+      "docsPath": "docs/extensions/manga-comic-creator.md"
+    },
+    {
+      "id": "planned.sculta-integration",
+      "name": "Sculta 3D Integration",
+      "version": "0.1.0",
+      "author": "FireCraft Core",
+      "category": "3D",
+      "description": "Connect FireCraft to Sculta's geometry/CAD capabilities through a process boundary. No Sculta source is vendored or statically linked in the initial integration.",
+      "bundled": true,
+      "defaultEnabled": false,
+      "status": "planned",
+      "manifestOnly": true,
+      "mvpSummary": "A local adapter for the separate Sculta CLI/MCP service: send a model script, inspect results, preview and import/export GLB or supported interchange formats.",
+      "docsPath": "docs/extensions/sculta-integration.md"
+    },
+    {
+      "id": "planned.file-manager-media-organizer",
+      "name": "File Manager & Media Organizer",
+      "version": "0.1.0",
+      "author": "FireCraft Core",
+      "category": "Assets",
+      "description": "Make media discovery and reuse a first-class part of creative workflows while keeping filesystem access scoped and visible.",
+      "bundled": true,
+      "defaultEnabled": false,
+      "status": "planned",
+      "manifestOnly": true,
+      "mvpSummary": "A project-scoped asset browser with user-selected roots, folder tree, thumbnails, metadata, tags, favourites, recent items, search and safe bulk operations.",
+      "docsPath": "docs/extensions/file-manager-media-organizer.md"
     }
   ]
 }

@@ -1,7 +1,7 @@
 const catalogPath = new URL("catalog.json", import.meta.url);
 const contentRoot = new URL("content/", import.meta.url);
-const repository = "https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment";
-const sectionOrder = ["Tutorials", "Feature guides", "Product", "Reference", "Engineering",
+const repository = "https://github.com/aliasfoxkde/FireCraft";
+const sectionOrder = ["Tutorials", "Feature guides", "Extensions", "Product", "Reference", "Engineering",
   "Roadmaps and plans", "Audits and progress", "Project documentation", "Project governance"];
 
 const featuredGuides = [
@@ -16,6 +16,12 @@ const featuredGuides = [
     kind: "Make and edit",
     description: "Follow the drawing guide for shapes, bitmap marks, and paths, then keep the tool reference close at hand.",
     icon: '<svg viewBox="0 0 72 72" aria-hidden="true"><path d="m17 53 5-15 28-28 12 12-28 28-15 5ZM22 38l12 12M46 18l12 12M14 60h44"/><circle cx="50" cy="22" r="2"/></svg>',
+  },
+  {
+    source: "docs/extensions/README.md",
+    kind: "Creative extension roadmap",
+    description: "Explore seven opt-in proposals with defined MVP scope, dependencies and acceptance gates.",
+    icon: '<svg viewBox="0 0 72 72" aria-hidden="true"><path d="M12 18h48v36H12zM24 30h24M24 39h16M24 47h10"/></svg>',
   },
   {
     source: "docs/features/README.md",

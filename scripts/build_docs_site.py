@@ -55,6 +55,36 @@ CURATED_DOCS: list[tuple[str, str, str, tuple[str, str] | None]] = [
         "tutorials/keybindings.html",
         ("10-command-palette.png", "Command Palette (Ctrl+K) for instant access to panels, tools, and workspace presets."),
     ),
+    (
+        "docs/tutorials/vector-precision-and-paths.md",
+        "Tutorials",
+        "tutorials/vector-precision-and-paths.html",
+        None,
+    ),
+    (
+        "docs/tutorials/bitmap-editing-and-filters.md",
+        "Tutorials",
+        "tutorials/bitmap-editing-and-filters.html",
+        None,
+    ),
+    (
+        "docs/tutorials/animation-and-states.md",
+        "Tutorials",
+        "tutorials/animation-and-states.html",
+        None,
+    ),
+    (
+        "docs/tutorials/cli-mcp-automation.md",
+        "Tutorials",
+        "tutorials/cli-mcp-automation.html",
+        None,
+    ),
+    (
+        "docs/tutorials/extension-marketplace-and-opt-in-tools.md",
+        "Tutorials",
+        "tutorials/extension-marketplace-and-opt-in-tools.html",
+        None,
+    ),
     # Feature guides
     ("docs/features/README.md", "Feature guides", "features/index.html", None),
     (
@@ -135,6 +165,15 @@ CURATED_DOCS: list[tuple[str, str, str, tuple[str, str] | None]] = [
         "features/api-mcp-sdk.html",
         None,
     ),
+    # Extensions
+    ("docs/extensions/README.md", "Extensions", "extensions/index.html", None),
+    ("docs/extensions/intuitive-3d-viewer.md", "Extensions", "extensions/intuitive-3d-viewer.html", None),
+    ("docs/extensions/godot-integration.md", "Extensions", "extensions/godot-integration.html", None),
+    ("docs/extensions/sprite-character-sheet-creator.md", "Extensions", "extensions/sprite-character-sheet-creator.html", None),
+    ("docs/extensions/storyboard-creator.md", "Extensions", "extensions/storyboard-creator.html", None),
+    ("docs/extensions/manga-comic-creator.md", "Extensions", "extensions/manga-comic-creator.html", None),
+    ("docs/extensions/sculta-integration.md", "Extensions", "extensions/sculta-integration.html", None),
+    ("docs/extensions/file-manager-media-organizer.md", "Extensions", "extensions/file-manager-media-organizer.html", None),
     # Product
     ("README.md", "Product", "product/readme.html", None),
     ("docs/USAGE.md", "Product", "product/usage.html", None),
@@ -157,6 +196,15 @@ CURATED_DOCS: list[tuple[str, str, str, tuple[str, str] | None]] = [
     ("docs/ROADMAP.md", "Roadmaps and plans", "roadmap/roadmap.html", None),
     ("docs/TASKS.md", "Roadmaps and plans", "roadmap/tasks.html", None),
     ("docs/README.md", "Roadmaps and plans", "roadmap/docs-map.html", None),
+    ("docs/audits/CREATIVE-EXTENSION-LIBRARY-AUDIT-2026-12-27.md", "Roadmaps and plans", "roadmap/creative-extension-audit.html", None),
+    ("docs/planning/CREATIVE-EXTENSION-LIBRARY-PLAN-2026-12-27.md", "Roadmaps and plans", "roadmap/creative-extension-plan.html", None),
+    ("docs/planning/RELEASE-ROADMAP-v0.4.9-to-v0.5.0-2026-12-27.md", "Roadmaps and plans", "roadmap/release-roadmap-v0.5.0.html", None),
+    ("docs/planning/V0.4.13-DOCUMENTATION-OVERHAUL-PLAN-2026-12-27.md", "Roadmaps and plans", "roadmap/documentation-overhaul-v0.4.13.html", None),
+    ("docs/planning/V0.5.0-PUBLIC-BETA-LAUNCH-PLAN-2026-12-27.md", "Roadmaps and plans", "roadmap/public-beta-launch-v0.5.0.html", None),
+    ("docs/planning/V0.5.0-PUBLIC-BETA-ANNOUNCEMENT-DRAFT-2026-12-27.md", "Roadmaps and plans", "roadmap/public-beta-announcement-draft.html", None),
+    ("docs/tasks/V0.5.0-PUBLIC-BETA-READINESS-TASKS-2026-12-27.md", "Roadmaps and plans", "roadmap/public-beta-readiness-tasks.html", None),
+    ("docs/tasks/CREATIVE-EXTENSION-LIBRARY-TASKS-2026-12-27.md", "Roadmaps and plans", "roadmap/creative-extension-tasks.html", None),
+    ("docs/history/CREATIVE-EXTENSION-LIBRARY-HANDOFF-2026-12-27.md", "Roadmaps and plans", "roadmap/creative-extension-handoff.html", None),
     # Project governance
     ("docs/CHANGELOG.md", "Project governance", "governance/changelog.html", None),
     ("docs/CONVENTIONS.md", "Project governance", "governance/conventions.html", None),

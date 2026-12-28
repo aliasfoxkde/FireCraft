@@ -1,31 +1,47 @@
-# Tutorials
+# Tutorials and learning paths
 
-Each tutorial should teach one outcome from a real application run. The current pages cover the
-first-pass learning path; they are still missing consistent verified screenshots and a complete
-workflow-evidence map. That work follows the
-[Documentation and workflow evidence process](../planning/DOCUMENTATION-AND-WORKFLOW-EVIDENCE.md).
+Tutorials are task-based. Each guide should state its outcome, prerequisites, steps, expected result, undo/recovery route and related reference.
 
-## Learning path
+> **Evidence status:** the existing core lessons and screenshot assets are available, but the new lessons below are drafts until the workflows are run and reviewed on an exact candidate build. A procedure or screenshot from another build is not acceptance evidence.
 
-| Tutorial | Outcome | Before you begin | Related reference |
-|----------|---------|-----------------|-------------------|
-| [Getting Started](getting-started.md) | Open the app, create a document, and recognize the workspace | Launch the current build | [Keybindings](keybindings.md), [Feature Surface](../features/README.md) |
-| [Drawing & Editing](drawing-and-editing.md) | Create and edit vector shapes, bitmap marks, and paths | Complete Getting Started | [Infinite Canvas](../features/infinite-canvas.md), [keybindings](keybindings.md) |
-| [Working with Pages & States](pages-and-states.md) | Organize a multi-page document and animation states | Create a document | [Feature Surface](../features/README.md) |
-| [Optimize & Export](optimize-and-export.md) | Preview and export a web graphic | Complete a small design | [File Browser](../features/file-browser.md) |
-| [Keybindings](keybindings.md) | Look up the current keyboard shortcuts | None | [Accessibility checklist](../A11Y.md) |
-| [All 36 Tools Reference](../features/TOOLS-REFERENCE.md) | Systematic guide to every tool, shortcut, and known gap | Launch the app | [Panels & Effects](../features/PANELS-AND-EFFECTS.md) |
-| [API, MCP & SDK Guide](../features/API-MCP-SDK-REFERENCE.md) | Use CLI, MCP stdio, opt-in HTTP API (`/docs`), and Intelligence | Build or install FireCraft | [Docs Capture Pipeline](../planning/DOCS-PIPELINE-AND-AI-POLISH.md) |
+## Beginner — learn the workspace
 
-## Evidence status
+| Tutorial | Outcome | Related reference |
+|---|---|---|
+| [Getting Started](getting-started.md) | Open FireCraft, create/save a document and understand the workspace. | [Keybindings](keybindings.md) |
+| [Drawing & Editing](drawing-and-editing.md) | Create vector shapes, paths and bitmap marks. | [All Tools](../features/TOOLS-REFERENCE.md) |
+| [Bitmap Editing & Filters](bitmap-editing-and-filters.md) | Edit pixels and inspect supported live effects. | [Panels & Effects](../features/PANELS-AND-EFFECTS.md) |
+| [Optimize & Export](optimize-and-export.md) | Preview and export a design asset. | [File formats](../features/README.md) |
 
-The tutorials are not yet comprehensive, and most do not include tested screenshots or sample
-projects. Do not infer that a written procedure has passed end-to-end validation. The workflow plan
-tracks which pages need an automated browser/desktop scenario, a manual Windows check, screenshots,
-and reviewer sign-off.
+## Intermediate — build repeatable creative workflows
 
-## Workspace note
+| Tutorial | Outcome | Related reference |
+|---|---|---|
+| [Vector Precision & Paths](vector-precision-and-paths.md) | Edit path nodes, curves and geometry while retaining editability. | [Vector Paths](../features/vector-paths.md) |
+| [Pages & States](pages-and-states.md) | Organize multi-page documents and animation states. | [Animation Studio](../features/animation-studio.md) |
+| [Animation & States](animation-and-states.md) | Preview a frame sequence and validate animated export. | [Animation Studio](../features/animation-studio.md) |
+| [Extension Marketplace](extension-marketplace-and-opt-in-tools.md) | Understand working, metadata-only and roadmap listing states. | [Extensions](../features/extensions-and-marketplace.md) |
 
-The current lessons use the default workspace. If panels were rearranged, restore it with **Window →
-Workspace → Reset Panels** before following steps; later tutorials will record the starting layout
-in their workflow manifest.
+## Advanced — automation and integration
+
+| Tutorial | Outcome | Related reference |
+|---|---|---|
+| [CLI & MCP Automation](cli-mcp-automation.md) | Run repeatable document operations through CLI/MCP. | [API, MCP & SDK](../features/API-MCP-SDK-REFERENCE.md) |
+| [All Tools Reference](../features/TOOLS-REFERENCE.md) | Look up tools, shortcuts and current limitations. | [Keybindings](keybindings.md) |
+| [Creative Extension Roadmap](../extensions/README.md) | Review planned 3D, game, storyboard, comic and asset-management MVPs. | [Extension Plan](../planning/CREATIVE-EXTENSION-LIBRARY-PLAN-2026-12-27.md) |
+
+## Evidence and maintenance
+
+- Capture screenshots from the exact build used for the successful workflow. Record build version, commit SHA, OS/browser, viewport and scenario ID.
+- Use concise alt text describing the relevant UI state. Never edit a screenshot to hide a defect.
+- Include sample projects and expected outputs where a workflow requires more than a simple UI tour.
+- Mark platform limitations beside the affected steps. Native-only and browser-only workflows must not be described as universal.
+- The documentation build discovers Markdown pages from `docs/**/*.md`; new pages become searchable after the docs site is rebuilt.
+- Follow the [Documentation and Workflow Evidence Plan](../planning/DOCUMENTATION-AND-WORKFLOW-EVIDENCE.md).
+
+## Reference index
+
+- [Usage Guide](../USAGE.md) — GUI, CLI and MCP usage.
+- [All Tools Reference](../features/TOOLS-REFERENCE.md) — tool/shortcut lookup.
+- [API, MCP & SDK Reference](../features/API-MCP-SDK-REFERENCE.md) — supported interfaces and limitations.
+- [Extension Marketplace](../features/extensions-and-marketplace.md) — bundled entries, schema-v1 metadata and execution boundary.

@@ -1,6 +1,12 @@
 # FireCraft Documentation Map
 
 ## Active Core
+- [Creative Extension Library Audit](audits/CREATIVE-EXTENSION-LIBRARY-AUDIT-2026-12-27.md) — source-backed assessment of architecture, current gaps, branch divergence and release priorities.
+- [Creative Extensions Roadmap](extensions/README.md) — seven planned MVP specifications and capability boundaries.
+- [Creative Extension Plan](planning/CREATIVE-EXTENSION-LIBRARY-PLAN-2026-12-27.md), [atomic tasks](tasks/CREATIVE-EXTENSION-LIBRARY-TASKS-2026-12-27.md) and [agent handoff](history/CREATIVE-EXTENSION-LIBRARY-HANDOFF-2026-12-27.md).
+- [v0.4.9–v0.4.12 Release Roadmap](planning/RELEASE-ROADMAP-v0.4.9-to-v0.5.0-2026-12-27.md) — release themes, sequencing, detailed scope and exit gates.
+- [v0.5.0 Public Beta Readiness Tasks](tasks/V0.5.0-PUBLIC-BETA-READINESS-TASKS-2026-12-27.md) — prerequisite release correction, v0.4.13 documentation and public launch gates.
+- [v0.4.13 Documentation Overhaul](planning/V0.4.13-DOCUMENTATION-OVERHAUL-PLAN-2026-12-27.md) and [v0.5.0 Public Beta Launch](planning/V0.5.0-PUBLIC-BETA-LAUNCH-PLAN-2026-12-27.md), with an [announcement draft](planning/V0.5.0-PUBLIC-BETA-ANNOUNCEMENT-DRAFT-2026-12-27.md).
 - [AGENTS.md](../AGENTS.md) — Operating manual, two-tree layout, commands, clean-room & lint rules.
 - [TASKS.md](TASKS.md) — Repository-wide task index, atomic waves and open GitHub issues; scoped programs link their own ledgers.
 - [Coverage baseline receipt — 2026-12-20](audits/COVERAGE-BASELINE-2026-12-20.md) — Separate standalone-app stable/nightly line and branch denominators, high-risk module gaps and follow-up.

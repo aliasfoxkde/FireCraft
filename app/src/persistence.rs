@@ -232,6 +232,7 @@ fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
                     enabled: false,
                     run_count: 0,
                     manifest_only: true,
+                    planned: false,
                 });
         }
     }

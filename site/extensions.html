@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#17191f" />
     <meta
       name="description"
-      content="Browse FireCraft's 13 bundled opt-in extensions, filter by category, and install community schema v1 manifests."
+      content="Browse FireCraft's bundled extensions and planned creative tools. Roadmap previews are metadata-only and cannot be enabled or executed."
     />
     <title>Extension Web Catalog — FireCraft</title>
     <link rel="icon" href="./assets/favicon.png" type="image/png" />
@@ -61,16 +61,15 @@
           Extensions,<br /><span class="accent-text">built in the open.</span>
         </h1>
         <p class="ext-lede">
-          Browse FireCraft's bundled opt-in extensions and schema v1 community
-          manifest format. Every extension starts disabled and stays hidden from
-          tool rails and menus until you enable it.
+          Explore the bundled extension catalogue and seven new creative-tool
+          proposals. Each proposal has a defined MVP scope and remains a roadmap
+          preview until its implementation and compatibility checks are complete.
         </p>
         <div class="ext-status ext-status-live">
           <span class="status-dot status-dot-live" aria-hidden="true"></span
-          ><strong>Catalog Live — 13 bundled extensions</strong
+          ><strong>Catalog Live — 20 listings · 7 roadmap previews</strong
           ><span
-            >Toggle any extension inside the Extensions Marketplace in FireCraft
-            or inspect the JSON catalog below.</span
+            >Existing bundled entries can be enabled in FireCraft. Planned previews are documentation-only and are not installable or executable.</span
           >
         </div>
         <div class="hero-actions">
@@ -125,6 +124,10 @@
             <button type="button" class="filter-pill" data-cat="Diagram">
               Diagram
             </button>
+            <button type="button" class="filter-pill" data-cat="3D">3D</button>
+            <button type="button" class="filter-pill" data-cat="Integration">Integration</button>
+            <button type="button" class="filter-pill" data-cat="Creative">Creative</button>
+            <button type="button" class="filter-pill" data-cat="Assets">Assets</button>
           </div>
         </div>
         <p id="catalog-count" class="catalog-count" aria-live="polite">
@@ -138,11 +141,11 @@
           <div>
             <h2>Build your own<br />schema v1 extension.</h2>
             <p>
-              Community manifests are validated against schema v1 before import
-              and always start disabled. Only install manifests from sources
-              you trust. You can import or export your entire extension config
-              JSON right inside the <strong>Extensions</strong> tab in
-              FireCraft.
+              Schema v1 validates package metadata only. Importing a community
+              manifest does not load code, grant capabilities, or create an executable
+              extension. Every package still starts disabled, and executable community
+              packages remain blocked pending the reviewed SDK, permission broker,
+              runtime isolation, signing and update model.
             </p>
             <div class="hero-actions" style="margin-top: 22px">
               <a
@@ -276,10 +279,14 @@
             const tag = document.createElement("span");
             tag.className = "feature-tag";
             tag.textContent = String(ext.category || "").toUpperCase();
+            const status = document.createElement("span");
+            const planned = ext.status === "planned";
+            status.className = planned ? "catalog-status catalog-status-planned" : "catalog-status";
+            status.textContent = planned ? "ROADMAP PREVIEW" : "BUNDLED LISTING";
             const ver = document.createElement("span");
             ver.className = "catalog-version";
             ver.textContent = "v" + String(ext.version || "");
-            top.append(tag, ver);
+            top.append(tag, status, ver);
 
             const h3 = document.createElement("h3");
             h3.textContent = String(ext.name || "");
@@ -303,11 +310,16 @@
             copyBtn.className = "button button-quiet catalog-copy";
             copyBtn.setAttribute("data-id", String(ext.id || ""));
             copyBtn.textContent = "Copy ID";
-            const enableLink = document.createElement("a");
-            enableLink.className = "text-link";
-            enableLink.href = "./app/";
-            enableLink.textContent = "Enable in App ↗";
-            actions.append(copyBtn, enableLink);
+            const actionLink = document.createElement("a");
+            actionLink.className = "text-link";
+            if (planned) {
+              actionLink.href = "./documentation/#doc=" + encodeURIComponent(String(ext.docsPath || "docs/extensions/README.md"));
+              actionLink.textContent = "View MVP scope ↗";
+            } else {
+              actionLink.href = "./app/";
+              actionLink.textContent = "Open in App ↗";
+            }
+            actions.append(copyBtn, actionLink);
 
             card.append(top, h3, desc, meta, actions);
             return card;

@@ -1,5 +1,7 @@
 # FireCraft — Usage
 
+> **Version and scope note:** these instructions describe shared workflows, not a guarantee that every command or panel is identical on every target. Check the current release notes and [feature inventory](FEATURES.md) for verified support. Marketplace entries marked **Roadmap Preview** are not runnable; schema-v1 community manifests are metadata-only.
+
 > Verified against v0.4.2 (2026-12-15); CLI examples run as written; GUI claims
 > come from the menus and shortcuts tables in the source
 > (`app/src/menus.rs`).
