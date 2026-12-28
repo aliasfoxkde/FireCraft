@@ -14,17 +14,17 @@ use crate::doc::{AutoShapeKind, BlendMode, GradientFill, LiveEffect, Obj, Shape}
 use crate::icons;
 
 pub mod animation_studio;
-pub mod brush_studio;
 mod bodies;
+pub mod brush_studio;
 mod tabs;
 pub use animation_studio::animation_studio_window;
-pub use brush_studio::brush_studio_window;
 use bodies::{
     align_panel, auto_shapes_tab, css_properties_tab, document_library_tab, history_panel,
     image_editing_tab, info_panel, layers_tab, optimize_panel, pages_tab, paths_panel,
     special_chars_tab, states_tab, styles_panel, swatches_panel,
 };
 pub use bodies::{intelligence_panel, start_panel};
+pub use brush_studio::brush_studio_window;
 pub mod code_workspace;
 mod color;
 pub mod diagram_studio;
