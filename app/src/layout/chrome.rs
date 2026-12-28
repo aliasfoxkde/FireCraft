@@ -431,6 +431,93 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                 {
                     app.floating_doc_tabs.clear();
                 }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.menu_button(
+                        RichText::new("≡").strong().color(p.text),
+                        |ui| {
+                            if ui.button("New Document Tab").clicked() {
+                                app.new_document_tab(
+                                    constants::DEFAULT_WIDTH,
+                                    constants::DEFAULT_HEIGHT,
+                                );
+                                ui.close();
+                            }
+                            if ui.button("New…").clicked() {
+                                app.show_new_dialog = true;
+                                ui.close();
+                            }
+                            if ui.button("Open…").clicked() {
+                                app.begin_file_dialog(crate::app::FileMode::Open);
+                                ui.close();
+                            }
+                            ui.separator();
+                            if ui.button("Save").clicked() {
+                                app.save_current();
+                                ui.close();
+                            }
+                            if ui.button("Save As…").clicked() {
+                                app.begin_file_dialog(crate::app::FileMode::Save);
+                                ui.close();
+                            }
+                            if ui.button("Save All").clicked() {
+                                app.save_all_documents();
+                                ui.close();
+                            }
+                            ui.separator();
+                            if !app.sessions.is_empty()
+                                && !app.floating_doc_tabs.contains(&app.active_session)
+                                && ui.button("Pop Out Active Tab").clicked()
+                            {
+                                float_idx = Some(app.active_session);
+                                ui.close();
+                            }
+                            if !app.floating_doc_tabs.is_empty()
+                                && ui.button("Dock All Tabs").clicked()
+                            {
+                                app.floating_doc_tabs.clear();
+                                ui.close();
+                            }
+                            ui.separator();
+                            if ui
+                                .add_enabled(
+                                    !app.sessions.is_empty(),
+                                    egui::Button::new("Close Active Tab"),
+                                )
+                                .clicked()
+                            {
+                                app.request_close_document_tab(app.active_session);
+                                ui.close();
+                            }
+                            if ui
+                                .add_enabled(
+                                    app.sessions.len() > 1,
+                                    egui::Button::new("Close Other Tabs"),
+                                )
+                                .clicked()
+                            {
+                                let keep = app.active_session;
+                                let others: Vec<usize> = (0..app.sessions.len())
+                                    .filter(|&idx| idx != keep)
+                                    .collect();
+                                app.request_close_document_tabs(others);
+                                ui.close();
+                            }
+                            if ui
+                                .add_enabled(
+                                    !app.sessions.is_empty(),
+                                    egui::Button::new("Close All Tabs"),
+                                )
+                                .clicked()
+                            {
+                                let all: Vec<usize> = (0..app.sessions.len()).collect();
+                                app.request_close_document_tabs(all);
+                                ui.close();
+                            }
+                        },
+                    )
+                    .response
+                    .on_hover_text("Document Tabs Menu");
+                });
                 if let Some((drag_i, _drag_r, ptr)) = dragging_tab {
                     for &(other_i, other_r, _) in &tab_rects {
                         if other_i != drag_i

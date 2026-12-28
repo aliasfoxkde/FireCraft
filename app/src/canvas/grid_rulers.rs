@@ -360,6 +360,8 @@ pub(super) fn handle_ruler_and_guide_interactions(
         || app.dragging_group.is_some();
 
     let mut consumed = false;
+    let mut opened_ruler_menu_now = false;
+    let mut opened_guide_menu_now = false;
 
     // 1. Continue an active guide drag (either newly created from a ruler or adjusting an existing guide).
     if let Some((is_h, idx, from_ruler, start_pos)) = state.dragging {
@@ -519,6 +521,7 @@ pub(super) fn handle_ruler_and_guide_interactions(
                 };
                 state.ruler_menu = Some((is_top_ruler, doc_coord, pointer_pos));
                 state.menu = None;
+                opened_ruler_menu_now = true;
                 consumed = true;
             }
         } else if let Some((is_h, idx)) = guide_hit {
@@ -534,6 +537,7 @@ pub(super) fn handle_ruler_and_guide_interactions(
                 state.menu = Some((is_h, idx, pointer_pos));
                 state.ruler_menu = None;
                 state.menu_pos_buf = format!("{cur_val:.0}");
+                opened_guide_menu_now = true;
                 consumed = true;
             } else if pressed && !state.locked {
                 app.push_undo("Move Guide");
@@ -721,7 +725,10 @@ pub(super) fn handle_ruler_and_guide_interactions(
                         }
                     });
             });
-        if (pressed || secondary_clicked) && !area_resp.response.rect.contains(pointer_pos) {
+        if !opened_ruler_menu_now
+            && (pressed || secondary_clicked)
+            && !area_resp.response.rect.contains(pointer_pos)
+        {
             close_menu = true;
         }
         if close_menu {
@@ -909,7 +916,10 @@ pub(super) fn handle_ruler_and_guide_interactions(
                         }
                     });
             });
-        if pressed && !area_resp.response.rect.contains(pointer_pos) {
+        if !opened_guide_menu_now
+            && (pressed || secondary_clicked)
+            && !area_resp.response.rect.contains(pointer_pos)
+        {
             close_menu = true;
         }
         if close_menu {

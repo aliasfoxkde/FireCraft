@@ -78,6 +78,39 @@ jobs:
           test -s "$staging/documentation/catalog.json"
           test -s "$staging/app/index.html"
           test -s "$staging/app/firecraft_bg.wasm"
+      - name: Stage versioned Web/WASM builds under /app/versions/<tag>/
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p pages-staging/app/versions
+          for tag in v0.4.9 v0.4.8 v0.4.7 v0.4.5; do
+            ver="${tag#v}"
+            asset="firecraft-web-${ver}.zip"
+            tmpzip="/tmp/${asset}"
+            if gh release download "$tag" --pattern "$asset" --output "$tmpzip" 2>/dev/null; then
+              target="pages-staging/app/versions/${tag}"
+              mkdir -p "$target"
+              unzip -q -o "$tmpzip" -d "$target"
+              if [ ! -f "$target/index.html" ]; then
+                for inner_dir in "$target"/*/; do
+                  if [ -f "${inner_dir}index.html" ]; then
+                    mv "${inner_dir}"* "$target/"
+                    break
+                  fi
+                done
+              fi
+              rm -f "$tmpzip"
+              if [ -s "$target/index.html" ]; then
+                echo "Staged ${tag} at /app/versions/${tag}/"
+              else
+                echo "Warning: ${tag} archive had no index.html"
+                rm -rf "$target"
+              fi
+            else
+              echo "Skipping ${tag}: ${asset} not found on GitHub Releases"
+            fi
+          done
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0
         with:
           path: pages-staging
