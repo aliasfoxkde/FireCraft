@@ -155,7 +155,6 @@ pub fn rounded_rect_gradient_points(rect: Rect, radius: f32) -> Vec<Pos2> {
             points.push(pos2(
                 center.x + radius * angle.cos(),
                 center.y + radius * angle.sin(),
-#[allow(dead_code)]
             ));
         }
     }
