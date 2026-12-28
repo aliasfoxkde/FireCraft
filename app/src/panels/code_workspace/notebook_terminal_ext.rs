@@ -253,7 +253,7 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                         RichText::new("Open Marketplace")
                             .small()
                             .strong()
-                            .color(Color32::from_rgb(20, 20, 22)),
+                            .color(Color32::WHITE),
                     )
                     .fill(p.accent),
                 )
@@ -426,6 +426,11 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
             // which clips/overlaps cards in egui 0.38).
             let avail_w = ui.available_width().max(320.0);
             let gap = 8.0_f32;
+            let card_min_h = if avail_w >= 820.0 {
+                (ui.available_height() - 10.0).clamp(88.0, 128.0)
+            } else {
+                0.0
+            };
             let draw_global_card = |ui: &mut Ui, app: &mut FireCraft| {
                 Frame::new()
                     .fill(p.panel_alt)
@@ -434,6 +439,9 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                     .inner_margin(egui::Margin::same(8))
                     .show(ui, |ui| {
                         ui.set_min_width(ui.available_width());
+                        if card_min_h > 0.0 {
+                            ui.set_min_height(card_min_h - 16.0);
+                        }
                         ui.label(
                             RichText::new("Global Controls")
                                 .strong()
@@ -509,6 +517,9 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                     .inner_margin(egui::Margin::same(8))
                     .show(ui, |ui| {
                         ui.set_min_width(ui.available_width());
+                        if card_min_h > 0.0 {
+                            ui.set_min_height(card_min_h - 16.0);
+                        }
                         ui.label(
                             RichText::new("Import / Export & Security")
                                 .strong()
@@ -555,6 +566,9 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                     .inner_margin(egui::Margin::same(8))
                     .show(ui, |ui| {
                         ui.set_min_width(ui.available_width());
+                        if card_min_h > 0.0 {
+                            ui.set_min_height(card_min_h - 16.0);
+                        }
                         ui.label(
                             RichText::new("Docs & How It Works")
                                 .strong()
