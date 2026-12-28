@@ -117,10 +117,18 @@ pub fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                          title: &str,
                          default_open: bool,
                          body: &mut dyn FnMut(&mut Ui)| {
-                            let key = ui.make_persistent_id(("img_edit_acc", id));
-                            let mut open = ui
-                                .ctx()
-                                .data(|d| d.get_temp::<bool>(key).unwrap_or(default_open));
+                            let active_acc_key = ui.make_persistent_id("img_edit_active_accordion");
+                            let current_active = ui.ctx().data(|d| {
+                                d.get_temp::<Option<String>>(active_acc_key)
+                                    .unwrap_or_else(|| {
+                                        if default_open {
+                                            Some(id.to_string())
+                                        } else {
+                                            None
+                                        }
+                                    })
+                            });
+                            let mut open = current_active.as_deref() == Some(id);
                             let (hdr_r, hdr_resp) = ui.allocate_exact_size(
                                 Vec2::new(ui.available_width().max(120.0), 22.0),
                                 Sense::click(),
@@ -155,7 +163,9 @@ pub fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                             );
                             if hdr_resp.clicked() {
                                 open = !open;
-                                ui.ctx().data_mut(|d| d.insert_temp(key, open));
+                                let next: Option<String> =
+                                    if open { Some(id.to_string()) } else { None };
+                                ui.ctx().data_mut(|d| d.insert_temp(active_acc_key, next));
                             }
                             if open {
                                 egui::Frame::new()

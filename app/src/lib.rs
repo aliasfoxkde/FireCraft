@@ -553,6 +553,48 @@ pub(crate) fn open_browser_html_preview(html: &str, filename: &str) -> Result<bo
     }
 }
 
+/// Print HTML directly via a hidden same-origin iframe so the native browser
+/// print dialog opens immediately without popup blockers or downloaded files.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn print_browser_html(html: &str) -> Result<(), String> {
+    use wasm_bindgen::JsCast;
+    let window = web_sys::window().ok_or_else(|| "No browser window is available".to_string())?;
+    let document = window
+        .document()
+        .ok_or_else(|| "No browser document is available".to_string())?;
+    let body = document
+        .body()
+        .ok_or_else(|| "No document body is available".to_string())?;
+
+    if let Some(old) = document.get_element_by_id("firecraft-print-frame") {
+        old.remove();
+    }
+
+    let iframe: web_sys::HtmlIFrameElement = document
+        .create_element("iframe")
+        .map_err(|_| "Could not create print frame".to_string())?
+        .dyn_into()
+        .map_err(|_| "Could not cast print frame".to_string())?;
+    iframe.set_id("firecraft-print-frame");
+    iframe.set_srcdoc(html);
+    let _ = iframe.set_attribute(
+        "style",
+        "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;",
+    );
+
+    let iframe_for_cb = iframe.clone();
+    let onload = wasm_bindgen::closure::Closure::once_into_js(move || {
+        if let Some(cw) = iframe_for_cb.content_window() {
+            let _ = cw.focus();
+            let _ = cw.print();
+        }
+    });
+    iframe.set_onload(Some(onload.unchecked_ref()));
+    body.append_child(&iframe)
+        .map_err(|_| "Could not attach print frame".to_string())?;
+    Ok(())
+}
+
 /// Open a separate browser window/tab for multi-screen or mobile split-screen canvas use.
 /// Returns `true` if the browser opened a new window, or `false` if popups were blocked.
 #[cfg(target_arch = "wasm32")]

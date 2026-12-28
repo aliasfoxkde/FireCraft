@@ -387,7 +387,7 @@ fn paint_tool_selection_chrome(
 ) {
     const RADIUS: f32 = 2.0;
     if active {
-        painter.rect_filled(rect, RADIUS, visuals.selection.bg_fill.gamma_multiply(0.38));
+        painter.rect_filled(rect, RADIUS, visuals.selection.bg_fill);
         painter.rect_stroke(
             rect,
             RADIUS,
