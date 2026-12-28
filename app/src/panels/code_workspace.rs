@@ -537,7 +537,11 @@ impl CodeWorkspaceState {
     }
 
     pub fn set_extension_enabled(&mut self, id: &str, enabled: bool) {
-        if let Some(ext) = self.extensions.iter_mut().find(|e| e.id == id && !e.planned) {
+        if let Some(ext) = self
+            .extensions
+            .iter_mut()
+            .find(|e| e.id == id && !e.planned)
+        {
             ext.enabled = enabled;
         }
         if id == "core.diagram-studio" && !enabled {
@@ -714,7 +718,10 @@ pub fn run_extension(app: &mut FireCraft, ext_idx: usize) {
         return;
     };
     if ext.planned {
-        app.status = format!("'{}' is a roadmap preview and is not available to run yet", ext.name);
+        app.status = format!(
+            "'{}' is a roadmap preview and is not available to run yet",
+            ext.name
+        );
         return;
     }
     if !ext.enabled {
