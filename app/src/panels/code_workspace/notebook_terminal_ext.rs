@@ -246,6 +246,7 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                 .color(p.text_dim),
         );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(6.0, 0.0);
             if ui
                 .add(
                     egui::Button::new(
@@ -262,6 +263,22 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                 app.code_workspace.marketplace_open = true;
                 app.code_workspace.marketplace_minimized = false;
                 app.status = "Opened FireCraft Extensions Marketplace".to_string();
+            }
+            if ui
+                .small_button("Extension Manager")
+                .on_hover_text("Open the CS6-compatible Extension Manager (.mxi / .mxp)")
+                .clicked()
+            {
+                app.code_workspace.ext_manager.open = true;
+                app.code_workspace.ext_manager.minimized = false;
+                app.status = "Opened FireCraft Extension Manager".to_string();
+            }
+            if ui
+                .small_button("Documentation ↗")
+                .on_hover_text("Open FireCraft documentation")
+                .clicked()
+            {
+                app.open_external_url("https://aliasfoxkde.github.io/FireCraft/documentation/");
             }
         });
     });
@@ -404,206 +421,209 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                 ui.add_space(4.0);
             }
 
-            // 3 balanced management & info cards.
+            // 3 balanced management & info cards using reliable column layout
+            // (never `allocate_ui_with_layout` with zero height inside `horizontal_wrapped`,
+            // which clips/overlaps cards in egui 0.38).
             let avail_w = ui.available_width().max(320.0);
-            let cols = if avail_w >= 820.0 {
-                3usize
-            } else if avail_w >= 540.0 {
-                2usize
-            } else {
-                1usize
-            };
             let gap = 8.0_f32;
-            let card_w = ((avail_w - gap * (cols.saturating_sub(1) as f32)) / cols as f32)
-                .max(220.0);
-
-            ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(gap, gap);
-
-                // Card 1: Global Controls
-                ui.allocate_ui_with_layout(
-                    Vec2::new(card_w, 0.0),
-                    egui::Layout::top_down(egui::Align::Min),
-                    |ui| {
-                        Frame::new()
-                            .fill(p.panel_alt)
-                            .stroke(Stroke::new(1.0, p.stroke.gamma_multiply(0.75)))
-                            .corner_radius(4.0)
-                            .inner_margin(egui::Margin::same(8))
-                            .show(ui, |ui| {
-                                ui.set_min_width(card_w - 18.0);
-                                ui.label(RichText::new("Global Controls").strong().small().color(p.text));
-                                ui.add_space(2.0);
-                                let mut g_on = app.code_workspace.extensions_global_enabled;
-                                if ui
-                                    .checkbox(&mut g_on, "Enable extensions globally")
-                                    .on_hover_text(
-                                        "Master switch: pauses all extensions without losing individual choices.",
-                                    )
-                                    .changed()
-                                {
-                                    app.code_workspace.set_extensions_global_enabled(g_on);
-                                    app.status = if g_on {
-                                        "Extensions enabled globally.".to_owned()
-                                    } else {
-                                        "Extensions paused globally.".to_owned()
-                                    };
+            let draw_global_card = |ui: &mut Ui, app: &mut FireCraft| {
+                Frame::new()
+                    .fill(p.panel_alt)
+                    .stroke(Stroke::new(1.0, p.stroke.gamma_multiply(0.75)))
+                    .corner_radius(4.0)
+                    .inner_margin(egui::Margin::same(8))
+                    .show(ui, |ui| {
+                        ui.set_min_width(ui.available_width());
+                        ui.label(
+                            RichText::new("Global Controls")
+                                .strong()
+                                .small()
+                                .color(p.text),
+                        );
+                        ui.add_space(2.0);
+                        let mut g_on = app.code_workspace.extensions_global_enabled;
+                        if ui
+                            .checkbox(&mut g_on, "Enable extensions globally")
+                            .on_hover_text(
+                                "Master switch: pauses all extensions without losing individual choices.",
+                            )
+                            .changed()
+                        {
+                            app.code_workspace.set_extensions_global_enabled(g_on);
+                            app.status = if g_on {
+                                "Extensions enabled globally.".to_owned()
+                            } else {
+                                "Extensions paused globally.".to_owned()
+                            };
+                        }
+                        ui.add_space(3.0);
+                        ui.horizontal_wrapped(|ui| {
+                            if ui.small_button("Enable Recommended").clicked() {
+                                app.code_workspace.set_extensions_global_enabled(true);
+                                for ext in &mut app.code_workspace.extensions {
+                                    if matches!(
+                                        ext.category,
+                                        ExtensionCategory::Layout
+                                            | ExtensionCategory::Color
+                                            | ExtensionCategory::Export
+                                    ) {
+                                        ext.enabled = true;
+                                    }
                                 }
-                                ui.add_space(3.0);
-                                ui.horizontal_wrapped(|ui| {
-                                    if ui.small_button("Enable Recommended").clicked() {
-                                        app.code_workspace.set_extensions_global_enabled(true);
-                                        for ext in &mut app.code_workspace.extensions {
-                                            if matches!(
-                                                ext.category,
-                                                ExtensionCategory::Layout
-                                                    | ExtensionCategory::Color
-                                                    | ExtensionCategory::Export
-                                            ) {
-                                                ext.enabled = true;
-                                            }
-                                        }
-                                        app.status = "Enabled recommended extensions.".to_owned();
-                                    }
-                                    if ui.small_button("Enable All").clicked() {
-                                        app.code_workspace.set_extensions_global_enabled(true);
-                                        for ext in &mut app.code_workspace.extensions {
-                                            ext.enabled = true;
-                                        }
-                                        app.status = "Enabled all installed extensions.".to_owned();
-                                    }
-                                    if ui.small_button("Disable All").clicked() {
-                                        for ext in &mut app.code_workspace.extensions {
-                                            ext.enabled = false;
-                                        }
-                                        app.code_workspace.diagram_studio.open = false;
-                                        app.status = "Disabled all extensions.".to_owned();
-                                    }
-                                    if ui.small_button("Reset Defaults").clicked() {
-                                        app.code_workspace.set_extensions_global_enabled(true);
-                                        app.code_workspace.ext_allow_community_manifests = true;
-                                        app.code_workspace.ext_require_manifest_verify = true;
-                                        for ext in &mut app.code_workspace.extensions {
-                                            ext.enabled = false;
-                                            ext.run_count = 0;
-                                        }
-                                        app.code_workspace.diagram_studio.open = false;
-                                        app.status =
-                                            "Reset all extensions and policies to defaults."
-                                                .to_owned();
-                                    }
-                                });
-                            });
-                    },
-                );
+                                app.status = "Enabled recommended extensions.".to_owned();
+                            }
+                            if ui.small_button("Enable All").clicked() {
+                                app.code_workspace.set_extensions_global_enabled(true);
+                                for ext in &mut app.code_workspace.extensions {
+                                    ext.enabled = true;
+                                }
+                                app.status = "Enabled all installed extensions.".to_owned();
+                            }
+                            if ui.small_button("Disable All").clicked() {
+                                for ext in &mut app.code_workspace.extensions {
+                                    ext.enabled = false;
+                                }
+                                app.code_workspace.diagram_studio.open = false;
+                                app.status = "Disabled all extensions.".to_owned();
+                            }
+                            if ui.small_button("Reset Defaults").clicked() {
+                                app.code_workspace.set_extensions_global_enabled(true);
+                                app.code_workspace.ext_allow_community_manifests = true;
+                                app.code_workspace.ext_require_manifest_verify = true;
+                                for ext in &mut app.code_workspace.extensions {
+                                    ext.enabled = false;
+                                    ext.run_count = 0;
+                                }
+                                app.code_workspace.diagram_studio.open = false;
+                                app.status =
+                                    "Reset all extensions and policies to defaults.".to_owned();
+                            }
+                        });
+                    });
+            };
+            let draw_security_card = |ui: &mut Ui, app: &mut FireCraft| {
+                Frame::new()
+                    .fill(p.panel_alt)
+                    .stroke(Stroke::new(1.0, p.stroke.gamma_multiply(0.75)))
+                    .corner_radius(4.0)
+                    .inner_margin(egui::Margin::same(8))
+                    .show(ui, |ui| {
+                        ui.set_min_width(ui.available_width());
+                        ui.label(
+                            RichText::new("Import / Export & Security")
+                                .strong()
+                                .small()
+                                .color(p.text),
+                        );
+                        ui.add_space(2.0);
+                        ui.horizontal_wrapped(|ui| {
+                            if ui.small_button("Export Config").clicked() {
+                                let json = app.code_workspace.export_extensions_config_json();
+                                ui.ctx().copy_text(json.clone());
+                                app.code_workspace.ext_config_draft = json;
+                                app.code_workspace.ext_config_io_open = true;
+                                app.code_workspace.ext_config_status =
+                                    "Exported & copied config JSON.".to_owned();
+                                app.status =
+                                    "Exported extension config JSON to clipboard.".to_owned();
+                            }
+                            if ui.small_button("Import Config…").clicked() {
+                                app.code_workspace.ext_config_io_open =
+                                    !app.code_workspace.ext_config_io_open;
+                            }
+                            if ui.small_button("Install Manifest…").clicked() {
+                                app.code_workspace.ext_install_open =
+                                    !app.code_workspace.ext_install_open;
+                            }
+                        });
+                        ui.add_space(2.0);
+                        ui.checkbox(
+                            &mut app.code_workspace.ext_allow_community_manifests,
+                            "Allow community manifests",
+                        );
+                        ui.checkbox(
+                            &mut app.code_workspace.ext_require_manifest_verify,
+                            "Require schema v1 validation",
+                        );
+                    });
+            };
+            let draw_docs_card = |ui: &mut Ui, app: &mut FireCraft| {
+                Frame::new()
+                    .fill(p.panel_alt)
+                    .stroke(Stroke::new(1.0, p.stroke.gamma_multiply(0.75)))
+                    .corner_radius(4.0)
+                    .inner_margin(egui::Margin::same(8))
+                    .show(ui, |ui| {
+                        ui.set_min_width(ui.available_width());
+                        ui.label(
+                            RichText::new("Docs & How It Works")
+                                .strong()
+                                .small()
+                                .color(p.text),
+                        );
+                        ui.add_space(2.0);
+                        ui.horizontal_wrapped(|ui| {
+                            if ui
+                                .small_button("Documentation ↗")
+                                .on_hover_text("Open FireCraft documentation")
+                                .clicked()
+                            {
+                                app.open_external_url(
+                                    "https://aliasfoxkde.github.io/FireCraft/documentation/",
+                                );
+                            }
+                            if ui
+                                .small_button("Web Catalog ↗")
+                                .on_hover_text("Browse extensions online")
+                                .clicked()
+                            {
+                                app.open_external_url(
+                                    "https://aliasfoxkde.github.io/FireCraft/extensions.html",
+                                );
+                            }
+                            if ui
+                                .small_button("Create Extension ↗")
+                                .on_hover_text(
+                                    "Read the official integration & manifest contract",
+                                )
+                                .clicked()
+                            {
+                                app.open_external_url(
+                                    "https://github.com/aliasfoxkde/FireCraft/blob/main/docs/standards/APP-INTEGRATION-CONTRACT.md",
+                                );
+                            }
+                        });
+                        ui.add_space(3.0);
+                        ui.label(
+                            RichText::new(
+                                "Extensions are opt-in and stay hidden from tool rails and menus when disabled. Bundled extensions run locally; community manifests are validated against schema v1 and start disabled. Only install manifests from sources you trust.",
+                            )
+                            .small()
+                            .color(p.text_dim),
+                        );
+                    });
+            };
 
-                // Card 2: Import / Export & Security
-                ui.allocate_ui_with_layout(
-                    Vec2::new(card_w, 0.0),
-                    egui::Layout::top_down(egui::Align::Min),
-                    |ui| {
-                        Frame::new()
-                            .fill(p.panel_alt)
-                            .stroke(Stroke::new(1.0, p.stroke.gamma_multiply(0.75)))
-                            .corner_radius(4.0)
-                            .inner_margin(egui::Margin::same(8))
-                            .show(ui, |ui| {
-                                ui.set_min_width(card_w - 18.0);
-                                ui.label(
-                                    RichText::new("Import / Export & Security")
-                                        .strong()
-                                        .small()
-                                        .color(p.text),
-                                );
-                                ui.add_space(2.0);
-                                ui.horizontal_wrapped(|ui| {
-                                    if ui.small_button("Export Config").clicked() {
-                                        let json =
-                                            app.code_workspace.export_extensions_config_json();
-                                        ui.ctx().copy_text(json.clone());
-                                        app.code_workspace.ext_config_draft = json;
-                                        app.code_workspace.ext_config_io_open = true;
-                                        app.code_workspace.ext_config_status =
-                                            "Exported & copied config JSON.".to_owned();
-                                        app.status =
-                                            "Exported extension config JSON to clipboard."
-                                                .to_owned();
-                                    }
-                                    if ui.small_button("Import Config…").clicked() {
-                                        app.code_workspace.ext_config_io_open =
-                                            !app.code_workspace.ext_config_io_open;
-                                    }
-                                    if ui.small_button("Install Manifest…").clicked() {
-                                        app.code_workspace.ext_install_open =
-                                            !app.code_workspace.ext_install_open;
-                                    }
-                                });
-                                ui.add_space(2.0);
-                                ui.checkbox(
-                                    &mut app.code_workspace.ext_allow_community_manifests,
-                                    "Allow community manifests",
-                                );
-                                ui.checkbox(
-                                    &mut app.code_workspace.ext_require_manifest_verify,
-                                    "Require schema v1 validation",
-                                );
-                            });
-                    },
-                );
-
-                // Card 3: Docs, Creating Extensions & Disclaimer
-                ui.allocate_ui_with_layout(
-                    Vec2::new(card_w, 0.0),
-                    egui::Layout::top_down(egui::Align::Min),
-                    |ui| {
-                        Frame::new()
-                            .fill(p.panel_alt)
-                            .stroke(Stroke::new(1.0, p.stroke.gamma_multiply(0.75)))
-                            .corner_radius(4.0)
-                            .inner_margin(egui::Margin::same(8))
-                            .show(ui, |ui| {
-                                ui.set_min_width(card_w - 18.0);
-                                ui.label(
-                                    RichText::new("Docs & How It Works")
-                                        .strong()
-                                        .small()
-                                        .color(p.text),
-                                );
-                                ui.add_space(2.0);
-                                ui.horizontal_wrapped(|ui| {
-                                    if ui
-                                        .small_button("Web Catalog ↗")
-                                        .on_hover_text("Browse extensions online")
-                                        .clicked()
-                                    {
-                                        app.open_external_url(
-                                            "https://aliasfoxkde.github.io/FireCraft/extensions.html",
-                                        );
-                                    }
-                                    if ui
-                                        .small_button("Create Extension ↗")
-                                        .on_hover_text(
-                                            "Read the official integration & manifest contract",
-                                        )
-                                        .clicked()
-                                    {
-                                        app.open_external_url(
-                                            "https://github.com/aliasfoxkde/FireCraft/blob/main/docs/standards/APP-INTEGRATION-CONTRACT.md",
-                                        );
-                                    }
-                                });
-                                ui.add_space(3.0);
-                                ui.label(
-                                    RichText::new(
-                                        "Extensions are opt-in and stay hidden from tool rails and menus when disabled. Bundled extensions run locally; community manifests are validated against schema v1 and start disabled. Only install manifests from sources you trust.",
-                                    )
-                                    .small()
-                                    .color(p.text_dim),
-                                );
-                            });
-                    },
-                );
-            });
+            if avail_w >= 820.0 {
+                ui.columns(3, |cols| {
+                    draw_global_card(&mut cols[0], app);
+                    draw_security_card(&mut cols[1], app);
+                    draw_docs_card(&mut cols[2], app);
+                });
+            } else if avail_w >= 540.0 {
+                ui.columns(2, |cols| {
+                    draw_global_card(&mut cols[0], app);
+                    draw_security_card(&mut cols[1], app);
+                });
+                ui.add_space(gap);
+                draw_docs_card(ui, app);
+            } else {
+                draw_global_card(ui, app);
+                ui.add_space(gap);
+                draw_security_card(ui, app);
+                ui.add_space(gap);
+                draw_docs_card(ui, app);
+            }
             ui.add_space(6.0);
         });
 }

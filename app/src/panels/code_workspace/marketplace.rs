@@ -145,6 +145,15 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                 .inner_margin(egui::Margin::same(0)),
         )
         .show(&ctx, |ui| {
+            // Ensure the Window frame and hit-test rect cover the entire `win_size`
+            // (child UIs created via `UiBuilder::new().max_rect(...)` do NOT expand
+            // the parent `ui.min_rect()`, which otherwise leaves the body transparent
+            // over the white canvas).
+            ui.set_min_size(win_size);
+            let win_full_rect = Rect::from_min_size(ui.min_rect().min, win_size);
+            let corner_r = if maximized { 2.0 } else { 8.0 };
+            ui.painter().rect_filled(win_full_rect, corner_r, p.panel);
+
             // Custom draggable title bar with Minimize, Maximize/Restore, and Close controls.
             let title_h = 34.0;
             let (title_rect, title_resp) = ui.allocate_exact_size(
@@ -214,6 +223,12 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
             });
 
             // Inner Store body with comfortable padding.
+            let body_outer_rect = Rect::from_min_max(
+                pos2(title_rect.left(), title_rect.bottom()),
+                pos2(title_rect.right(), win_pos.y + win_size.y),
+            );
+            ui.painter().rect_filled(body_outer_rect, 0.0, p.panel);
+            ui.allocate_rect(body_outer_rect, egui::Sense::hover());
             let body_rect = Rect::from_min_max(
                 pos2(title_rect.left() + 10.0, title_rect.bottom() + 8.0),
                 pos2(title_rect.right() - 10.0, win_pos.y + win_size.y - 8.0),

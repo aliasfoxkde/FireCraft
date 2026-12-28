@@ -8551,17 +8551,26 @@ impl FireCraft {
         }
         #[cfg(target_arch = "wasm32")]
         {
-            match crate::open_browser_html_preview(&html, "firecraft_print.html") {
-                Ok(_) => {
+            match crate::print_browser_html(&html) {
+                Ok(()) => {
                     self.status = format!(
-                        "Opened print preview for {} ({})",
+                        "Opened print dialog for {} ({})",
                         self.doc().name,
                         self.page_setup.paper.label()
                     );
                 }
-                Err(e) => {
-                    self.status = format!("Print setup failed: {e}");
-                }
+                Err(_) => match crate::open_browser_html_preview(&html, "firecraft_print.html") {
+                    Ok(_) => {
+                        self.status = format!(
+                            "Opened print preview for {} ({})",
+                            self.doc().name,
+                            self.page_setup.paper.label()
+                        );
+                    }
+                    Err(e) => {
+                        self.status = format!("Print setup failed: {e}");
+                    }
+                },
             }
         }
     }

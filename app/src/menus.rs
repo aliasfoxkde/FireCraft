@@ -29,10 +29,10 @@ const SUBMENU_MIN_WIDTH: f32 = 176.0;
 const MENU_FRAME_MARGIN_X: f32 = 3.0;
 const MENU_FRAME_MARGIN_Y: f32 = 4.0;
 const RELEASE_COMPARE_LINKS: [(&str, &str); 4] = [
-    ("v0.4.8", "Current stable release"),
-    ("v0.4.7", "Previous release"),
-    ("v0.4.6", "Prior release"),
-    ("v0.4.5", "Legacy baseline"),
+    ("v0.4.9", "Current stable release"),
+    ("v0.4.8", "Previous release"),
+    ("v0.4.7", "Prior release"),
+    ("v0.4.6", "Legacy baseline"),
 ];
 
 /// Shared built-in document templates shown in both File > New from Template
@@ -1991,10 +1991,17 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                     }
                     ui.separator();
                     ui.label(
-                        egui::RichText::new("SWITCH / COMPARE RELEASES")
+                        egui::RichText::new("RELEASE NOTES & DOWNLOADS (GITHUB)")
                             .small()
                             .strong()
                             .color(p.text_dim),
+                    );
+                    ui.label(
+                        egui::RichText::new(
+                            "Web app always runs latest; older versions open GitHub downloads.",
+                        )
+                        .small()
+                        .color(p.text_dim),
                     );
                     for (tag, note) in RELEASE_COMPARE_LINKS {
                         if ui.button(format!("{tag} — {note} ↗")).clicked() {
@@ -3591,14 +3598,14 @@ mod tests {
     }
 
     #[test]
-    fn release_menu_marks_v0_4_8_as_current_stable() {
+    fn release_menu_marks_v0_4_9_as_current_stable() {
         assert_eq!(
             RELEASE_COMPARE_LINKS,
             [
-                ("v0.4.8", "Current stable release"),
-                ("v0.4.7", "Previous release"),
-                ("v0.4.6", "Prior release"),
-                ("v0.4.5", "Legacy baseline"),
+                ("v0.4.9", "Current stable release"),
+                ("v0.4.8", "Previous release"),
+                ("v0.4.7", "Prior release"),
+                ("v0.4.6", "Legacy baseline"),
             ],
         );
     }

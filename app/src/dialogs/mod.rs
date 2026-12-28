@@ -29,7 +29,7 @@ pub use find_replace::find_replace_dialog;
 pub use mcp_cli::mcp_cli_dialog;
 pub use setup::{
     canvas_size_dialog, html_setup_dialog, image_preview_dialog, image_size_dialog,
-    new_document_dialog, page_setup_dialog, preferences_dialog,
+    new_document_dialog, page_setup_dialog, preferences_dialog, print_dialog,
 };
 pub use splash::{startup_splash, welcome_overlay};
 

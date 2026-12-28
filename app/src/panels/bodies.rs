@@ -411,25 +411,28 @@ pub(super) fn align_icon_btn(
     response.on_hover_text(tooltip)
 }
 
-pub(super) fn path_icon_btn(
+fn path_icon_btn_sized(
     ui: &mut Ui,
     palette: crate::theme::Palette,
     icon: icons::PathIcon,
     enabled: bool,
     tooltip: &str,
+    size: Vec2,
 ) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(Vec2::new(24.0, 22.0), Sense::click());
+    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, tooltip));
     let painter = ui.painter();
-    let bg = if response.hovered() && enabled {
+    let bg = if response.is_pointer_button_down_on() && enabled {
         palette.well
+    } else if response.hovered() && enabled {
+        palette.selection.gamma_multiply(0.28)
     } else {
         palette.panel_alt
     };
-    painter.rect_filled(rect, 0.0, bg);
+    painter.rect_filled(rect, 2.0, bg);
     painter.rect_stroke(
         rect,
-        0.0,
+        2.0,
         Stroke::new(
             1.0,
             if response.hovered() && enabled {
@@ -438,15 +441,64 @@ pub(super) fn path_icon_btn(
                 palette.stroke
             },
         ),
-        egui::StrokeKind::Middle,
+        egui::StrokeKind::Inside,
     );
     let fg = if enabled {
         palette.text
     } else {
         palette.text_dim.gamma_multiply(0.6)
     };
-    icons::draw_path(painter, rect, icon, fg);
+    let icon_size = rect.height().min(rect.width()).min(24.0);
+    let icon_rect = Rect::from_center_size(rect.center(), Vec2::new(icon_size, icon_size));
+    icons::draw_path(painter, icon_rect, icon, fg);
     response.on_hover_text(tooltip)
+}
+
+fn path_section_header(ui: &mut Ui, p: crate::theme::Palette, label: &str) {
+    ui.add_space(3.0);
+    ui.label(RichText::new(label).size(10.0).strong().color(p.text_dim));
+}
+
+/// Computes balanced column count and button width so a path-tool group fills
+/// the available panel width without dead right margins or lonely orphan buttons.
+fn path_grid_metrics(avail_width: f32, item_count: usize, min_w: f32, gap: f32) -> (usize, f32) {
+    if item_count == 0 {
+        return (1, min_w);
+    }
+    let avail = avail_width.max(min_w);
+    let max_cols = (((avail + gap) / (min_w + gap)).floor() as usize)
+        .max(1)
+        .min(item_count);
+    let rows = item_count.div_ceil(max_cols);
+    let cols = item_count.div_ceil(rows).max(1);
+    let cell_w = ((avail - gap * (cols as f32 - 1.0)) / cols as f32).clamp(24.0, 56.0);
+    (cols, cell_w)
+}
+
+/// Renders a dynamically wrapped, evenly stretched grid of path action buttons.
+fn responsive_path_grid(
+    ui: &mut Ui,
+    p: crate::theme::Palette,
+    items: &[(icons::PathIcon, bool, &str)],
+) -> Option<usize> {
+    let gap = 4.0;
+    let btn_h = 24.0;
+    let (cols, cell_w) = path_grid_metrics(ui.available_width(), items.len(), 28.0, gap);
+    let mut clicked = None;
+    for (row_idx, chunk) in items.chunks(cols).enumerate() {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(gap, gap);
+            for (col_idx, (icon, enabled, tip)) in chunk.iter().enumerate() {
+                if path_icon_btn_sized(ui, p, *icon, *enabled, tip, Vec2::new(cell_w, btn_h))
+                    .clicked()
+                    && *enabled
+                {
+                    clicked = Some(row_idx * cols + col_idx);
+                }
+            }
+        });
+    }
+    clicked
 }
 
 /// Align panel (CS6 top-right tab 2): exact Fireworks CS6 icon layout (`screenshots/Fireworks_Layout_Design.jpg`).
@@ -687,419 +739,269 @@ pub(super) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
     ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
 
     // 1. Combine Paths (6 icons)
-    ui.label(RichText::new("Combine Paths:").small().color(p.text_dim));
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
-        for (icon, op, tip) in [
-            (icons::PathIcon::Join, "join", "Join Paths (Ctrl+J)"),
-            (
-                icons::PathIcon::Split,
-                "split",
-                "Split Paths (Ctrl+Shift+J)",
-            ),
-            (icons::PathIcon::Union, "union", "Union Paths"),
-            (icons::PathIcon::Intersect, "intersect", "Intersect Paths"),
-            (icons::PathIcon::Punch, "punch", "Punch Paths"),
-            (icons::PathIcon::Crop, "crop", "Crop Paths"),
-        ] {
-            if path_icon_btn(ui, p, icon, has_sel, tip).clicked() && has_sel {
-                app.combine_paths_op(op);
-            }
-        }
-    });
+    path_section_header(ui, p, "COMBINE PATHS");
+    let combine = [
+        (icons::PathIcon::Join, has_sel, "Join Paths (Ctrl+J)"),
+        (
+            icons::PathIcon::Split,
+            has_sel,
+            "Split Paths (Ctrl+Shift+J)",
+        ),
+        (icons::PathIcon::Union, has_sel, "Union Paths"),
+        (icons::PathIcon::Intersect, has_sel, "Intersect Paths"),
+        (icons::PathIcon::Punch, has_sel, "Punch Paths"),
+        (icons::PathIcon::Crop, has_sel, "Crop Paths"),
+    ];
+    if let Some(idx) = responsive_path_grid(ui, p, &combine) {
+        let ops = ["join", "split", "union", "intersect", "punch", "crop"];
+        app.combine_paths_op(ops[idx]);
+    }
 
-    // 2. Alter Paths (2 rows: 7 icons + 6 icons)
-    ui.label(RichText::new("Alter Paths:").small().color(p.text_dim));
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
-        if path_icon_btn(ui, p, icons::PathIcon::Simplify, has_sel, "Simplify Path").clicked()
-            && has_sel
-        {
-            app.simplify_selected_path();
-        }
-        if path_icon_btn(
-            ui,
-            p,
+    ui.separator();
+
+    // 2. Alter Paths (13 icons)
+    path_section_header(ui, p, "ALTER PATHS");
+    let alter = [
+        (icons::PathIcon::Simplify, has_sel, "Simplify Path"),
+        (
             icons::PathIcon::ExpandStroke,
             has_sel,
             "Expand Stroke (+4 px)",
-        )
-        .clicked()
-            && has_sel
-        {
-            app.expand_selected_bounds(4.0);
-        }
-        if path_icon_btn(
-            ui,
-            p,
-            icons::PathIcon::InsetExpand,
-            has_sel,
-            "Inset Path (-4 px)",
-        )
-        .clicked()
-            && has_sel
-        {
-            app.expand_selected_bounds(-4.0);
-        }
-        if path_icon_btn(ui, p, icons::PathIcon::HardEdge, has_sel, "Hard Path Edge").clicked()
-            && has_sel
-        {
-            app.remove_selected_feather();
-        }
-        path_icon_btn(
-            ui,
-            p,
+        ),
+        (icons::PathIcon::InsetExpand, has_sel, "Inset Path (-4 px)"),
+        (icons::PathIcon::HardEdge, has_sel, "Hard Path Edge"),
+        (
             icons::PathIcon::AntiAlias,
             false,
             "Anti-Alias Edge (always on)",
-        );
-        if path_icon_btn(
-            ui,
-            p,
+        ),
+        (
             icons::PathIcon::FeatherEdge,
             has_sel,
             "Feather Path Edge (Gaussian Blur)",
-        )
-        .clicked()
-            && has_sel
-        {
-            app.add_live_effect(LiveEffect::GaussianBlur {
-                radius: 3.0,
-                enabled: true,
-            });
-        }
-        if path_icon_btn(
-            ui,
-            p,
+        ),
+        (
             icons::PathIcon::StrokeToFill,
             has_sel,
             "Convert Stroke to Fill",
-        )
-        .clicked()
-            && has_sel
-        {
-            app.convert_stroke_to_fill();
-        }
-    });
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
-        if path_icon_btn(
-            ui,
-            p,
+        ),
+        (
             icons::PathIcon::ReverseDirection,
             has_sel,
             "Reverse Path Direction",
-        )
-        .clicked()
-            && has_sel
-        {
-            app.reverse_selected_path();
-        }
-        if path_icon_btn(
-            ui,
-            p,
-            icons::PathIcon::ClosePath,
-            has_sel,
-            "Close Path Contour",
-        )
-        .clicked()
-            && has_sel
-        {
-            app.toggle_selected_path_closed();
-        }
-        if path_icon_btn(
-            ui,
-            p,
-            icons::PathIcon::OpenPath,
-            has_sel,
-            "Open Path Contour",
-        )
-        .clicked()
-            && has_sel
-        {
-            app.toggle_selected_path_closed();
-        }
-        if path_icon_btn(
-            ui,
-            p,
+        ),
+        (icons::PathIcon::ClosePath, has_sel, "Close Path Contour"),
+        (icons::PathIcon::OpenPath, has_sel, "Open Path Contour"),
+        (
             icons::PathIcon::PathToMarquee,
             has_sel,
             "Convert Path to Marquee",
-        )
-        .clicked()
-            && has_sel
-        {
-            app.set_tool(Tool::Marquee);
-            app.status = "Converted path bounds to Marquee selection".to_string();
-        }
-        if path_icon_btn(
-            ui,
-            p,
-            icons::PathIcon::SnapToPixel,
-            has_sel,
-            "Snap to Pixel",
-        )
-        .clicked()
-            && has_sel
-        {
-            app.snap_selected_to_pixel();
-        }
-        if path_icon_btn(
-            ui,
-            p,
+        ),
+        (icons::PathIcon::SnapToPixel, has_sel, "Snap to Pixel"),
+        (
             icons::PathIcon::FlattenPath,
             has_sel,
             "Flatten Path to Editable Vector Contour",
-        )
-        .clicked()
-            && has_sel
-        {
-            app.convert_selected_to_path();
+        ),
+    ];
+    if let Some(idx) = responsive_path_grid(ui, p, &alter) {
+        match idx {
+            0 => app.simplify_selected_path(),
+            1 => app.expand_selected_bounds(4.0),
+            2 => app.expand_selected_bounds(-4.0),
+            3 => app.remove_selected_feather(),
+            5 => app.add_live_effect(LiveEffect::GaussianBlur {
+                radius: 3.0,
+                enabled: true,
+            }),
+            6 => app.convert_stroke_to_fill(),
+            7 => app.reverse_selected_path(),
+            8 | 9 => app.toggle_selected_path_closed(),
+            10 => {
+                app.set_tool(Tool::Marquee);
+                app.status = "Converted path bounds to Marquee selection".to_string();
+            }
+            11 => app.snap_selected_to_pixel(),
+            12 => app.convert_selected_to_path(),
+            _ => {}
         }
-    });
+    }
 
-    // 3. Edit Points (2 rows: 7 icons + 7 icons)
-    ui.label(RichText::new("Edit Points:").small().color(p.text_dim));
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
-        if path_icon_btn(ui, p, icons::PathIcon::AddPoints, has_sel, "Add Points").clicked()
-            && has_sel
-        {
-            app.add_points_to_selected_path();
-        }
-        if path_icon_btn(
-            ui,
-            p,
-            icons::PathIcon::DeletePoints,
-            has_sel,
-            "Delete Points",
-        )
-        .clicked()
-            && has_sel
-        {
-            app.delete_point_from_selected_path();
-        }
-        if path_icon_btn(
-            ui,
-            p,
+    ui.separator();
+
+    // 3. Edit Points (14 icons)
+    path_section_header(ui, p, "EDIT POINTS");
+    let edit_pts = [
+        (icons::PathIcon::AddPoints, has_sel, "Add Points"),
+        (icons::PathIcon::DeletePoints, has_sel, "Delete Points"),
+        (
             icons::PathIcon::CornerPoint,
             has_sel,
             "Convert to Corner Point",
-        )
-        .clicked()
-            && has_sel
-        {
-            app.convert_selected_path_points_to_corner();
-        }
-        if path_icon_btn(
-            ui,
-            p,
+        ),
+        (
             icons::PathIcon::SmoothPoint,
             has_sel,
             "Convert to Smooth Point",
-        )
-        .clicked()
-            && has_sel
-        {
-            app.convert_selected_path_points_to_smooth();
-        }
-        if path_icon_btn(
-            ui,
-            p,
+        ),
+        (
             icons::PathIcon::RoundPoints,
             has_sel,
             "Round Points (+6 px)",
-        )
-        .clicked()
-            && has_sel
-        {
-            app.round_selected_path_points(6.0);
-        }
-        if path_icon_btn(
-            ui,
-            p,
+        ),
+        (
             icons::PathIcon::FilletPoints,
             has_sel,
             "Fillet Points (+10 px)",
-        )
-        .clicked()
-            && has_sel
-        {
-            app.fillet_selected_path_points(10.0);
-        }
-        if path_icon_btn(
-            ui,
-            p,
-            icons::PathIcon::ChamferPoints,
-            has_sel,
-            "Chamfer Points",
-        )
-        .clicked()
-            && has_sel
-        {
-            app.chamfer_selected_path_points(10.0);
-        }
-    });
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
-        if path_icon_btn(
-            ui,
-            p,
-            icons::PathIcon::BreakPath,
-            has_sel,
-            "Break Path at Points",
-        )
-        .clicked()
-            && has_sel
-        {
-            app.split_selected_path();
-        }
-        if path_icon_btn(ui, p, icons::PathIcon::JoinPoints, has_sel, "Join Points").clicked()
-            && has_sel
-        {
-            app.combine_paths_op("join");
-        }
-        if path_icon_btn(
-            ui,
-            p,
+        ),
+        (icons::PathIcon::ChamferPoints, has_sel, "Chamfer Points"),
+        (icons::PathIcon::BreakPath, has_sel, "Break Path at Points"),
+        (icons::PathIcon::JoinPoints, has_sel, "Join Points"),
+        (
             icons::PathIcon::AlignPointsH,
             has_sel,
             "Align Points Horizontally",
-        )
-        .clicked()
-            && has_sel
-        {
-            app.align_selected_path_points(true);
-        }
-        if path_icon_btn(
-            ui,
-            p,
+        ),
+        (
             icons::PathIcon::AlignPointsV,
             has_sel,
             "Align Points Vertically",
-        )
-        .clicked()
-            && has_sel
-        {
-            app.align_selected_path_points(false);
-        }
-        if path_icon_btn(
-            ui,
-            p,
+        ),
+        (
             icons::PathIcon::KnifeSplit,
             has_sel,
             "Knife / Split Contour",
-        )
-        .clicked()
-            && has_sel
-        {
-            app.split_selected_path();
+        ),
+        (icons::PathIcon::ExtendPath, has_sel, "Extend Path"),
+        (icons::PathIcon::SharpApex, has_sel, "Sharpen Corner"),
+    ];
+    if let Some(idx) = responsive_path_grid(ui, p, &edit_pts) {
+        match idx {
+            0 => app.add_points_to_selected_path(),
+            1 => app.delete_point_from_selected_path(),
+            2 | 13 => app.convert_selected_path_points_to_corner(),
+            3 => app.convert_selected_path_points_to_smooth(),
+            4 => app.round_selected_path_points(6.0),
+            5 => app.fillet_selected_path_points(10.0),
+            6 => app.chamfer_selected_path_points(10.0),
+            7 | 11 => app.split_selected_path(),
+            8 => app.combine_paths_op("join"),
+            9 => app.align_selected_path_points(true),
+            10 => app.align_selected_path_points(false),
+            12 => app.extend_selected_path(),
+            _ => {}
         }
-        if path_icon_btn(ui, p, icons::PathIcon::ExtendPath, has_sel, "Extend Path").clicked()
-            && has_sel
-        {
-            app.extend_selected_path();
-        }
-        if path_icon_btn(ui, p, icons::PathIcon::SharpApex, has_sel, "Sharpen Corner").clicked()
-            && has_sel
-        {
-            app.convert_selected_path_points_to_corner();
-        }
-    });
+    }
 
-    // 4. Select Points (5 icons + CS6 point-chain visual indicator)
-    ui.label(RichText::new("Select Points:").small().color(p.text_dim));
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
-        if path_icon_btn(
-            ui,
-            p,
+    ui.separator();
+
+    // 4. Select Points (5 icons + framed CS6 node-chain visual indicator)
+    path_section_header(ui, p, "SELECT POINTS");
+    let select_pts = [
+        (
             icons::PathIcon::InversePoints,
             has_sel,
             "Inverse Point Selection (Subselect Tool)",
-        )
-        .clicked()
-            && has_sel
-        {
-            app.invert_path_point_selection();
-        }
-        if path_icon_btn(
-            ui,
-            p,
+        ),
+        (
             icons::PathIcon::SelectAllPoints,
             has_sel,
             "Select All Points on Path",
-        )
-        .clicked()
-            && has_sel
-        {
-            app.select_all_path_points();
-        }
-        if path_icon_btn(
-            ui,
-            p,
+        ),
+        (
             icons::PathIcon::FirstPoint,
             has_sel,
             "Select First Point on Contour",
-        )
-        .clicked()
-            && has_sel
-        {
-            app.select_first_path_point();
-        }
-        if path_icon_btn(
-            ui,
-            p,
+        ),
+        (
             icons::PathIcon::PrevPoint,
             has_sel,
             "Select Previous Point on Contour",
-        )
-        .clicked()
-            && has_sel
-        {
-            app.select_previous_path_point();
-        }
-        if path_icon_btn(
-            ui,
-            p,
+        ),
+        (
             icons::PathIcon::NextPoint,
             has_sel,
             "Select Next Point on Contour",
-        )
-        .clicked()
-            && has_sel
-        {
-            app.select_next_path_point();
-        }
-        // CS6 node-chain schematic graphic on the right side of Select Points
-        let (diag_r, _) = ui.allocate_exact_size(Vec2::new(42.0, 20.0), Sense::hover());
-        let painter = ui.painter();
-        let y_top = diag_r.top() + 5.0;
-        let y_bot = diag_r.bottom() - 5.0;
-        painter.line_segment(
-            [
-                pos2(diag_r.left() + 4.0, y_top),
-                pos2(diag_r.right() - 4.0, y_top),
-            ],
-            Stroke::new(1.0, p.text_dim),
-        );
-        painter.rect_stroke(
-            Rect::from_min_max(
-                pos2(diag_r.left() + 8.0, y_top),
-                pos2(diag_r.right() - 8.0, y_bot),
-            ),
-            0.0,
-            Stroke::new(1.0, p.text_dim),
-            egui::StrokeKind::Middle,
-        );
-        for nx in [diag_r.left() + 4.0, diag_r.center().x, diag_r.right() - 4.0] {
-            painter.rect_filled(
-                Rect::from_center_size(pos2(nx, y_top), Vec2::splat(3.0)),
-                0.0,
-                p.text,
+        ),
+    ];
+    let gap = 4.0;
+    let avail = ui.available_width().max(64.0);
+    let show_diag_inline = avail >= 210.0;
+    let diag_w = if show_diag_inline { 50.0 } else { 0.0 };
+    let grid_w = if show_diag_inline {
+        (avail - diag_w - gap).max(120.0)
+    } else {
+        avail
+    };
+    let (cols, cell_w) = path_grid_metrics(grid_w, select_pts.len(), 28.0, gap);
+    let mut sel_clicked = None;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(gap, gap);
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(gap, gap);
+            for (row_idx, chunk) in select_pts.chunks(cols).enumerate() {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing = Vec2::new(gap, gap);
+                    for (col_idx, (icon, enabled, tip)) in chunk.iter().enumerate() {
+                        if path_icon_btn_sized(ui, p, *icon, *enabled, tip, Vec2::new(cell_w, 24.0))
+                            .clicked()
+                            && *enabled
+                        {
+                            sel_clicked = Some(row_idx * cols + col_idx);
+                        }
+                    }
+                });
+            }
+        });
+        if show_diag_inline {
+            let (diag_r, diag_resp) =
+                ui.allocate_exact_size(Vec2::new(diag_w, 24.0), Sense::hover());
+            let painter = ui.painter();
+            painter.rect_filled(diag_r, 2.0, p.well);
+            painter.rect_stroke(
+                diag_r,
+                2.0,
+                Stroke::new(1.0, p.stroke),
+                egui::StrokeKind::Inside,
             );
+            let y_top = diag_r.top() + 7.0;
+            let y_bot = diag_r.bottom() - 6.0;
+            painter.line_segment(
+                [
+                    pos2(diag_r.left() + 7.0, y_top),
+                    pos2(diag_r.right() - 7.0, y_top),
+                ],
+                Stroke::new(1.0, p.text_dim),
+            );
+            painter.rect_stroke(
+                Rect::from_min_max(
+                    pos2(diag_r.left() + 12.0, y_top),
+                    pos2(diag_r.right() - 12.0, y_bot),
+                ),
+                0.0,
+                Stroke::new(1.0, p.text_dim),
+                egui::StrokeKind::Middle,
+            );
+            for nx in [diag_r.left() + 7.0, diag_r.center().x, diag_r.right() - 7.0] {
+                painter.rect_filled(
+                    Rect::from_center_size(pos2(nx, y_top), Vec2::splat(3.2)),
+                    0.0,
+                    p.text,
+                );
+            }
+            diag_resp.on_hover_text("Point chain reference");
         }
     });
+    if let Some(idx) = sel_clicked {
+        match idx {
+            0 => app.invert_path_point_selection(),
+            1 => app.select_all_path_points(),
+            2 => app.select_first_path_point(),
+            3 => app.select_previous_path_point(),
+            4 => app.select_next_path_point(),
+            _ => {}
+        }
+    }
 }
 
 /// Side length of one swatch cell so that `cols` of them always fit `width`.
