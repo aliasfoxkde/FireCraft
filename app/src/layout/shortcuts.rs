@@ -310,6 +310,7 @@ pub(super) fn shortcuts_with_deferred_close(
         return false;
     }
     let menu_open = app.active_menu.is_some();
+    let popup_open = egui::Popup::is_any_open(ui.ctx());
     let mut action = None;
     ui.input(|i| {
         for event in &i.events {
@@ -358,8 +359,8 @@ pub(super) fn shortcuts_with_deferred_close(
                         }
                     }
 
-                    // When a top-level menu is open, arrow keys, Enter, Space, and Escape belong to menu navigation
-                    if menu_open
+                    // When a top-level menu or dropdown popup is open, arrow keys, Enter, Space, and Escape belong to navigation
+                    if (menu_open || popup_open)
                         && matches!(
                             key,
                             Key::ArrowUp
