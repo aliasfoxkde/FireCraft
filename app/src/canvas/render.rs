@@ -63,7 +63,7 @@ pub fn subdivide_gradient_mesh(
         }
         tris = next_tris;
     }
-#[allow(dead_code)]
+    #[allow(dead_code)]
     (pts, tris)
 }
 
