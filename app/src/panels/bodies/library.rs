@@ -4,7 +4,7 @@ use super::draw_auto_shape_preview;
 use crate::app::{FireCraft, Tool};
 use crate::icons;
 use crate::panels::AutoShapeKind;
-use eframe::egui::{Align2, FontId, Rect, RichText, Sense, Stroke, Ui, Vec2, pos2};
+use eframe::egui::{Align2, Color32, FontId, Rect, RichText, Sense, Stroke, StrokeKind, Ui, Vec2, pos2};
 
 pub fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
@@ -557,164 +557,988 @@ pub fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                 });
         }
         3 => {
-            // Document Library & Symbols
-            if app.doc().symbols.is_empty() {
-                ui.label(
-                    RichText::new("No symbols in Document Library yet.")
-                        .small()
-                        .color(p.text_dim),
-                );
-            } else {
-                for sym in app.doc().symbols.clone() {
-                    ui.horizontal(|ui| {
-                        let lbl_resp = ui.add(
-                            egui::Label::new(
-                                RichText::new(format!("◊ {} ({})", sym.name, sym.kind)).small(),
-                            )
-                            .sense(Sense::click()),
-                        );
-                        if lbl_resp.double_clicked() {
-                            app.place_symbol_instance(sym.id);
+            doc_library_panel_body(ui, app);
+        }
+        _ => {
+            css_panel_body(ui, app);
+        }
+    }
+}
+
+fn count_symbol_instances(doc: &crate::doc::Document, symbol_id: usize) -> usize {
+    doc.pages
+        .iter()
+        .flat_map(|pg| pg.layers.iter())
+        .flat_map(|l| l.objects.iter())
+        .filter(|obj| matches!(obj.kind, crate::doc::Shape::SymbolInstance { symbol_id: id, .. } if id == symbol_id))
+        .count()
+}
+
+fn paint_symbol_thumbnail(
+    painter: &egui::Painter,
+    rect: Rect,
+    sym: &crate::doc::SymbolDef,
+    selected: bool,
+    p: crate::theme::Palette,
+) {
+    let border = if selected { p.accent } else { p.stroke };
+    painter.rect_filled(rect, 2.0, p.canvas_pad);
+    painter.rect_stroke(rect, 2.0, Stroke::new(1.0, border), StrokeKind::Inside);
+    let inner = rect.shrink(3.0);
+    if let Some((bmin, bmax)) = crate::app::symbol_union_bounds(&sym.objects) {
+        let bw = (bmax.x - bmin.x).max(1.0);
+        let bh = (bmax.y - bmin.y).max(1.0);
+        let scale = (inner.width() / bw).min(inner.height() / bh);
+        let draw_w = bw * scale;
+        let draw_h = bh * scale;
+        let ox = inner.center().x - draw_w * 0.5;
+        let oy = inner.center().y - draw_h * 0.5;
+        for obj in &sym.objects {
+            let Some((olo, ohi)) = obj.bounds() else {
+                continue;
+            };
+            let x0 = ox + (olo.x - bmin.x) * scale;
+            let y0 = oy + (olo.y - bmin.y) * scale;
+            let r = Rect::from_min_size(
+                egui::Pos2::new(x0, y0),
+                Vec2::new(
+                    ((ohi.x - olo.x) * scale).max(2.0),
+                    ((ohi.y - olo.y) * scale).max(2.0),
+                ),
+            );
+            let fill = obj
+                .fill
+                .filter(|c| c.a() > 0)
+                .unwrap_or_else(|| p.accent.gamma_multiply(0.45));
+            let stroke = obj
+                .stroke
+                .filter(|c| c.a() > 0 && obj.width > 0.0)
+                .map(|c| Stroke::new((obj.width * scale).clamp(0.6, 1.5), c))
+                .unwrap_or(Stroke::NONE);
+            match obj.kind {
+                crate::doc::Shape::Ellipse { .. } => {
+                    painter.circle_filled(
+                        r.center(),
+                        (r.width().min(r.height()) * 0.5).max(1.5),
+                        fill,
+                    );
+                }
+                _ => {
+                    let cr = match obj.kind {
+                        crate::doc::Shape::Rect { corner_radius, .. } => {
+                            (corner_radius * scale).clamp(0.0, 4.0)
                         }
-                        lbl_resp.context_menu(|ui| {
+                        _ => 0.0,
+                    };
+                    painter.rect_filled(r, cr, fill);
+                    if stroke != Stroke::NONE {
+                        painter.rect_stroke(r, cr, stroke, StrokeKind::Inside);
+                    }
+                }
+            }
+        }
+    } else {
+        painter.text(
+            inner.center(),
+            egui::Align2::CENTER_CENTER,
+            "◊",
+            egui::FontId::proportional(13.0),
+            p.text_dim,
+        );
+    }
+}
+
+fn doc_lib_filter_id() -> egui::Id {
+    egui::Id::unique("doc_lib_filter_query")
+}
+fn doc_lib_kind_id() -> egui::Id {
+    egui::Id::unique("doc_lib_filter_kind")
+}
+fn doc_lib_selected_id() -> egui::Id {
+    egui::Id::unique("doc_lib_selected_symbol")
+}
+fn doc_lib_show_thumbs_id() -> egui::Id {
+    egui::Id::unique("doc_lib_show_thumbs")
+}
+fn doc_lib_show_counts_id() -> egui::Id {
+    egui::Id::unique("doc_lib_show_counts")
+}
+fn doc_lib_renaming_id() -> egui::Id {
+    egui::Id::unique("doc_lib_renaming_symbol")
+}
+fn doc_lib_rename_buf_id() -> egui::Id {
+    egui::Id::unique("doc_lib_rename_buf")
+}
+
+fn matches_symbol_filter(sym: &crate::doc::SymbolDef, query: &str, kind: &str) -> bool {
+    if kind != "All" && !sym.kind.eq_ignore_ascii_case(kind) {
+        return false;
+    }
+    let q = query.trim();
+    if q.is_empty() {
+        return true;
+    }
+    sym.name.to_ascii_lowercase().contains(&q.to_ascii_lowercase())
+        || sym
+            .kind
+            .to_ascii_lowercase()
+            .contains(&q.to_ascii_lowercase())
+}
+
+fn doc_library_panel_body(ui: &mut Ui, app: &mut FireCraft) {
+    let p = app.palette;
+    let ctx = ui.ctx().clone();
+    let panel_w = ui.available_width().max(160.0);
+    ui.set_max_width(panel_w);
+
+    let mut query = ctx.data(|d| d.get_temp::<String>(doc_lib_filter_id()).unwrap_or_default());
+    let mut kind_filter = ctx.data(|d| {
+        d.get_temp::<String>(doc_lib_kind_id())
+            .unwrap_or_else(|| "All".to_string())
+    });
+    let mut selected_sym: Option<usize> = ctx.data(|d| d.get_temp(doc_lib_selected_id()));
+    let mut show_thumbs = ctx.data(|d| d.get_temp::<bool>(doc_lib_show_thumbs_id()).unwrap_or(true));
+    let mut show_counts = ctx.data(|d| d.get_temp::<bool>(doc_lib_show_counts_id()).unwrap_or(true));
+    let mut renaming: Option<usize> = ctx.data(|d| d.get_temp(doc_lib_renaming_id()));
+    let mut rename_buf = ctx.data(|d| {
+        d.get_temp::<String>(doc_lib_rename_buf_id())
+            .unwrap_or_default()
+    });
+
+    if selected_sym.is_none_or(|id| !app.doc().symbols.iter().any(|s| s.id == id)) {
+        selected_sym = app.doc().symbols.first().map(|s| s.id);
+    }
+
+    let mut deferred_place: Option<usize> = None;
+    let mut deferred_dup: Option<usize> = None;
+    let mut deferred_delete: Option<usize> = None;
+    let mut deferred_rekind: Option<(usize, &'static str)> = None;
+    let mut deferred_rename: Option<(usize, String)> = None;
+    let mut deferred_convert = false;
+    let mut deferred_new_button = false;
+
+    // ── Top Filter & Options Bar ────────────────────────────────────────────
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+        let clear_w = if query.is_empty() { 0.0 } else { 20.0 };
+        let kind_w = 82.0;
+        let opts_w = 24.0;
+        let search_w = (ui.available_width() - kind_w - opts_w - clear_w - 8.0).max(56.0);
+        ui.add_sized(
+            [search_w, 20.0],
+            egui::TextEdit::singleline(&mut query)
+                .hint_text("Filter symbols…")
+                .margin(egui::Margin::symmetric(5, 2)),
+        )
+        .on_hover_text("Filter document symbols by name or type");
+        if !query.is_empty()
+            && ui
+                .add_sized([18.0, 20.0], egui::Button::new("×").small())
+                .on_hover_text("Clear filter")
+                .clicked()
+        {
+            query.clear();
+        }
+        egui::ComboBox::from_id_salt("doc_lib_kind_combo")
+            .width(kind_w)
+            .selected_text(RichText::new(&kind_filter).small())
+            .show_ui(ui, |ui| {
+                for k in ["All", "Graphic", "Button", "Animation"] {
+                    ui.selectable_value(&mut kind_filter, k.to_string(), k);
+                }
+            });
+        ui.menu_button(RichText::new("⋮").small(), |ui| {
+            ui.set_min_width(172.0);
+            ui.checkbox(&mut show_thumbs, "Show Thumbnails");
+            ui.checkbox(&mut show_counts, "Show Instance Counts");
+            ui.separator();
+            if ui
+                .add_enabled(
+                    app.selected.is_some(),
+                    egui::Button::new("Convert Selection (F8)"),
+                )
+                .clicked()
+            {
+                deferred_convert = true;
+                ui.close();
+            }
+            if ui.button("New Button Symbol").clicked() {
+                deferred_new_button = true;
+                ui.close();
+            }
+        });
+    });
+
+    ui.add_space(4.0);
+
+    // ── Middle Full-Width Scrollable Symbol Well ────────────────────────────
+    let total_symbols = app.doc().symbols.len();
+    let filtering = !query.trim().is_empty() || kind_filter != "All";
+    let filtered: Vec<crate::doc::SymbolDef> = app
+        .doc()
+        .symbols
+        .iter()
+        .filter(|s| matches_symbol_filter(s, &query, &kind_filter))
+        .cloned()
+        .collect();
+
+    let footer_h = 34.0;
+    let well_h = (ui.available_height() - footer_h - 6.0).max(56.0);
+    let row_h = if show_thumbs { 38.0 } else { 24.0 };
+
+    egui::Frame::new()
+        .fill(p.well)
+        .stroke(Stroke::new(1.0, p.stroke))
+        .corner_radius(2.0)
+        .inner_margin(egui::Margin::same(2))
+        .show(ui, |ui| {
+            let inner_w = ui.available_width().max(120.0);
+            ui.set_max_width(inner_w);
+            egui::ScrollArea::vertical()
+                .id_salt("doc_lib_scroll")
+                .max_height(well_h)
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    let row_w = ui.available_width().max(120.0);
+                    ui.set_max_width(row_w);
+                    ui.spacing_mut().item_spacing = Vec2::new(0.0, 2.0);
+
+                    if total_symbols == 0 {
+                        ui.add_space(16.0);
+                        ui.vertical_centered(|ui| {
+                            ui.label(
+                                RichText::new("No symbols in Document Library yet.")
+                                    .small()
+                                    .color(p.text_dim),
+                            );
+                            ui.add_space(4.0);
+                            if ui
+                                .add_enabled(
+                                    app.selected.is_some(),
+                                    egui::Button::new("+ Convert Selection (F8)").small(),
+                                )
+                                .clicked()
+                            {
+                                deferred_convert = true;
+                            }
+                        });
+                        return;
+                    }
+
+                    if filtered.is_empty() {
+                        ui.add_space(16.0);
+                        ui.vertical_centered(|ui| {
+                            ui.label(
+                                RichText::new("No symbols match the active filter.")
+                                    .small()
+                                    .color(p.text_dim),
+                            );
+                            ui.add_space(4.0);
+                            if ui.small_button("Clear Filter").clicked() {
+                                query.clear();
+                                kind_filter = "All".to_string();
+                            }
+                        });
+                        return;
+                    }
+
+                    for sym in &filtered {
+                        let is_sel = selected_sym == Some(sym.id);
+                        let inst_count = count_symbol_instances(app.doc(), sym.id);
+                        let bg = if is_sel {
+                            p.selection.gamma_multiply(0.32)
+                        } else {
+                            p.panel.gamma_multiply(0.45)
+                        };
+                        let row_resp = egui::Frame::new()
+                            .fill(bg)
+                            .corner_radius(2.0)
+                            .inner_margin(egui::Margin::symmetric(5, 3))
+                            .show(ui, |ui| {
+                                ui.set_max_width((row_w - 10.0).max(110.0));
+                                ui.set_min_height(row_h - 6.0);
+                                ui.horizontal(|ui| {
+                                    ui.spacing_mut().item_spacing = Vec2::new(6.0, 0.0);
+                                    if show_thumbs {
+                                        let (trect, _) = ui.allocate_exact_size(
+                                            Vec2::new(34.0, 28.0),
+                                            Sense::hover(),
+                                        );
+                                        paint_symbol_thumbnail(ui.painter(), trect, sym, is_sel, p);
+                                    } else {
+                                        let badge_color = match sym.kind.as_str() {
+                                            "Button" => Color32::from_rgb(0x47, 0xB8, 0x81),
+                                            "Animation" => Color32::from_rgb(0xF0, 0x9E, 0x45),
+                                            _ => p.accent,
+                                        };
+                                        ui.label(RichText::new("◊").small().color(badge_color));
+                                    }
+
+                                    ui.vertical(|ui| {
+                                        ui.spacing_mut().item_spacing = Vec2::new(0.0, 1.0);
+                                        let text_w = (ui.available_width() - 52.0).max(40.0);
+                                        if renaming == Some(sym.id) {
+                                            let te = ui.add_sized(
+                                                [text_w, 18.0],
+                                                egui::TextEdit::singleline(&mut rename_buf),
+                                            );
+                                            te.request_focus();
+                                            let enter = te.lost_focus()
+                                                && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                                            if enter {
+                                                deferred_rename =
+                                                    Some((sym.id, rename_buf.trim().to_string()));
+                                                renaming = None;
+                                            } else if ui.input(|i| i.key_pressed(egui::Key::Escape))
+                                            {
+                                                renaming = None;
+                                            }
+                                        } else {
+                                            let name_lbl = ui.add_sized(
+                                                [text_w, 15.0],
+                                                egui::Label::new(
+                                                    RichText::new(&sym.name)
+                                                        .small()
+                                                        .strong()
+                                                        .color(if is_sel {
+                                                            p.text
+                                                        } else {
+                                                            p.text.gamma_multiply(0.92)
+                                                        }),
+                                                )
+                                                .truncate(),
+                                            );
+                                            let _ = name_lbl;
+                                            if show_thumbs || show_counts {
+                                                let meta = if show_counts {
+                                                    format!(
+                                                        "{} · {} obj · {} inst",
+                                                        sym.kind,
+                                                        sym.objects.len(),
+                                                        inst_count
+                                                    )
+                                                } else {
+                                                    format!(
+                                                        "{} · {} obj",
+                                                        sym.kind,
+                                                        sym.objects.len()
+                                                    )
+                                                };
+                                                ui.add_sized(
+                                                    [text_w, 12.0],
+                                                    egui::Label::new(
+                                                        RichText::new(meta)
+                                                            .size(9.5)
+                                                            .color(p.text_dim),
+                                                    )
+                                                    .truncate(),
+                                                );
+                                            }
+                                        }
+                                    });
+
+                                    ui.with_layout(
+                                        egui::Layout::right_to_left(egui::Align::Center),
+                                        |ui| {
+                                            if ui
+                                                .add_sized(
+                                                    [44.0, 19.0],
+                                                    egui::Button::new(
+                                                        RichText::new("Place").small(),
+                                                    ),
+                                                )
+                                                .on_hover_text(
+                                                    "Place a new instance on the canvas",
+                                                )
+                                                .clicked()
+                                            {
+                                                deferred_place = Some(sym.id);
+                                            }
+                                        },
+                                    );
+                                });
+                            })
+                            .response;
+
+                        let click_resp = ui.interact(
+                            row_resp.rect,
+                            ui.scope_id().with(("sym_row", sym.id)),
+                            Sense::click(),
+                        );
+                        if click_resp.clicked() {
+                            selected_sym = Some(sym.id);
+                        }
+                        if click_resp.double_clicked() {
+                            deferred_place = Some(sym.id);
+                        }
+                        click_resp.context_menu(|ui| {
                             if ui.button("Place Instance").clicked() {
-                                app.place_symbol_instance(sym.id);
+                                deferred_place = Some(sym.id);
+                                ui.close();
+                            }
+                            if ui.button("Rename Symbol…").clicked() {
+                                renaming = Some(sym.id);
+                                rename_buf = sym.name.clone();
                                 ui.close();
                             }
                             if ui.button("Duplicate Symbol").clicked() {
-                                app.push_undo("Duplicate Symbol");
-                                let mut dup = sym.clone();
-                                let next_id = app
-                                    .doc()
-                                    .symbols
-                                    .iter()
-                                    .map(|s| s.id)
-                                    .max()
-                                    .unwrap_or(0)
-                                    .saturating_add(1);
-                                dup.id = next_id;
-                                dup.name = format!("{} Copy", sym.name);
-                                app.doc_mut().symbols.push(dup);
-                                app.status = format!("Duplicated symbol '{}'", sym.name);
+                                deferred_dup = Some(sym.id);
                                 ui.close();
                             }
+                            ui.menu_button("Change Type", |ui| {
+                                for k in ["Graphic", "Button", "Animation"] {
+                                    if ui.selectable_label(sym.kind == k, k).clicked() {
+                                        deferred_rekind = Some((sym.id, k));
+                                        ui.close();
+                                    }
+                                }
+                            });
                             ui.separator();
                             if ui.button("Delete Symbol").clicked() {
-                                app.push_undo("Delete Symbol");
-                                app.doc_mut().symbols.retain(|s| s.id != sym.id);
-                                app.status = format!("Deleted symbol '{}'", sym.name);
+                                deferred_delete = Some(sym.id);
                                 ui.close();
                             }
                         });
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.small_button("Place Instance").clicked() {
-                                app.place_symbol_instance(sym.id);
-                            }
-                        });
-                    });
+                    }
+                });
+        });
+
+    // ── Bottom Footer Toolbar ───────────────────────────────────────────────
+    ui.add_space(3.0);
+    ui.horizontal(|ui| {
+        let count_lbl = if filtering {
+            format!("{}/{} shown", filtered.len(), total_symbols)
+        } else if total_symbols == 1 {
+            "1 Symbol".to_string()
+        } else {
+            format!("{total_symbols} Symbols")
+        };
+        ui.label(RichText::new(count_lbl).small().color(p.text_dim));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
+            if ui
+                .add_enabled(selected_sym.is_some(), egui::Button::new("🗑").small())
+                .on_hover_text("Delete selected symbol")
+                .clicked()
+            {
+                deferred_delete = selected_sym;
+            }
+            if ui
+                .add_enabled(selected_sym.is_some(), egui::Button::new("Place").small())
+                .on_hover_text("Place instance of selected symbol")
+                .clicked()
+            {
+                deferred_place = selected_sym;
+            }
+            if ui
+                .small_button("+ Btn")
+                .on_hover_text("Create a new default Button symbol")
+                .clicked()
+            {
+                deferred_new_button = true;
+            }
+            if ui
+                .add_enabled(
+                    app.selected.is_some(),
+                    egui::Button::new("+ F8").small(),
+                )
+                .on_hover_text("Convert selection to Symbol (F8)")
+                .clicked()
+            {
+                deferred_convert = true;
+            }
+        });
+    });
+
+    ctx.data_mut(|d| {
+        d.insert_temp(doc_lib_filter_id(), query);
+        d.insert_temp(doc_lib_kind_id(), kind_filter);
+        d.insert_temp(doc_lib_selected_id(), selected_sym);
+        d.insert_temp(doc_lib_show_thumbs_id(), show_thumbs);
+        d.insert_temp(doc_lib_show_counts_id(), show_counts);
+        d.insert_temp(doc_lib_renaming_id(), renaming);
+        d.insert_temp(doc_lib_rename_buf_id(), rename_buf);
+    });
+
+    if deferred_convert {
+        app.convert_selection_to_symbol();
+    } else if deferred_new_button {
+        app.create_default_button_symbol();
+    } else if let Some(id) = deferred_place {
+        app.place_symbol_instance(id);
+    } else if let Some((id, new_name)) = deferred_rename {
+        if !new_name.is_empty() {
+            app.push_undo("Rename Symbol");
+            if let Some(s) = app.doc_mut().symbols.iter_mut().find(|s| s.id == id) {
+                s.name = new_name.clone();
+            }
+            app.status = format!("Renamed symbol to '{new_name}'");
+        }
+    } else if let Some((id, new_kind)) = deferred_rekind {
+        app.push_undo("Change Symbol Type");
+        if let Some(s) = app.doc_mut().symbols.iter_mut().find(|s| s.id == id) {
+            s.kind = new_kind.to_string();
+        }
+        app.status = format!("Updated symbol type to {new_kind}");
+    } else if let Some(id) = deferred_dup {
+        if let Some(sym) = app.doc().symbols.iter().find(|s| s.id == id).cloned() {
+            app.push_undo("Duplicate Symbol");
+            let mut dup = sym.clone();
+            let next_id = app
+                .doc()
+                .symbols
+                .iter()
+                .map(|s| s.id)
+                .max()
+                .unwrap_or(0)
+                .saturating_add(1);
+            dup.id = next_id;
+            dup.name = format!("{} Copy", sym.name);
+            app.doc_mut().symbols.push(dup);
+            app.status = format!("Duplicated symbol '{}'", sym.name);
+        }
+    } else if let Some(id) = deferred_delete {
+        let name = app
+            .doc()
+            .symbols
+            .iter()
+            .find(|s| s.id == id)
+            .map(|s| s.name.clone());
+        if let Some(name) = name {
+            app.push_undo("Delete Symbol");
+            app.doc_mut().symbols.retain(|s| s.id != id);
+            app.status = format!("Deleted symbol '{name}'");
+        }
+    }
+}
+
+fn css_line_numbers_id() -> egui::Id {
+    egui::Id::unique("css_panel_line_numbers")
+}
+fn css_syntax_colors_id() -> egui::Id {
+    egui::Id::unique("css_panel_syntax_colors")
+}
+fn css_wrap_lines_id() -> egui::Id {
+    egui::Id::unique("css_panel_wrap_lines")
+}
+fn css_mode_html_id() -> egui::Id {
+    egui::Id::unique("css_panel_mode_html")
+}
+fn css_minified_id() -> egui::Id {
+    egui::Id::unique("css_panel_minified")
+}
+
+fn minify_css_text(css: &str) -> String {
+    let mut out = String::with_capacity(css.len());
+    let mut in_comment = false;
+    let mut chars = css.chars().peekable();
+    let mut prev_ws = false;
+    while let Some(c) = chars.next() {
+        if in_comment {
+            if c == '*' && chars.peek() == Some(&'/') {
+                let _ = chars.next();
+                in_comment = false;
+            }
+            continue;
+        }
+        if c == '/' && chars.peek() == Some(&'*') {
+            let _ = chars.next();
+            in_comment = true;
+            continue;
+        }
+        if c.is_whitespace() {
+            prev_ws = true;
+            continue;
+        }
+        if matches!(c, '{' | '}' | ':' | ';' | ',') {
+            out.push(c);
+            prev_ws = false;
+            continue;
+        }
+        if prev_ws && !out.is_empty() && !out.ends_with(['{', '}', ':', ';', ',']) {
+            out.push(' ');
+        }
+        out.push(c);
+        prev_ws = false;
+    }
+    out
+}
+
+fn build_css_highlight_job(
+    text: &str,
+    syntax_colors: bool,
+    wrap: bool,
+    wrap_width: f32,
+    p: crate::theme::Palette,
+) -> egui::text::LayoutJob {
+    let font_id = egui::FontId::monospace(11.0);
+    let mut job = egui::text::LayoutJob {
+        wrap: egui::text::TextWrapping {
+            max_width: if wrap {
+                wrap_width.max(60.0)
+            } else {
+                f32::INFINITY
+            },
+            break_anywhere: false,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    if !syntax_colors {
+        job.append(
+            text,
+            0.0,
+            egui::TextFormat {
+                font_id,
+                color: p.text,
+                ..Default::default()
+            },
+        );
+        return job;
+    }
+
+    let c_comment = Color32::from_rgb(0x6F, 0x8F, 0x7A);
+    let c_selector = Color32::from_rgb(0x5E, 0xB8, 0xFF);
+    let c_prop = Color32::from_rgb(0x7D, 0xD3, 0xC8);
+    let c_val = Color32::from_rgb(0xF2, 0xBA, 0x79);
+    let c_hex = Color32::from_rgb(0xE8, 0x82, 0xA5);
+    let c_punct = p.text_dim;
+
+    for (line_idx, line) in text.split('\n').enumerate() {
+        if line_idx > 0 {
+            job.append(
+                "\n",
+                0.0,
+                egui::TextFormat {
+                    font_id: font_id.clone(),
+                    color: p.text,
+                    ..Default::default()
+                },
+            );
+        }
+        let trimmed = line.trim_start();
+        if trimmed.starts_with("/*") {
+            job.append(
+                line,
+                0.0,
+                egui::TextFormat {
+                    font_id: font_id.clone(),
+                    color: c_comment,
+                    italics: true,
+                    ..Default::default()
+                },
+            );
+            continue;
+        }
+        if let Some(colon) = line.find(':')
+            && !trimmed.starts_with('.')
+            && !trimmed.starts_with('#')
+            && !trimmed.starts_with('<')
+        {
+            let (prop, rest) = line.split_at(colon);
+            job.append(
+                prop,
+                0.0,
+                egui::TextFormat {
+                    font_id: font_id.clone(),
+                    color: c_prop,
+                    ..Default::default()
+                },
+            );
+            job.append(
+                ":",
+                0.0,
+                egui::TextFormat {
+                    font_id: font_id.clone(),
+                    color: c_punct,
+                    ..Default::default()
+                },
+            );
+            let after = &rest[1..];
+            let (val_part, semi) = if let Some(stripped) = after.strip_suffix(';') {
+                (stripped, ";")
+            } else {
+                (after, "")
+            };
+            let mut cursor = 0;
+            while cursor < val_part.len() {
+                if let Some(hpos) = val_part[cursor..].find('#') {
+                    let abs = cursor + hpos;
+                    if abs > cursor {
+                        job.append(
+                            &val_part[cursor..abs],
+                            0.0,
+                            egui::TextFormat {
+                                font_id: font_id.clone(),
+                                color: c_val,
+                                ..Default::default()
+                            },
+                        );
+                    }
+                    let hex_len = val_part[abs + 1..]
+                        .chars()
+                        .take_while(|c| c.is_ascii_hexdigit())
+                        .count()
+                        + 1;
+                    let end = (abs + hex_len).min(val_part.len());
+                    job.append(
+                        &val_part[abs..end],
+                        0.0,
+                        egui::TextFormat {
+                            font_id: font_id.clone(),
+                            color: c_hex,
+                            ..Default::default()
+                        },
+                    );
+                    cursor = end;
+                } else {
+                    job.append(
+                        &val_part[cursor..],
+                        0.0,
+                        egui::TextFormat {
+                            font_id: font_id.clone(),
+                            color: c_val,
+                            ..Default::default()
+                        },
+                    );
+                    break;
                 }
             }
-            ui.separator();
-            ui.horizontal(|ui| {
+            if !semi.is_empty() {
+                job.append(
+                    semi,
+                    0.0,
+                    egui::TextFormat {
+                        font_id: font_id.clone(),
+                        color: c_punct,
+                        ..Default::default()
+                    },
+                );
+            }
+        } else {
+            let color = if trimmed.starts_with('}') || trimmed.starts_with('{') {
+                c_punct
+            } else {
+                c_selector
+            };
+            job.append(
+                line,
+                0.0,
+                egui::TextFormat {
+                    font_id: font_id.clone(),
+                    color,
+                    ..Default::default()
+                },
+            );
+        }
+    }
+    job
+}
+
+fn css_panel_body(ui: &mut Ui, app: &mut FireCraft) {
+    let p = app.palette;
+    let ctx = ui.ctx().clone();
+    let selected = app.selected_objects();
+    if selected.is_empty() {
+        egui::Frame::new()
+            .fill(p.well)
+            .stroke(Stroke::new(1.0, p.stroke))
+            .corner_radius(2.0)
+            .inner_margin(egui::Margin::same(12))
+            .show(ui, |ui| {
+                ui.set_min_width(ui.available_width());
+                ui.vertical_centered(|ui| {
+                    ui.label(
+                        RichText::new("Select an object to inspect its live CSS3 rules.")
+                            .small()
+                            .color(p.text_dim),
+                    );
+                });
+            });
+        return;
+    }
+
+    let mut line_numbers =
+        ctx.data(|d| d.get_temp::<bool>(css_line_numbers_id()).unwrap_or(true));
+    let mut syntax_colors =
+        ctx.data(|d| d.get_temp::<bool>(css_syntax_colors_id()).unwrap_or(true));
+    let mut wrap_lines = ctx.data(|d| d.get_temp::<bool>(css_wrap_lines_id()).unwrap_or(false));
+    let mut show_html = ctx.data(|d| d.get_temp::<bool>(css_mode_html_id()).unwrap_or(false));
+    let mut minified = ctx.data(|d| d.get_temp::<bool>(css_minified_id()).unwrap_or(false));
+
+    let generated_css = selected
+        .iter()
+        .map(crate::formats::generate_css_for_object)
+        .collect::<Vec<_>>()
+        .join("\n");
+    let generated_html = selected
+        .iter()
+        .map(crate::formats::generate_html_for_object)
+        .collect::<Vec<_>>()
+        .join("\n");
+    let draft_id = ui.make_persistent_id("css_props_edit_draft");
+    let src_id = ui.make_persistent_id("css_props_last_generated");
+    let last_gen: String = ctx.data(|d| d.get_temp(src_id).unwrap_or_default());
+    let mut draft: String = ctx
+        .data(|d| d.get_temp(draft_id))
+        .unwrap_or_else(|| generated_css.clone());
+    if last_gen != generated_css {
+        draft = generated_css.clone();
+        ctx.data_mut(|d| {
+            d.insert_temp(src_id, generated_css.clone());
+            d.insert_temp(draft_id, draft.clone());
+        });
+    }
+    let is_modified = !show_html && draft != generated_css;
+
+    // ── Top Controls Bar ────────────────────────────────────────────────────
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+        let title = if selected.len() > 1 {
+            format!("CSS3 · {}", selected.len())
+        } else {
+            "CSS3".to_string()
+        };
+        ui.label(RichText::new(title).small().strong().color(p.text_dim));
+        if ui
+            .selectable_label(!show_html, RichText::new("CSS").small())
+            .clicked()
+        {
+            show_html = false;
+        }
+        if ui
+            .selectable_label(show_html, RichText::new("HTML").small())
+            .clicked()
+        {
+            show_html = true;
+        }
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.menu_button(RichText::new("⋮").small(), |ui| {
+                ui.set_min_width(168.0);
+                ui.checkbox(&mut line_numbers, "Line Numbers");
+                ui.checkbox(&mut syntax_colors, "Syntax Colors");
+                ui.checkbox(&mut wrap_lines, "Wrap Lines");
+                ui.checkbox(&mut minified, "Minify Output");
+                ui.separator();
+                if ui.button("Copy Minified CSS").clicked() {
+                    app.ctx.copy_text(minify_css_text(&draft));
+                    app.status = "Minified CSS copied to clipboard".to_string();
+                    ui.close();
+                }
                 if ui
-                    .add_enabled(
-                        app.selected.is_some(),
-                        egui::Button::new("+ Convert Selection to Symbol (F8)").small(),
-                    )
+                    .add_enabled(is_modified, egui::Button::new("Reset to Object CSS"))
                     .clicked()
                 {
-                    app.convert_selection_to_symbol();
+                    draft = generated_css.clone();
+                    ctx.data_mut(|d| d.insert_temp(draft_id, draft.clone()));
+                    ui.close();
                 }
             });
+        });
+    });
+
+    ui.add_space(4.0);
+
+    // ── Middle Full-Width Code Well with Gutter & Syntax Colors ─────────────
+    let display_text = if show_html {
+        if minified {
+            minify_css_text(&generated_html)
+        } else {
+            generated_html.clone()
         }
-        _ => {
-            // CSS Properties panel (isolated from URL panel links)
-            let selected = app.selected_objects();
-            if selected.is_empty() {
-                ui.label(
-                    RichText::new("Select an object to inspect its live CSS3 rules.")
-                        .small()
-                        .color(p.text_dim),
-                );
-            } else {
-                let generated_css = selected
-                    .iter()
-                    .map(crate::formats::generate_css_for_object)
-                    .collect::<Vec<_>>()
-                    .join("\n");
-                let generated_html = selected
-                    .iter()
-                    .map(crate::formats::generate_html_for_object)
-                    .collect::<Vec<_>>()
-                    .join("\n");
-                let draft_id = ui.make_persistent_id("css_props_edit_draft");
-                let src_id = ui.make_persistent_id("css_props_last_generated");
-                let last_gen: String = ui.ctx().data(|d| d.get_temp(src_id).unwrap_or_default());
-                let mut draft: String = ui
-                    .ctx()
-                    .data(|d| d.get_temp(draft_id))
-                    .unwrap_or_else(|| generated_css.clone());
-                // Refresh draft automatically when selection or live properties change.
-                if last_gen != generated_css {
-                    draft = generated_css.clone();
-                    ui.ctx().data_mut(|d| {
-                        d.insert_temp(src_id, generated_css.clone());
-                        d.insert_temp(draft_id, draft.clone());
-                    });
-                }
-                ui.horizontal_wrapped(|ui| {
-                    ui.spacing_mut().item_spacing = Vec2::new(4.0, 2.0);
-                    let title = if selected.len() > 1 {
-                        format!("CSS3 · {} objects", selected.len())
-                    } else {
-                        "CSS3".to_string()
-                    };
-                    ui.label(RichText::new(title).small().strong().color(p.text_dim));
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.small_button("Copy HTML").clicked() {
-                            app.ctx.copy_text(generated_html.clone());
-                            app.status = "HTML + CSS snippet copied to clipboard".to_string();
+    } else if minified {
+        minify_css_text(&draft)
+    } else {
+        draft.clone()
+    };
+    let line_count = display_text.lines().count().max(1);
+    let prop_count = draft
+        .lines()
+        .filter(|l| l.contains(':') && !l.trim_start().starts_with("/*"))
+        .count();
+
+    let footer_h = 34.0;
+    let well_h = (ui.available_height() - footer_h - 6.0).max(68.0);
+    let mut reset_draft = false;
+
+    egui::Frame::new()
+        .fill(p.well)
+        .stroke(Stroke::new(1.0, p.stroke))
+        .corner_radius(2.0)
+        .inner_margin(egui::Margin::same(2))
+        .show(ui, |ui| {
+            let inner_w = ui.available_width().max(120.0);
+            ui.set_max_width(inner_w);
+            egui::ScrollArea::both()
+                .id_salt("library_panel_scroll")
+                .max_height(well_h)
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    ui.horizontal_top(|ui| {
+                        ui.spacing_mut().item_spacing = Vec2::new(0.0, 0.0);
+                        if line_numbers {
+                            let gutter_w = if line_count >= 100 { 30.0 } else { 24.0 };
+                            let nums: String = (1..=line_count)
+                                .map(|n| format!("{n:>2}"))
+                                .collect::<Vec<_>>()
+                                .join("\n");
+                            egui::Frame::new()
+                                .fill(p.panel.gamma_multiply(0.55))
+                                .inner_margin(egui::Margin::symmetric(4, 4))
+                                .show(ui, |ui| {
+                                    ui.set_min_width(gutter_w);
+                                    ui.label(
+                                        RichText::new(nums)
+                                            .font(egui::FontId::monospace(11.0))
+                                            .color(p.text_dim.gamma_multiply(0.8)),
+                                    );
+                                });
+                            let div_rect = Rect::from_min_size(
+                                ui.cursor().min,
+                                Vec2::new(1.0, (line_count as f32 * 14.0).max(well_h - 6.0)),
+                            );
+                            ui.painter().rect_filled(div_rect, 0.0, p.stroke);
+                            ui.add_space(5.0);
                         }
-                        if ui.small_button("Copy CSS").clicked() {
-                            app.ctx.copy_text(draft.clone());
-                            app.status = "CSS properties copied to clipboard".to_string();
-                        }
-                        if selected.len() == 1 && ui.small_button("Apply").clicked() {
-                            let css_to_apply = draft.clone();
-                            app.push_undo("Apply CSS Properties");
-                            let mut count = 0usize;
-                            app.with_selected_mut(|obj| {
-                                count = crate::formats::apply_css_declarations_to_object(
-                                    obj,
-                                    &css_to_apply,
-                                );
-                            });
-                            app.doc_mut().page_mut().sync_state();
-                            app.doc_mut().dirty = true;
-                            let noun = if count == 1 { "property" } else { "properties" };
-                            app.status = format!("Applied {count} CSS {noun}");
-                        }
-                    });
-                });
-                egui::ScrollArea::vertical()
-                    .id_salt("library_panel_scroll")
-                    .max_height((ui.available_height() - 4.0).max(88.0))
-                    .show(ui, |ui| {
+
+                        let mut editable_buf = if show_html || minified {
+                            display_text.clone()
+                        } else {
+                            draft.clone()
+                        };
+                        let code_w = (ui.available_width() - 4.0).max(100.0);
+                        let mut layouter = |ui: &Ui, buf: &dyn egui::TextBuffer, wrap_width: f32| {
+                            let job = build_css_highlight_job(
+                                buf.as_str(),
+                                syntax_colors,
+                                wrap_lines,
+                                wrap_width,
+                                p,
+                            );
+                            ui.fonts_mut(|f| f.layout_job(job))
+                        };
                         let te = ui.add(
-                            egui::TextEdit::multiline(&mut draft)
-                                .font(egui::TextStyle::Monospace)
-                                .desired_width(f32::INFINITY)
-                                .desired_rows(5),
+                            egui::TextEdit::multiline(&mut editable_buf)
+                                .frame(egui::Frame::NONE)
+                                .font(egui::FontId::monospace(11.0))
+                                .desired_width(code_w)
+                                .desired_rows(line_count.max(5))
+                                .margin(egui::Margin::symmetric(2, 4))
+                                .interactive(!show_html && !minified)
+                                .layouter(&mut layouter),
                         );
                         let css_snapshot = draft.clone();
                         let html_snapshot = generated_html.clone();
-                        let gen_snapshot = generated_css.clone();
                         let single_sel = selected.len() == 1;
-                        let mut reset_draft = false;
                         te.context_menu(|ui| {
                             if ui.button("Copy CSS").clicked() {
                                 app.ctx.copy_text(css_snapshot.clone());
                                 app.status = "CSS properties copied to clipboard".to_string();
+                                ui.close();
+                            }
+                            if ui.button("Copy Minified CSS").clicked() {
+                                app.ctx.copy_text(minify_css_text(&css_snapshot));
+                                app.status = "Minified CSS copied to clipboard".to_string();
                                 ui.close();
                             }
                             if ui.button("Copy HTML").clicked() {
@@ -743,14 +1567,96 @@ pub fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 ui.close();
                             }
                         });
-                        if reset_draft {
-                            draft = gen_snapshot;
-                            ui.ctx().data_mut(|d| d.insert_temp(draft_id, draft));
-                        } else if te.changed() {
-                            ui.ctx().data_mut(|d| d.insert_temp(draft_id, draft));
+                        if !show_html && !minified && te.changed() {
+                            draft = editable_buf;
+                            ctx.data_mut(|d| d.insert_temp(draft_id, draft.clone()));
                         }
                     });
+                });
+        });
+
+    if reset_draft {
+        draft = generated_css.clone();
+        ctx.data_mut(|d| d.insert_temp(draft_id, draft.clone()));
+    }
+
+    // ── Bottom Footer Toolbar ───────────────────────────────────────────────
+    ui.add_space(3.0);
+    ui.horizontal(|ui| {
+        let stats = if is_modified {
+            format!("{line_count}L · {prop_count}P • edited")
+        } else {
+            format!("{line_count}L · {prop_count}P")
+        };
+        ui.label(RichText::new(stats).small().color(p.text_dim));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
+            if is_modified && ui.small_button("Reset").clicked() {
+                draft = generated_css.clone();
+                ctx.data_mut(|d| d.insert_temp(draft_id, draft.clone()));
             }
-        }
+            if ui.small_button("HTML").on_hover_text("Copy HTML + CSS").clicked() {
+                app.ctx.copy_text(generated_html.clone());
+                app.status = "HTML + CSS snippet copied to clipboard".to_string();
+            }
+            if ui.small_button("Copy").on_hover_text("Copy CSS").clicked() {
+                app.ctx.copy_text(if minified {
+                    minify_css_text(&draft)
+                } else {
+                    draft.clone()
+                });
+                app.status = "CSS properties copied to clipboard".to_string();
+            }
+            if selected.len() == 1
+                && ui
+                    .small_button("Apply")
+                    .on_hover_text("Apply CSS declarations to selected object")
+                    .clicked()
+            {
+                let css_to_apply = draft.clone();
+                app.push_undo("Apply CSS Properties");
+                let mut count = 0usize;
+                app.with_selected_mut(|obj| {
+                    count = crate::formats::apply_css_declarations_to_object(obj, &css_to_apply);
+                });
+                app.doc_mut().page_mut().sync_state();
+                app.doc_mut().dirty = true;
+                let noun = if count == 1 { "property" } else { "properties" };
+                app.status = format!("Applied {count} CSS {noun}");
+            }
+        });
+    });
+
+    ctx.data_mut(|d| {
+        d.insert_temp(css_line_numbers_id(), line_numbers);
+        d.insert_temp(css_syntax_colors_id(), syntax_colors);
+        d.insert_temp(css_wrap_lines_id(), wrap_lines);
+        d.insert_temp(css_mode_html_id(), show_html);
+        d.insert_temp(css_minified_id(), minified);
+    });
+}
+
+#[cfg(test)]
+mod doc_lib_and_css_tests {
+    use super::*;
+
+    #[test]
+    fn minify_css_text_strips_comments_and_whitespace() {
+        let input = "/* comment */\n.box {\n  width: 120px;\n  color: #ffffff;\n}\n";
+        assert_eq!(minify_css_text(input), ".box{width:120px;color:#ffffff;}");
+    }
+
+    #[test]
+    fn matches_symbol_filter_checks_kind_and_query() {
+        let sym = crate::doc::SymbolDef {
+            id: 1,
+            name: "Primary Button".to_string(),
+            kind: "Button".to_string(),
+            objects: Vec::new(),
+        };
+        assert!(matches_symbol_filter(&sym, "", "All"));
+        assert!(matches_symbol_filter(&sym, "prim", "Button"));
+        assert!(!matches_symbol_filter(&sym, "prim", "Graphic"));
+        assert!(!matches_symbol_filter(&sym, "header", "Button"));
     }
 }
