@@ -3,13 +3,12 @@
 
 use crate::app::{CanvasViewMode, DragKind, FireCraft, PreviewOverlayMode, Tool};
 use crate::constants;
-use crate::doc::{Obj, Shape};
+use crate::doc::{GradientFill, LiveEffect, Obj, Shape};
 use crate::geometry::{point_in_polygon, triangulate_simple_polygon};
 use crate::icons;
 use eframe::egui::{
     self, Align2, Color32, FontId, Painter, Pos2, Rect, Sense, Stroke, TextureHandle, Vec2, pos2,
 };
-use render::{gradient_handle_points, paint_solid_mesh, to_screen};
 
 /// Shorten `text` with an ellipsis so it fits `max_w` at `font`. Used for slice URL tabs,
 /// which otherwise paint a 400 px bar across the artwork.
@@ -164,7 +163,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 zoom,
                 app.grid_size,
                 app.grid_subdivisions,
-                app.palette.stroke,
+                app.grid_color,
             );
         }
     }
@@ -1114,10 +1113,20 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     {
         if app.tool == Tool::Picker {
             let (sampled, _) = app.sample_color_at(dp);
+            let [sr, sg, sb, _] = sampled.to_srgba_unmultiplied();
             let hex = crate::colors::hex_of(sampled);
+            let hint = match app.pending_eyedropper {
+                Some((crate::app::EyedropperTarget::SelectedFill, _)) => "Click to set Fill",
+                Some((crate::app::EyedropperTarget::SelectedStroke, _)) => "Click to set Stroke",
+                Some((crate::app::EyedropperTarget::CanvasBg, _)) => "Click to set Canvas BG",
+                Some((crate::app::EyedropperTarget::LiveEffectColor { .. }, _)) => {
+                    "Click to set Filter"
+                }
+                None => "Shift = Stroke",
+            };
             let badge_pos = pos2(cp.x + 14.0, cp.y + 12.0);
             let galley = painter.layout_no_wrap(
-                format!("{hex}  (Shift = Stroke)"),
+                format!("{hex}  ({hint})"),
                 FontId::proportional(11.0),
                 Color32::WHITE,
             );
@@ -1139,7 +1148,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 pos2(bg.left() + 4.0, bg.center().y - 6.0),
                 Vec2::splat(12.0),
             );
-            painter.rect_filled(sw_rect, 1.5, sampled);
+            painter.rect_filled(sw_rect, 1.5, Color32::from_rgb(sr, sg, sb));
             painter.rect_stroke(
                 sw_rect,
                 1.5,
@@ -1819,6 +1828,1014 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
     }
 }
 
+fn ctx_menu_row(
+    ui: &mut egui::Ui,
+    p: crate::theme::Palette,
+    enabled: bool,
+    label: &str,
+    shortcut: &str,
+) -> bool {
+    ctx_menu_row_sized(ui, p, enabled, label, shortcut, 252.0)
+}
+
+fn ctx_submenu_row(
+    ui: &mut egui::Ui,
+    p: crate::theme::Palette,
+    enabled: bool,
+    label: &str,
+    shortcut: &str,
+) -> bool {
+    ctx_menu_row_sized(ui, p, enabled, label, shortcut, 212.0)
+}
+
+fn ctx_menu_row_sized(
+    ui: &mut egui::Ui,
+    p: crate::theme::Palette,
+    enabled: bool,
+    label: &str,
+    shortcut: &str,
+    min_width: f32,
+) -> bool {
+    // Size from the text, never from available_width(): inside an egui
+    // submenu popup the available width is unconstrained, so rows used to
+    // allocate thousands of pixels and stretch the flyout absurdly wide.
+    let needed = 44.0
+        + label.chars().count() as f32 * 6.1
+        + if shortcut.is_empty() {
+            0.0
+        } else {
+            shortcut.chars().count() as f32 * 6.4 + 8.0
+        };
+    let width = needed.clamp(min_width * 0.62, 300.0);
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, 22.0), Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, label));
+    if enabled && resp.hovered() {
+        ui.painter()
+            .rect_filled(rect, 0.0, p.selection.gamma_multiply(0.32));
+        ui.painter().rect_stroke(
+            rect,
+            0.0,
+            Stroke::new(1.0, p.selection),
+            egui::StrokeKind::Inside,
+        );
+    }
+    let fg = if enabled {
+        p.text
+    } else {
+        p.text_dim.gamma_multiply(0.55)
+    };
+    ui.painter().text(
+        pos2(rect.left() + 12.0, rect.center().y),
+        Align2::LEFT_CENTER,
+        label,
+        FontId::proportional(11.5),
+        fg,
+    );
+    if !shortcut.is_empty() {
+        ui.painter().text(
+            pos2(rect.right() - 10.0, rect.center().y),
+            Align2::RIGHT_CENTER,
+            shortcut,
+            FontId::proportional(11.0),
+            if enabled { p.text_dim } else { fg },
+        );
+    }
+    enabled && resp.clicked()
+}
+
+fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
+    let Some(menu_pos) = app.context_menu_pos else {
+        return;
+    };
+    if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+        app.context_menu_pos = None;
+        return;
+    }
+    let sel_obj = app.selected_object();
+    let has_sel = sel_obj.is_some();
+    let multi_sel = app.selected_set.len() >= 2;
+    let is_group = sel_obj
+        .as_ref()
+        .is_some_and(|o| matches!(o.kind, Shape::Group { .. }));
+    let is_text = sel_obj
+        .as_ref()
+        .is_some_and(|o| matches!(o.kind, Shape::Text { .. }));
+    let is_bitmap = sel_obj
+        .as_ref()
+        .is_some_and(|o| matches!(o.kind, Shape::Bitmap { .. }));
+    let is_slice = sel_obj.as_ref().is_some_and(|o| {
+        matches!(
+            o.kind,
+            Shape::Slice {
+                is_hotspot: false,
+                ..
+            }
+        )
+    });
+    let is_hotspot = sel_obj.as_ref().is_some_and(|o| {
+        matches!(
+            o.kind,
+            Shape::Slice {
+                is_hotspot: true,
+                ..
+            }
+        )
+    });
+    let cur_hotspot_shape = sel_obj.as_ref().and_then(|o| match o.kind {
+        Shape::Slice {
+            is_hotspot: true,
+            hotspot_shape,
+            ..
+        } => Some(hotspot_shape),
+        _ => None,
+    });
+    let is_path = sel_obj
+        .as_ref()
+        .is_some_and(|o| matches!(o.kind, Shape::Path { .. }));
+    let is_locked = sel_obj.as_ref().is_some_and(|o| o.locked);
+
+    let is_tool_zoom = matches!(app.tool, Tool::Zoom | Tool::Hand);
+    let is_tool_bitmap_sel = matches!(
+        app.tool,
+        Tool::Marquee | Tool::OvalMarquee | Tool::Lasso | Tool::PolygonLasso | Tool::Wand
+    ) && app.bitmap_selection.is_some();
+    let is_tool_crop = app.tool == Tool::Crop;
+    let is_tool_stamp = app.tool == Tool::Stamp;
+    let is_tool_picker = app.tool == Tool::Picker;
+
+    let p = app.palette;
+    let screen = ui.ctx().content_rect();
+    let est_h =
+        if is_tool_zoom || is_tool_bitmap_sel || is_tool_crop || is_tool_stamp || is_tool_picker {
+            240.0
+        } else if !has_sel {
+            380.0
+        } else if is_hotspot || is_slice {
+            360.0
+        } else {
+            520.0
+        };
+    let clamped_pos = pos2(
+        menu_pos
+            .x
+            .clamp(screen.left() + 4.0, (screen.right() - 268.0).max(4.0)),
+        menu_pos
+            .y
+            .clamp(screen.top() + 4.0, (screen.bottom() - est_h).max(4.0)),
+    );
+    let mut close_menu = false;
+    let mut is_open = true;
+    let menu_info = egui::UiStackInfo::new(egui::UiKind::Menu).with_tag_value(
+        egui::containers::menu::MenuConfig::MENU_CONFIG_TAG,
+        egui::containers::menu::MenuConfig::new(),
+    );
+    egui::Popup::new(
+        egui::Id::NULL.with("cs6_canvas_context_menu"),
+        ui.ctx().clone(),
+        clamped_pos,
+        ui.layer_id(),
+    )
+    .kind(egui::PopupKind::Menu)
+    .info(menu_info)
+    .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+    .open_bool(&mut is_open)
+    .frame(
+        egui::Frame::menu(ui.style())
+            .fill(p.panel)
+            .stroke(Stroke::new(1.0, p.stroke))
+            .inner_margin(egui::Margin::same(3)),
+    )
+    .show(|ui| {
+        ui.set_min_width(256.0);
+        ui.set_max_width(268.0);
+        ui.spacing_mut().item_spacing = Vec2::new(0.0, 1.0);
+        ui.with_layout(egui::Layout::top_down_justified(egui::Align::Min), |ui| {
+            if is_tool_zoom {
+                // Exact Fireworks CS6 Zoom / Hand tool context menu
+                if ctx_menu_row(ui, p, true, "Zoom In", "Ctrl+=") {
+                    app.zoom_by(crate::constants::ZOOM_STEP);
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Zoom Out", "Ctrl+-") {
+                    app.zoom_by(1.0 / crate::constants::ZOOM_STEP);
+                    close_menu = true;
+                }
+                ui.separator();
+                ui.menu_button("  Magnification", |ui| {
+                    let cur_pct = (app.doc().zoom * 100.0).round() as u32;
+                    for pct in [25u32, 50, 66, 100, 150, 200, 400, 800, 1600] {
+                        let prefix = if cur_pct == pct { "✓ " } else { "   " };
+                        let sc = if pct == 100 { "Ctrl+1" } else { "" };
+                        if ctx_submenu_row(ui, p, true, &format!("{prefix}{pct}%"), sc) {
+                            app.set_zoom(pct as f32 / 100.0);
+                            close_menu = true;
+                            ui.close();
+                        }
+                    }
+                });
+                if ctx_menu_row(ui, p, has_sel, "Fit Selection", "Ctrl+Alt+0") {
+                    app.fit_selection_in_window();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Fit All", "Ctrl+0") {
+                    app.fit_in_window();
+                    close_menu = true;
+                }
+            } else if is_tool_bitmap_sel {
+                ui.label(
+                    egui::RichText::new("  Bitmap Selection")
+                        .small()
+                        .strong()
+                        .color(p.accent),
+                );
+                ui.separator();
+                if ctx_menu_row(ui, p, true, "Select Inverse", "Ctrl+Shift+I") {
+                    app.select_inverse();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Deselect", "Ctrl+D") {
+                    app.bitmap_selection = None;
+                    app.status = "Deselected bitmap marquee".to_string();
+                    close_menu = true;
+                }
+                ui.separator();
+                if ctx_menu_row(ui, p, true, "Cut Pixels", "Ctrl+X") {
+                    app.cut_selected();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Copy Pixels", "Ctrl+C") {
+                    app.copy_selected();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Erase Selected Pixels", "Del") {
+                    app.delete_selected();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Crop Bitmap to Selection", "") {
+                    app.crop_selected_bitmap();
+                    close_menu = true;
+                }
+            } else if is_tool_crop {
+                ui.label(
+                    egui::RichText::new("  Crop Tool")
+                        .small()
+                        .strong()
+                        .color(p.accent),
+                );
+                ui.separator();
+                if ctx_menu_row(ui, p, true, "Fit Canvas to Contents", "Ctrl+Alt+F") {
+                    app.fit_canvas_to_contents();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Canvas Size…", "") {
+                    app.open_canvas_size_dialog();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Image Size…", "") {
+                    app.open_image_size_dialog();
+                    close_menu = true;
+                }
+            } else if is_tool_stamp {
+                ui.label(
+                    egui::RichText::new("  Rubber Stamp")
+                        .small()
+                        .strong()
+                        .color(p.accent),
+                );
+                ui.separator();
+                if ctx_menu_row(
+                    ui,
+                    p,
+                    app.stamp_source.is_some(),
+                    "Reset Clone Source",
+                    "Alt+Click",
+                ) {
+                    app.stamp_source = None;
+                    app.stamp_offset = None;
+                    app.status =
+                        "Rubber Stamp source cleared — click canvas to pick source".to_string();
+                    close_menu = true;
+                }
+                let aligned_lbl = if app.stamp_aligned {
+                    "✓ Source Aligned"
+                } else {
+                    "   Source Aligned"
+                };
+                if ctx_menu_row(ui, p, true, aligned_lbl, "") {
+                    app.stamp_aligned = !app.stamp_aligned;
+                    close_menu = true;
+                }
+                ui.separator();
+                if ctx_menu_row(ui, p, true, "Increase Brush Size", "]") {
+                    app.brush_size = (app.brush_size + 4.0).min(128.0);
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Decrease Brush Size", "[") {
+                    app.brush_size = (app.brush_size - 4.0).max(1.0);
+                    close_menu = true;
+                }
+            } else if is_tool_picker {
+                ui.label(
+                    egui::RichText::new("  Eyedropper")
+                        .small()
+                        .strong()
+                        .color(p.accent),
+                );
+                ui.separator();
+                if ctx_menu_row(ui, p, true, "Swap Fill & Stroke", "X") {
+                    std::mem::swap(&mut app.fill, &mut app.stroke);
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Default Colors (White / Black)", "D") {
+                    app.fill = Color32::WHITE;
+                    app.stroke = Color32::BLACK;
+                    close_menu = true;
+                }
+            } else if has_sel && (is_hotspot || is_slice) {
+                // Dedicated CS6 dynamic context menu for Hotspots and Web Slices
+                let kind_title = if is_hotspot { "Hotspot" } else { "Web Slice" };
+                ui.label(
+                    egui::RichText::new(format!("  {kind_title}"))
+                        .small()
+                        .strong()
+                        .color(p.accent),
+                );
+                ui.separator();
+                if ctx_menu_row(ui, p, !app.session().undo.is_empty(), "Undo", "Ctrl+Z") {
+                    app.undo_action();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, !app.session().redo.is_empty(), "Redo", "Ctrl+Y") {
+                    app.redo_action();
+                    close_menu = true;
+                }
+                ui.separator();
+                if ctx_menu_row(ui, p, true, "Cut", "Ctrl+X") {
+                    app.cut_selected();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Copy", "Ctrl+C") {
+                    app.copy_selected();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Paste", "Ctrl+V") {
+                    app.paste();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Duplicate", "Ctrl+Alt+D") {
+                    app.duplicate_selected();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Delete", "Del") {
+                    app.delete_selected();
+                    close_menu = true;
+                }
+                ui.separator();
+                if let Some(Shape::Slice {
+                    url,
+                    alt,
+                    target,
+                    format,
+                    ..
+                }) = sel_obj.as_ref().map(|o| &o.kind)
+                {
+                    let mut u_edit = url.clone();
+                    let mut a_edit = alt.clone();
+                    let t_edit = target.clone();
+                    let f_edit = format.clone();
+                    let mut link_changed = false;
+                    ui.horizontal(|ui| {
+                        ui.add_space(6.0);
+                        ui.label(egui::RichText::new("Link:").small().color(p.text_dim));
+                        let r = ui.add(
+                            egui::TextEdit::singleline(&mut u_edit)
+                                .hint_text("https://…")
+                                .desired_width(184.0),
+                        );
+                        if r.gained_focus() {
+                            app.push_undo("Edit Hotspot/Slice Link");
+                        }
+                        link_changed |= r.changed();
+                    });
+                    ui.horizontal(|ui| {
+                        ui.add_space(6.0);
+                        ui.label(egui::RichText::new("Alt:  ").small().color(p.text_dim));
+                        let r = ui.add(
+                            egui::TextEdit::singleline(&mut a_edit)
+                                .hint_text("Alt / tooltip")
+                                .desired_width(184.0),
+                        );
+                        if r.gained_focus() {
+                            app.push_undo("Edit Hotspot/Slice Alt");
+                        }
+                        link_changed |= r.changed();
+                    });
+                    if link_changed {
+                        app.set_selected_slice_details(u_edit, a_edit, t_edit, f_edit);
+                    }
+                    ui.separator();
+                }
+                if is_hotspot {
+                    ui.menu_button("  Hotspot Shape", |ui| {
+                        for hs in crate::doc::HotspotShape::ALL {
+                            let prefix = if cur_hotspot_shape == Some(hs) {
+                                "✓ "
+                            } else {
+                                "   "
+                            };
+                            if ctx_submenu_row(ui, p, true, &format!("{prefix}{}", hs.label()), "")
+                            {
+                                app.set_selected_hotspot_shape(hs);
+                                close_menu = true;
+                                ui.close();
+                            }
+                        }
+                    });
+                } else {
+                    if ctx_menu_row(ui, p, true, "Export Slice (Optimize Panel)…", "") {
+                        app.focus_or_open_panel(crate::app::PanelId::Optimize);
+                        close_menu = true;
+                    }
+                }
+                if ctx_menu_row(ui, p, true, "Add Swap Image Behavior…", "") {
+                    app.add_selected_slice_behavior(crate::doc::WebBehavior {
+                        event: "onMouseOver".to_string(),
+                        action: "Swap Image".to_string(),
+                        info: "State 2".to_string(),
+                    });
+                    app.focus_or_open_panel(crate::app::PanelId::Behaviors);
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Add Pop-up Menu…", "") {
+                    app.add_selected_slice_behavior(crate::doc::WebBehavior {
+                        event: "onClick".to_string(),
+                        action: "Pop-up Menu".to_string(),
+                        info: "Nav Menu".to_string(),
+                    });
+                    app.focus_or_open_panel(crate::app::PanelId::Behaviors);
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Add Status Bar Message…", "") {
+                    app.add_selected_slice_behavior(crate::doc::WebBehavior {
+                        event: "onMouseOver".to_string(),
+                        action: "Set Text of Status Bar".to_string(),
+                        info: "Ready".to_string(),
+                    });
+                    app.focus_or_open_panel(crate::app::PanelId::Behaviors);
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Assign URL…", "") {
+                    app.focus_or_open_panel(crate::app::PanelId::Url);
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Behaviors Panel…", "Shift+F3") {
+                    app.focus_or_open_panel(crate::app::PanelId::Behaviors);
+                    close_menu = true;
+                }
+                ui.separator();
+                if ctx_menu_row(
+                    ui,
+                    p,
+                    true,
+                    if app.show_slices {
+                        "Hide Web Layer"
+                    } else {
+                        "Show Web Layer"
+                    },
+                    "2",
+                ) {
+                    app.show_slices = !app.show_slices;
+                    close_menu = true;
+                }
+                if ctx_menu_row(
+                    ui,
+                    p,
+                    true,
+                    if is_locked {
+                        "Unlock Selection"
+                    } else {
+                        "Lock Selection"
+                    },
+                    "Ctrl+L",
+                ) {
+                    app.toggle_lock_selection();
+                    close_menu = true;
+                }
+            } else if has_sel {
+                if ctx_menu_row(ui, p, !app.session().undo.is_empty(), "Undo", "Ctrl+Z") {
+                    app.undo_action();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, !app.session().redo.is_empty(), "Redo", "Ctrl+Y") {
+                    app.redo_action();
+                    close_menu = true;
+                }
+                ui.separator();
+                if ctx_menu_row(ui, p, true, "Cut", "Ctrl+X") {
+                    app.cut_selected();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Copy", "Ctrl+C") {
+                    app.copy_selected();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Paste", "Ctrl+V") {
+                    app.paste();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Duplicate", "Ctrl+Alt+D") {
+                    app.duplicate_selected();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Clone", "Ctrl+Shift+D") {
+                    app.clone_selected();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Delete", "Del") {
+                    app.delete_selected();
+                    close_menu = true;
+                }
+                if app.clipboard.is_some()
+                    && ctx_menu_row(ui, p, true, "Paste Attributes", "Ctrl+Alt+Shift+V")
+                {
+                    app.paste_attributes();
+                    close_menu = true;
+                }
+                ui.separator();
+                if multi_sel && ctx_menu_row(ui, p, true, "Group", "Ctrl+G") {
+                    app.group_selected();
+                    close_menu = true;
+                }
+                if is_group && ctx_menu_row(ui, p, true, "Ungroup", "Ctrl+Shift+G") {
+                    app.ungroup_selected();
+                    close_menu = true;
+                }
+                ui.menu_button("  Arrange", |ui| {
+                    if ctx_submenu_row(ui, p, true, "Bring to Front", "Ctrl+Shift+↑") {
+                        app.reorder_selected(true);
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(ui, p, true, "Bring Forward", "Ctrl+↑") {
+                        app.reorder_selected_step(true);
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(ui, p, true, "Send Backward", "Ctrl+↓") {
+                        app.reorder_selected_step(false);
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(ui, p, true, "Send to Back", "Ctrl+Shift+↓") {
+                        app.reorder_selected(false);
+                        close_menu = true;
+                        ui.close();
+                    }
+                });
+                ui.menu_button("  Transform", |ui| {
+                    if ctx_submenu_row(ui, p, true, "Rotate 90° CW", "Ctrl+9") {
+                        app.rotate_90();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(ui, p, true, "Rotate 90° CCW", "Ctrl+7") {
+                        app.rotate_ccw_90();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(ui, p, true, "Flip Horizontal", "") {
+                        app.flip_horizontal();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(ui, p, true, "Flip Vertical", "") {
+                        app.flip_vertical();
+                        close_menu = true;
+                        ui.close();
+                    }
+                });
+                ui.separator();
+                if is_text {
+                    if ctx_menu_row(ui, p, true, "Toggle Bold", "Ctrl+B") {
+                        app.toggle_selected_text_bold();
+                        close_menu = true;
+                    }
+                    if ctx_menu_row(ui, p, true, "Toggle Italic", "Ctrl+I") {
+                        app.toggle_selected_text_italic();
+                        close_menu = true;
+                    }
+                    if ctx_menu_row(ui, p, true, "Toggle Underline", "") {
+                        app.toggle_selected_text_underline();
+                        close_menu = true;
+                    }
+                } else if is_bitmap {
+                    ui.menu_button("  Bitmap Filter", |ui| {
+                        for (tool, lbl) in [
+                            (Tool::Sharpen, "Sharpen Bitmap"),
+                            (Tool::Blur, "Blur Bitmap"),
+                            (Tool::Dodge, "Dodge (+15%)"),
+                            (Tool::Burn, "Burn (-15%)"),
+                        ] {
+                            if ctx_submenu_row(ui, p, true, lbl, "") {
+                                app.run_bitmap_filter(tool);
+                                close_menu = true;
+                                ui.close();
+                            }
+                        }
+                    });
+                    if ctx_menu_row(ui, p, true, "Crop Selected Bitmap", "") {
+                        app.crop_selected_bitmap();
+                        close_menu = true;
+                    }
+                }
+                ui.separator();
+                if is_path && ctx_menu_row(ui, p, true, "Edit Path Points (Subselect)", "A") {
+                    app.set_tool(Tool::Subselect);
+                    close_menu = true;
+                }
+                if !is_bitmap && ctx_menu_row(ui, p, !is_path, "Convert to Path", "") {
+                    app.convert_selected_to_path();
+                    close_menu = true;
+                }
+                if multi_sel || is_path {
+                    ui.menu_button("  Combine Paths", |ui| {
+                        for (op, lbl, needs_two) in [
+                            ("union", "Union", true),
+                            ("intersect", "Intersect", true),
+                            ("punch", "Punch", true),
+                            ("crop", "Crop", true),
+                            ("join", "Join Endpoints", false),
+                            ("split", "Split Path", false),
+                        ] {
+                            if ctx_submenu_row(ui, p, !needs_two || multi_sel, lbl, "") {
+                                app.combine_paths_op(op);
+                                close_menu = true;
+                                ui.close();
+                            }
+                        }
+                    });
+                }
+                ui.menu_button("  Align Selection", |ui| {
+                    for (op, lbl) in [
+                        ("left", "Align Left"),
+                        ("center_x", "Align Horizontal Center"),
+                        ("right", "Align Right"),
+                        ("top", "Align Top"),
+                        ("center_y", "Align Vertical Center"),
+                        ("bottom", "Align Bottom"),
+                    ] {
+                        if ctx_submenu_row(ui, p, true, lbl, "") {
+                            app.align_selected_to_canvas(op);
+                            close_menu = true;
+                            ui.close();
+                        }
+                    }
+                });
+                if ctx_menu_row(ui, p, true, "Flatten Selection", "Ctrl+Alt+Shift+Z") {
+                    app.flatten_selected_to_bitmap();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Convert to Symbol…", "F8") {
+                    app.convert_selection_to_symbol();
+                    close_menu = true;
+                }
+                ui.menu_button("  Symbol / Slice / Export", |ui| {
+                    if ctx_submenu_row(ui, p, true, "Snap To Pixel", "") {
+                        app.snap_selected_to_pixel();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(ui, p, true, "Add Live Drop Shadow", "") {
+                        app.add_live_effect(LiveEffect::DropShadow {
+                            distance: 5.0,
+                            angle_deg: 45.0,
+                            blur: 5.0,
+                            color: Color32::BLACK,
+                            enabled: true,
+                        });
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(ui, p, true, "Insert Web Slice", "") {
+                        app.insert_slice(false);
+                        close_menu = true;
+                        ui.close();
+                    }
+                    ui.separator();
+                    if ctx_submenu_row(ui, p, true, "Copy Selection as SVG", "") {
+                        app.copy_selected_svg();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(ui, p, true, "Copy CSS Properties", "Ctrl+Shift+C") {
+                        app.copy_selected_css();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    ui.separator();
+                    if ctx_submenu_row(ui, p, true, "Export as SVG (.svg)", "") {
+                        app.export_selected_as("svg");
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(ui, p, true, "Export as PNG (.png)", "") {
+                        app.export_selected_as("png");
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(ui, p, true, "Export as WebP (.webp)", "") {
+                        app.export_selected_as("webp");
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(ui, p, true, "Export as JPEG (.jpg)", "") {
+                        app.export_selected_as("jpg");
+                        close_menu = true;
+                        ui.close();
+                    }
+                });
+                if ctx_menu_row(
+                    ui,
+                    p,
+                    true,
+                    if is_locked {
+                        "Unlock Selection"
+                    } else {
+                        "Lock Selection"
+                    },
+                    "Ctrl+L",
+                ) {
+                    app.toggle_lock_selection();
+                    close_menu = true;
+                }
+            } else {
+                let has_objects = app
+                    .doc()
+                    .page()
+                    .layers
+                    .iter()
+                    .any(|l| !l.objects.is_empty());
+                if ctx_menu_row(ui, p, true, "Paste", "Ctrl+V") {
+                    app.paste();
+                    close_menu = true;
+                }
+                if ctx_menu_row(
+                    ui,
+                    p,
+                    true,
+                    if app.infinite_canvas {
+                        "✓ Show All"
+                    } else {
+                        "Show All"
+                    },
+                    "Ctrl+Shift+L",
+                ) {
+                    app.infinite_canvas = !app.infinite_canvas;
+                    close_menu = true;
+                }
+                ui.separator();
+                ui.menu_button("  Magnification", |ui| {
+                    if ctx_submenu_row(ui, p, has_sel || has_objects, "Fit Selection", "Ctrl+0") {
+                        app.fit_selection_in_window();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(ui, p, true, "Fit All", "Ctrl+Alt+0") {
+                        app.fit_in_window();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    ui.separator();
+                    let zoom_levels: &[(f32, &str, &str)] = &[
+                        (0.06, "6%", ""),
+                        (0.12, "12%", ""),
+                        (0.25, "25%", ""),
+                        (0.50, "50%", "Ctrl+5"),
+                        (0.66, "66%", ""),
+                        (1.00, "100%", "Ctrl+1"),
+                        (1.50, "150%", ""),
+                        (2.00, "200%", "Ctrl+2"),
+                        (3.00, "300%", "Ctrl+3"),
+                        (4.00, "400%", "Ctrl+4"),
+                        (8.00, "800%", "Ctrl+8"),
+                        (16.00, "1600%", "Ctrl+6"),
+                        (32.00, "3200%", ""),
+                        (64.00, "6400%", ""),
+                    ];
+                    for &(z, lbl, sc) in zoom_levels {
+                        let active = (app.doc().zoom - z).abs() < 0.005;
+                        let text = if active {
+                            format!("✓ {lbl}")
+                        } else {
+                            format!("  {lbl}")
+                        };
+                        if ctx_submenu_row(ui, p, true, &text, sc) {
+                            app.set_zoom(z);
+                            close_menu = true;
+                            ui.close();
+                        }
+                    }
+                });
+                if ctx_menu_row(ui, p, has_objects, "Select All", "Ctrl+A") {
+                    app.select_all();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, has_objects, "Flatten Layers", "Ctrl+Alt+E") {
+                    app.select_all();
+                    app.flatten_selected_to_bitmap();
+                    close_menu = true;
+                }
+                ui.separator();
+                ui.menu_button("  Modify Canvas", |ui| {
+                    if ctx_submenu_row(ui, p, true, "Image Size…", "") {
+                        app.open_image_size_dialog();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(ui, p, true, "Canvas Size…", "") {
+                        app.open_canvas_size_dialog();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(ui, p, true, "Canvas Color…", "") {
+                        app.bottom_collapsed = false;
+                        app.clear_selection();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    ui.separator();
+                    if ctx_submenu_row(ui, p, true, "Trim Canvas", "Ctrl+Alt+T") {
+                        app.fit_canvas_to_contents();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(ui, p, true, "Fit Canvas", "Ctrl+Alt+F") {
+                        app.fit_canvas_to_contents();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    ui.separator();
+                    if ctx_submenu_row(ui, p, true, "Rotate 180°", "") {
+                        app.rotate_canvas_180();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(ui, p, true, "Rotate 90° CW", "") {
+                        app.rotate_canvas_90();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(ui, p, true, "Rotate 90° CCW", "") {
+                        app.rotate_canvas_ccw_90();
+                        close_menu = true;
+                        ui.close();
+                    }
+                });
+                ui.separator();
+                if ctx_menu_row(ui, p, true, "Insert New Button…", "Ctrl+Shift+F8") {
+                    app.insert_common_library_item("Primary Button");
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Insert New Symbol…", "Ctrl+F8") {
+                    app.insert_auto_shape(crate::doc::AutoShapeKind::RoundedRect);
+                    app.convert_selection_to_symbol();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Insert Empty Bitmap", "") {
+                    app.add_layer();
+                    app.set_tool(Tool::Brush);
+                    close_menu = true;
+                }
+                ui.separator();
+                if ctx_menu_row(ui, p, true, "Import…", "Ctrl+R") {
+                    app.begin_file_dialog(crate::app::FileMode::Import);
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Export…", "Ctrl+Shift+R") {
+                    app.begin_file_dialog(crate::app::FileMode::Export);
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Image Preview…", "Ctrl+Shift+X") {
+                    app.open_image_preview_dialog();
+                    close_menu = true;
+                }
+                ui.separator();
+                ui.menu_button("  Toolbars", |ui| {
+                    for (checked, lbl, sc, action) in [
+                        (app.show_rulers, "Rulers", "Ctrl+Alt+R", 0u8),
+                        (app.show_grid, "Grid", "Ctrl+Alt+G", 1u8),
+                        (app.show_guides, "Guides", "Ctrl+;", 2u8),
+                    ] {
+                        let text = if checked {
+                            format!("✓ {lbl}")
+                        } else {
+                            format!("  {lbl}")
+                        };
+                        if ctx_submenu_row(ui, p, true, &text, sc) {
+                            match action {
+                                0 => app.show_rulers = !app.show_rulers,
+                                1 => app.show_grid = !app.show_grid,
+                                _ => app.show_guides = !app.show_guides,
+                            }
+                            close_menu = true;
+                            ui.close();
+                        }
+                    }
+                    ui.separator();
+                    if ctx_submenu_row(ui, p, true, "Load FireCraft Demo", "") {
+                        app.load_demo_showcase();
+                        close_menu = true;
+                        ui.close();
+                    }
+                });
+                ui.menu_button("  Panels", |ui| {
+                    use crate::app::PanelId;
+                    let tools_lbl = if !app.tools_collapsed {
+                        "✓ Tools"
+                    } else {
+                        "  Tools"
+                    };
+                    if ctx_submenu_row(ui, p, true, tools_lbl, "Ctrl+F2") {
+                        app.tools_collapsed = !app.tools_collapsed;
+                        close_menu = true;
+                        ui.close();
+                    }
+                    let props_lbl = if !app.bottom_collapsed {
+                        "✓ Properties"
+                    } else {
+                        "  Properties"
+                    };
+                    if ctx_submenu_row(ui, p, true, props_lbl, "Ctrl+F3") {
+                        app.bottom_collapsed = !app.bottom_collapsed;
+                        close_menu = true;
+                        ui.close();
+                    }
+                    ui.separator();
+                    for (pid, lbl, sc) in [
+                        (PanelId::Optimize, "Optimize", "F6"),
+                        (PanelId::Layers, "Layers", "F2"),
+                        (PanelId::States, "States", "Shift+F2"),
+                        (PanelId::History, "History", "Shift+F10"),
+                        (PanelId::AutoShapes, "Auto Shapes", ""),
+                        (PanelId::Styles, "Styles", "Ctrl+F11"),
+                        (PanelId::CommonLibrary, "Library", "F7"),
+                        (PanelId::Url, "URL", "Alt+Shift+F10"),
+                        (PanelId::ColorMixer, "Color Mixer", "Shift+F9"),
+                        (PanelId::Swatches, "Swatches", "Ctrl+F9"),
+                        (PanelId::Info, "Info", "Alt+Shift+F12"),
+                        (PanelId::Behaviors, "Behaviors", "Shift+F3"),
+                    ] {
+                        let open = app.is_panel_visible(pid);
+                        let text = if open {
+                            format!("✓ {lbl}")
+                        } else {
+                            format!("  {lbl}")
+                        };
+                        if ctx_submenu_row(ui, p, true, &text, sc) {
+                            app.toggle_panel_visibility(pid);
+                            close_menu = true;
+                            ui.close();
+                        }
+                    }
+                    let find_lbl = if app.show_find_replace {
+                        "✓ Find and Replace"
+                    } else {
+                        "  Find and Replace"
+                    };
+                    if ctx_submenu_row(ui, p, true, find_lbl, "Ctrl+F") {
+                        app.show_find_replace = !app.show_find_replace;
+                        close_menu = true;
+                        ui.close();
+                    }
+                });
+                ui.separator();
+                if ctx_menu_row(ui, p, true, "Preferences…", "Ctrl+U") {
+                    app.open_preferences_dialog();
+                    close_menu = true;
+                }
+                if ctx_menu_row(
+                    ui,
+                    p,
+                    true,
+                    if app.window_fullscreen {
+                        "Exit Application Full Screen"
+                    } else {
+                        "Application Full Screen"
+                    },
+                    "F11",
+                ) {
+                    app.toggle_window_fullscreen();
+                    close_menu = true;
+                }
+            }
+        });
+    });
+
+    if close_menu || !is_open {
+        app.context_menu_pos = None;
+    }
+}
+
 fn render_viewport(
     painter: &Painter,
     viewport_rect: Rect,
@@ -2169,6 +3186,223 @@ fn paint_bitmap_alpha_shadow(
     }
 }
 
+/// Returns the screen-space extrusion vectors of enabled `SolidShadow` effects
+/// that appear above `eff_idx` in the filter stack, so a later `DropShadow` casts
+/// around the combined `[object + SolidShadow]` silhouette instead of only the object.
+fn preceding_solid_shadows(effects: &[LiveEffect], eff_idx: usize, zoom: f32) -> Vec<Vec2> {
+    effects[..eff_idx]
+        .iter()
+        .filter_map(|e| match e {
+            LiveEffect::SolidShadow {
+                distance,
+                angle_deg,
+                enabled: true,
+                ..
+            } => {
+                let rad = angle_deg.to_radians();
+                Some(Vec2::new(distance * rad.cos(), distance * rad.sin()) * zoom)
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// Computes the signed area of a screen-space polygon (positive = CW in +Y-down coordinates).
+fn polygon_signed_area(pts: &[Pos2]) -> f32 {
+    if pts.len() < 3 {
+        return 0.0;
+    }
+    let mut sum = 0.0_f32;
+    for i in 0..pts.len() {
+        let a = pts[i];
+        let b = pts[(i + 1) % pts.len()];
+        sum += a.x * b.y - b.x * a.y;
+    }
+    sum * 0.5
+}
+
+/// Returns `true` when all consecutive edge turns share the same sign.
+fn polygon_is_convex(pts: &[Pos2]) -> bool {
+    if pts.len() < 3 {
+        return false;
+    }
+    let mut sign = 0.0_f32;
+    for i in 0..pts.len() {
+        let a = pts[i];
+        let b = pts[(i + 1) % pts.len()];
+        let c = pts[(i + 2) % pts.len()];
+        let ab = b - a;
+        let bc = c - b;
+        let cross = ab.x * bc.y - ab.y * bc.x;
+        if cross.abs() < 1e-4 {
+            continue;
+        }
+        if sign == 0.0 {
+            sign = cross;
+        } else if sign * cross < 0.0 {
+            return false;
+        }
+    }
+    true
+}
+
+/// Extracts exact screen-space polygon vertices for vector shapes that can be
+/// geometrically extruded along a `SolidShadow` or `DropShadow` vector without
+/// discrete step stamping.
+fn shape_screen_polygon(
+    origin: Vec2,
+    zoom: f32,
+    obj: &Obj,
+    expand_screen: f32,
+) -> Option<Vec<Pos2>> {
+    let expand_doc = expand_screen / zoom.max(0.01);
+    match &obj.kind {
+        Shape::Rect {
+            min,
+            max,
+            corner_radius,
+            ..
+        } if *corner_radius <= 0.5 => {
+            let a = to_screen(origin, zoom, *min);
+            let b = to_screen(origin, zoom, *max);
+            let r = Rect::from_min_max(a.min(b), a.max(b)).expand(expand_screen);
+            Some(vec![
+                r.left_top(),
+                r.right_top(),
+                r.right_bottom(),
+                r.left_bottom(),
+            ])
+        }
+        Shape::Polygon {
+            center,
+            radius,
+            sides,
+            star_inner,
+            angle_rad,
+        } => {
+            let pts: Vec<Pos2> = Obj::polygon_vertices(
+                *center,
+                *radius + expand_doc,
+                *sides,
+                *star_inner,
+                *angle_rad,
+            )
+            .into_iter()
+            .map(|p| to_screen(origin, zoom, p))
+            .collect();
+            (pts.len() >= 3).then_some(pts)
+        }
+        Shape::Path {
+            points,
+            closed: true,
+            handles,
+        } if points.len() > 2 && obj.path_holes.is_empty() => {
+            let path_points = crate::geometry::flatten_path(
+                points,
+                handles,
+                true,
+                (0.5 / zoom.max(0.1)).clamp(0.05, 3.0),
+            );
+            let center = obj
+                .bounds()
+                .map(|(lo, hi)| (lo + hi) * 0.5)
+                .unwrap_or_default();
+            let pts: Vec<Pos2> = path_points
+                .iter()
+                .map(|p| {
+                    let dir = *p - center;
+                    to_screen(origin, zoom, *p + dir.normalized() * expand_doc)
+                })
+                .collect();
+            (pts.len() >= 3).then_some(pts)
+        }
+        _ => None,
+    }
+}
+
+/// Paints an exact geometric extrusion of `pts` along `d` with zero discrete
+/// stepping and zero sawtooth artifacts at any zoom level.
+///
+/// When `outer_only` is `true` and `pts` is convex, only the non-overlapping
+/// outward-facing extrusion quads are drawn so semi-transparent shadows keep
+/// uniform opacity with no interior fill bleed or stacking darkening.
+fn paint_polygon_extrusion(
+    painter: &Painter,
+    pts: &[Pos2],
+    d: Vec2,
+    color: Color32,
+    outer_only: bool,
+) {
+    if pts.len() < 3 {
+        return;
+    }
+    let area = polygon_signed_area(pts);
+    let convex = polygon_is_convex(pts);
+    let draw_cap = !(outer_only && convex);
+    if draw_cap {
+        let shifted: Vec<Pos2> = pts.iter().map(|p| *p + d).collect();
+        if convex {
+            painter.add(egui::Shape::convex_polygon(shifted, color, Stroke::NONE));
+        } else {
+            let doc_pts: Vec<Vec2> = shifted.iter().map(|p| Vec2::new(p.x, p.y)).collect();
+            if let Some(tris) = triangulate_simple_polygon(&doc_pts) {
+                paint_solid_mesh(painter, &shifted, &tris, color);
+            }
+        }
+    }
+    let cw = area >= 0.0;
+    for i in 0..pts.len() {
+        let p0 = pts[i];
+        let p1 = pts[(i + 1) % pts.len()];
+        let edge = p1 - p0;
+        let outward = if cw {
+            Vec2::new(edge.y, -edge.x)
+        } else {
+            Vec2::new(-edge.y, edge.x)
+        };
+        if !convex || outward.dot(d) > 0.01 {
+            let quad = if outward.dot(d) >= 0.0 {
+                vec![p0, p1, p1 + d, p0 + d]
+            } else {
+                vec![p0, p0 + d, p1 + d, p1]
+            };
+            painter.add(egui::Shape::convex_polygon(quad, color, Stroke::NONE));
+        }
+    }
+}
+
+/// Computes the 6-vertex convex hull of an axis-aligned rectangle `r` and `r` translated by `d`.
+fn rect_extrusion_hull(r: Rect, d: Vec2) -> Vec<Pos2> {
+    let tl = r.left_top();
+    let tr = r.right_top();
+    let br = r.right_bottom();
+    let bl = r.left_bottom();
+    match (d.x >= 0.0, d.y >= 0.0) {
+        (true, true) => vec![tl, tr, tr + d, br + d, bl + d, bl],
+        (true, false) => vec![bl, tl, tl + d, tr + d, br + d, br],
+        (false, true) => vec![tr, br, br + d, bl + d, tl + d, tl],
+        (false, false) => vec![br, bl, bl + d, tl + d, tr + d, tr],
+    }
+}
+
+/// Computes the effective opacity multiplier for a `SolidShadow` so semi-transparent
+/// objects (whether via object `opacity` or fill alpha) keep their transparency
+/// instead of rendering a 100% opaque extruded block underneath.
+fn solid_shadow_alpha(obj: &Obj, obj_alpha: f32, shadow_color: Color32) -> f32 {
+    let base = (shadow_color.a() as f32 / 255.0) * obj_alpha.clamp(0.0, 1.0);
+    let fill_factor = match obj.fill {
+        Some(f) => f.a() as f32 / 255.0,
+        None => {
+            if matches!(obj.kind, Shape::Bitmap { .. }) {
+                1.0
+            } else {
+                0.0
+            }
+        }
+    };
+    (base * fill_factor).clamp(0.0, 1.0)
+}
+
 /// Paints a solid, optionally expanded silhouette of `obj` for shadows and glows. Expansion is
 /// applied in document space so the falloff stays proportional at every zoom level.
 #[allow(clippy::too_many_arguments)]
@@ -2290,13 +3524,24 @@ fn paint_silhouette(
             } else {
                 egui::FontFamily::Proportional
             };
-            painter.text(
-                p,
-                Align2::LEFT_BOTTOM,
-                text,
-                FontId::new((size * zoom).max(6.0), family),
-                color,
-            );
+            let align = match obj.text_style.align {
+                crate::doc::TextAlign::Left => Align2::LEFT_BOTTOM,
+                crate::doc::TextAlign::Center => Align2::CENTER_BOTTOM,
+                crate::doc::TextAlign::Right => Align2::RIGHT_BOTTOM,
+            };
+            let font_id = FontId::new((size * zoom).max(6.0), family);
+            if expand_screen > 0.4 {
+                // Fan blurred text shadow passes radially around `offset` so Drop Shadow
+                // blur works cleanly on text instead of stamping a hard duplicate.
+                let rad_r = expand_screen * 0.55;
+                let ring_alpha = color.gamma_multiply(0.28);
+                for i in 0..8 {
+                    let ang = (i as f32 / 8.0) * std::f32::consts::TAU;
+                    let dp = Vec2::new(ang.cos() * rad_r, ang.sin() * rad_r);
+                    painter.text(p + dp, align, text, font_id.clone(), ring_alpha);
+                }
+            }
+            painter.text(p, align, text, font_id, color);
         }
         Shape::Group { children } => {
             for ch in children {
@@ -2335,6 +3580,182 @@ fn fill_polygon(painter: &Painter, pts: &[Pos2], star_inner: f32, center: Pos2, 
         }
         painter.add(egui::Shape::mesh(mesh));
     }
+}
+
+/// Draws a vertical linear gradient in bands, clipping each band to `bounds`. The caller draws
+/// the actual shape inside the clip, so rectangles, ellipses, polygons, and paths all get a
+/// gradient that respects their silhouette.
+#[cfg(test)]
+fn paint_gradient(
+    painter: &Painter,
+    bounds: Rect,
+    gradient: &GradientFill,
+    alpha: f32,
+    mut draw: impl FnMut(&Painter, Color32),
+) {
+    if bounds.height() <= 0.5 {
+        draw(painter, gradient.start.gamma_multiply(alpha));
+        return;
+    }
+    let steps = 32;
+    let clip = painter.clip_rect();
+    for i in 0..steps {
+        let t = (i as f32 + 0.5) / steps as f32;
+        let color = gradient.sample(Vec2::new(0.5, t)).gamma_multiply(alpha);
+        let y0 = bounds.top() + bounds.height() * (i as f32 / steps as f32);
+        let y1 = bounds.top() + bounds.height() * ((i + 1) as f32 / steps as f32) + 0.6;
+        let band = Rect::from_min_max(
+            pos2(bounds.left() - 1.0, y0),
+            pos2(bounds.right() + 1.0, y1),
+        );
+        let clipped = painter.with_clip_rect(band.intersect(clip));
+        draw(&clipped, color);
+    }
+}
+
+fn subdivide_gradient_mesh(
+    points: &[Pos2],
+    triangles: &[[usize; 3]],
+    levels: u8,
+) -> (Vec<Pos2>, Vec<[usize; 3]>) {
+    let mut pts = points.to_vec();
+    let mut tris = triangles.to_vec();
+    for _ in 0..levels {
+        let mut next_tris = Vec::with_capacity(tris.len() * 4);
+        let mut edge_mid = std::collections::HashMap::<(usize, usize), usize>::new();
+        let mut midpoint = |a: usize, b: usize, pts: &mut Vec<Pos2>| -> usize {
+            let key = if a < b { (a, b) } else { (b, a) };
+            if let Some(&idx) = edge_mid.get(&key) {
+                return idx;
+            }
+            let p = pts[a].lerp(pts[b], 0.5);
+            let idx = pts.len();
+            pts.push(p);
+            edge_mid.insert(key, idx);
+            idx
+        };
+        for [a, b, c] in tris {
+            let ab = midpoint(a, b, &mut pts);
+            let bc = midpoint(b, c, &mut pts);
+            let ca = midpoint(c, a, &mut pts);
+            next_tris.push([a, ab, ca]);
+            next_tris.push([ab, b, bc]);
+            next_tris.push([ca, bc, c]);
+            next_tris.push([ab, bc, ca]);
+        }
+        tris = next_tris;
+    }
+    (pts, tris)
+}
+
+fn paint_gradient_mesh(
+    painter: &Painter,
+    bounds: Rect,
+    points: &[Pos2],
+    triangles: &[[usize; 3]],
+    gradient: &GradientFill,
+    alpha: f32,
+) {
+    if points.is_empty() || triangles.is_empty() {
+        return;
+    }
+    let needs_subdivision = gradient.active_stop_count() > 2
+        || gradient.kind != crate::doc::GradientKind::Linear
+        || gradient.has_opacity_variation();
+    let levels = if !needs_subdivision {
+        0
+    } else if triangles.len() <= 8 {
+        3
+    } else if triangles.len() <= 32 {
+        2
+    } else if triangles.len() <= 96 {
+        1
+    } else {
+        0
+    };
+    let subdivided;
+    let (sample_points, sample_tris): (&[Pos2], &[[usize; 3]]) = if levels > 0 {
+        subdivided = subdivide_gradient_mesh(points, triangles, levels);
+        (&subdivided.0, &subdivided.1)
+    } else {
+        (points, triangles)
+    };
+    let width = bounds.width().max(f32::EPSILON);
+    let height = bounds.height().max(f32::EPSILON);
+    let mut mesh = egui::Mesh::default();
+    for point in sample_points {
+        let normalized = Vec2::new(
+            (point.x - bounds.left()) / width,
+            (point.y - bounds.top()) / height,
+        );
+        let color = gradient.sample(normalized).gamma_multiply(alpha);
+        mesh.colored_vertex(*point, color);
+    }
+    for [a, b, c] in sample_tris {
+        mesh.add_triangle(*a as u32, *b as u32, *c as u32);
+    }
+    painter.add(egui::Shape::mesh(mesh));
+}
+
+fn paint_solid_mesh(painter: &Painter, points: &[Pos2], triangles: &[[usize; 3]], color: Color32) {
+    if points.is_empty() || triangles.is_empty() {
+        return;
+    }
+    let mut mesh = egui::Mesh::default();
+    for point in points {
+        mesh.colored_vertex(*point, color);
+    }
+    for [a, b, c] in triangles {
+        mesh.add_triangle(*a as u32, *b as u32, *c as u32);
+    }
+    painter.add(egui::Shape::mesh(mesh));
+}
+
+fn gradient_fan_triangles(point_count: usize) -> Vec<[usize; 3]> {
+    (0..point_count)
+        .map(|index| [0, index + 1, ((index + 1) % point_count) + 1])
+        .collect()
+}
+
+fn rounded_rect_gradient_points(rect: Rect, radius: f32) -> Vec<Pos2> {
+    let radius = radius.clamp(0.0, rect.width().min(rect.height()) * 0.5);
+    if radius <= 0.5 {
+        return vec![
+            rect.center(),
+            rect.left_top(),
+            rect.right_top(),
+            rect.right_bottom(),
+            rect.left_bottom(),
+        ];
+    }
+    let corners = [
+        (pos2(rect.right() - radius, rect.top() + radius), -90.0_f32),
+        (pos2(rect.right() - radius, rect.bottom() - radius), 0.0),
+        (pos2(rect.left() + radius, rect.bottom() - radius), 90.0),
+        (pos2(rect.left() + radius, rect.top() + radius), 180.0),
+    ];
+    let mut points = Vec::with_capacity(1 + corners.len() * 8);
+    points.push(rect.center());
+    let segments = 8;
+    for (center, start_deg) in corners {
+        for i in 0..segments {
+            let angle = (start_deg + 90.0 * i as f32 / (segments - 1) as f32).to_radians();
+            points.push(pos2(
+                center.x + radius * angle.cos(),
+                center.y + radius * angle.sin(),
+            ));
+        }
+    }
+    points
+}
+
+fn gradient_handle_points(obj: &Obj, gradient: &GradientFill) -> Option<(Vec2, Vec2)> {
+    let (lo, hi) = obj.bounds()?;
+    let size = hi - lo;
+    Some((
+        lo + Vec2::new(size.x * gradient.start_pos.x, size.y * gradient.start_pos.y),
+        lo + Vec2::new(size.x * gradient.end_pos.x, size.y * gradient.end_pos.y),
+    ))
 }
 
 fn draw_dotted_rect(painter: &Painter, rect: Rect, stroke: Stroke, dash: f32, gap: f32) {
@@ -2377,12 +3798,7 @@ fn draw_checkerboard(painter: &Painter, rect: Rect) {
 
 #[path = "canvas/grid_rulers.rs"]
 mod grid_rulers;
-mod render;
 use grid_rulers::*;
-
-#[path = "canvas/draw_obj.rs"]
-mod draw_obj;
-use draw_obj::draw_obj;
 
 fn draw_page(
     painter: &Painter,
@@ -2595,6 +4011,12 @@ fn draw_page(
     }
 }
 
+pub fn to_screen(origin: Vec2, zoom: f32, p: Vec2) -> Pos2 {
+    pos2(origin.x + p.x * zoom, origin.y + p.y * zoom)
+}
+
+/// Multiplies each pixel's alpha by the mask's alpha, leaving color channels
+/// untouched. Shared by the mask-group compositing path.
 pub(crate) fn mask_rgba_alpha(content: &mut [u8], mask: &[u8], luminance: bool, invert: bool) {
     let (content_pixels, _) = content.as_chunks_mut::<4>();
     let (mask_pixels, _) = mask.as_chunks::<4>();
@@ -2680,6 +4102,1908 @@ fn draw_transform_box(
             FontId::proportional(11.0),
             Color32::WHITE,
         );
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn draw_obj(
+    painter: &Painter,
+    app: &mut FireCraft,
+    obj: &Obj,
+    origin: Vec2,
+    zoom: f32,
+    alpha: f32,
+    key: (usize, usize),
+    preview_mode: bool,
+    single_selection: bool,
+) {
+    let (layer_index, obj_index) = key;
+    let adjust_color = |mut c: Color32| -> Color32 {
+        for eff in &obj.effects {
+            if let LiveEffect::ColorAdjust {
+                brightness,
+                contrast,
+                saturation,
+                enabled: true,
+            } = eff
+            {
+                let mut r = c.r() as f32 / 255.0;
+                let mut g = c.g() as f32 / 255.0;
+                let mut b = c.b() as f32 / 255.0;
+                let lum = 0.299 * r + 0.587 * g + 0.114 * b;
+                let sat = (1.0 + *saturation).max(0.0);
+                r = lum + (r - lum) * sat;
+                g = lum + (g - lum) * sat;
+                b = lum + (b - lum) * sat;
+                let con = (1.0 + *contrast).max(0.05);
+                r = (r - 0.5) * con + 0.5 + *brightness;
+                g = (g - 0.5) * con + 0.5 + *brightness;
+                b = (b - 0.5) * con + 0.5 + *brightness;
+                c = Color32::from_rgba_unmultiplied(
+                    (r.clamp(0.0, 1.0) * 255.0).round() as u8,
+                    (g.clamp(0.0, 1.0) * 255.0).round() as u8,
+                    (b.clamp(0.0, 1.0) * 255.0).round() as u8,
+                    c.a(),
+                );
+            }
+            if let LiveEffect::Levels {
+                black,
+                white,
+                gamma,
+                enabled: true,
+            } = eff
+            {
+                c = Color32::from_rgba_unmultiplied(
+                    LiveEffect::apply_levels_channel(c.r(), *black, *white, *gamma),
+                    LiveEffect::apply_levels_channel(c.g(), *black, *white, *gamma),
+                    LiveEffect::apply_levels_channel(c.b(), *black, *white, *gamma),
+                    c.a(),
+                );
+            }
+            if let LiveEffect::Curves {
+                points,
+                enabled: true,
+            } = eff
+            {
+                let lut = LiveEffect::curves_lut(points);
+                c = Color32::from_rgba_unmultiplied(
+                    lut[c.r() as usize],
+                    lut[c.g() as usize],
+                    lut[c.b() as usize],
+                    c.a(),
+                );
+            }
+            if let LiveEffect::ConvertToAlpha { enabled: true } = eff {
+                // Preview parity with the raster path: dark becomes opaque
+                // black. (Noise/sharpen/find-edges/motion are raster-only
+                // kernels; they apply in export and bitmap flattening.)
+                let lum =
+                    0.299 * f32::from(c.r()) + 0.587 * f32::from(c.g()) + 0.114 * f32::from(c.b());
+                let a = ((255.0 - lum) * f32::from(c.a()) / 255.0).round() as u8;
+                c = Color32::from_rgba_unmultiplied(0, 0, 0, a);
+            }
+        }
+        c
+    };
+    let fill = obj.fill.map(|c| adjust_color(c).gamma_multiply(alpha));
+    let stroke = obj
+        .stroke
+        .map(|c| adjust_color(c).gamma_multiply(alpha))
+        .unwrap_or(Color32::TRANSPARENT);
+    let sw = (obj.width * zoom).max(0.6);
+
+    // Draw Live Effects back-to-front (bottom of list furthest back, top of list closest
+    // to the object) to match Adobe Fireworks CS6 filter stack ordering.
+    if obj.bounds().is_some() {
+        for (eff_idx, eff) in obj.effects.iter().enumerate().rev() {
+            if !eff.is_enabled() {
+                continue;
+            }
+            match eff {
+                LiveEffect::DropShadow {
+                    distance,
+                    angle_deg,
+                    blur,
+                    color,
+                    ..
+                } => {
+                    let rad = angle_deg.to_radians();
+                    let offset = Vec2::new(distance * rad.cos(), distance * rad.sin()) * zoom;
+                    let solid_exts = preceding_solid_shadows(&obj.effects, eff_idx, zoom);
+                    if let Shape::Bitmap {
+                        at,
+                        pixels,
+                        size,
+                        pixel_size,
+                    } = &obj.kind
+                    {
+                        if solid_exts.is_empty() {
+                            paint_bitmap_alpha_shadow(
+                                painter,
+                                app,
+                                *at,
+                                pixels.as_slice(),
+                                *size,
+                                *pixel_size,
+                                origin,
+                                zoom,
+                                *blur,
+                                *color,
+                                alpha,
+                                offset,
+                            );
+                        } else {
+                            let mut total_ext = Vec2::ZERO;
+                            for ext in &solid_exts {
+                                total_ext += *ext;
+                            }
+                            let steps = total_ext.length().ceil().clamp(1.0, 64.0) as usize;
+                            let step_alpha = (alpha / (steps as f32).sqrt()).clamp(0.02, alpha);
+                            for s in 0..=steps {
+                                let t = s as f32 / steps as f32;
+                                paint_bitmap_alpha_shadow(
+                                    painter,
+                                    app,
+                                    *at,
+                                    pixels.as_slice(),
+                                    *size,
+                                    *pixel_size,
+                                    origin,
+                                    zoom,
+                                    *blur,
+                                    *color,
+                                    step_alpha,
+                                    offset + total_ext * t,
+                                );
+                            }
+                        }
+                    } else {
+                        let steps = (*blur * 1.5).ceil().clamp(6.0, 12.0) as i32;
+                        let weights: Vec<f32> = (1..=steps)
+                            .map(|s| {
+                                let t = (s - 1) as f32 / steps.max(1) as f32;
+                                (1.0 - t * 0.85).powi(2)
+                            })
+                            .collect();
+                        let w_sum: f32 = weights.iter().sum::<f32>().max(0.001);
+                        let rect_ext = if solid_exts.len() == 1 {
+                            match &obj.kind {
+                                Shape::Rect { min, max, .. } => {
+                                    let a = to_screen(origin, zoom, *min) + offset;
+                                    let b = to_screen(origin, zoom, *max) + offset;
+                                    Some((Rect::from_min_max(a.min(b), a.max(b)), solid_exts[0]))
+                                }
+                                _ => None,
+                            }
+                        } else {
+                            None
+                        };
+                        for idx in (0..steps as usize).rev() {
+                            let s = idx + 1;
+                            let expand = (s as f32 / steps as f32) * blur * zoom * 0.65;
+                            let c = color.gamma_multiply((alpha * weights[idx] / w_sum) * 1.35);
+                            if let Some((base_r, ext)) = rect_ext {
+                                let hull = rect_extrusion_hull(base_r.expand(expand), ext);
+                                painter.add(egui::Shape::convex_polygon(hull, c, Stroke::NONE));
+                            } else if solid_exts.is_empty() {
+                                paint_silhouette(
+                                    painter, app, obj, origin, zoom, c, expand, offset,
+                                );
+                            } else if solid_exts.len() == 1
+                                && let Some(base_pts) =
+                                    shape_screen_polygon(origin, zoom, obj, expand)
+                            {
+                                let shifted: Vec<Pos2> =
+                                    base_pts.into_iter().map(|p| p + offset).collect();
+                                paint_polygon_extrusion(painter, &shifted, solid_exts[0], c, false);
+                            } else {
+                                // Fallback for non-polygon shapes (e.g. text) with preceding Solid Shadow(s):
+                                // draw silhouettes along each preceding extrusion vector.
+                                for ext in &solid_exts {
+                                    let sub = (ext.length() / 6.0).ceil().clamp(1.0, 24.0) as usize;
+                                    for j in 0..=sub {
+                                        let t = j as f32 / sub as f32;
+                                        paint_silhouette(
+                                            painter,
+                                            app,
+                                            obj,
+                                            origin,
+                                            zoom,
+                                            c,
+                                            expand,
+                                            offset + *ext * t,
+                                        );
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                LiveEffect::SolidShadow {
+                    distance,
+                    angle_deg,
+                    color,
+                    ..
+                } => {
+                    // Fireworks CS6 Solid Shadow extrudes continuously from the
+                    // object edge out to `distance` along `angle_deg` (solid 3D block).
+                    let target_a = solid_shadow_alpha(obj, alpha, *color);
+                    if target_a > 0.004 {
+                        let rad = angle_deg.to_radians();
+                        let full_offset =
+                            Vec2::new(distance * rad.cos(), distance * rad.sin()) * zoom;
+                        let steps = full_offset.length().ceil().clamp(1.0, 256.0) as usize;
+                        let step_a = if target_a >= 0.99 || steps <= 1 {
+                            target_a
+                        } else {
+                            (1.0 - (1.0 - target_a).powf(1.0 / steps as f32)).clamp(0.0, 1.0)
+                        };
+                        let [sr, sg, sb, _] = color.to_srgba_unmultiplied();
+                        let exact_c = Color32::from_rgba_unmultiplied(
+                            sr,
+                            sg,
+                            sb,
+                            (target_a * 255.0).round() as u8,
+                        );
+                        if let Shape::Bitmap {
+                            at,
+                            pixels,
+                            size,
+                            pixel_size,
+                        } = &obj.kind
+                        {
+                            for s in (1..=steps).rev() {
+                                let t = s as f32 / steps as f32;
+                                paint_bitmap_alpha_shadow(
+                                    painter,
+                                    app,
+                                    *at,
+                                    pixels.as_slice(),
+                                    *size,
+                                    *pixel_size,
+                                    origin,
+                                    zoom,
+                                    0.0,
+                                    *color,
+                                    step_a,
+                                    full_offset * t,
+                                );
+                            }
+                        } else if let Some(pts) = shape_screen_polygon(origin, zoom, obj, 0.0) {
+                            // Exact geometric extrusion for rectangles, rotated rectangles
+                            // (Shape::Path), polygons, and stars: zero sawtooth ridges at
+                            // any zoom level and uniform alpha with no fake gradient fade.
+                            paint_polygon_extrusion(
+                                painter,
+                                &pts,
+                                full_offset,
+                                exact_c,
+                                target_a < 0.99,
+                            );
+                        } else {
+                            let c = Color32::from_rgba_unmultiplied(
+                                sr,
+                                sg,
+                                sb,
+                                (step_a * 255.0).round() as u8,
+                            );
+                            for s in (1..=steps).rev() {
+                                let t = s as f32 / steps as f32;
+                                paint_silhouette(
+                                    painter,
+                                    app,
+                                    obj,
+                                    origin,
+                                    zoom,
+                                    c,
+                                    0.0,
+                                    full_offset * t,
+                                );
+                            }
+                        }
+                    }
+                }
+                LiveEffect::Glow {
+                    radius,
+                    color,
+                    inner: false,
+                    ..
+                } => {
+                    if let Shape::Bitmap {
+                        at,
+                        pixels,
+                        size,
+                        pixel_size,
+                    } = &obj.kind
+                    {
+                        paint_bitmap_alpha_shadow(
+                            painter,
+                            app,
+                            *at,
+                            pixels.as_slice(),
+                            *size,
+                            *pixel_size,
+                            origin,
+                            zoom,
+                            *radius,
+                            *color,
+                            alpha,
+                            Vec2::ZERO,
+                        );
+                    } else {
+                        let steps = 8;
+                        for s in (1..=steps).rev() {
+                            let expand = (s as f32 / steps as f32) * radius * zoom * 0.6;
+                            let t = (s - 1) as f32 / steps as f32;
+                            let c = color.gamma_multiply(alpha * 0.28 * (1.0 - t * 0.75).powi(2));
+                            paint_silhouette(
+                                painter,
+                                app,
+                                obj,
+                                origin,
+                                zoom,
+                                c,
+                                expand,
+                                Vec2::ZERO,
+                            );
+                        }
+                    }
+                }
+                LiveEffect::GaussianBlur { radius, .. } => {
+                    if let Some(blur_fill) = fill {
+                        let steps = (*radius * 0.5).ceil().clamp(2.0, 5.0) as i32;
+                        for s in (1..=steps).rev() {
+                            let expand = (s as f32 / steps as f32) * radius * zoom * 0.45;
+                            let c = blur_fill.gamma_multiply(0.22 / steps as f32);
+                            paint_silhouette(
+                                painter,
+                                app,
+                                obj,
+                                origin,
+                                zoom,
+                                c,
+                                expand,
+                                Vec2::ZERO,
+                            );
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    let stroke_kind = match obj.stroke_position {
+        crate::doc::StrokePosition::Inside => egui::StrokeKind::Inside,
+        crate::doc::StrokePosition::Center => egui::StrokeKind::Middle,
+        crate::doc::StrokePosition::Outside => egui::StrokeKind::Outside,
+    };
+
+    match &obj.kind {
+        Shape::Rect {
+            min,
+            max,
+            corner_radius,
+            ..
+        } => {
+            let a = to_screen(origin, zoom, *min);
+            let b = to_screen(origin, zoom, *max);
+            let r = Rect::from_min_max(a.min(b), a.max(b));
+            let cr = *corner_radius * zoom;
+            if obj.fill_edge == crate::doc::FillEdge::Feather
+                && obj.fill_feather > 0.0
+                && let Some(f) = fill
+            {
+                let feather_px = (obj.fill_feather * zoom).clamp(1.0, 48.0);
+                for step in (1..=3).rev() {
+                    let frac = step as f32 / 3.0;
+                    let a_step = ((f.a() as f32) * (0.28 * (1.0 - frac * 0.65))) as u8;
+                    let fc = Color32::from_rgba_unmultiplied(f.r(), f.g(), f.b(), a_step);
+                    painter.rect_filled(r.expand(feather_px * frac * 0.5), cr, fc);
+                }
+            }
+            if let Some(g) = obj.gradient.as_ref() {
+                let points = rounded_rect_gradient_points(r, cr);
+                let triangles = gradient_fan_triangles(points.len() - 1);
+                paint_gradient_mesh(painter, r, &points, &triangles, g, alpha);
+                paint_fill_texture_mesh(painter, origin, zoom, &points, &triangles, obj, alpha);
+            } else if let Some(f) = fill {
+                painter.rect_filled(r, cr, f);
+                if obj.fill_texture != crate::doc::FillTexture::None
+                    && obj.fill_texture_amount > 0.0
+                {
+                    let points = rounded_rect_gradient_points(r, cr);
+                    let triangles = gradient_fan_triangles(points.len() - 1);
+                    paint_fill_texture_mesh(painter, origin, zoom, &points, &triangles, obj, alpha);
+                }
+            }
+            if obj.stroke.is_some() && obj.width > 0.0 {
+                if matches!(
+                    obj.stroke_style,
+                    crate::doc::StrokeStyle::Dashed | crate::doc::StrokeStyle::Dotted
+                ) {
+                    let inset = match obj.stroke_position {
+                        crate::doc::StrokePosition::Inside => sw * 0.5,
+                        crate::doc::StrokePosition::Center => 0.0,
+                        crate::doc::StrokePosition::Outside => -sw * 0.5,
+                    };
+                    let sr = r.shrink(inset);
+                    let pts = [
+                        sr.left_top(),
+                        sr.right_top(),
+                        sr.right_bottom(),
+                        sr.left_bottom(),
+                    ];
+                    paint_styled_polyline(
+                        painter,
+                        &pts,
+                        true,
+                        sw,
+                        stroke,
+                        obj.stroke_style,
+                        obj.stroke_edge,
+                    );
+                } else {
+                    if matches!(
+                        obj.stroke_style,
+                        crate::doc::StrokeStyle::BasicSoft | crate::doc::StrokeStyle::PixelSoft
+                    ) || obj.stroke_edge > 0.0
+                    {
+                        let soft = ((obj.stroke_edge / 100.0).max(0.35) * sw * 1.4).max(1.5);
+                        let halo = Color32::from_rgba_unmultiplied(
+                            stroke.r(),
+                            stroke.g(),
+                            stroke.b(),
+                            ((stroke.a() as f32) * 0.28) as u8,
+                        );
+                        painter.rect_stroke(r, cr, Stroke::new(sw + soft, halo), stroke_kind);
+                    }
+                    painter.rect_stroke(r, cr, Stroke::new(sw, stroke), stroke_kind);
+                }
+            }
+        }
+        Shape::Ellipse { center, radius, .. } => {
+            let c = to_screen(origin, zoom, *center);
+            let rr = Vec2::new(radius.x.abs() * zoom, radius.y.abs() * zoom);
+            let bounds = Rect::from_center_size(c, rr * 2.0);
+            if obj.fill_edge == crate::doc::FillEdge::Feather
+                && obj.fill_feather > 0.0
+                && let Some(f) = fill
+            {
+                let feather_px = (obj.fill_feather * zoom).clamp(1.0, 48.0);
+                for step in (1..=3).rev() {
+                    let frac = step as f32 / 3.0;
+                    let a_step = ((f.a() as f32) * (0.28 * (1.0 - frac * 0.65))) as u8;
+                    let fc = Color32::from_rgba_unmultiplied(f.r(), f.g(), f.b(), a_step);
+                    let pad = feather_px * frac * 0.5;
+                    painter.add(egui::Shape::ellipse_filled(c, rr + Vec2::splat(pad), fc));
+                }
+            }
+            if let Some(g) = obj.gradient.as_ref() {
+                let segments = 64;
+                let mut points = Vec::with_capacity(segments + 1);
+                points.push(c);
+                points.extend((0..segments).map(|i| {
+                    let angle = std::f32::consts::TAU * i as f32 / segments as f32;
+                    pos2(c.x + rr.x * angle.cos(), c.y + rr.y * angle.sin())
+                }));
+                let triangles = gradient_fan_triangles(segments);
+                paint_gradient_mesh(painter, bounds, &points, &triangles, g, alpha);
+                paint_fill_texture_mesh(painter, origin, zoom, &points, &triangles, obj, alpha);
+            } else if let Some(f) = fill {
+                painter.add(egui::Shape::ellipse_filled(c, rr, f));
+                if obj.fill_texture != crate::doc::FillTexture::None
+                    && obj.fill_texture_amount > 0.0
+                {
+                    let segments = 64;
+                    let mut points = Vec::with_capacity(segments + 1);
+                    points.push(c);
+                    points.extend((0..segments).map(|i| {
+                        let angle = std::f32::consts::TAU * i as f32 / segments as f32;
+                        pos2(c.x + rr.x * angle.cos(), c.y + rr.y * angle.sin())
+                    }));
+                    let triangles = gradient_fan_triangles(segments);
+                    paint_fill_texture_mesh(painter, origin, zoom, &points, &triangles, obj, alpha);
+                }
+            }
+            if obj.stroke.is_some() && obj.width > 0.0 {
+                let delta = match obj.stroke_position {
+                    crate::doc::StrokePosition::Inside => -sw * 0.5,
+                    crate::doc::StrokePosition::Center => 0.0,
+                    crate::doc::StrokePosition::Outside => sw * 0.5,
+                };
+                let srr = Vec2::new((rr.x + delta).max(0.5), (rr.y + delta).max(0.5));
+                if matches!(
+                    obj.stroke_style,
+                    crate::doc::StrokeStyle::Dashed | crate::doc::StrokeStyle::Dotted
+                ) {
+                    let segs = 48usize;
+                    let pts: Vec<Pos2> = (0..segs)
+                        .map(|i| {
+                            let ang = std::f32::consts::TAU * i as f32 / segs as f32;
+                            pos2(c.x + srr.x * ang.cos(), c.y + srr.y * ang.sin())
+                        })
+                        .collect();
+                    paint_styled_polyline(
+                        painter,
+                        &pts,
+                        true,
+                        sw,
+                        stroke,
+                        obj.stroke_style,
+                        obj.stroke_edge,
+                    );
+                } else {
+                    if matches!(
+                        obj.stroke_style,
+                        crate::doc::StrokeStyle::BasicSoft | crate::doc::StrokeStyle::PixelSoft
+                    ) || obj.stroke_edge > 0.0
+                    {
+                        let soft = ((obj.stroke_edge / 100.0).max(0.35) * sw * 1.4).max(1.5);
+                        let halo = Color32::from_rgba_unmultiplied(
+                            stroke.r(),
+                            stroke.g(),
+                            stroke.b(),
+                            ((stroke.a() as f32) * 0.28) as u8,
+                        );
+                        painter.add(egui::Shape::ellipse_stroke(
+                            c,
+                            srr,
+                            Stroke::new(sw + soft, halo),
+                        ));
+                    }
+                    painter.add(egui::Shape::ellipse_stroke(c, srr, Stroke::new(sw, stroke)));
+                }
+            }
+        }
+        Shape::Line { a, b } => {
+            let pts = [to_screen(origin, zoom, *a), to_screen(origin, zoom, *b)];
+            paint_styled_polyline(
+                painter,
+                &pts,
+                false,
+                sw,
+                stroke,
+                obj.stroke_style,
+                obj.stroke_edge,
+            );
+        }
+        Shape::Polygon {
+            center,
+            radius,
+            sides,
+            star_inner,
+            angle_rad,
+        } => {
+            let pts: Vec<Pos2> =
+                Obj::polygon_vertices(*center, *radius, *sides, *star_inner, *angle_rad)
+                    .into_iter()
+                    .map(|p| to_screen(origin, zoom, p))
+                    .collect();
+            let center_screen = to_screen(origin, zoom, *center);
+            let bounds = Rect::from_points(&pts);
+            if let Some(g) = obj.gradient.as_ref() {
+                let mut points = Vec::with_capacity(pts.len() + 1);
+                points.push(center_screen);
+                points.extend(pts.iter().copied());
+                let triangles = gradient_fan_triangles(pts.len());
+                paint_gradient_mesh(painter, bounds, &points, &triangles, g, alpha);
+                paint_fill_texture_mesh(painter, origin, zoom, &points, &triangles, obj, alpha);
+            } else if let Some(f) = fill {
+                fill_polygon(painter, &pts, *star_inner, center_screen, f);
+                if obj.fill_texture != crate::doc::FillTexture::None
+                    && obj.fill_texture_amount > 0.0
+                {
+                    let mut points = Vec::with_capacity(pts.len() + 1);
+                    points.push(center_screen);
+                    points.extend(pts.iter().copied());
+                    let triangles = gradient_fan_triangles(pts.len());
+                    paint_fill_texture_mesh(painter, origin, zoom, &points, &triangles, obj, alpha);
+                }
+            }
+            if obj.stroke.is_some() && obj.width > 0.0 {
+                paint_styled_polyline(
+                    painter,
+                    &pts,
+                    true,
+                    sw,
+                    stroke,
+                    obj.stroke_style,
+                    obj.stroke_edge,
+                );
+            }
+        }
+        Shape::Path {
+            points,
+            closed,
+            handles,
+        } => {
+            if points.len() > 1 {
+                let path_points = crate::geometry::flatten_path(
+                    points,
+                    handles,
+                    *closed,
+                    (0.5 / zoom.max(0.1)).clamp(0.05, 3.0),
+                );
+                let pts: Vec<Pos2> = path_points
+                    .iter()
+                    .map(|p| to_screen(origin, zoom, *p))
+                    .collect();
+                if *closed {
+                    let bounds = Rect::from_points(&pts);
+                    if obj.path_holes.is_empty() {
+                        if let Some(triangles) =
+                            obj.path_triangulation_cache.triangulate(&path_points)
+                        {
+                            if let Some(g) = obj.gradient.as_ref() {
+                                paint_gradient_mesh(painter, bounds, &pts, &triangles, g, alpha);
+                            } else if let Some(f) = fill {
+                                paint_solid_mesh(painter, &pts, &triangles, f);
+                            }
+                            if obj.gradient.is_some() || fill.is_some() {
+                                paint_fill_texture_mesh(
+                                    painter, origin, zoom, &pts, &triangles, obj, alpha,
+                                );
+                            }
+                        }
+                    } else if let Some((merged, triangles)) =
+                        crate::geometry::triangulate_polygon_with_holes(
+                            &path_points,
+                            &obj.path_holes,
+                        )
+                    {
+                        let mpts: Vec<Pos2> =
+                            merged.iter().map(|p| to_screen(origin, zoom, *p)).collect();
+                        if let Some(g) = obj.gradient.as_ref() {
+                            paint_gradient_mesh(painter, bounds, &mpts, &triangles, g, alpha);
+                        } else if let Some(f) = fill {
+                            paint_solid_mesh(painter, &mpts, &triangles, f);
+                        }
+                        if obj.gradient.is_some() || fill.is_some() {
+                            paint_fill_texture_mesh(
+                                painter, origin, zoom, &mpts, &triangles, obj, alpha,
+                            );
+                        }
+                    }
+                    if obj.stroke.is_some() && obj.width > 0.0 {
+                        paint_styled_polyline(
+                            painter,
+                            &pts,
+                            true,
+                            sw,
+                            stroke,
+                            obj.stroke_style,
+                            obj.stroke_edge,
+                        );
+                    }
+                    if obj.stroke.is_some() && obj.width > 0.0 {
+                        paint_styled_polyline(
+                            painter,
+                            &pts,
+                            true,
+                            sw,
+                            stroke,
+                            obj.stroke_style,
+                            obj.stroke_edge,
+                        );
+                        for hole in &obj.path_holes {
+                            if hole.len() > 2 {
+                                let hpts: Vec<Pos2> =
+                                    hole.iter().map(|p| to_screen(origin, zoom, *p)).collect();
+                                paint_styled_polyline(
+                                    painter,
+                                    &hpts,
+                                    true,
+                                    sw,
+                                    stroke,
+                                    obj.stroke_style,
+                                    obj.stroke_edge,
+                                );
+                            }
+                        }
+                    }
+                } else {
+                    paint_styled_polyline(
+                        painter,
+                        &pts,
+                        false,
+                        sw,
+                        stroke,
+                        obj.stroke_style,
+                        obj.stroke_edge,
+                    );
+                }
+            }
+        }
+        Shape::Text {
+            at,
+            text,
+            size,
+            font_family,
+            ..
+        } => {
+            let p = to_screen(origin, zoom, *at);
+            let family = if app
+                .font_catalog
+                .custom_bytes
+                .contains_key(font_family.as_str())
+            {
+                egui::FontFamily::Name(std::sync::Arc::from(font_family.as_str()))
+            } else {
+                egui::FontFamily::Proportional
+            };
+            let font_id = FontId::new((size * zoom).max(6.0), family);
+            let text_align = match obj.text_style.align {
+                crate::doc::TextAlign::Left => Align2::LEFT_BOTTOM,
+                crate::doc::TextAlign::Center => Align2::CENTER_BOTTOM,
+                crate::doc::TextAlign::Right => Align2::RIGHT_BOTTOM,
+            };
+            if obj.stroke.is_some() && stroke.a() > 0 && obj.width > 0.0 {
+                let r = (obj.width * zoom * 0.5).clamp(0.75, 6.0);
+                for k in 0..8 {
+                    let ang = (k as f32) * std::f32::consts::TAU / 8.0;
+                    let dp = Vec2::new(ang.cos() * r, ang.sin() * r);
+                    painter.text(p + dp, text_align, text, font_id.clone(), stroke);
+                }
+            }
+            let text_col = if let Some(fill_col) = fill {
+                fill_col
+            } else if obj.stroke.is_none() {
+                Color32::BLACK
+            } else {
+                Color32::TRANSPARENT
+            };
+            let path_attachment = obj.effects.iter().find_map(|effect| match effect {
+                LiveEffect::TextOnPath {
+                    points,
+                    offset,
+                    orientation,
+                    enabled: true,
+                } => Some((points.clone(), *offset, *orientation)),
+                _ => None,
+            });
+            if let Some((points, offset, orientation)) = path_attachment {
+                crate::text_on_path::paint_text_on_path(
+                    &app.ctx,
+                    painter,
+                    &points,
+                    origin,
+                    zoom,
+                    text,
+                    font_id,
+                    text_col,
+                    offset,
+                    orientation,
+                );
+            } else if obj.rotation_rad.abs() > 1e-6 {
+                let galley = painter.layout_no_wrap(text.clone(), font_id, text_col);
+                let anchor = text_align.anchor_size(p, galley.size()).min;
+                let sc = obj
+                    .unrotated_bounds()
+                    .map(|(lo, hi)| to_screen(origin, zoom, (lo + hi) * 0.5))
+                    .unwrap_or_else(|| anchor + galley.size() * 0.5);
+                let shape =
+                    egui::Shape::Text(egui::epaint::TextShape::new(anchor, galley, text_col));
+                let clipped = vec![egui::epaint::ClippedShape {
+                    clip_rect: painter.clip_rect(),
+                    shape,
+                    transform_after_tessellation: egui::emath::TSTransform::IDENTITY,
+                }];
+                let (sin_a, cos_a) = obj.rotation_rad.sin_cos();
+                for primitive in app.ctx.tessellate(clipped, app.ctx.pixels_per_point()) {
+                    if let egui::epaint::Primitive::Mesh(mut mesh) = primitive.primitive {
+                        for vertex in &mut mesh.vertices {
+                            let d = vertex.pos - sc;
+                            vertex.pos = sc
+                                + Vec2::new(d.x * cos_a - d.y * sin_a, d.x * sin_a + d.y * cos_a);
+                        }
+                        painter.add(egui::Shape::mesh(mesh));
+                    }
+                }
+            } else {
+                let galley = painter.text(p, text_align, text, font_id, text_col);
+                if obj.text_style.underline && !text.is_empty() {
+                    let y_line = galley.bottom() - (size * zoom * 0.08).max(1.0);
+                    let u_stroke = Stroke::new((size * zoom * 0.06).max(1.0), text_col);
+                    painter.line_segment(
+                        [pos2(galley.left(), y_line), pos2(galley.right(), y_line)],
+                        u_stroke,
+                    );
+                }
+            }
+        }
+        Shape::Gradient {
+            min,
+            max,
+            from,
+            to,
+            radial,
+        } => {
+            let a = to_screen(origin, zoom, *min);
+            let b = to_screen(origin, zoom, *max);
+            let r = Rect::from_min_max(a.min(b), a.max(b));
+            if let Some(grad) = obj.gradient.as_ref() {
+                let grid = 14usize;
+                let mut pts = Vec::with_capacity((grid + 1) * (grid + 1));
+                let mut tris = Vec::with_capacity(grid * grid * 2);
+                for gy in 0..=grid {
+                    let fy = gy as f32 / grid as f32;
+                    for gx in 0..=grid {
+                        let fx = gx as f32 / grid as f32;
+                        pts.push(pos2(r.left() + r.width() * fx, r.top() + r.height() * fy));
+                    }
+                }
+                for gy in 0..grid {
+                    for gx in 0..grid {
+                        let i0 = gy * (grid + 1) + gx;
+                        let i1 = i0 + 1;
+                        let i2 = i0 + (grid + 1);
+                        let i3 = i2 + 1;
+                        tris.push([i0, i1, i3]);
+                        tris.push([i0, i3, i2]);
+                    }
+                }
+                paint_gradient_mesh(painter, r, &pts, &tris, grad, alpha);
+            } else if *radial {
+                // Concentric circles must stay inside the object: without this clip a radial
+                // gradient paints a disc over neighbouring objects and outside page bounds.
+                let radial_painter = painter.with_clip_rect(r.intersect(painter.clip_rect()));
+                // Fill the whole rect with the outer stop first; circles alone leave the
+                // rectangle's corners unpainted and the page shows through them.
+                radial_painter.rect_filled(r, 0.0, to.gamma_multiply(alpha));
+                let steps = 24;
+                let max_rad = r.width().min(r.height()) * 0.5;
+                for i in (0..steps).rev() {
+                    // t runs 1.0 → 0.0 so the outermost ring is exactly the outer stop and
+                    // blends seamlessly into the rect fill (no visible disc edge).
+                    let t = i as f32 / (steps - 1) as f32;
+                    let radius = max_rad * (i + 1) as f32 / steps as f32;
+                    let c = from.lerp_to_gamma(*to, t).gamma_multiply(alpha);
+                    radial_painter.circle_filled(r.center(), radius, c);
+                }
+            } else {
+                let steps = 48.max((r.height() as i32).min(128));
+                for i in 0..steps {
+                    let t = i as f32 / steps as f32;
+                    let c = from.lerp_to_gamma(*to, t).gamma_multiply(alpha);
+                    let y0 = r.top() + r.height() * t;
+                    let y1 = r.top() + r.height() * ((i + 1) as f32 / steps as f32);
+                    painter.rect_filled(
+                        Rect::from_min_max(pos2(r.left(), y0), pos2(r.right(), y1 + 1.0)),
+                        0.0,
+                        c,
+                    );
+                }
+            }
+            if obj.stroke.is_some() && obj.width > 0.0 {
+                painter.rect_stroke(r, 0.0, Stroke::new(sw, stroke), egui::StrokeKind::Middle);
+            }
+        }
+        Shape::Bitmap {
+            at,
+            pixels,
+            size,
+            pixel_size,
+        } => {
+            let dimensions = if pixel_size.x >= 1.0 && pixel_size.y >= 1.0 {
+                *pixel_size
+            } else {
+                *size
+            };
+            // Apply pixel-kernel live effects (blur, sharpen, noise, etc.) to the bitmap
+            // before texture creation. The texture cache keys by pixel hash, so the
+            // kernel computation happens once per unique (pixels, effects) combination.
+            let has_pixel_effects = obj
+                .effects
+                .iter()
+                .any(|e| e.is_enabled() && e.is_pixel_kernel());
+            let mut effective_pixels = if has_pixel_effects {
+                let w = dimensions.x.max(1.0) as usize;
+                let mut buf = pixels.to_vec();
+                LiveEffect::apply_pixel_effects(&mut buf, w as u32, &obj.effects);
+                buf
+            } else {
+                pixels.to_vec()
+            };
+            // OCIO color management: map the working color space to the active
+            // display/view transform. Memoized inside OcioState, so unchanged
+            // bitmaps skip the CPU transform on subsequent frames.
+            let w = dimensions.x.max(1.0) as u32;
+            app.ocio.apply_display_transform(&mut effective_pixels, w);
+            let tex = FireCraft::bitmap_texture(
+                &app.ctx,
+                &mut app.textures,
+                &effective_pixels,
+                dimensions,
+            );
+            if let Some(tex) = tex {
+                let rect = Rect::from_min_size(
+                    to_screen(origin, zoom, *at),
+                    Vec2::new(size.x * zoom, size.y * zoom),
+                );
+                let tint = Color32::from_white_alpha((alpha * 255.0) as u8);
+                if let Some(insets) = obj.nine_slice {
+                    let (src_x, src_y) = Obj::nine_slice_splits(dimensions, insets);
+                    let (dst_x, dst_y) = Obj::nine_slice_splits(*size, insets);
+                    for j in 0..3 {
+                        for i in 0..3 {
+                            let uv = Rect::from_min_max(
+                                pos2(src_x[i], src_y[j]),
+                                pos2(src_x[i + 1], src_y[j + 1]),
+                            );
+                            let dst = Rect::from_min_max(
+                                pos2(
+                                    rect.left() + rect.width() * dst_x[i],
+                                    rect.top() + rect.height() * dst_y[j],
+                                ),
+                                pos2(
+                                    rect.left() + rect.width() * dst_x[i + 1],
+                                    rect.top() + rect.height() * dst_y[j + 1],
+                                ),
+                            );
+                            painter.image(tex.id(), dst, uv, tint);
+                        }
+                    }
+                } else if obj.rotation_rad.abs() > 1e-6 {
+                    let c = rect.center();
+                    let (sin_a, cos_a) = obj.rotation_rad.sin_cos();
+                    let rot_corner = |pt: Pos2| {
+                        let d = pt - c;
+                        c + Vec2::new(d.x * cos_a - d.y * sin_a, d.x * sin_a + d.y * cos_a)
+                    };
+                    let mut mesh = egui::Mesh::with_texture(tex.id());
+                    let corners = [
+                        (rot_corner(rect.left_top()), pos2(0.0, 0.0)),
+                        (rot_corner(rect.right_top()), pos2(1.0, 0.0)),
+                        (rot_corner(rect.right_bottom()), pos2(1.0, 1.0)),
+                        (rot_corner(rect.left_bottom()), pos2(0.0, 1.0)),
+                    ];
+                    for (pos, uv) in corners {
+                        mesh.vertices.push(egui::epaint::Vertex {
+                            pos,
+                            uv,
+                            color: tint,
+                        });
+                    }
+                    mesh.indices.extend_from_slice(&[0, 1, 2, 0, 2, 3]);
+                    painter.add(egui::Shape::mesh(mesh));
+                } else {
+                    painter.image(
+                        tex.id(),
+                        rect,
+                        Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+                        tint,
+                    );
+                }
+            }
+        }
+        Shape::Slice {
+            min,
+            max,
+            url,
+            is_hotspot,
+            ..
+        } => {
+            if !preview_mode && app.show_slices && app.show_slice_overlay {
+                let a = to_screen(origin, zoom, *min);
+                let b = to_screen(origin, zoom, *max);
+                let r = Rect::from_min_max(a.min(b), a.max(b));
+                let overlay = if *is_hotspot {
+                    app.palette.hotspot_overlay
+                } else {
+                    app.palette.slice_overlay
+                };
+                let border = if *is_hotspot {
+                    Color32::from_rgb(0, 195, 255)
+                } else {
+                    Color32::from_rgb(0, 225, 110)
+                };
+                painter.rect_filled(r, 0.0, overlay);
+                painter.rect_stroke(r, 0.0, Stroke::new(1.0, border), egui::StrokeKind::Middle);
+                if r.width() >= 40.0 && r.height() >= 18.0 {
+                    let label = if url.is_empty() {
+                        obj.name.as_str()
+                    } else {
+                        url.as_str()
+                    };
+                    let tab_font = FontId::proportional(11.0);
+                    let label =
+                        elide_to_width(painter, label, &tab_font, (r.width() - 12.0).max(24.0));
+                    let galley = painter.layout_no_wrap(
+                        label,
+                        tab_font.clone(),
+                        Color32::from_rgb(16, 24, 18),
+                    );
+                    let pill_w = (galley.size().x + 8.0).min(r.width() - 2.0);
+                    let pill = Rect::from_min_size(
+                        pos2(r.left() + 1.0, r.top() + 1.0),
+                        Vec2::new(pill_w, 15.0),
+                    );
+                    let pill_bg = if *is_hotspot {
+                        Color32::from_rgb(66, 184, 240)
+                    } else {
+                        Color32::from_rgb(98, 216, 90)
+                    };
+                    painter.rect_filled(pill, 0.0, pill_bg);
+                    painter.galley(
+                        pos2(pill.left() + 4.0, pill.top() + 1.5),
+                        galley,
+                        Color32::from_rgb(16, 24, 18),
+                    );
+                }
+                if app.selected_layer == layer_index && app.is_selected(obj_index) {
+                    let c = r.center();
+                    let hovered = app
+                        .cursor_doc_pos
+                        .is_some_and(|dp| (to_screen(origin, zoom, dp) - c).length() <= 8.0);
+                    let ring_col = if hovered {
+                        app.palette.accent
+                    } else {
+                        Color32::from_rgb(24, 28, 32)
+                    };
+                    painter.circle_filled(c, if hovered { 6.5 } else { 5.5 }, Color32::WHITE);
+                    painter.circle_stroke(
+                        c,
+                        if hovered { 6.5 } else { 5.5 },
+                        Stroke::new(if hovered { 1.6 } else { 1.0 }, ring_col),
+                    );
+                    painter.line_segment(
+                        [pos2(c.x - 3.5, c.y), pos2(c.x + 3.5, c.y)],
+                        Stroke::new(1.2, ring_col),
+                    );
+                    painter.line_segment(
+                        [pos2(c.x, c.y - 3.5), pos2(c.x, c.y + 3.5)],
+                        Stroke::new(1.2, ring_col),
+                    );
+                }
+            }
+        }
+        Shape::SymbolInstance {
+            symbol_id,
+            at,
+            scale,
+            size,
+        } => {
+            let a = to_screen(origin, zoom, *at);
+            let b = to_screen(origin, zoom, *at + *size * *scale);
+            let r = Rect::from_min_max(a.min(b), a.max(b));
+            // Real rendering: rasterize the symbol definition (shared with
+            // export) and paint it scaled into the instance rect. The
+            // texture cache keys on pixel content, so orbiting edits to the
+            // definition refresh automatically.
+            let def_objects: Option<Vec<Obj>> = app
+                .doc()
+                .symbols
+                .iter()
+                .find(|def| &def.id == symbol_id)
+                .filter(|def| !def.objects.is_empty())
+                .map(|def| def.objects.clone());
+            let all_symbols = app.doc().symbols.clone();
+            let mut painted = false;
+            if let Some(objects) = def_objects
+                && let Some((lo, hi)) = crate::app::symbol_union_bounds(&objects)
+                && hi.x > lo.x
+                && hi.y > lo.y
+            {
+                let img = crate::formats::rasterize_selection(&objects, lo, hi, &all_symbols);
+                let (iw, ih) = (img.width(), img.height());
+                if iw > 0 && ih > 0 {
+                    let raw = img.as_raw().clone();
+                    if let Some(tex) = FireCraft::bitmap_texture(
+                        &app.ctx.clone(),
+                        &mut app.textures,
+                        &raw,
+                        Vec2::new(iw as f32, ih as f32),
+                    ) {
+                        painter.image(
+                            tex.id(),
+                            r,
+                            Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+                            Color32::WHITE.gamma_multiply(alpha),
+                        );
+                        painted = true;
+                    }
+                }
+            }
+            if !painted {
+                // Missing/empty definition: keep the labeled placeholder so
+                // the instance stays visible and selectable.
+                painter.rect_filled(r, 2.0, fill.unwrap_or(Color32::from_rgb(70, 130, 210)));
+                painter.rect_stroke(
+                    r,
+                    2.0,
+                    Stroke::new(1.5, app.palette.accent),
+                    egui::StrokeKind::Middle,
+                );
+                painter.text(
+                    r.center(),
+                    Align2::CENTER_CENTER,
+                    format!("SYM #{}", symbol_id + 1),
+                    FontId::proportional(11.0),
+                    Color32::WHITE,
+                );
+            }
+        }
+        Shape::Group { children } => {
+            let masked = obj
+                .effects
+                .iter()
+                .any(|effect| matches!(effect, LiveEffect::MaskGroup { enabled: true, .. }));
+            let mask_luminance = obj.effects.iter().any(|effect| {
+                matches!(
+                    effect,
+                    LiveEffect::MaskGroup {
+                        enabled: true,
+                        luminance: true,
+                        ..
+                    }
+                )
+            });
+            let mask_invert = obj.effects.iter().any(|effect| {
+                matches!(
+                    effect,
+                    LiveEffect::MaskGroup {
+                        enabled: true,
+                        invert: true,
+                        ..
+                    }
+                )
+            });
+            if masked && let Some((lo, hi)) = obj.bounds() {
+                let size = (hi - lo).max(Vec2::splat(1.0));
+                // Render at screen resolution so the masked preview stays crisp when
+                // zoomed in; never below document resolution.
+                let scale = zoom.clamp(1.0, 4.0);
+                let buffer = (size * scale).ceil();
+                let w = buffer.x.max(1.0) as usize;
+                let h = buffer.y.max(1.0) as usize;
+                // Bound the offscreen buffer; larger groups fall back to normal drawing.
+                if w <= 8192 && h <= 8192 {
+                    let mut content =
+                        image::RgbaImage::from_pixel(w as u32, h as u32, image::Rgba([0, 0, 0, 0]));
+                    let mut mask =
+                        image::RgbaImage::from_pixel(w as u32, h as u32, image::Rgba([0, 0, 0, 0]));
+                    let (mask_child, body) = match children.split_last() {
+                        Some((last, rest)) => (Some(last), rest),
+                        None => (None, children.as_slice()),
+                    };
+                    let scaled = |source: &Obj| {
+                        let mut copy = source.clone();
+                        if let Some((clo, chi)) = copy.bounds() {
+                            copy.set_bounds((clo - lo) * scale, (chi - lo) * scale);
+                        }
+                        copy.width *= scale;
+                        if let Shape::Text { size, .. } = &mut copy.kind {
+                            *size *= scale;
+                        }
+                        for effect in copy.effects.iter_mut() {
+                            match effect {
+                                LiveEffect::DropShadow { distance, blur, .. }
+                                | LiveEffect::InnerShadow { distance, blur, .. } => {
+                                    *distance *= scale;
+                                    *blur *= scale;
+                                }
+                                LiveEffect::SolidShadow { distance, .. } => {
+                                    *distance *= scale;
+                                }
+                                LiveEffect::Glow { radius, .. }
+                                | LiveEffect::GaussianBlur { radius, .. } => *radius *= scale,
+                                LiveEffect::Bevel { width, .. } => *width *= scale,
+                                _ => {}
+                            }
+                        }
+                        copy
+                    };
+                    let mask_symbols = app.doc().symbols.clone();
+                    for child in body {
+                        crate::formats::draw_obj(&mut content, &scaled(child), 255, &mask_symbols);
+                    }
+                    if let Some(mask_child) = mask_child {
+                        crate::formats::draw_obj(
+                            &mut mask,
+                            &scaled(mask_child),
+                            255,
+                            &mask_symbols,
+                        );
+                    }
+                    mask_rgba_alpha(content.as_mut(), mask.as_raw(), mask_luminance, mask_invert);
+                    if let Some(tex) = FireCraft::bitmap_texture(
+                        &app.ctx,
+                        &mut app.textures,
+                        content.as_raw(),
+                        Vec2::new(w as f32, h as f32),
+                    ) {
+                        let rect = Rect::from_min_size(to_screen(origin, zoom, lo), size * zoom);
+                        painter.image(
+                            tex.id(),
+                            rect,
+                            Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+                            Color32::from_white_alpha((alpha * 255.0) as u8),
+                        );
+                    }
+                    return;
+                }
+            }
+            for (ci, ch) in children.iter().enumerate() {
+                draw_obj(
+                    painter,
+                    app,
+                    ch,
+                    origin,
+                    zoom,
+                    alpha,
+                    (layer_index, obj_index * 1000 + ci + 1),
+                    preview_mode,
+                    single_selection,
+                );
+            }
+        }
+    }
+
+    // Draw Inner Bevel / Inner Shadow effects on top
+    if let Some((lo, hi)) = obj.bounds() {
+        let a = to_screen(origin, zoom, lo);
+        let b = to_screen(origin, zoom, hi);
+        let base_rect = Rect::from_min_max(a.min(b), a.max(b));
+        for eff in &obj.effects {
+            if !eff.is_enabled() {
+                continue;
+            }
+            match eff {
+                LiveEffect::InnerShadow {
+                    distance,
+                    blur,
+                    color,
+                    ..
+                } => {
+                    let max_band = base_rect.width().min(base_rect.height()) * 0.42;
+                    if max_band < 1.0 {
+                        continue;
+                    }
+                    let total_band = ((*distance + *blur * 0.75) * zoom).clamp(1.0, max_band);
+                    let steps = 12usize;
+                    let weights: Vec<f32> = (0..steps)
+                        .map(|s| {
+                            let t = s as f32 / (steps - 1).max(1) as f32;
+                            (1.0 - t * 0.85).powi(2)
+                        })
+                        .collect();
+                    let w_sum: f32 = weights.iter().sum::<f32>().max(0.001);
+                    for (s, &weight) in weights.iter().enumerate() {
+                        let frac = (s + 1) as f32 / steps as f32;
+                        let w = (total_band * frac).max(1.0);
+                        let inset_c = color.gamma_multiply((alpha * 0.65 * weight / w_sum) * 1.4);
+                        paint_inset_contour(painter, obj, base_rect, origin, zoom, w, inset_c);
+                    }
+                }
+                LiveEffect::Glow {
+                    radius,
+                    color,
+                    inner: true,
+                    ..
+                } => {
+                    let max_band = base_rect.width().min(base_rect.height()) * 0.35;
+                    if max_band < 1.0 {
+                        continue;
+                    }
+                    let total_bw = (*radius * zoom * 0.85).clamp(1.0, max_band);
+                    let steps = 10usize;
+                    let weights: Vec<f32> = (0..steps)
+                        .map(|s| {
+                            let t = s as f32 / (steps - 1).max(1) as f32;
+                            (1.0 - t * 0.85).powi(2)
+                        })
+                        .collect();
+                    let w_sum: f32 = weights.iter().sum::<f32>().max(0.001);
+                    for (s, &weight) in weights.iter().enumerate() {
+                        let frac = (s + 1) as f32 / steps as f32;
+                        let bw = (total_bw * frac).max(1.0);
+                        let glow_c = color.gamma_multiply((alpha * 0.55 * weight / w_sum) * 1.4);
+                        paint_inset_contour(painter, obj, base_rect, origin, zoom, bw, glow_c);
+                    }
+                }
+                LiveEffect::Bevel {
+                    width,
+                    highlight,
+                    shadow,
+                    ..
+                } => {
+                    let bw = (*width * zoom).max(1.0);
+                    let hl = highlight.gamma_multiply(alpha);
+                    let sh = shadow.gamma_multiply(alpha);
+                    match &obj.kind {
+                        Shape::Ellipse { .. } => {
+                            let c = base_rect.center();
+                            let rx = (base_rect.width() * 0.5 - bw * 0.5).max(1.0);
+                            let ry = (base_rect.height() * 0.5 - bw * 0.5).max(1.0);
+                            let segs = 24;
+                            for i in 0..segs {
+                                let t0 = (i as f32 / segs as f32) * std::f32::consts::TAU;
+                                let t1 = ((i + 1) as f32 / segs as f32) * std::f32::consts::TAU;
+                                let p0 = pos2(c.x + rx * t0.cos(), c.y + ry * t0.sin());
+                                let p1 = pos2(c.x + rx * t1.cos(), c.y + ry * t1.sin());
+                                let mid = (t0 + t1) * 0.5;
+                                let col = if mid.cos() + mid.sin() < 0.0 { hl } else { sh };
+                                painter.line_segment([p0, p1], Stroke::new(bw, col));
+                            }
+                        }
+                        Shape::Polygon {
+                            center,
+                            radius,
+                            sides,
+                            star_inner,
+                            angle_rad,
+                        } => {
+                            let verts = Obj::polygon_vertices(
+                                *center,
+                                *radius,
+                                *sides,
+                                *star_inner,
+                                *angle_rad,
+                            );
+                            for i in 0..verts.len() {
+                                let v0 = to_screen(origin, zoom, verts[i]);
+                                let v1 = to_screen(origin, zoom, verts[(i + 1) % verts.len()]);
+                                let d = v1 - v0;
+                                let col = if -d.y + d.x > 0.0 { hl } else { sh };
+                                painter.line_segment([v0, v1], Stroke::new(bw, col));
+                            }
+                        }
+                        Shape::Path {
+                            points,
+                            closed,
+                            handles,
+                        } => {
+                            let flat = crate::geometry::flatten_path(points, handles, *closed, 1.5);
+                            let seg_count = if *closed {
+                                flat.len()
+                            } else {
+                                flat.len().saturating_sub(1)
+                            };
+                            if flat.len() >= 2 {
+                                for i in 0..seg_count {
+                                    let v0 = to_screen(origin, zoom, flat[i]);
+                                    let v1 = to_screen(origin, zoom, flat[(i + 1) % flat.len()]);
+                                    let d = v1 - v0;
+                                    let col = if -d.y + d.x > 0.0 { hl } else { sh };
+                                    painter.line_segment([v0, v1], Stroke::new(bw, col));
+                                }
+                            }
+                        }
+                        Shape::Rect { corner_radius, .. } if *corner_radius > 0.5 => {
+                            let r = base_rect.shrink(bw * 0.5);
+                            let cr = (*corner_radius * zoom - bw * 0.5)
+                                .clamp(0.0, (r.width().min(r.height()) * 0.5).max(0.0));
+                            let mut pts = Vec::with_capacity(36);
+                            let corners = [
+                                (
+                                    pos2(r.right() - cr, r.top() + cr),
+                                    -std::f32::consts::FRAC_PI_2,
+                                ),
+                                (pos2(r.right() - cr, r.bottom() - cr), 0.0),
+                                (
+                                    pos2(r.left() + cr, r.bottom() - cr),
+                                    std::f32::consts::FRAC_PI_2,
+                                ),
+                                (pos2(r.left() + cr, r.top() + cr), std::f32::consts::PI),
+                            ];
+                            let arc_steps = 8usize;
+                            for (center, start_a) in corners {
+                                for s in 0..=arc_steps {
+                                    let a = start_a
+                                        + (s as f32 / arc_steps as f32)
+                                            * std::f32::consts::FRAC_PI_2;
+                                    pts.push(pos2(
+                                        center.x + cr * a.cos(),
+                                        center.y + cr * a.sin(),
+                                    ));
+                                }
+                            }
+                            for i in 0..pts.len() {
+                                let v0 = pts[i];
+                                let v1 = pts[(i + 1) % pts.len()];
+                                let d = v1 - v0;
+                                let col = if -d.y + d.x > 0.0 { hl } else { sh };
+                                painter.line_segment([v0, v1], Stroke::new(bw, col));
+                            }
+                        }
+                        Shape::Line { .. } => {}
+                        _ => {
+                            painter.line_segment(
+                                [base_rect.left_top(), base_rect.right_top()],
+                                Stroke::new(bw, hl),
+                            );
+                            painter.line_segment(
+                                [base_rect.left_top(), base_rect.left_bottom()],
+                                Stroke::new(bw, hl),
+                            );
+                            painter.line_segment(
+                                [base_rect.left_bottom(), base_rect.right_bottom()],
+                                Stroke::new(bw, sh),
+                            );
+                            painter.line_segment(
+                                [base_rect.right_top(), base_rect.right_bottom()],
+                                Stroke::new(bw, sh),
+                            );
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    // Selection highlight:
+    // Pointer uses a contour-hugging outline. Scale and Mirror use a transform box.
+    if !preview_mode
+        && matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
+        && ((app.selected_layer == layer_index && app.is_selected(obj_index))
+            || app
+                .selected_extra_layers
+                .contains(&(layer_index, obj_index)))
+    {
+        let sel_col = app.palette.selection;
+        let sel_stroke = Stroke::new(1.2, sel_col);
+        let draw_vertex_dot = |painter: &egui::Painter, pt: Pos2| {
+            let dot = Rect::from_center_size(pt, Vec2::splat(5.0));
+            painter.rect_filled(dot, 0.0, sel_col);
+        };
+        if app.tool == Tool::Select {
+            match &obj.kind {
+                Shape::Path {
+                    points,
+                    closed,
+                    handles,
+                } => {
+                    let flat = crate::geometry::flatten_path(
+                        points,
+                        handles,
+                        *closed,
+                        0.5 / zoom.max(0.1),
+                    );
+                    let spts: Vec<Pos2> =
+                        flat.iter().map(|p| to_screen(origin, zoom, *p)).collect();
+                    if spts.len() >= 2 {
+                        if *closed {
+                            painter.add(egui::Shape::closed_line(spts, sel_stroke));
+                        } else {
+                            painter.add(egui::Shape::line(spts, sel_stroke));
+                        }
+                    }
+                    for &pt in points {
+                        draw_vertex_dot(painter, to_screen(origin, zoom, pt));
+                    }
+                }
+                Shape::Polygon {
+                    center,
+                    radius,
+                    sides,
+                    star_inner,
+                    angle_rad,
+                } => {
+                    let verts =
+                        Obj::polygon_vertices(*center, *radius, *sides, *star_inner, *angle_rad);
+                    let spts: Vec<Pos2> =
+                        verts.iter().map(|p| to_screen(origin, zoom, *p)).collect();
+                    if spts.len() >= 2 {
+                        painter.add(egui::Shape::closed_line(spts.clone(), sel_stroke));
+                    }
+                    for sp in spts {
+                        draw_vertex_dot(painter, sp);
+                    }
+                }
+                Shape::Ellipse { center, radius, .. } => {
+                    let c = to_screen(origin, zoom, *center);
+                    let rr = Vec2::new(radius.x.abs() * zoom, radius.y.abs() * zoom);
+                    painter.add(egui::Shape::ellipse_stroke(c, rr, sel_stroke));
+                    for pt in [
+                        pos2(c.x, c.y - rr.y),
+                        pos2(c.x + rr.x, c.y),
+                        pos2(c.x, c.y + rr.y),
+                        pos2(c.x - rr.x, c.y),
+                    ] {
+                        draw_vertex_dot(painter, pt);
+                    }
+                }
+                Shape::Line { a, b } => {
+                    let sa = to_screen(origin, zoom, *a);
+                    let sb = to_screen(origin, zoom, *b);
+                    painter.line_segment([sa, sb], sel_stroke);
+                    draw_vertex_dot(painter, sa);
+                    draw_vertex_dot(painter, sb);
+                }
+                Shape::Rect {
+                    min,
+                    max,
+                    corner_radius,
+                    ..
+                } => {
+                    let a = to_screen(origin, zoom, *min);
+                    let b = to_screen(origin, zoom, *max);
+                    let r = Rect::from_min_max(a.min(b), a.max(b));
+                    painter.rect_stroke(
+                        r,
+                        *corner_radius * zoom,
+                        sel_stroke,
+                        egui::StrokeKind::Middle,
+                    );
+                    for corner in [
+                        r.left_top(),
+                        r.right_top(),
+                        r.right_bottom(),
+                        r.left_bottom(),
+                    ] {
+                        draw_vertex_dot(painter, corner);
+                    }
+                }
+                _ => {
+                    if obj.rotation_rad.abs() > 1e-6
+                        && let Some((lo, hi)) = obj.unrotated_bounds()
+                    {
+                        let c = (lo + hi) * 0.5;
+                        let (sin_a, cos_a) = obj.rotation_rad.sin_cos();
+                        let rot_doc = |p: Vec2| {
+                            let d = p - c;
+                            c + Vec2::new(d.x * cos_a - d.y * sin_a, d.x * sin_a + d.y * cos_a)
+                        };
+                        let corners: Vec<Pos2> =
+                            [lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)]
+                                .into_iter()
+                                .map(|p| to_screen(origin, zoom, rot_doc(p)))
+                                .collect();
+                        painter.add(egui::Shape::closed_line(corners.clone(), sel_stroke));
+                        for corner in corners {
+                            draw_vertex_dot(painter, corner);
+                        }
+                    } else if let Some((lo, hi)) = obj.bounds() {
+                        let a = to_screen(origin, zoom, lo);
+                        let b = to_screen(origin, zoom, hi);
+                        let sel = Rect::from_min_max(a.min(b), a.max(b));
+                        painter.rect_stroke(sel, 0.0, sel_stroke, egui::StrokeKind::Middle);
+                        for corner in [
+                            sel.left_top(),
+                            sel.right_top(),
+                            sel.right_bottom(),
+                            sel.left_bottom(),
+                        ] {
+                            draw_vertex_dot(painter, corner);
+                        }
+                    }
+                }
+            }
+        }
+        if single_selection && let Some((lo, hi)) = obj.bounds() {
+            draw_transform_box(painter, app, origin, zoom, lo, hi, app.tool != Tool::Select);
+        }
+        if let Some((_, doc_h)) = auto_handle_for(obj) {
+            let sh = to_screen(origin, zoom, doc_h);
+            let r = 5.0;
+            painter.add(egui::Shape::convex_polygon(
+                vec![
+                    pos2(sh.x, sh.y - r),
+                    pos2(sh.x + r, sh.y),
+                    pos2(sh.x, sh.y + r),
+                    pos2(sh.x - r, sh.y),
+                ],
+                Color32::from_rgb(244, 178, 54),
+                Stroke::new(1.2, Color32::from_rgb(32, 24, 12)),
+            ));
+        }
+    }
+
+    // 9-slice guides: draggable lines over the selected bitmap.
+    if !preview_mode
+        && app.tool == Tool::NineSlice
+        && ((app.selected_layer == layer_index && app.is_selected(obj_index))
+            || app
+                .selected_extra_layers
+                .contains(&(layer_index, obj_index)))
+        && let Some((lo, hi)) = obj.bounds()
+        && let Some(pixel_size) = obj.bitmap_pixel_size()
+    {
+        let size = hi - lo;
+        let scale = Vec2::new(
+            size.x / pixel_size.x.max(1.0),
+            size.y / pixel_size.y.max(1.0),
+        );
+        let insets = obj.nine_slice.unwrap_or([
+            pixel_size.x / 3.0,
+            pixel_size.y / 3.0,
+            pixel_size.x / 3.0,
+            pixel_size.y / 3.0,
+        ]);
+        let a = to_screen(origin, zoom, lo);
+        let b = to_screen(origin, zoom, hi);
+        let xs = [
+            a.x + insets[0] * scale.x * zoom,
+            b.x - insets[2] * scale.x * zoom,
+        ];
+        let ys = [
+            a.y + insets[1] * scale.y * zoom,
+            b.y - insets[3] * scale.y * zoom,
+        ];
+        let stroke = Stroke::new(1.0, app.palette.selection);
+        for x in xs {
+            painter.extend(egui::Shape::dashed_line(
+                &[pos2(x, a.y), pos2(x, b.y)],
+                stroke,
+                4.0,
+                3.0,
+            ));
+        }
+        for y in ys {
+            painter.extend(egui::Shape::dashed_line(
+                &[pos2(a.x, y), pos2(b.x, y)],
+                stroke,
+                4.0,
+                3.0,
+            ));
+        }
+    }
+
+    // Subselection tool (or Lasso / PolygonLasso when path anchor points are selected):
+    // contour-hugging selection outline + draggable path/line anchor points
+    if !preview_mode
+        && (app.tool == Tool::Subselect
+            || (matches!(app.tool, Tool::Lasso | Tool::PolygonLasso)
+                && !app.selected_path_nodes.is_empty()))
+        && ((app.selected_layer == layer_index && app.is_selected(obj_index))
+            || app
+                .selected_extra_layers
+                .contains(&(layer_index, obj_index)))
+    {
+        let anchor_dot = |painter: &egui::Painter, sp: Pos2| {
+            let nr = Rect::from_center_size(sp, Vec2::splat(6.0));
+            painter.rect_filled(nr, 1.0, Color32::WHITE);
+            painter.rect_stroke(
+                nr,
+                1.0,
+                Stroke::new(1.2, app.palette.selection),
+                egui::StrokeKind::Middle,
+            );
+        };
+        match obj
+            .nested_child(&app.selected_group_path)
+            .unwrap_or(obj)
+            .kind
+        {
+            Shape::Path {
+                ref points,
+                closed,
+                ref handles,
+            } => {
+                let tol = (0.5 / zoom.max(0.1)).clamp(0.05, 3.0);
+                let flat = crate::geometry::flatten_path(points, handles, closed, tol);
+                if flat.len() >= 2 {
+                    let screen_pts: Vec<Pos2> =
+                        flat.iter().map(|&p| to_screen(origin, zoom, p)).collect();
+                    if closed {
+                        painter.add(egui::Shape::closed_line(
+                            screen_pts,
+                            Stroke::new(1.2, app.palette.selection),
+                        ));
+                    } else {
+                        painter.add(egui::Shape::line(
+                            screen_pts,
+                            Stroke::new(1.2, app.palette.selection),
+                        ));
+                    }
+                }
+                for (node_idx, p) in points.iter().enumerate() {
+                    let handle = handles.get(node_idx).copied().unwrap_or_default();
+                    let sp = to_screen(origin, zoom, *p);
+                    let is_node_sel = app.selected_path_nodes.contains(&node_idx);
+                    if is_node_sel {
+                        for offset in [handle.incoming, handle.outgoing] {
+                            if offset.length_sq() <= f32::EPSILON {
+                                continue;
+                            }
+                            let control = to_screen(origin, zoom, *p + offset);
+                            painter.line_segment(
+                                [sp, control],
+                                Stroke::new(1.0, app.palette.selection),
+                            );
+                            let hr = Rect::from_center_size(control, Vec2::splat(6.0));
+                            painter.rect_filled(hr, 0.0, app.palette.panel);
+                            painter.rect_stroke(
+                                hr,
+                                0.0,
+                                Stroke::new(1.0, app.palette.selection),
+                                egui::StrokeKind::Middle,
+                            );
+                        }
+                    }
+                    if is_node_sel {
+                        let halo = Rect::from_center_size(sp, Vec2::splat(11.0));
+                        painter.rect_stroke(
+                            halo,
+                            2.0,
+                            Stroke::new(1.6, app.palette.accent),
+                            egui::StrokeKind::Middle,
+                        );
+                        let nr = Rect::from_center_size(sp, Vec2::splat(8.0));
+                        painter.rect_filled(nr, 1.0, app.palette.selection);
+                        painter.rect_stroke(
+                            nr,
+                            1.0,
+                            Stroke::new(1.4, Color32::WHITE),
+                            egui::StrokeKind::Middle,
+                        );
+                    } else {
+                        let nr = Rect::from_center_size(sp, Vec2::splat(6.0));
+                        painter.rect_filled(nr, 1.0, Color32::WHITE);
+                        painter.rect_stroke(
+                            nr,
+                            1.0,
+                            Stroke::new(1.2, app.palette.selection),
+                            egui::StrokeKind::Middle,
+                        );
+                    }
+                }
+            }
+            Shape::Line { a, b } => {
+                let sa = to_screen(origin, zoom, a);
+                let sb = to_screen(origin, zoom, b);
+                painter.line_segment([sa, sb], Stroke::new(1.2, app.palette.selection));
+                for (node_idx, sp) in [(0usize, sa), (1usize, sb)] {
+                    if app.selected_path_nodes.contains(&node_idx) {
+                        let halo = Rect::from_center_size(sp, Vec2::splat(11.0));
+                        painter.rect_stroke(
+                            halo,
+                            2.0,
+                            Stroke::new(1.6, app.palette.accent),
+                            egui::StrokeKind::Middle,
+                        );
+                        let nr = Rect::from_center_size(sp, Vec2::splat(8.0));
+                        painter.rect_filled(nr, 1.0, app.palette.selection);
+                        painter.rect_stroke(
+                            nr,
+                            1.0,
+                            Stroke::new(1.4, Color32::WHITE),
+                            egui::StrokeKind::Middle,
+                        );
+                    } else {
+                        let nr = Rect::from_center_size(sp, Vec2::splat(6.0));
+                        painter.rect_filled(nr, 1.0, Color32::WHITE);
+                        painter.rect_stroke(
+                            nr,
+                            1.0,
+                            Stroke::new(1.2, app.palette.selection),
+                            egui::StrokeKind::Middle,
+                        );
+                    }
+                }
+            }
+            _ => {
+                let target_obj = obj.nested_child(&app.selected_group_path).unwrap_or(obj);
+                if let Some((lo, hi)) = target_obj.bounds() {
+                    let a = to_screen(origin, zoom, lo);
+                    let b = to_screen(origin, zoom, hi);
+                    let sel = Rect::from_min_max(a.min(b), a.max(b));
+                    painter.rect_stroke(
+                        sel,
+                        0.0,
+                        Stroke::new(1.0, app.palette.selection),
+                        egui::StrokeKind::Middle,
+                    );
+                }
+                // Auto shapes have no explicit node arm above: show the anchors a
+                // Subselect edit will grab so handles are visible before dragging.
+                match &obj.kind {
+                    Shape::Rect { min, max, .. } => {
+                        let lo = min.min(*max);
+                        let hi = min.max(*max);
+                        for corner in [lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)] {
+                            anchor_dot(painter, to_screen(origin, zoom, corner));
+                        }
+                    }
+                    Shape::Ellipse { center, radius, .. } => {
+                        for offset in [
+                            Vec2::new(0.0, -radius.y),
+                            Vec2::new(radius.x, 0.0),
+                            Vec2::new(0.0, radius.y),
+                            Vec2::new(-radius.x, 0.0),
+                        ] {
+                            anchor_dot(painter, to_screen(origin, zoom, *center + offset));
+                        }
+                    }
+                    Shape::Polygon {
+                        center,
+                        radius,
+                        sides,
+                        star_inner,
+                        angle_rad,
+                    } => {
+                        for vertex in
+                            Obj::polygon_vertices(*center, *radius, *sides, *star_inner, *angle_rad)
+                        {
+                            anchor_dot(painter, to_screen(origin, zoom, vertex));
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    let fallback_gradient = match &obj.kind {
+        Shape::Gradient { from, to, .. } => Some(GradientFill::new(*from, *to)),
+        _ => None,
+    };
+    let active_grad = obj.gradient.as_ref().or(fallback_gradient.as_ref());
+    if !preview_mode
+        && app.selected_layer == layer_index
+        && app.is_selected(obj_index)
+        && let Some(gradient) = active_grad
+        && let Some((start, end)) = gradient_handle_points(obj, gradient)
+    {
+        let start_screen = to_screen(origin, zoom, start);
+        let end_screen = to_screen(origin, zoom, end);
+        let hovered_grad = app
+            .cursor_doc_pos
+            .and_then(|pos| hit_test_gradient_handle(app, pos));
+        let active_drag_grad = app.drag.as_ref().map(|d| d.kind);
+        let bar_hot = hovered_grad == Some(GradientHandle::Bar)
+            || active_drag_grad == Some(DragKind::GradientBar);
+        painter.line_segment(
+            [start_screen, end_screen],
+            Stroke::new(
+                if bar_hot { 3.5 } else { 2.5 },
+                Color32::BLACK.gamma_multiply(0.55),
+            ),
+        );
+        painter.line_segment(
+            [start_screen, end_screen],
+            Stroke::new(
+                if bar_hot { 2.2 } else { 1.5 },
+                if bar_hot {
+                    app.palette.selection
+                } else {
+                    app.palette.accent
+                },
+            ),
+        );
+        let stop_count = gradient.active_stop_count();
+        for si in 1..stop_count.saturating_sub(1) {
+            let stop = gradient.stop_at(si);
+            let pt = start_screen.lerp(end_screen, stop.offset);
+            painter.circle_filled(pt, 4.0, Color32::WHITE);
+            painter.circle_filled(pt, 2.5, stop.color);
+        }
+        for (handle_kind, drag_kind, point, color) in [
+            (
+                GradientHandle::Start,
+                DragKind::GradientStart,
+                start_screen,
+                gradient.start,
+            ),
+            (
+                GradientHandle::End,
+                DragKind::GradientEnd,
+                end_screen,
+                gradient.end,
+            ),
+        ] {
+            let hot = hovered_grad == Some(handle_kind) || active_drag_grad == Some(drag_kind);
+            let radius = if hot { 7.5 } else { 6.5 };
+            if hot {
+                painter.circle_stroke(point, radius + 2.5, Stroke::new(1.5, app.palette.selection));
+            }
+            painter.circle_filled(point, radius, Color32::WHITE);
+            painter.circle_filled(point, radius - 2.0, color);
+            painter.circle_stroke(
+                point,
+                radius,
+                Stroke::new(
+                    1.2,
+                    if hot {
+                        app.palette.selection
+                    } else {
+                        Color32::from_rgb(20, 22, 26)
+                    },
+                ),
+            );
+        }
     }
 }
 
@@ -2773,6 +6097,273 @@ fn paint_inset_contour(
             );
         }
     }
+}
+
+pub fn selection_handles(sel: Rect) -> [Pos2; 8] {
+    [
+        sel.left_top(),
+        pos2(sel.center().x, sel.top()),
+        sel.right_top(),
+        pos2(sel.right(), sel.center().y),
+        sel.right_bottom(),
+        pos2(sel.center().x, sel.bottom()),
+        sel.left_bottom(),
+        pos2(sel.left(), sel.center().y),
+    ]
+}
+
+pub fn rotate_handle_pos(sel: Rect, zoom: f32) -> Pos2 {
+    pos2(sel.center().x, sel.top() - 22.0 / zoom.max(0.1))
+}
+
+fn resize_handle_cursor(handle_idx: usize) -> egui::CursorIcon {
+    match handle_idx {
+        0 | 4 => egui::CursorIcon::ResizeNwSe,
+        2 | 6 => egui::CursorIcon::ResizeNeSw,
+        1 | 5 => egui::CursorIcon::ResizeVertical,
+        3 | 7 => egui::CursorIcon::ResizeHorizontal,
+        _ => egui::CursorIcon::Default,
+    }
+}
+
+pub fn auto_handle_for(obj: &Obj) -> Option<(usize, Vec2)> {
+    if let Some(smart) = &obj.smart_shape {
+        return Some((2, smart.handle_pos()));
+    }
+    match &obj.kind {
+        Shape::Rect {
+            min,
+            max,
+            corner_radius,
+            ..
+        } => {
+            let lo = min.min(*max);
+            let hi = min.max(*max);
+            let x = lo.x + (*corner_radius).max(10.0).min((hi.x - lo.x) * 0.48);
+            Some((0, Vec2::new(x, lo.y + 10.0)))
+        }
+        Shape::Polygon {
+            center,
+            radius,
+            sides,
+            star_inner,
+            angle_rad,
+        } => {
+            let ang = *angle_rad + std::f32::consts::PI / (*sides).max(3) as f32;
+            let r = *radius * *star_inner;
+            Some((1, *center + Vec2::new(ang.cos(), ang.sin()) * r))
+        }
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+#[allow(dead_code)]
+enum TextureClip<'a> {
+    Rect(Rect, egui::CornerRadius),
+    Ellipse(Pos2, Vec2),
+    Polygon(&'a [Pos2]),
+}
+
+#[cfg(test)]
+#[allow(dead_code)]
+impl TextureClip<'_> {
+    fn contains(&self, p: Pos2) -> bool {
+        match *self {
+            TextureClip::Rect(r, cr) => {
+                if !r.contains(p) {
+                    return false;
+                }
+                let tl = f32::from(cr.nw);
+                let tr = f32::from(cr.ne);
+                let bl = f32::from(cr.sw);
+                let br = f32::from(cr.se);
+                if tl > 0.0 && p.x < r.left() + tl && p.y < r.top() + tl {
+                    return (p - pos2(r.left() + tl, r.top() + tl)).length_sq() <= tl * tl;
+                }
+                if tr > 0.0 && p.x > r.right() - tr && p.y < r.top() + tr {
+                    return (p - pos2(r.right() - tr, r.top() + tr)).length_sq() <= tr * tr;
+                }
+                if bl > 0.0 && p.x < r.left() + bl && p.y > r.bottom() - bl {
+                    return (p - pos2(r.left() + bl, r.bottom() - bl)).length_sq() <= bl * bl;
+                }
+                if br > 0.0 && p.x > r.right() - br && p.y > r.bottom() - br {
+                    return (p - pos2(r.right() - br, r.bottom() - br)).length_sq() <= br * br;
+                }
+                true
+            }
+            TextureClip::Ellipse(c, rr) => {
+                if rr.x <= 0.0 || rr.y <= 0.0 {
+                    return false;
+                }
+                let dx = (p.x - c.x) / rr.x;
+                let dy = (p.y - c.y) / rr.y;
+                dx * dx + dy * dy <= 1.0
+            }
+            TextureClip::Polygon(pts) => point_in_screen_polygon(p, pts),
+        }
+    }
+
+    fn horizontal_spans(&self, y: f32, bounds: Rect) -> Vec<(f32, f32)> {
+        match *self {
+            TextureClip::Rect(r, cr) => {
+                if y < r.top() || y > r.bottom() {
+                    return Vec::new();
+                }
+                let mut left = r.left();
+                let mut right = r.right();
+                let tl = f32::from(cr.nw);
+                let tr = f32::from(cr.ne);
+                let bl = f32::from(cr.sw);
+                let br = f32::from(cr.se);
+                if tl > 0.0 && y < r.top() + tl {
+                    let dy = (r.top() + tl) - y;
+                    left = left.max(r.left() + tl - (tl * tl - dy * dy).max(0.0).sqrt());
+                }
+                if bl > 0.0 && y > r.bottom() - bl {
+                    let dy = y - (r.bottom() - bl);
+                    left = left.max(r.left() + bl - (bl * bl - dy * dy).max(0.0).sqrt());
+                }
+                if tr > 0.0 && y < r.top() + tr {
+                    let dy = (r.top() + tr) - y;
+                    right = right.min(r.right() - tr + (tr * tr - dy * dy).max(0.0).sqrt());
+                }
+                if br > 0.0 && y > r.bottom() - br {
+                    let dy = y - (r.bottom() - br);
+                    right = right.min(r.right() - br + (br * br - dy * dy).max(0.0).sqrt());
+                }
+                if right > left {
+                    vec![(left, right)]
+                } else {
+                    Vec::new()
+                }
+            }
+            TextureClip::Ellipse(c, rr) => {
+                if rr.y <= 0.0 || rr.x <= 0.0 {
+                    return Vec::new();
+                }
+                let dy = (y - c.y) / rr.y;
+                if dy.abs() > 1.0 {
+                    return Vec::new();
+                }
+                let hw = rr.x * (1.0 - dy * dy).max(0.0).sqrt();
+                vec![(c.x - hw, c.x + hw)]
+            }
+            TextureClip::Polygon(pts) => {
+                if pts.len() < 3 {
+                    return Vec::new();
+                }
+                let mut xs = Vec::new();
+                let mut j = pts.len() - 1;
+                for i in 0..pts.len() {
+                    let (a, b) = (pts[i], pts[j]);
+                    if (a.y <= y && b.y > y) || (b.y <= y && a.y > y) {
+                        let t = (y - a.y) / (b.y - a.y);
+                        xs.push(a.x + t * (b.x - a.x));
+                    }
+                    j = i;
+                }
+                xs.sort_by(|a, b| a.total_cmp(b));
+                let mut spans = Vec::new();
+                for pair in xs.as_chunks::<2>().0 {
+                    let l = pair[0].max(bounds.left());
+                    let r = pair[1].min(bounds.right());
+                    if r > l {
+                        spans.push((l, r));
+                    }
+                }
+                spans
+            }
+        }
+    }
+
+    fn vertical_spans(&self, x: f32, bounds: Rect) -> Vec<(f32, f32)> {
+        match *self {
+            TextureClip::Rect(r, cr) => {
+                if x < r.left() || x > r.right() {
+                    return Vec::new();
+                }
+                let mut top = r.top();
+                let mut bottom = r.bottom();
+                let tl = f32::from(cr.nw);
+                let tr = f32::from(cr.ne);
+                let bl = f32::from(cr.sw);
+                let br = f32::from(cr.se);
+                if tl > 0.0 && x < r.left() + tl {
+                    let dx = (r.left() + tl) - x;
+                    top = top.max(r.top() + tl - (tl * tl - dx * dx).max(0.0).sqrt());
+                }
+                if tr > 0.0 && x > r.right() - tr {
+                    let dx = x - (r.right() - tr);
+                    top = top.max(r.top() + tr - (tr * tr - dx * dx).max(0.0).sqrt());
+                }
+                if bl > 0.0 && x < r.left() + bl {
+                    let dx = (r.left() + bl) - x;
+                    bottom = bottom.min(r.bottom() - bl + (bl * bl - dx * dx).max(0.0).sqrt());
+                }
+                if br > 0.0 && x > r.right() - br {
+                    let dx = x - (r.right() - br);
+                    bottom = bottom.min(r.bottom() - br + (br * br - dx * dx).max(0.0).sqrt());
+                }
+                if bottom > top {
+                    vec![(top, bottom)]
+                } else {
+                    Vec::new()
+                }
+            }
+            TextureClip::Ellipse(c, rr) => {
+                if rr.x <= 0.0 || rr.y <= 0.0 {
+                    return Vec::new();
+                }
+                let dx = (x - c.x) / rr.x;
+                if dx.abs() > 1.0 {
+                    return Vec::new();
+                }
+                let hh = rr.y * (1.0 - dx * dx).max(0.0).sqrt();
+                vec![(c.y - hh, c.y + hh)]
+            }
+            TextureClip::Polygon(pts) => {
+                if pts.len() < 3 {
+                    return Vec::new();
+                }
+                let mut ys = Vec::new();
+                let mut j = pts.len() - 1;
+                for i in 0..pts.len() {
+                    let (a, b) = (pts[i], pts[j]);
+                    if (a.x <= x && b.x > x) || (b.x <= x && a.x > x) {
+                        let t = (x - a.x) / (b.x - a.x);
+                        ys.push(a.y + t * (b.y - a.y));
+                    }
+                    j = i;
+                }
+                ys.sort_by(|a, b| a.total_cmp(b));
+                let mut spans = Vec::new();
+                for pair in ys.as_chunks::<2>().0 {
+                    let t = pair[0].max(bounds.top());
+                    let b = pair[1].min(bounds.bottom());
+                    if b > t {
+                        spans.push((t, b));
+                    }
+                }
+                spans
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+#[allow(dead_code)]
+fn point_in_screen_polygon(p: Pos2, pts: &[Pos2]) -> bool {
+    let mut inside = false;
+    let mut j = pts.len().saturating_sub(1);
+    for i in 0..pts.len() {
+        let (a, b) = (pts[i], pts[j]);
+        if (a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x {
+            inside = !inside;
+        }
+        j = i;
+    }
+    inside
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -2874,17 +6465,18 @@ fn paint_fill_texture_mesh(
         id
     };
 
-    let inv_tile = 1.0 / (crate::textures::TEXTURE_TILE_SIZE_F * zoom.max(0.01));
+    let scale_factor = (obj.fill_texture_scale.clamp(10.0, 400.0)) / 100.0;
+    let inv_tile = 1.0 / (crate::textures::TEXTURE_TILE_SIZE_F * scale_factor * zoom.max(0.01));
     let angle_rad = -obj.fill_texture_angle.to_radians();
     let (sin_a, cos_a) = angle_rad.sin_cos();
     let mut center_acc = Vec2::ZERO;
-    if !points.is_empty() && obj.fill_texture_angle.abs() > 1e-4 {
+    if obj.fill_texture_local && !points.is_empty() {
         for &p in points {
             center_acc += p.to_vec2();
         }
         center_acc /= points.len() as f32;
     }
-    let uv_origin = if obj.fill_texture_angle.abs() > 1e-4 {
+    let uv_origin = if obj.fill_texture_local {
         center_acc
     } else {
         origin
@@ -2917,6 +6509,341 @@ fn paint_fill_texture_mesh(
     }
     if !mesh.indices.is_empty() {
         painter.add(egui::Shape::mesh(mesh));
+    }
+}
+
+#[cfg(test)]
+#[allow(dead_code)]
+fn paint_fill_texture(
+    painter: &Painter,
+    bounds: Rect,
+    obj: &Obj,
+    zoom: f32,
+    alpha: f32,
+    clip: TextureClip<'_>,
+) {
+    if obj.fill_texture == crate::doc::FillTexture::None || obj.fill_texture_amount <= 0.0 {
+        return;
+    }
+    if bounds.width() < 2.0 || bounds.height() < 2.0 {
+        return;
+    }
+    let intensity = (obj.fill_texture_amount / 100.0).clamp(0.0, 1.0) * alpha;
+    let a = (intensity
+        * if obj.fill_texture_transparent {
+            90.0
+        } else {
+            140.0
+        }) as u8;
+    if a == 0 {
+        return;
+    }
+    let clipped = painter.with_clip_rect(bounds.intersect(painter.clip_rect()));
+    let dark = Color32::from_rgba_unmultiplied(24, 24, 24, a);
+    let light = Color32::from_rgba_unmultiplied(245, 245, 245, (a / 2).max(1));
+    let step = (8.0 * zoom).clamp(4.0, 28.0);
+    match obj.fill_texture {
+        crate::doc::FillTexture::None => {}
+        crate::doc::FillTexture::Lines => {
+            let mut y = bounds.top() + step * 0.5;
+            while y < bounds.bottom() {
+                for (l, r) in clip.horizontal_spans(y, bounds) {
+                    clipped.line_segment([pos2(l, y), pos2(r, y)], Stroke::new(1.0, dark));
+                }
+                y += step;
+            }
+        }
+        crate::doc::FillTexture::Grid => {
+            let minor = Color32::from_rgba_unmultiplied(24, 24, 24, (a as f32 * 0.45) as u8);
+            let major = Color32::from_rgba_unmultiplied(24, 24, 24, (a as f32 * 0.75) as u8);
+            let mut xi = 1usize;
+            let mut x = bounds.left() + step;
+            while x < bounds.right() {
+                let col = if xi.is_multiple_of(4) { major } else { minor };
+                let w = if xi.is_multiple_of(4) { 1.0 } else { 0.75 };
+                for (t, b) in clip.vertical_spans(x, bounds) {
+                    clipped.line_segment([pos2(x, t), pos2(x, b)], Stroke::new(w, col));
+                }
+                x += step;
+                xi += 1;
+            }
+            let mut yi = 1usize;
+            let mut y = bounds.top() + step;
+            while y < bounds.bottom() {
+                let col = if yi.is_multiple_of(4) { major } else { minor };
+                let w = if yi.is_multiple_of(4) { 1.0 } else { 0.75 };
+                for (l, r) in clip.horizontal_spans(y, bounds) {
+                    clipped.line_segment([pos2(l, y), pos2(r, y)], Stroke::new(w, col));
+                }
+                y += step;
+                yi += 1;
+            }
+        }
+        crate::doc::FillTexture::Dots => {
+            let r = (step * 0.16).clamp(1.0, 4.0);
+            let mut y = bounds.top() + step * 0.5;
+            while y < bounds.bottom() {
+                let mut x = bounds.left() + step * 0.5;
+                while x < bounds.right() {
+                    let pt = pos2(x, y);
+                    if clip.contains(pt) {
+                        clipped.circle_filled(pt, r, dark);
+                    }
+                    x += step;
+                }
+                y += step;
+            }
+        }
+        crate::doc::FillTexture::Grain | crate::doc::FillTexture::Parchment => {
+            let mut row = 0usize;
+            let mut y = bounds.top() + step * 0.35;
+            let s = (step * 0.65).max(3.5);
+            while y < bounds.bottom() {
+                let offset = if row.is_multiple_of(2) { 0.0 } else { s * 0.5 };
+                let mut x = bounds.left() + offset;
+                while x < bounds.right() {
+                    let pt = pos2(x, y);
+                    if clip.contains(pt) {
+                        let col = if (row + (x as usize)).is_multiple_of(3) {
+                            light
+                        } else {
+                            dark
+                        };
+                        clipped.rect_filled(
+                            Rect::from_center_size(pt, Vec2::splat((s * 0.28).max(1.2))),
+                            0.0,
+                            col,
+                        );
+                    }
+                    x += s;
+                }
+                y += s;
+                row += 1;
+            }
+        }
+        crate::doc::FillTexture::Wood => {
+            let mut y = bounds.top() + step * 0.5;
+            let mut idx = 0usize;
+            while y < bounds.bottom() {
+                let segs = 24usize;
+                let mut run: Vec<Pos2> = Vec::new();
+                for i in 0..=segs {
+                    let t = i as f32 / segs as f32;
+                    let px = bounds.left() + bounds.width() * t;
+                    let wave =
+                        (t * std::f32::consts::TAU * 1.5 + idx as f32 * 0.7).sin() * (step * 0.22);
+                    let pt = pos2(px, y + wave);
+                    if clip.contains(pt) {
+                        run.push(pt);
+                    } else if run.len() >= 2 {
+                        clipped.add(egui::Shape::line(
+                            std::mem::take(&mut run),
+                            Stroke::new(1.1, dark),
+                        ));
+                    } else {
+                        run.clear();
+                    }
+                }
+                if run.len() >= 2 {
+                    clipped.add(egui::Shape::line(run, Stroke::new(1.1, dark)));
+                }
+                y += step * 0.85;
+                idx += 1;
+            }
+        }
+        crate::doc::FillTexture::Canvas => {
+            let s = (step * 0.75).max(4.0);
+            let mut y = bounds.top();
+            while y < bounds.bottom() {
+                for (l, r) in clip.horizontal_spans(y, bounds) {
+                    clipped.line_segment([pos2(l, y), pos2(r, y)], Stroke::new(1.0, dark));
+                }
+                for (l, r) in clip.horizontal_spans(y + 1.0, bounds) {
+                    clipped.line_segment(
+                        [pos2(l, y + 1.0), pos2(r, y + 1.0)],
+                        Stroke::new(0.8, light),
+                    );
+                }
+                y += s;
+            }
+            let mut x = bounds.left();
+            while x < bounds.right() {
+                for (t, b) in clip.vertical_spans(x, bounds) {
+                    clipped.line_segment([pos2(x, t), pos2(x, b)], Stroke::new(1.0, dark));
+                }
+                x += s;
+            }
+        }
+        crate::doc::FillTexture::DiagonalLines => {
+            let s = step.max(5.0);
+            let span = bounds.width() + bounds.height();
+            let mut offset = 0.0;
+            while offset <= span {
+                let segs = ((bounds.height() / 3.0).clamp(6.0, 64.0)) as usize;
+                let mut run: Vec<Pos2> = Vec::new();
+                for i in 0..=segs {
+                    let t = i as f32 / segs as f32;
+                    let py = bounds.top() + bounds.height() * t;
+                    let px = bounds.left() + offset - (py - bounds.top());
+                    let pt = pos2(px, py);
+                    if clip.contains(pt) {
+                        run.push(pt);
+                    } else if run.len() >= 2 {
+                        clipped.add(egui::Shape::line(
+                            std::mem::take(&mut run),
+                            Stroke::new(1.0, dark),
+                        ));
+                    } else {
+                        run.clear();
+                    }
+                }
+                if run.len() >= 2 {
+                    clipped.add(egui::Shape::line(run, Stroke::new(1.0, dark)));
+                }
+                offset += s;
+            }
+        }
+        crate::doc::FillTexture::Crosshatch => {
+            let s = (step * 1.1).max(6.0);
+            let span = bounds.width() + bounds.height();
+            for dir in [-1.0_f32, 1.0_f32] {
+                let mut offset = 0.0;
+                while offset <= span {
+                    let segs = ((bounds.height() / 3.5).clamp(6.0, 56.0)) as usize;
+                    let mut run: Vec<Pos2> = Vec::new();
+                    for i in 0..=segs {
+                        let t = i as f32 / segs as f32;
+                        let py = bounds.top() + bounds.height() * t;
+                        let px = if dir < 0.0 {
+                            bounds.left() + offset - (py - bounds.top())
+                        } else {
+                            bounds.left() + offset - (bounds.bottom() - py)
+                        };
+                        let pt = pos2(px, py);
+                        if clip.contains(pt) {
+                            run.push(pt);
+                        } else if run.len() >= 2 {
+                            clipped.add(egui::Shape::line(
+                                std::mem::take(&mut run),
+                                Stroke::new(0.85, dark),
+                            ));
+                        } else {
+                            run.clear();
+                        }
+                    }
+                    if run.len() >= 2 {
+                        clipped.add(egui::Shape::line(run, Stroke::new(0.85, dark)));
+                    }
+                    offset += s;
+                }
+            }
+        }
+        crate::doc::FillTexture::Brick => {
+            let bh = (step * 1.1).clamp(6.0, 22.0);
+            let bw = bh * 2.0;
+            let mut row = 0usize;
+            let mut y = bounds.top();
+            while y < bounds.bottom() {
+                for (l, r) in clip.horizontal_spans(y, bounds) {
+                    clipped.line_segment([pos2(l, y), pos2(r, y)], Stroke::new(0.9, dark));
+                }
+                let x_off = if row.is_multiple_of(2) { 0.0 } else { bw * 0.5 };
+                let mut x = bounds.left() + x_off;
+                while x < bounds.right() {
+                    for (t, b) in clip.vertical_spans(x, bounds) {
+                        let ct = t.max(y);
+                        let cb = b.min(y + bh);
+                        if cb > ct {
+                            clipped
+                                .line_segment([pos2(x, ct), pos2(x, cb)], Stroke::new(0.9, dark));
+                        }
+                    }
+                    x += bw;
+                }
+                y += bh;
+                row += 1;
+            }
+        }
+        crate::doc::FillTexture::Hexagon => {
+            let r = (step * 1.15).clamp(6.0, 20.0);
+            let dx = r * 1.5;
+            let dy = r * 3.0_f32.sqrt();
+            let mut col = 0usize;
+            let mut cx = bounds.left();
+            while cx <= bounds.right() + r {
+                let y_off = if col.is_multiple_of(2) { 0.0 } else { dy * 0.5 };
+                let mut cy = bounds.top() + y_off;
+                while cy <= bounds.bottom() + r {
+                    let center = pos2(cx, cy);
+                    if clip.contains(center) {
+                        let verts: Vec<Pos2> = (0..=6)
+                            .map(|i| {
+                                let ang = (i as f32) * std::f32::consts::FRAC_PI_3;
+                                pos2(cx + ang.cos() * r, cy + ang.sin() * r)
+                            })
+                            .collect();
+                        clipped.add(egui::Shape::line(verts, Stroke::new(0.85, dark)));
+                    }
+                    cy += dy;
+                }
+                cx += dx;
+                col += 1;
+            }
+        }
+        crate::doc::FillTexture::Marble => {
+            let s = (step * 1.25).clamp(7.0, 26.0);
+            let mut row = 0usize;
+            let mut y = bounds.top() + s * 0.5;
+            while y < bounds.bottom() {
+                let segs = 28usize;
+                let mut run: Vec<Pos2> = Vec::new();
+                for i in 0..=segs {
+                    let t = i as f32 / segs as f32;
+                    let px = bounds.left() + bounds.width() * t;
+                    let vein = (t * std::f32::consts::TAU * 2.0 + row as f32 * 0.9).sin()
+                        * (s * 0.35)
+                        + (t * std::f32::consts::TAU * 5.0 + row as f32 * 1.7).cos() * (s * 0.14);
+                    let pt = pos2(px, y + vein);
+                    if clip.contains(pt) {
+                        run.push(pt);
+                    } else if run.len() >= 2 {
+                        clipped.add(egui::Shape::line(
+                            std::mem::take(&mut run),
+                            Stroke::new(1.0, light),
+                        ));
+                    } else {
+                        run.clear();
+                    }
+                }
+                if run.len() >= 2 {
+                    clipped.add(egui::Shape::line(run, Stroke::new(1.0, light)));
+                }
+                y += s;
+                row += 1;
+            }
+        }
+        crate::doc::FillTexture::Checker => {
+            let s = (step * 0.85).clamp(4.0, 18.0);
+            let mut row = 0usize;
+            let mut y = bounds.top();
+            while y < bounds.bottom() {
+                let mut col = 0usize;
+                let mut x = bounds.left();
+                while x < bounds.right() {
+                    if (row + col).is_multiple_of(2) {
+                        let cell = Rect::from_min_size(pos2(x, y), Vec2::splat(s));
+                        if clip.contains(cell.center()) {
+                            clipped.rect_filled(cell, 0.0, dark);
+                        }
+                    }
+                    x += s;
+                    col += 1;
+                }
+                y += s;
+                row += 1;
+            }
+        }
+        _ => {}
     }
 }
 
@@ -3030,10 +6957,6 @@ pub fn hit_test_slice_behavior_handle(app: &FireCraft, doc_pos: Vec2) -> bool {
 #[path = "canvas/hit_test.rs"]
 pub mod hit_test;
 pub use hit_test::*;
-
-#[path = "canvas/context_menu.rs"]
-mod context_menu;
-use context_menu::canvas_context_menu;
 
 pub fn tool_button(
     ui: &mut egui::Ui,
