@@ -91,11 +91,27 @@ pub(crate) fn read_native_structured() -> (Option<Vec<u8>>, Option<String>) {
     let Ok(context) = ClipboardContext::new() else {
         return (None, None);
     };
-    let payload = context.get_buffer(FIRECRAFT_CLIPBOARD_MIME).ok();
-    let svg = context
+    let mut payload = context.get_buffer(FIRECRAFT_CLIPBOARD_MIME).ok();
+    let mut svg = context
         .get_buffer("image/svg+xml")
         .ok()
         .and_then(|bytes| String::from_utf8(bytes).ok());
+    // Browser instances publish editable shapes as a `FIRECRAFT_BUNDLE:` text
+    // payload because browsers restrict custom MIME types. Decode that bundle
+    // here so Browser -> Desktop paste preserves vector shapes instead of
+    // falling back to a flattened bitmap PNG.
+    if payload.is_none()
+        && let Ok(text) = context.get_text()
+        && text.starts_with("FIRECRAFT_BUNDLE:")
+        && let Some((bundle_private, bundle_svg, _bundle_png)) = decode_browser_bundle(&text)
+    {
+        if bundle_private.is_some() {
+            payload = bundle_private;
+        }
+        if svg.is_none() {
+            svg = bundle_svg;
+        }
+    }
     (payload, svg)
 }
 

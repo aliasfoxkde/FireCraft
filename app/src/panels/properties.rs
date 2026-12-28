@@ -2521,6 +2521,15 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             app.set_selected_opacity(op / 100.0);
                         }
                         if !matches!(obj.kind, Shape::Slice { .. }) {
+                            let combo_id = egui::Id::unique("prop_blend_mode");
+                            let was_open_id = egui::Id::unique("prop_blend_mode_was_open");
+                            let is_open_now = egui::Popup::is_id_open(ui.ctx(), combo_id);
+                            let was_open = ui
+                                .ctx()
+                                .data(|d| d.get_temp::<bool>(was_open_id).unwrap_or(false));
+                            let scroll_to_active = is_open_now && !was_open;
+                            ui.ctx()
+                                .data_mut(|d| d.insert_temp(was_open_id, is_open_now));
                             egui::ComboBox::from_id_salt("prop_blend_mode")
                                 .width(120.0)
                                 .height(320.0)
@@ -2532,13 +2541,13 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                             ui.separator();
                                         }
                                         for &mode in *group {
-                                            if ui
-                                                .selectable_label(
-                                                    obj.blend_mode == mode,
-                                                    mode.label(),
-                                                )
-                                                .clicked()
-                                            {
+                                            let is_selected = obj.blend_mode == mode;
+                                            let resp =
+                                                ui.selectable_label(is_selected, mode.label());
+                                            if is_selected && scroll_to_active {
+                                                resp.scroll_to_me(Some(egui::Align::Center));
+                                            }
+                                            if resp.clicked() {
                                                 app.set_selected_blend_mode(mode);
                                             }
                                         }
