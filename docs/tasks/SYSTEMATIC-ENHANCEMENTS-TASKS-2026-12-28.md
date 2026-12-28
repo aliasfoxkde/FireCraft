@@ -7,7 +7,7 @@ Authority: [plan](../planning/SYSTEMATIC-ENHANCEMENTS-PLAN-2026-12-28.md). Scope
 | SE-001 | P0 | — | VERIFIED | Record isolated branch/worktree, baseline SHA, other worktree preservation and exact-head CI state. Local exact-head CI for the integration branch remains a later gate. |
 | SE-002 | P0 | SE-001 | IN PROGRESS | Reconcile orphan checker against fresh compiler evidence; update inaccurate “15 orphan files” claim and preserve every legitimate source module. |
 | SE-003 | P0 | SE-002 | VERIFIED | Reconcile omitted-test claims against source; baseline object tests are already wired through `app/object.rs`. Full app tests and strict Clippy pass. |
-| SE-004 | P0 | SE-003 | IN PROGRESS | Audit native and browser persistence for atomicity, quotas and failed-save recovery; extension preference round-trip and legacy-default cases are now covered, broader save safety remains open. |
+| SE-004 | P0 | SE-003 | PARTIAL / ACCEPTANCE OPEN | Native workspace snapshots and migration backups now use an atomic same-directory replace with regression tests. Browser quota behavior and full lifecycle recovery acceptance remain open. |
 | SE-005 | P0 | SE-003 | PLANNED | Verify all product mutation paths use canonical document/session/engine command and undo authority; no duplicate stores. |
 | SE-006 | P0 | SE-005 | PLANNED | Reconcile mobile implementation and close RMT P0 gates: viewport/orientation, gestures, save/undo, lifecycle, accessibility, performance and exact-head CI. |
 | SE-007 | P0 | SE-005 | IMPLEMENTED / ACCEPTANCE OPEN | Existing global extension enablement and community-manifest policy settings now persist with backward-compatible defaults. Extension-specific settings and full permission/revocation acceptance remain open. |
@@ -25,4 +25,5 @@ Authority: [plan](../planning/SYSTEMATIC-ENHANCEMENTS-PLAN-2026-12-28.md). Scope
 | SE-001 | `817c5f3e99e345a880c3457d3551793e36b7beaf` (base) | Dedicated worktree `/nas/Temp/worktrees/firecraft-systematic-enhancements-2026-12-28`; branch `work/systematic-enhancements-2026-12-28`. |
 | SE-003 | `5729a08698525ca2d4325ad392025a64412d6c51` | Full app suite: library 810 passed/2 ignored, CLI 12 passed, hygiene 5 passed, MCP 10 passed; strict all-target Clippy passed. Baseline object tests were confirmed wired already. |
 | SE-007 | `5729a08698525ca2d4325ad392025a64412d6c51` | Extension preference snapshot round-trip and missing-field migration defaults pass. WASM check passed. Docs link check, workspace/app rustfmt, and diff whitespace checks pass on the same integration tree. |
+| SE-004 | pending commit | New atomic native snapshot replacement and failure-cleanup tests pass; full app suite, strict Clippy, WASM and formatting checks pass after the change. |
 

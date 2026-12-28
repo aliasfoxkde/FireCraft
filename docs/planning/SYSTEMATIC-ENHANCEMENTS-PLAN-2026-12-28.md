@@ -32,6 +32,14 @@ This plan is the cross-workstream index. Existing specialized plans and ledgers 
 | G7 — Diagram Studio | G2, G4 | Complete semantic persistence before broad editing; then pages/layers/ports, layouts/rules, subprocesses, interchange, data and SDK phases in the scoped ledger’s order. | DIA-020 onward acceptance with format-specific fixtures; no VBA/SVG/community code execution. |
 | G8 — release certification | G3–G7 | Fuzzing, performance, accessibility, native/WASM parity, supply chain and documentation review. | Exact-SHA CI and platform receipts; claims match demonstrated support; no unresolved P0 data-loss/security defects. |
 
+## G1 persistence slice design and implementation
+
+The native workspace snapshot writer previously called `std::fs::write` on the live file, which truncates it before the new JSON is fully written. The same helper was used by migration rollback; migration backups were also written directly. The implementation now replaces the writer behind the existing `write_stored_to` seam with a same-directory, uniquely named temporary file, `create_new`, `write_all`, `sync_all`, atomic rename and best-effort cleanup. Unix temp files use mode `0600`; no new dependency or caller-facing API was added. The backup path uses the same writer.
+
+Failure behavior: a failed temp write or rename returns an error and leaves the prior snapshot/backup intact. Tests cover replacement, rename failure against an existing directory with a marker, and temp cleanup. Browser `localStorage` is a separate adapter and keeps its quota behavior; the current workspace-only fallback on oversized documents remains an explicit acceptance item and must never be described as a full document backup.
+
+Rejected approaches: truncate-and-rewrite (the current failure mode) can destroy the last valid snapshot; deleting/replacing the destination before writing creates a gap; adding a temp-file dependency is unnecessary for one same-directory replace operation.
+
 ## Non-negotiable invariants
 
 - `app/` is the product GUI tree; root crates remain shared domain/engine/codec authorities.

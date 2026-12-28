@@ -500,11 +500,73 @@ fn write_stored(json: &str) -> Result<(), String> {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn write_stored_to(path: &std::path::Path, json: &str) -> Result<(), String> {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)
-            .map_err(|e| format!("Could not create config directory: {e}"))?;
+    use std::io::Write;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+
+    let parent = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| std::path::Path::new("."));
+    std::fs::create_dir_all(parent)
+        .map_err(|e| format!("Could not create config directory: {e}"))?;
+
+    let name = path
+        .file_name()
+        .map(|name| name.to_string_lossy())
+        .unwrap_or_else(|| std::borrow::Cow::Borrowed("workspace.json"));
+    let mut last_error = None;
+    for _ in 0..16 {
+        let sequence = TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
+        let temporary = parent.join(format!(".{name}.{}.{}.tmp", std::process::id(), sequence));
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let mut file = match options.open(&temporary) {
+            Ok(file) => file,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                last_error = Some(error);
+                continue;
+            }
+            Err(error) => {
+                return Err(format!(
+                    "Could not create temporary workspace snapshot: {error}"
+                ));
+            }
+        };
+
+        let result = file
+            .write_all(json.as_bytes())
+            .and_then(|()| file.sync_all())
+            .and_then(|()| {
+                drop(file);
+                std::fs::rename(&temporary, path)
+            });
+        if let Err(error) = result {
+            let _ = std::fs::remove_file(&temporary);
+            return Err(format!(
+                "Could not atomically replace workspace snapshot: {error}"
+            ));
+        }
+
+        #[cfg(unix)]
+        if let Ok(directory) = std::fs::File::open(parent) {
+            let _ = directory.sync_all();
+        }
+        return Ok(());
     }
-    std::fs::write(path, json).map_err(|e| format!("Could not write workspace snapshot: {e}"))
+
+    Err(format!(
+        "Could not create a unique temporary workspace snapshot: {}",
+        last_error
+            .map(|error| error.to_string())
+            .unwrap_or_else(|| "temporary name attempts exhausted".to_string())
+    ))
 }
 
 /// Browser-side `firecraft:dirty` flag read by the `beforeunload` save prompt.
@@ -617,7 +679,7 @@ pub fn backup_and_migrate_file(
     let raw = std::fs::read_to_string(path)
         .map_err(|e| format!("Could not read snapshot for migration: {e}"))?;
     let bak = path.with_extension("json.bak");
-    std::fs::write(&bak, &raw).map_err(|e| format!("Could not write recoverable backup: {e}"))?;
+    write_stored_to(&bak, &raw).map_err(|e| format!("Could not write recoverable backup: {e}"))?;
     restore_str_with_migration(&raw, app)?;
     let (migrated_json, _) = serialize_snapshot(app);
     write_stored_to(path, &migrated_json)?;
@@ -800,6 +862,57 @@ mod tests {
             vec![("Hero".to_string(), 1200.0, 628.0)]
         );
         std::fs::remove_file(&path).ok();
+    }
+
+    #[test]
+    fn native_snapshot_write_replaces_the_previous_file() {
+        let path = temp_path("atomic-replace");
+        let _ = std::fs::remove_file(&path);
+        write_stored_to(&path, "previous").expect("write initial snapshot");
+        write_stored_to(&path, "replacement").expect("replace snapshot");
+
+        assert_eq!(
+            std::fs::read_to_string(&path).expect("read replacement"),
+            "replacement"
+        );
+        std::fs::remove_file(path).ok();
+    }
+
+    #[test]
+    fn failed_native_snapshot_replace_keeps_destination_and_cleans_temporary_file() {
+        let path = temp_path("atomic-failure");
+        let _ = std::fs::remove_dir_all(&path);
+        std::fs::create_dir_all(&path).expect("create destination directory");
+        let marker = path.join("keep.txt");
+        std::fs::write(&marker, "preserve").expect("write destination marker");
+
+        let error =
+            write_stored_to(&path, "replacement").expect_err("directory cannot be replaced");
+
+        assert!(error.contains("Could not atomically replace workspace snapshot"));
+        assert_eq!(
+            std::fs::read_to_string(&marker).expect("read marker"),
+            "preserve"
+        );
+        let parent = path.parent().expect("temporary directory parent");
+        let prefix = format!(
+            ".{}.{}.",
+            path.file_name()
+                .expect("destination file name")
+                .to_string_lossy(),
+            std::process::id()
+        );
+        assert!(
+            std::fs::read_dir(parent)
+                .expect("read temp directory")
+                .all(|entry| !entry
+                    .expect("read directory entry")
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with(&prefix)),
+            "failed replacement must remove its temporary file"
+        );
+        std::fs::remove_dir_all(path).ok();
     }
 
     #[test]
