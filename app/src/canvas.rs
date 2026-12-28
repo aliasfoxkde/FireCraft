@@ -1009,15 +1009,17 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                             Tool::ReshapeArea => (app.brush_size * 2.5).max(24.0),
                             _ => app.brush_size * 0.5,
                         };
+                        let clip = painter.with_clip_rect(content_rect);
                         let r = (doc_r * zoom).max(3.0);
-                        painter.circle_stroke(
+                        clip.circle_stroke(
                             c,
                             r + 0.8,
                             Stroke::new(1.5, Color32::from_rgba_unmultiplied(15, 23, 42, 210)),
                         );
-                        painter.circle_stroke(c, r, Stroke::new(1.0, Color32::WHITE));
+                        clip.circle_stroke(c, r, Stroke::new(1.0, Color32::WHITE));
                     }
                 } else if drag.path.len() > 1 {
+                    let clip = painter.with_clip_rect(content_rect);
                     let pts: Vec<Pos2> = drag
                         .path
                         .iter()
@@ -1025,7 +1027,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                         .collect();
                     if app.tool == Tool::Eraser {
                         let preview_color = Color32::from_rgba_unmultiplied(245, 245, 245, 110);
-                        painter.add(egui::Shape::line(
+                        clip.add(egui::Shape::line(
                             pts,
                             Stroke::new((app.brush_size * zoom).max(1.0), preview_color),
                         ));
@@ -1034,14 +1036,14 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                             let r = (app.brush_size * 0.5 * zoom).max(2.0);
                             match app.eraser_shape {
                                 crate::app::BrushShape::Round => {
-                                    painter.circle_stroke(
+                                    clip.circle_stroke(
                                         c,
                                         r,
                                         Stroke::new(1.0, Color32::from_rgb(240, 240, 240)),
                                     );
                                 }
                                 crate::app::BrushShape::Square => {
-                                    painter.rect_stroke(
+                                    clip.rect_stroke(
                                         Rect::from_center_size(c, Vec2::splat(r * 2.0)),
                                         0.0,
                                         Stroke::new(1.0, Color32::from_rgb(240, 240, 240)),
@@ -1097,13 +1099,14 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             Tool::ReshapeArea => (app.brush_size * 2.5).max(24.0),
             _ => (app.brush_size * 0.5).max(8.0),
         };
+        let clip = painter.with_clip_rect(content_rect);
         let r = (doc_r * zoom).max(4.0);
-        painter.circle_stroke(
+        clip.circle_stroke(
             c,
             r + 0.8,
             Stroke::new(1.4, Color32::from_rgba_unmultiplied(15, 23, 42, 180)),
         );
-        painter.circle_stroke(c, r, Stroke::new(1.0, app.palette.selection));
+        clip.circle_stroke(c, r, Stroke::new(1.0, app.palette.selection));
     }
 
     // Live Eyedropper color loupe & Paint Bucket target indicator when hovering canvas.

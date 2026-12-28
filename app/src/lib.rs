@@ -595,6 +595,14 @@ pub(crate) fn print_browser_html(html: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Navigate the current browser tab to `url` (used by the version switcher).
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn navigate_browser_url(url: &str) {
+    if let Some(window) = web_sys::window() {
+        let _ = window.location().set_href(url);
+    }
+}
+
 /// Open a separate browser window/tab for multi-screen or mobile split-screen canvas use.
 /// Returns `true` if the browser opened a new window, or `false` if popups were blocked.
 #[cfg(target_arch = "wasm32")]
