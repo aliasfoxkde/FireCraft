@@ -149,6 +149,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         dialogs::keyboard_shortcuts_dialog(app);
         dialogs::html_setup_dialog(app);
         dialogs::page_setup_dialog(app);
+        dialogs::print_dialog(app);
         dialogs::find_replace_dialog(app);
         dialogs::saved_commands_dialog(app);
         dialogs::quit_confirm_dialog(app);
@@ -954,6 +955,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     dialogs::keyboard_shortcuts_dialog(app);
     dialogs::html_setup_dialog(app);
     dialogs::page_setup_dialog(app);
+    dialogs::print_dialog(app);
     dialogs::find_replace_dialog(app);
     dialogs::saved_commands_dialog(app);
     dialogs::quit_confirm_dialog(app);
