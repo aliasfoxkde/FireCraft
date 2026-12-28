@@ -10,66 +10,270 @@ pub fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
     match app.library_tab {
         0 => {
-            // Special Characters — uniform 9-column CS6 character matrix (`screenshots/Fireworks-All_Window_Panels.jpg`)
-            let glyphs = [
-                "¡", "¢", "£", "¥", "€", "§", "©", "®", "™", "«", "»", "°", "±", "×", "÷", "≈",
-                "≠", "≤", "≥", "∞", "‰", "†", "‡", "•", "…", "¶", "←", "↑", "→", "↓", "↔", "⇒",
-                "Δ", "Ω", "π", "µ", "♠", "♣", "♥", "♦", "★", "☆", "✓", "✕", "◊",
+            // Special Characters & Glyphs — categorized, searchable, responsive glyph browser.
+            const CATEGORIES: &[(&str, &[&str])] = &[
+                (
+                    "Currency",
+                    &[
+                        "$", "¢", "£", "€", "¥", "₹", "₽", "₩", "฿", "₪", "₫", "₱", "₦", "₴", "₸",
+                        "¤",
+                    ],
+                ),
+                (
+                    "Punctuation",
+                    &[
+                        "¡", "¿", "«", "»", "‹", "›", "“", "”", "‘", "’", "„", "‚", "—", "–", "…",
+                        "•", "·", "§", "¶", "†", "‡", "‰", "‱", "′", "″", "№",
+                    ],
+                ),
+                (
+                    "Marks",
+                    &[
+                        "©", "®", "™", "℠", "℗", "°", "℃", "℉", "⌘", "⌥", "⌃", "⇧", "⎋", "⌫", "⏎",
+                        "␣",
+                    ],
+                ),
+                (
+                    "Math & Logic",
+                    &[
+                        "±", "×", "÷", "≈", "≠", "≤", "≥", "≡", "∞", "√", "∛", "∑", "∏", "∫", "∂",
+                        "∇", "∆", "∈", "∉", "⊂", "⊃", "⊆", "⊇", "∪", "∩", "∅", "∀", "∃", "¬", "∧",
+                        "∨", "⊕", "⊗", "⊥", "∠", "∝", "∼", "≃", "≅", "¼", "½", "¾", "⅓", "⅔", "⅛",
+                        "⅜", "⅝", "⅞",
+                    ],
+                ),
+                (
+                    "Arrows",
+                    &[
+                        "←", "↑", "→", "↓", "↔", "↕", "↖", "↗", "↘", "↙", "⇐", "⇑", "⇒", "⇓", "⇔",
+                        "↺", "↻", "↩", "↪", "↰", "↱", "⇄", "⇅", "⇆", "➔", "➜", "➤",
+                    ],
+                ),
+                (
+                    "Greek",
+                    &[
+                        "Α", "Β", "Γ", "Δ", "Ε", "Ζ", "Η", "Θ", "Ι", "Κ", "Λ", "Μ", "Ν", "Ξ", "Ο",
+                        "Π", "Ρ", "Σ", "Τ", "Υ", "Φ", "Χ", "Ψ", "Ω", "α", "β", "γ", "δ", "ε", "ζ",
+                        "η", "θ", "ι", "κ", "λ", "μ", "ν", "ξ", "ο", "π", "ρ", "σ", "τ", "υ", "φ",
+                        "χ", "ψ", "ω", "µ",
+                    ],
+                ),
+                (
+                    "Shapes & Symbols",
+                    &[
+                        "■", "□", "▪", "▫", "▲", "△", "▼", "▽", "◀", "▶", "◆", "◇", "◊", "○", "●",
+                        "◎", "◉", "◌", "★", "☆", "✦", "✧", "♠", "♣", "♥", "♦", "♪", "♫", "☀", "☁",
+                        "☂", "❄", "⚡",
+                    ],
+                ),
+                (
+                    "UI & Checks",
+                    &[
+                        "✓", "✔", "✕", "✖", "✗", "✘", "✚", "✎", "✂", "✉", "☎", "⚙", "⚑", "⚐", "⚠",
+                        "ℹ", "🔒", "🔓", "🔍", "⟳", "☰", "⋮", "⋯", "⊕", "⊖",
+                    ],
+                ),
+                (
+                    "Latin Extended",
+                    &[
+                        "À", "Á", "Â", "Ã", "Ä", "Å", "Æ", "Ç", "È", "É", "Ê", "Ë", "Ì", "Í", "Î",
+                        "Ï", "Ñ", "Ò", "Ó", "Ô", "Õ", "Ö", "Ø", "Ù", "Ú", "Û", "Ü", "Ý", "ß", "à",
+                        "á", "â", "ã", "ä", "å", "æ", "ç", "è", "é", "ê", "ë", "ì", "í", "î", "ï",
+                        "ñ", "ò", "ó", "ô", "õ", "ö", "ø", "ù", "ú", "û", "ü", "ý", "ÿ", "Œ", "œ",
+                    ],
+                ),
             ];
+
+            let cat_id = ui.make_persistent_id("glyphs_category_idx");
+            let search_id = ui.make_persistent_id("glyphs_search_text");
+            let last_id = ui.make_persistent_id("glyphs_last_codepoint");
+            let mut cat_idx: usize = ui.ctx().data(|d| d.get_temp(cat_id).unwrap_or(0));
+            let mut search: String = ui.ctx().data(|d| d.get_temp(search_id).unwrap_or_default());
+            let mut last_hover: String = ui.ctx().data(|d| d.get_temp(last_id).unwrap_or_default());
+
+            // Compact filter toolbar: Category selector + live search input (char or U+XXXX).
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(4.0, 2.0);
+                let active_label = if cat_idx == 0 {
+                    "All Glyphs"
+                } else {
+                    CATEGORIES
+                        .get(cat_idx - 1)
+                        .map(|&(name, _)| name)
+                        .unwrap_or("All Glyphs")
+                };
+                egui::ComboBox::from_id_salt("glyphs_category_combo")
+                    .width(96.0)
+                    .selected_text(RichText::new(active_label).small())
+                    .show_ui(ui, |ui| {
+                        if ui.selectable_label(cat_idx == 0, "All Glyphs").clicked() {
+                            cat_idx = 0;
+                        }
+                        for (i, &(name, list)) in CATEGORIES.iter().enumerate() {
+                            if ui
+                                .selectable_label(
+                                    cat_idx == i + 1,
+                                    format!("{name} ({})", list.len()),
+                                )
+                                .clicked()
+                            {
+                                cat_idx = i + 1;
+                            }
+                        }
+                    });
+                ui.add(
+                    egui::TextEdit::singleline(&mut search)
+                        .desired_width((ui.available_width() - 24.0).max(52.0))
+                        .hint_text("Filter or U+20AC…"),
+                );
+                if !search.is_empty()
+                    && ui.small_button("×").on_hover_text("Clear filter").clicked()
+                {
+                    search.clear();
+                }
+            });
+            ui.add_space(3.0);
+
+            let needle = search.trim().to_ascii_uppercase();
+            let needle_hex = needle.strip_prefix("U+").unwrap_or(&needle);
+            let mut filtered: Vec<(&'static str, String)> = Vec::new();
+            let iter_cats = if cat_idx == 0 {
+                CATEGORIES
+            } else {
+                &CATEGORIES[cat_idx - 1..cat_idx]
+            };
+            for &(_cat_name, list) in iter_cats {
+                for &g in list {
+                    let cp = g
+                        .chars()
+                        .next()
+                        .map(|c| format!("U+{:04X}", c as u32))
+                        .unwrap_or_default();
+                    let matches_filter = needle.is_empty()
+                        || g.contains(search.trim())
+                        || cp.contains(&needle)
+                        || cp[2..].contains(needle_hex);
+                    if matches_filter && !filtered.iter().any(|&(eg, _)| eg == g) {
+                        filtered.push((g, cp));
+                    }
+                }
+            }
+
+            let scroll_h = (ui.available_height() - 18.0).max(48.0);
             ui.spacing_mut().item_spacing = Vec2::new(2.0, 2.0);
             egui::ScrollArea::vertical()
                 .id_salt("special_chars_scroll")
                 .auto_shrink([false, false])
-                .max_height(ui.available_height())
+                .max_height(scroll_h)
                 .show(ui, |ui| {
-                    let glyph_w = ((ui.available_width() - 8.0 * 2.0) / 9.0).clamp(20.0, 30.0);
-                    for row in glyphs.chunks(9) {
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing = Vec2::new(2.0, 2.0);
-                            for g in row {
-                                let (r, resp) = ui
-                                    .allocate_exact_size(Vec2::new(glyph_w, 20.0), Sense::click());
-                                resp.widget_info(|| {
-                                    egui::WidgetInfo::labeled(
-                                        egui::Role::Button,
-                                        true,
-                                        format!("Insert '{g}'"),
-                                    )
-                                });
-                                ui.painter().rect_filled(
-                                    r,
-                                    0.0,
-                                    if resp.hovered() { p.well } else { p.panel_alt },
-                                );
-                                ui.painter().rect_stroke(
-                                    r,
-                                    0.0,
-                                    Stroke::new(
-                                        1.0,
-                                        if resp.hovered() { p.accent } else { p.stroke },
-                                    ),
-                                    egui::StrokeKind::Middle,
-                                );
-                                ui.painter().text(
-                                    r.center(),
-                                    Align2::CENTER_CENTER,
-                                    *g,
-                                    FontId::proportional(11.5),
-                                    p.text,
-                                );
-                                if resp
-                                    .on_hover_text(format!(
-                                        "Insert '{g}' into canvas or selected text"
-                                    ))
-                                    .clicked()
-                                {
-                                    app.insert_special_glyph(g);
+                    if filtered.is_empty() {
+                        ui.label(
+                            RichText::new("No glyphs match the current filter.")
+                                .small()
+                                .color(p.text_dim),
+                        );
+                    } else {
+                        let avail_w = ui.available_width().max(120.0);
+                        let min_cell = 22.0_f32;
+                        let gap = 2.0_f32;
+                        let cols = ((avail_w + gap) / (min_cell + gap)).floor().max(5.0) as usize;
+                        let glyph_w =
+                            ((avail_w - (cols - 1) as f32 * gap) / cols as f32).clamp(20.0, 34.0);
+                        for row in filtered.chunks(cols) {
+                            ui.horizontal(|ui| {
+                                ui.spacing_mut().item_spacing = Vec2::new(gap, gap);
+                                for (g, cp) in row {
+                                    let (r, resp) = ui.allocate_exact_size(
+                                        Vec2::new(glyph_w, 22.0),
+                                        Sense::click(),
+                                    );
+                                    resp.widget_info(|| {
+                                        egui::WidgetInfo::labeled(
+                                            egui::Role::Button,
+                                            true,
+                                            format!("Insert '{g}' ({cp})"),
+                                        )
+                                    });
+                                    ui.painter().rect_filled(
+                                        r,
+                                        1.5,
+                                        if resp.hovered() { p.well } else { p.panel_alt },
+                                    );
+                                    ui.painter().rect_stroke(
+                                        r,
+                                        1.5,
+                                        Stroke::new(
+                                            1.0,
+                                            if resp.hovered() { p.accent } else { p.stroke },
+                                        ),
+                                        egui::StrokeKind::Inside,
+                                    );
+                                    ui.painter().text(
+                                        r.center(),
+                                        Align2::CENTER_CENTER,
+                                        *g,
+                                        FontId::proportional(12.0),
+                                        p.text,
+                                    );
+                                    if resp.hovered() {
+                                        last_hover = format!("{g}  {cp}");
+                                    }
+                                    resp.context_menu(|ui| {
+                                        if ui.button(format!("Insert '{g}'")).clicked() {
+                                            app.insert_special_glyph(g);
+                                            ui.close();
+                                        }
+                                        if ui.button(format!("Copy Glyph '{g}'")).clicked() {
+                                            ui.ctx().copy_text((*g).to_string());
+                                            app.status = format!("Copied glyph '{g}' ({cp})");
+                                            ui.close();
+                                        }
+                                        if ui.button(format!("Copy Codepoint ({cp})")).clicked() {
+                                            ui.ctx().copy_text(cp.clone());
+                                            app.status = format!("Copied codepoint {cp}");
+                                            ui.close();
+                                        }
+                                    });
+                                    if resp
+                                        .on_hover_text(format!(
+                                            "'{g}' ({cp}) — click to insert, right-click to copy"
+                                        ))
+                                        .clicked()
+                                    {
+                                        last_hover = format!("{g}  {cp}");
+                                        app.insert_special_glyph(g);
+                                    }
                                 }
-                            }
-                        });
+                            });
+                        }
                     }
-                    ui.add_space(8.0);
+                    ui.add_space(4.0);
                 });
+
+            // Footer showing match count and hovered/last-inserted glyph codepoint.
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new(format!("{} glyphs", filtered.len()))
+                        .small()
+                        .color(p.text_dim),
+                );
+                if !last_hover.is_empty() {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.label(
+                            RichText::new(&last_hover)
+                                .small()
+                                .monospace()
+                                .color(p.accent),
+                        );
+                    });
+                }
+            });
+
+            ui.ctx().data_mut(|d| {
+                d.insert_temp(cat_id, cat_idx);
+                d.insert_temp(search_id, search);
+                d.insert_temp(last_id, last_hover);
+            });
         }
         1 => {
             // Image Editing — Fireworks CS6 top quick-tool bar + 5 collapsible accordion sections

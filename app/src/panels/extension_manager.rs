@@ -707,7 +707,15 @@ pub fn extension_manager_window(app: &mut FireCraft) {
         });
 
         // Two-column CS6 layout: left Products sidebar | right Extensions table + description.
-        let body_h = (ui.available_height() - 4.0).max(200.0);
+        // Compute heights strictly from the bounded window target (never from an expanding
+        // `ui.available_height()` fed back into `set_min_height`), preventing runaway vertical growth.
+        let body_h = if maximized {
+            (screen.height() - 120.0).max(260.0)
+        } else {
+            (default_size.y - 108.0).clamp(240.0, (screen.height() - 160.0).max(240.0))
+        };
+        let table_h = (body_h * 0.54).clamp(115.0, 280.0);
+        let desc_h = (body_h - table_h - 32.0).clamp(80.0, 180.0);
         ui.horizontal_top(|ui| {
             // Left Products Sidebar
             Frame::new()
@@ -716,7 +724,7 @@ pub fn extension_manager_window(app: &mut FireCraft) {
                 .inner_margin(egui::Margin::symmetric(6, 6))
                 .show(ui, |ui| {
                     ui.set_width(178.0);
-                    ui.set_min_height(body_h - 12.0);
+                    ui.set_min_height((table_h + desc_h + 10.0).max(200.0));
                     ui.label(RichText::new("Products").small().strong().color(p.text_dim));
                     ui.separator();
                     for (filter, badge, label, count) in [
@@ -759,8 +767,6 @@ pub fn extension_manager_window(app: &mut FireCraft) {
             // Right Table + Description Split
             ui.vertical(|ui| {
                 let right_w = ui.available_width().max(240.0);
-                let table_h = (body_h * 0.56).max(120.0);
-                let desc_h = (body_h - table_h - 14.0).max(88.0);
 
                 // Extensions Table
                 Frame::new()
@@ -770,6 +776,7 @@ pub fn extension_manager_window(app: &mut FireCraft) {
                     .show(ui, |ui| {
                         ui.set_width((right_w - 14.0).max(200.0));
                         ui.set_min_height(table_h);
+                        ui.set_max_height(table_h);
                         ui.horizontal(|ui| {
                             ui.label(RichText::new("On").small().strong().color(p.text_dim));
                             ui.add_space(12.0);

@@ -1127,54 +1127,102 @@ pub(super) fn draw_legacy(painter: &Painter, rect: Rect, icon: Icon, color: Colo
             }
         }
         Icon::BringFront => {
+            // Two overlapping rounded tiles: back dim outline, front solid blue + crisp up-to-top bar.
             let back = Rect::from_min_size(
-                pos2(cx - u * 0.75, cy - u * 0.75),
-                Vec2::new(u * 0.9, u * 0.9),
+                pos2(cx - u * 0.72, cy - u * 0.62),
+                Vec2::new(u * 0.82, u * 0.82),
             );
             let front = Rect::from_min_size(
-                pos2(cx - u * 0.1, cy - u * 0.1),
-                Vec2::new(u * 0.9, u * 0.9),
+                pos2(cx - u * 0.14, cy - u * 0.06),
+                Vec2::new(u * 0.82, u * 0.82),
             );
-            painter.rect_stroke(back, 0.0, st, egui::StrokeKind::Middle);
-            painter.rect_filled(front, 0.0, accent_blue);
+            painter.rect_stroke(back, 1.5, st, egui::StrokeKind::Middle);
+            painter.rect_filled(front, 1.5, accent_blue);
+            painter.line_segment(
+                [
+                    pos2(cx - u * 0.72, cy - u * 0.86),
+                    pos2(cx + u * 0.68, cy - u * 0.86),
+                ],
+                Stroke::new(st.width.max(1.4), accent_blue),
+            );
         }
         Icon::BringForward => {
+            // Overlapping tiles with crisp upward chevron indicating +1 z-order step.
             let back = Rect::from_min_size(
-                pos2(cx - u * 0.75, cy - u * 0.75),
-                Vec2::new(u * 0.85, u * 0.85),
+                pos2(cx - u * 0.72, cy - u * 0.56),
+                Vec2::new(u * 0.78, u * 0.78),
             );
             let front = Rect::from_min_size(
-                pos2(cx - u * 0.1, cy - u * 0.1),
-                Vec2::new(u * 0.85, u * 0.85),
+                pos2(cx - u * 0.10, cy + u * 0.02),
+                Vec2::new(u * 0.78, u * 0.78),
             );
-            painter.rect_stroke(back, 0.0, st, egui::StrokeKind::Middle);
-            painter.rect_filled(front, 0.0, accent_blue.gamma_multiply(0.45));
-            painter.rect_stroke(front, 0.0, st, egui::StrokeKind::Middle);
+            painter.rect_stroke(back, 1.5, st, egui::StrokeKind::Middle);
+            painter.rect_filled(front, 1.5, accent_blue.gamma_multiply(0.55));
+            painter.rect_stroke(
+                front,
+                1.5,
+                Stroke::new(st.width.max(1.2), accent_blue),
+                egui::StrokeKind::Middle,
+            );
+            let ax = cx + u * 0.34;
+            let ay = cy - u * 0.44;
+            painter.line_segment(
+                [pos2(ax - u * 0.24, ay + u * 0.14), pos2(ax, ay - u * 0.12)],
+                Stroke::new(st.width.max(1.3), color),
+            );
+            painter.line_segment(
+                [pos2(ax, ay - u * 0.12), pos2(ax + u * 0.24, ay + u * 0.14)],
+                Stroke::new(st.width.max(1.3), color),
+            );
         }
         Icon::SendBackward => {
+            // Overlapping tiles with crisp downward chevron indicating -1 z-order step.
             let back = Rect::from_min_size(
-                pos2(cx - u * 0.75, cy - u * 0.75),
-                Vec2::new(u * 0.85, u * 0.85),
+                pos2(cx - u * 0.72, cy - u * 0.68),
+                Vec2::new(u * 0.78, u * 0.78),
             );
             let front = Rect::from_min_size(
-                pos2(cx - u * 0.1, cy - u * 0.1),
-                Vec2::new(u * 0.85, u * 0.85),
+                pos2(cx - u * 0.10, cy - u * 0.12),
+                Vec2::new(u * 0.78, u * 0.78),
             );
-            painter.rect_filled(back, 0.0, accent.gamma_multiply(0.45));
-            painter.rect_stroke(back, 0.0, st, egui::StrokeKind::Middle);
-            painter.rect_stroke(front, 0.0, st, egui::StrokeKind::Middle);
+            painter.rect_filled(back, 1.5, accent.gamma_multiply(0.55));
+            painter.rect_stroke(
+                back,
+                1.5,
+                Stroke::new(st.width.max(1.2), accent),
+                egui::StrokeKind::Middle,
+            );
+            painter.rect_stroke(front, 1.5, st, egui::StrokeKind::Middle);
+            let ax = cx - u * 0.34;
+            let ay = cy + u * 0.44;
+            painter.line_segment(
+                [pos2(ax - u * 0.24, ay - u * 0.14), pos2(ax, ay + u * 0.12)],
+                Stroke::new(st.width.max(1.3), color),
+            );
+            painter.line_segment(
+                [pos2(ax, ay + u * 0.12), pos2(ax + u * 0.24, ay - u * 0.14)],
+                Stroke::new(st.width.max(1.3), color),
+            );
         }
         Icon::SendBack => {
+            // Two overlapping rounded tiles: back solid accent, front dim outline + bottom bar.
             let back = Rect::from_min_size(
-                pos2(cx - u * 0.75, cy - u * 0.75),
-                Vec2::new(u * 0.9, u * 0.9),
+                pos2(cx - u * 0.72, cy - u * 0.72),
+                Vec2::new(u * 0.82, u * 0.82),
             );
             let front = Rect::from_min_size(
-                pos2(cx - u * 0.1, cy - u * 0.1),
-                Vec2::new(u * 0.9, u * 0.9),
+                pos2(cx - u * 0.14, cy - u * 0.18),
+                Vec2::new(u * 0.82, u * 0.82),
             );
-            painter.rect_filled(back, 0.0, accent);
-            painter.rect_stroke(front, 0.0, st, egui::StrokeKind::Middle);
+            painter.rect_filled(back, 1.5, accent);
+            painter.rect_stroke(front, 1.5, st, egui::StrokeKind::Middle);
+            painter.line_segment(
+                [
+                    pos2(cx - u * 0.72, cy + u * 0.86),
+                    pos2(cx + u * 0.68, cy + u * 0.86),
+                ],
+                Stroke::new(st.width.max(1.4), accent),
+            );
         }
         Icon::RotateCCW => {
             painter.add(egui::Shape::line(

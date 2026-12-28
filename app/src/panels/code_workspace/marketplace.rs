@@ -270,6 +270,24 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                         );
                     }
                     if ui
+                        .button("Docs ↗")
+                        .on_hover_text("Open FireCraft documentation")
+                        .clicked()
+                    {
+                        app.open_external_url(
+                            "https://aliasfoxkde.github.io/FireCraft/documentation/",
+                        );
+                    }
+                    if ui
+                        .button("Extension Manager")
+                        .on_hover_text("Open the CS6-compatible Extension Manager (.mxi / .mxp)")
+                        .clicked()
+                    {
+                        app.code_workspace.ext_manager.open = true;
+                        app.code_workspace.ext_manager.minimized = false;
+                        app.status = "Opened FireCraft Extension Manager".to_string();
+                    }
+                    if ui
                         .button(if app.code_workspace.ext_install_open {
                             "Hide Manifest"
                         } else {
@@ -282,7 +300,7 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                     ui.add(
                         TextEdit::singleline(&mut app.code_workspace.ext_search)
                             .hint_text("Search plugins, authors, categories…")
-                            .desired_width((win_size.x * 0.28).clamp(160.0, 320.0)),
+                            .desired_width((win_size.x * 0.24).clamp(140.0, 280.0)),
                     );
                 });
             });

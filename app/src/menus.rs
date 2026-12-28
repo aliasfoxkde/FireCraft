@@ -1963,9 +1963,9 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
 
             let cur_ver = crate::product_copy::display_version();
             egui::ComboBox::from_id_salt("web_version_selector")
-                .width(108.0)
+                .width(72.0)
                 .height(360.0)
-                .selected_text(format!("Version: v{cur_ver}"))
+                .selected_text("Version")
                 .show_ui(ui, |ui| {
                     ui.set_min_width(235.0);
                     ui.label(
@@ -3154,6 +3154,8 @@ fn commands_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.show_bottom_inspector = true;
         app.bottom_collapsed = false;
         app.bottom_tab = 2;
+        app.code_workspace.marketplace_open = true;
+        app.code_workspace.marketplace_minimized = false;
     }
     // The user's real saved commands, runnable from the menu.
     for name in app.saved_commands.clone() {
@@ -3560,6 +3562,8 @@ fn help_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.show_bottom_inspector = true;
         app.bottom_collapsed = false;
         app.bottom_tab = 2;
+        app.code_workspace.marketplace_open = true;
+        app.code_workspace.marketplace_minimized = false;
     }
     if nav.row(ui, p, true, "About FireCraft…", "") {
         app.show_about_dialog = true;

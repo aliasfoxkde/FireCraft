@@ -1297,6 +1297,59 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                 if tab_resp.drag_started() {
                     app.dragging_panel = Some(tab_id);
                 }
+                // Visual drop indicator & precise reorder when dropping a dragged tab
+                // onto any tab slot (either within the same group or from another group).
+                if let Some(dragged) = app.dragging_panel
+                    && dragged != tab_id
+                    && let Some(ptr) = ui.ctx().pointer_latest_pos()
+                    && tab_resp.rect.contains(ptr)
+                {
+                    let insert_after = ptr.x >= tab_resp.rect.center().x;
+                    let drop_x = if insert_after {
+                        tab_resp.rect.right()
+                    } else {
+                        tab_resp.rect.left()
+                    };
+                    ui.painter().line_segment(
+                        [
+                            pos2(drop_x, tab_resp.rect.top() + 2.0),
+                            pos2(drop_x, tab_resp.rect.bottom() - 2.0),
+                        ],
+                        Stroke::new(2.0, p.accent),
+                    );
+                    if ui.input(|i| i.pointer.any_released()) {
+                        let target_group_id = group.id;
+                        // Remove dragged tab from whichever group currently holds it.
+                        for g in &mut app.panel_groups {
+                            if let Some(pos) = g.tabs.iter().position(|&t| t == dragged) {
+                                g.tabs.remove(pos);
+                                if g.active_tab >= g.tabs.len() {
+                                    g.active_tab = g.tabs.len().saturating_sub(1);
+                                }
+                            }
+                        }
+                        if let Some(dst) = app
+                            .panel_groups
+                            .iter_mut()
+                            .find(|g| g.id == target_group_id)
+                        {
+                            let base_idx = dst
+                                .tabs
+                                .iter()
+                                .position(|&t| t == tab_id)
+                                .unwrap_or(dst.tabs.len());
+                            let insert_at =
+                                (base_idx + usize::from(insert_after)).min(dst.tabs.len());
+                            dst.tabs.insert(insert_at, dragged);
+                            dst.active_tab = insert_at;
+                            dst.collapsed = false;
+                        }
+                        app.panel_groups.retain(|g| !g.tabs.is_empty());
+                        app.dragging_panel = None;
+                        app.status = format!("Moved \"{}\" tab", dragged.title());
+                        return;
+                    }
+                }
             }
             if let Some(cid) = close_tab_id {
                 app.close_panel(cid);
