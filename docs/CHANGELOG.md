@@ -6,7 +6,31 @@ git log order (newest first). The generation is additive: the
 entries already in this file are kept, because a squash merge
 leaves a branch's own commits unreachable from the log.
 
-Current version: **0.4.8**.
+Current version: **0.4.9**.
+
+## 0.4.9
+
+### Features
+
+- **ext**: add FireCraft Extension Manager with `.mxi`/`.mxp` support and clean-room `.jsf` command runner (#411) (ecde12ba)
+- **ext,docs**: creative extension library, documentation uplift, and v0.5.0 launch roadmap (#405) (e252aac7)
+- **cli**: expand `firecraft-cli` with `new`, `formats`, filter/JSON, export, and batch flags (#408) (62316988)
+- **ui**: add Print dialog with poster tiling, expanded Page Setup, 6K/8K/US/ISO templates, Line tool group/presets, Shapes drag-and-drop, and `Shift+Resize` anchor fix (#406) (f8e2a39b)
+
+### Fixes
+
+- **clipboard,ui,effects**: preserve editable vectors on Browser-to-Desktop paste, scroll Blend Mode dropdown, gate popup arrow keys, trim flattened bounds, guard marquee delete, accurate filter labels with auto-open Properties dialog, opaque shadow/glow defaults, and custom inline color picker (#413) (ce7a8fc5)
+- **brush,windows**: align Brush/Smudge to stroke color, avoid Web Layer/occlusion traps, fix Palette hex editing & fast drags, native Windows file dialogs, boolean path cache fix, gradient handle sync, and Issue #254 updater/quit fixes (#407) (242974f7)
+- **ui**: unify Tools rail selection chrome, exclusive Image Editing accordion, and responsive Document Library (#409) (a781261c)
+- **panels**: resolve UI-PROP-05, MD-01, and EXT-MKT-ESC with regression tests (#392) (115246dc)
+
+### Performance
+
+- **brush**: batch segment sync and evict only dirty texture on Brush, Pencil, and Stamp (#410) (b294a19f)
+
+### Refactor
+
+- **core**: extract `menus.rs` and `canvas.rs` into submodules (#412) (1940da2f)
 
 ## 0.3.0
 
