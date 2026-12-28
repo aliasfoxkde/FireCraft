@@ -1,7 +1,7 @@
 //! Rasterization: document rendering, blending modes, and pixel-level drawing.
 
 use super::*;
-use crate::doc::{BlendMode, Obj, Shape};
+use crate::doc::{Obj, Shape};
 
 pub fn rasterize(doc: &Document) -> image::RgbaImage {
     let page = doc.page();

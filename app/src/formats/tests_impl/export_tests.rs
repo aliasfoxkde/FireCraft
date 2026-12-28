@@ -1,6 +1,6 @@
 //! Format export tests: SVG, raster, PNG, ICO, HTML, and general export functionality.
 
-use super::super::tests::{assert_golden, golden_doc, normalized};
+use super::super::tests::{assert_golden, golden_doc};
 use super::super::*;
 use crate::doc::GradientKind;
 use eframe::egui::{Color32, Vec2};

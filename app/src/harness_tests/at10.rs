@@ -3,7 +3,6 @@
 //! something rendered.
 
 use super::*;
-use crate::doc::Shape;
 
 const W: f32 = 1360.0;
 const H: f32 = 860.0;

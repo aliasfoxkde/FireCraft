@@ -435,8 +435,13 @@ impl FireCraft {
 
 /// Apply a boolean path operation between two oriented `geo::MultiPolygon`s.
 /// For `"punch"` when `a` is completely inside `b` (so `a - b` is empty), falls back
-/// Polygon boolean operations backed by `geo`. `join` is handled separately because it is an
-/// endpoint operation, not an area operation.
+/// to a plain copy of `b`. Polygon boolean operations are backed by `geo`; `join`
+/// is handled separately because it is an endpoint operation, not an area operation.
+///
+/// Test-only helper: production code paths use `apply_geo_boolean` directly on
+/// `MultiPolygon`s. Kept `pub` so the `app::tests::geometry` module can reach it
+/// through the `#[cfg(test)]` re-export in `object.rs`.
+#[cfg(test)]
 pub fn polygon_boolean(a: &[Vec2], b: &[Vec2], op: &str) -> Option<Vec<Vec2>> {
     use geo::MultiPolygon;
     let pa = MultiPolygon::new(vec![build_oriented_polygon(a, &[])?]);

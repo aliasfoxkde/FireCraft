@@ -1,9 +1,8 @@
 //! Gradient and paint style tests for format round-trips.
 
-use super::super::tests::{assert_golden, golden_doc, normalized};
+use super::super::tests::golden_doc;
 use super::super::*;
 use super::helpers::*;
-use crate::doc::GradientKind;
 use eframe::egui::{Color32, Vec2};
 
 #[test]

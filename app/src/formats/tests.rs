@@ -1,5 +1,4 @@
 use super::*;
-use crate::doc::GradientKind;
 use eframe::egui::Color32;
 
 /// Golden-file comparison. Normalization is limited to line endings and trailing whitespace,
