@@ -11,7 +11,7 @@ use crate::doc::LiveEffect;
 use crate::layout::shortcuts::{Shortcut, shortcut_text};
 use crate::theme::ThemeMode;
 
-use super::{dispatch, BUILTIN_TEMPLATES, MenuNav};
+use super::{BUILTIN_TEMPLATES, MenuNav, dispatch};
 
 use eframe::egui::{Color32, Ui};
 

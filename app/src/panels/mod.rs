@@ -1565,5 +1565,4 @@ mod registry_tests {
             "short Auto Shape Properties tab is {width:.1}px wide; default dock only allocates about 40px"
         );
     }
-
 }
