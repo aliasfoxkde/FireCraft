@@ -196,7 +196,7 @@ static SECTIONS: &[ToolSection] = &[
                         "Pen tool (P) — click points; double-click or Enter finishes",
                     ),
                     spec(
-                        icons::Icon::Brush,
+                        icons::Icon::VectorPath,
                         Tool::VectorPath,
                         "Vector Path tool (P) — freehand draw a vector path",
                     ),

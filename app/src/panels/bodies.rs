@@ -1166,29 +1166,6 @@ pub(super) fn swatches_panel(ui: &mut Ui, app: &mut FireCraft) {
     }
 }
 
-/// The Color Palette / Color Mixer panel (`screenshots/Fireworks_Layout_Design.jpg`):
-/// Selector | Mixers | Blender tabs, Stroke/Fill icon+hex rows, HLS/HSV/CMYK/RGB field + sliders.
-pub(super) fn slider_row(
-    ui: &mut Ui,
-    label: &str,
-    value: &mut f32,
-    min: f32,
-    max: f32,
-    unit: &str,
-) -> bool {
-    ui.style_mut().spacing.slider_width = 58.0;
-    ui.horizontal(|ui| {
-        ui.label(RichText::new(label).small());
-        let mut v = *value;
-        let response = ui.add(
-            egui::Slider::new(&mut v, min..=max).custom_formatter(|x, _| format!("{x:.0}{unit}")),
-        );
-        *value = v;
-        response.changed()
-    })
-    .inner
-}
-
 /// Info panel (CS6 middle-right tab 3): live cursor coordinates, RGBA readout, selection bounds.
 pub(super) fn info_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
