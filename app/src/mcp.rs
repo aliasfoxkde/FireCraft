@@ -1215,7 +1215,7 @@ pub fn try_run_cli(args: &[String]) -> Option<i32> {
                 "  firecraft-cli new banner.fw.png --width 1200 --height 630 --dpi 144 --transparent"
             );
             println!(
-                "  firecraft-cli export banner.fw.png banner@2x.webp --scale 200 --quality 85"
+                "  firecraft-cli export banner.fw.png banner-2x.webp --scale 200 --quality 85"
             );
             println!("  firecraft-cli list-commands --filter path. --json");
             println!(
@@ -1580,11 +1580,17 @@ pub fn try_run_cli(args: &[String]) -> Option<i32> {
                     serde_json::to_string_pretty(&report).unwrap_or_else(|_| "{}".to_string())
                 );
             } else {
-                println!(
-                    "Batch {}: {processed} processed, {skipped} skipped, {failed} failed (out: {})",
-                    if dry_run { "dry-run" } else { "complete" },
-                    out_dir.display()
-                );
+                if dry_run {
+                    println!(
+                        "Batch dry-run: {processed} file(s) into {} ({skipped} skipped)",
+                        out_dir.display()
+                    );
+                } else {
+                    println!(
+                        "Batch processed {processed} file(s) into {} ({skipped} skipped, {failed} failed)",
+                        out_dir.display()
+                    );
+                }
                 for err in &errors {
                     eprintln!("  error: {err}");
                 }
