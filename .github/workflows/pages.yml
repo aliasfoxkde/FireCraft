@@ -93,11 +93,12 @@ jobs:
               mkdir -p "$target"
               unzip -q -o "$tmpzip" -d "$target"
               if [ ! -f "$target/index.html" ]; then
-                inner="$(find "$target" -maxdepth 2 -name index.html | head -n 1 || true)"
-                if [ -n "$inner" ]; then
-                  inner_dir="$(dirname "$inner")"
-                  mv "$inner_dir"/* "$target/"
-                fi
+                for inner_dir in "$target"/*/; do
+                  if [ -f "${inner_dir}index.html" ]; then
+                    mv "${inner_dir}"* "$target/"
+                    break
+                  fi
+                done
               fi
               rm -f "$tmpzip"
               if [ -s "$target/index.html" ]; then
