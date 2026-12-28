@@ -657,15 +657,18 @@ impl FireCraft {
         self.has_unsaved_changes() && !self.allow_close
     }
 
-    /// The user chose Discard & Quit. Keep the dirty flag only for diagnostics; arm the close
-    /// gate so the viewport command is not cancelled on the next frame.
+    /// The user chose Discard & Quit. Drop discarded sessions and persist the clean workspace
+    /// so reopening the app does not resurrect discarded changes, then arm the close gate.
     pub fn confirm_discard_and_quit(&mut self) {
         self.show_quit_confirm = false;
         self.pending_quit_after_save = false;
         self.quit_save_error = None;
         self.allow_close = true;
-        #[cfg(target_arch = "wasm32")]
         self.close_all_tabs_on_web_exit();
+        #[cfg(not(test))]
+        {
+            let _ = crate::persistence::save(self);
+        }
     }
 
     /// One step of the Save All & Quit flow. Returns `Ok(true)` when a Save As browser was opened

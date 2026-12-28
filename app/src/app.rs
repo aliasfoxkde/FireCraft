@@ -10306,17 +10306,19 @@ impl FireCraft {
                                     .to_string()
                             });
                         let clean_tag = tag.trim_start_matches('v');
-                        self.update_latest_version = Some(tag.clone());
                         self.update_release_url = Some(url);
                         if Self::parse_semver_tuple(clean_tag) > Self::parse_semver_tuple(cur) {
+                            self.update_latest_version = Some(tag.clone());
                             self.update_status =
                                 format!("Update available: {tag} (installed: v{display})");
                         } else if Self::parse_semver_tuple(clean_tag)
                             == Self::parse_semver_tuple(cur)
                         {
+                            self.update_latest_version = None;
                             self.update_status = format!("You are up to date (v{display}).");
                         } else {
                             // Local build is ahead of the latest release (dev/nightly).
+                            self.update_latest_version = None;
                             self.update_status = format!(
                                 "You are ahead of latest release {tag} (dev build v{display})."
                             );
@@ -11092,10 +11094,7 @@ impl FireCraft {
             let asset_name = {
                 #[cfg(target_os = "windows")]
                 {
-                    format!(
-                        "FireCraft-{}-windows-x86_64.msi",
-                        tag.trim_start_matches('v')
-                    )
+                    format!("FireCraft-{}-x86_64.msi", tag.trim_start_matches('v'))
                 }
                 #[cfg(target_os = "macos")]
                 {
@@ -11135,7 +11134,7 @@ impl FireCraft {
             let dest = temp_dir.join(&asset_name);
 
             let mut cmd = std::process::Command::new("curl");
-            cmd.args(["-sL", "--max-time", "120", "-o"]);
+            cmd.args(["-fsSL", "--max-time", "120", "-o"]);
             cmd.arg(&dest);
             cmd.arg(&download_url);
             #[cfg(target_os = "windows")]
