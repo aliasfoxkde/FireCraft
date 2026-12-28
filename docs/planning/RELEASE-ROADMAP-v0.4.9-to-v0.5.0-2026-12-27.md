@@ -133,7 +133,7 @@ Windows and Linux both pass their declared support matrix on clean test environm
 
 ### Phase A — establish baselines
 
-Measure cold/warm startup, document open/save, canvas frame time, zoom/pan, selection/transform, undo/redo, large SVG/raster import, thumbnail generation and export. Record document size/object count/texture dimensions, hardware, OS, browser and peak memory.
+Measure cold/warm startup, document open/save, canvas frame time, zoom/scroll, selection/transform, undo/redo, large SVG/raster import, thumbnail generation and export. Record document size/object count/texture dimensions, hardware, OS, browser and peak memory.
 
 ### Phase B — targeted optimization
 

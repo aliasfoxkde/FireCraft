@@ -7,7 +7,7 @@
 A read-only 3D asset viewer embedded in FireCraft, not a modeling package.
 
 - Open GLB/GLTF through the host file picker.
-- Orbit, pan, zoom, reset and fit-to-scene controls.
+- Orbit, camera drag, zoom, reset and fit-to-scene controls.
 - Ground grid, axes, bounding box, scene hierarchy and mesh/material metadata.
 - Solid/material and wireframe display modes, with visible fallback for unsupported extensions.
 - Clear loading, invalid-file and model-size warnings; cancel loading when closed.
