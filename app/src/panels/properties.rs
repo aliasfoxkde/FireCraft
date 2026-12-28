@@ -5378,6 +5378,7 @@ fn draw_brush_properties_bar(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::
 }
 
 /// Floating `Brush Settings` studio window opened from Brush Properties or `Window -> Brush Settings…`.
+#[allow(dead_code)]
 pub fn brush_studio_window(app: &mut FireCraft) {
     if !app.show_brush_studio {
         return;

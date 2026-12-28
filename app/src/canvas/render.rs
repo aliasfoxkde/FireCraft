@@ -4,6 +4,7 @@ use crate::doc::{GradientFill, Obj};
 use eframe::egui::{Color32, Mesh, Painter, Pos2, Rect, Vec2, pos2};
 
 /// Converts document-space coordinates to screen-space coordinates.
+#[allow(dead_code)]
 pub fn to_screen(origin: Vec2, zoom: f32, p: Vec2) -> Pos2 {
     pos2(origin.x + p.x * zoom, origin.y + p.y * zoom)
 }

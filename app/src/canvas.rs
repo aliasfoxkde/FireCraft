@@ -3586,6 +3586,7 @@ fn fill_polygon(painter: &Painter, pts: &[Pos2], star_inner: f32, center: Pos2, 
 /// the actual shape inside the clip, so rectangles, ellipses, polygons, and paths all get a
 /// gradient that respects their silhouette.
 #[cfg(test)]
+#[allow(dead_code)]
 fn paint_gradient(
     painter: &Painter,
     bounds: Rect,

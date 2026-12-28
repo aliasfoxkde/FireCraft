@@ -21,11 +21,12 @@ pub fn selection_handles(sel: Rect) -> [Pos2; 8] {
 }
 
 /// Returns the position of the rotation handle (top-center, offset above the selection).
+#[allow(dead_code)]
 pub fn rotate_handle_pos(sel: Rect, zoom: f32) -> Pos2 {
     pos2(sel.center().x, sel.top() - 22.0 / zoom.max(0.1))
 }
-
 /// Returns the cursor icon for a resize handle index.
+#[allow(dead_code)]
 pub fn resize_handle_cursor(handle_idx: usize) -> egui::CursorIcon {
     match handle_idx {
         0 | 4 => egui::CursorIcon::ResizeNwSe,
@@ -35,9 +36,9 @@ pub fn resize_handle_cursor(handle_idx: usize) -> egui::CursorIcon {
         _ => egui::CursorIcon::Default,
     }
 }
-
 /// Returns the auto-shape control handle index and position for an object, if it has one.
 /// Index 0 = rectangle corner radius, 1 = polygon star inner radius, 2 = smart shape.
+#[allow(dead_code)]
 pub fn auto_handle_for(obj: &Obj) -> Option<(usize, Vec2)> {
     if let Some(smart) = &obj.smart_shape {
         return Some((2, smart.handle_pos()));
