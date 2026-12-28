@@ -23,6 +23,6 @@ Authority: [plan](../planning/SYSTEMATIC-ENHANCEMENTS-PLAN-2026-12-28.md). Scope
 | Task | Exact source SHA | Evidence |
 |---|---|---|
 | SE-001 | `817c5f3e99e345a880c3457d3551793e36b7beaf` (base) | Dedicated worktree `/nas/Temp/worktrees/firecraft-systematic-enhancements-2026-12-28`; branch `work/systematic-enhancements-2026-12-28`. |
-| SE-003 | pending commit | Full `app/Cargo.toml` test command and strict all-target Clippy passed; see plan evidence after commit. |
-| SE-007 | pending commit | Snapshot round-trip and v0 migration defaults are tested in `app/src/persistence.rs`; full app test suite passed. |
+| SE-003 | `4b4af64ff7f595b64295b18614190ce30070ba7f` | Full app suite: library 810 passed/2 ignored, CLI 12 passed, hygiene 5 passed, MCP 10 passed; strict all-target Clippy passed. Baseline object tests were confirmed wired already. |
+| SE-007 | `4b4af64ff7f595b64295b18614190ce30070ba7f` | Extension preference snapshot round-trip and missing-field migration defaults pass. WASM check, both rustfmt checks and 602-file docs-link check pass. |
 
