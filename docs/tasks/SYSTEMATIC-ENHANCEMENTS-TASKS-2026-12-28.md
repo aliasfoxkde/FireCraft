@@ -23,6 +23,6 @@ Authority: [plan](../planning/SYSTEMATIC-ENHANCEMENTS-PLAN-2026-12-28.md). Scope
 | Task | Exact source SHA | Evidence |
 |---|---|---|
 | SE-001 | `817c5f3e99e345a880c3457d3551793e36b7beaf` (base) | Dedicated worktree `/nas/Temp/worktrees/firecraft-systematic-enhancements-2026-12-28`; branch `work/systematic-enhancements-2026-12-28`. |
-| SE-003 | `4b4af64ff7f595b64295b18614190ce30070ba7f` | Full app suite: library 810 passed/2 ignored, CLI 12 passed, hygiene 5 passed, MCP 10 passed; strict all-target Clippy passed. Baseline object tests were confirmed wired already. |
-| SE-007 | `4b4af64ff7f595b64295b18614190ce30070ba7f` | Extension preference snapshot round-trip and missing-field migration defaults pass. WASM check, both rustfmt checks and 602-file docs-link check pass. |
+| SE-003 | `5729a08698525ca2d4325ad392025a64412d6c51` | Full app suite: library 810 passed/2 ignored, CLI 12 passed, hygiene 5 passed, MCP 10 passed; strict all-target Clippy passed. Baseline object tests were confirmed wired already. |
+| SE-007 | `5729a08698525ca2d4325ad392025a64412d6c51` | Extension preference snapshot round-trip and missing-field migration defaults pass. WASM check passed. Docs link check, workspace/app rustfmt, and diff whitespace checks pass on the same integration tree. |
 

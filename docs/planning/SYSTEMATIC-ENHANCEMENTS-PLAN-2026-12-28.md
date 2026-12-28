@@ -48,7 +48,9 @@ This plan is the cross-workstream index. Existing specialized plans and ledgers 
 | Date | Source SHA | Result |
 |---|---|---|
 | 2026-12-28 | `817c5f3e99e345a880c3457d3551793e36b7beaf` | Clean mainline baseline and branch point. Existing main CI has successful exact-SHA runs; no open PRs were found at audit time. |
+| 2026-12-28 | `9533fca3ac1dc005658572eb5a8edc54a175df7f` | Main advanced through PR #417 after branch creation. The commit was reviewed and merged without conflicts before opening an integration PR. |
 | 2026-12-28 | `b488c63a0707f3307011673c3c51dc0810e1af95` | IDE/mobile integration reference; local checks reported by its ledger, no remote exact-head CI; merge dry-run conflict set spans shared UI, Pages and task docs. |
 | 2026-12-28 | `d569b60275b5a4db2c069ac505a739e9a58849cb` | Quality branch module extraction build failed with E0753 in `src/app/edit/mod.rs` and an unclosed delimiter in `src/app/edit/edit_ops.rs`; output was from `cargo test --no-run` under the managed host lease. |
 | 2026-12-28 | `4b4af64ff7f595b64295b18614190ce30070ba7f` | App suite passed (810 library, 12 CLI, 5 hygiene, 10 MCP; 2 library tests ignored); strict app Clippy passed; app WASM check passed cleanly; workspace/app rustfmt and docs links passed. Remote exact-head CI has not run yet. |
+| 2026-12-28 | `5729a08698525ca2d4325ad392025a64412d6c51` | After merging #417, the full app suite passed again (810 library, 12 CLI, 5 hygiene, 10 MCP; 2 library tests ignored), strict all-target app Clippy passed, and the app WASM target checked cleanly. Draft PR exact-head CI is still pending. |
 
