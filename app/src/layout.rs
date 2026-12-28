@@ -912,9 +912,22 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         .ctx
         .data(|d| d.get_temp::<bool>(eye_id).unwrap_or(false))
     {
+        let target_salt = app.ctx.data_mut(|d| {
+            d.remove_temp::<String>(egui::Id::unique("firecraft_activate_eyedropper_target"))
+        });
         app.ctx.data_mut(|d| d.remove::<bool>(eye_id));
+        let prev_tool = app.tool;
         app.set_tool(crate::app::Tool::Picker);
-        app.status = "Eyedropper (I): click anywhere on the canvas to sample a color".to_string();
+        match target_salt.as_deref().and_then(eyedropper_target_from_salt) {
+            Some(target) => {
+                app.pending_eyedropper = Some((target, prev_tool));
+                app.status = "Eyedropper: click the canvas to sample this color".to_string();
+            }
+            None => {
+                app.status =
+                    "Eyedropper (I): click anywhere on the canvas to sample a color".to_string();
+            }
+        }
     }
     dialogs::keyboard_shortcuts_dialog(app);
     dialogs::html_setup_dialog(app);
@@ -2450,6 +2463,78 @@ fn screenshot(ui: &mut Ui, app: &mut FireCraft) {
         }
         std::process::exit(0);
     });
+}
+
+/// Maps the `id_salt` written by a color swatch's "Sample" button to the
+/// eyedropper target it should feed. Salts outside the supported targets
+/// (gradient stops, the optimize matte) fall back to a plain pick.
+fn eyedropper_target_from_salt(salt: &str) -> Option<crate::app::EyedropperTarget> {
+    use crate::app::EyedropperTarget;
+    if let Some(rest) = salt.strip_prefix("effect:") {
+        let mut parts = rest.split(':');
+        let effect_idx = parts.next().and_then(|s| s.parse().ok())?;
+        let secondary = parts.next().is_some_and(|s| s == "true");
+        return Some(EyedropperTarget::LiveEffectColor {
+            effect_idx,
+            secondary,
+        });
+    }
+    match salt {
+        "mixer_stroke_swatch"
+        | "prop_obj_stroke_swatch"
+        | "prop_picker_stroke"
+        | "multi_sel_stroke" => Some(EyedropperTarget::SelectedStroke),
+        "mixer_fill_swatch"
+        | "prop_obj_fill_swatch"
+        | "prop_picker_fill"
+        | "prop_bucket_fill"
+        | "multi_sel_fill" => Some(EyedropperTarget::SelectedFill),
+        "prop_canvas_bg_swatch" => Some(EyedropperTarget::CanvasBg),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod eyedropper_target_tests {
+    use super::eyedropper_target_from_salt;
+    use crate::app::EyedropperTarget;
+
+    #[test]
+    fn swatch_salts_map_to_their_eyedropper_targets() {
+        assert_eq!(
+            eyedropper_target_from_salt("mixer_fill_swatch"),
+            Some(EyedropperTarget::SelectedFill)
+        );
+        assert_eq!(
+            eyedropper_target_from_salt("prop_obj_stroke_swatch"),
+            Some(EyedropperTarget::SelectedStroke)
+        );
+        assert_eq!(
+            eyedropper_target_from_salt("prop_canvas_bg_swatch"),
+            Some(EyedropperTarget::CanvasBg)
+        );
+        assert_eq!(
+            eyedropper_target_from_salt("effect:2:true"),
+            Some(EyedropperTarget::LiveEffectColor {
+                effect_idx: 2,
+                secondary: true
+            })
+        );
+        assert_eq!(
+            eyedropper_target_from_salt("effect:0:false"),
+            Some(EyedropperTarget::LiveEffectColor {
+                effect_idx: 0,
+                secondary: false
+            })
+        );
+    }
+
+    #[test]
+    fn unsupported_salts_fall_back_to_a_plain_pick() {
+        assert_eq!(eyedropper_target_from_salt("pop_grad_stop_col"), None);
+        assert_eq!(eyedropper_target_from_salt("opt_matte_swatch"), None);
+        assert_eq!(eyedropper_target_from_salt("effect:not_a_number"), None);
+    }
 }
 
 #[cfg(test)]

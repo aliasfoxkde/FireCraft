@@ -113,6 +113,7 @@ fn filter_color_picker_ui(
     widget_key: &str,
     label: &str,
     color: &mut Color32,
+    effect_ctx: Option<(usize, bool)>,
 ) -> bool {
     let mut changed = false;
     let open_id = egui::Id::unique(("fc_filter_color_open", widget_key));
@@ -183,6 +184,12 @@ fn filter_color_picker_ui(
         {
             ui.ctx().data_mut(|d| {
                 d.insert_temp(egui::Id::unique("firecraft_activate_eyedropper"), true);
+                if let Some((effect_idx, secondary)) = effect_ctx {
+                    d.insert_temp(
+                        egui::Id::unique("firecraft_activate_eyedropper_target"),
+                        format!("effect:{effect_idx}:{secondary}"),
+                    );
+                }
             });
         }
     });
@@ -233,7 +240,12 @@ fn filter_color_picker_ui(
 
 /// Shared Live Filter parameter editor used by both the row gear menu and the
 /// floating `{Filter} Properties` window opened on double-click.
-fn edit_live_effect_ui(ui: &mut Ui, p: crate::theme::Palette, edited: &mut LiveEffect) -> bool {
+fn edit_live_effect_ui(
+    ui: &mut Ui,
+    p: crate::theme::Palette,
+    edited: &mut LiveEffect,
+    effect_idx: Option<usize>,
+) -> bool {
     let mut changed = false;
     match edited {
         LiveEffect::SolidShadow {
@@ -248,7 +260,14 @@ fn edit_live_effect_ui(ui: &mut Ui, p: crate::theme::Palette, edited: &mut LiveE
             changed |= ui
                 .add(egui::Slider::new(angle_deg, 0.0..=360.0).text("Angle"))
                 .changed();
-            changed |= filter_color_picker_ui(ui, p, "solid_shadow", "Color:", color);
+            changed |= filter_color_picker_ui(
+                ui,
+                p,
+                "solid_shadow",
+                "Color:",
+                color,
+                effect_idx.map(|i| (i, false)),
+            );
         }
         LiveEffect::DropShadow {
             distance,
@@ -266,7 +285,14 @@ fn edit_live_effect_ui(ui: &mut Ui, p: crate::theme::Palette, edited: &mut LiveE
             changed |= ui
                 .add(egui::Slider::new(blur, 0.0..=40.0).text("Blur"))
                 .changed();
-            changed |= filter_color_picker_ui(ui, p, "drop_shadow", "Color:", color);
+            changed |= filter_color_picker_ui(
+                ui,
+                p,
+                "drop_shadow",
+                "Color:",
+                color,
+                effect_idx.map(|i| (i, false)),
+            );
         }
         LiveEffect::InnerShadow {
             distance,
@@ -280,13 +306,27 @@ fn edit_live_effect_ui(ui: &mut Ui, p: crate::theme::Palette, edited: &mut LiveE
             changed |= ui
                 .add(egui::Slider::new(blur, 0.0..=40.0).text("Blur"))
                 .changed();
-            changed |= filter_color_picker_ui(ui, p, "inner_shadow", "Color:", color);
+            changed |= filter_color_picker_ui(
+                ui,
+                p,
+                "inner_shadow",
+                "Color:",
+                color,
+                effect_idx.map(|i| (i, false)),
+            );
         }
         LiveEffect::Glow { radius, color, .. } => {
             changed |= ui
                 .add(egui::Slider::new(radius, 0.0..=60.0).text("Radius"))
                 .changed();
-            changed |= filter_color_picker_ui(ui, p, "glow", "Color:", color);
+            changed |= filter_color_picker_ui(
+                ui,
+                p,
+                "glow",
+                "Color:",
+                color,
+                effect_idx.map(|i| (i, false)),
+            );
         }
         LiveEffect::Bevel {
             width,
@@ -297,8 +337,22 @@ fn edit_live_effect_ui(ui: &mut Ui, p: crate::theme::Palette, edited: &mut LiveE
             changed |= ui
                 .add(egui::Slider::new(width, 0.0..=30.0).text("Width"))
                 .changed();
-            changed |= filter_color_picker_ui(ui, p, "bevel_hi", "Highlight:", highlight);
-            changed |= filter_color_picker_ui(ui, p, "bevel_sh", "Shadow:", shadow);
+            changed |= filter_color_picker_ui(
+                ui,
+                p,
+                "bevel_hi",
+                "Highlight:",
+                highlight,
+                effect_idx.map(|i| (i, false)),
+            );
+            changed |= filter_color_picker_ui(
+                ui,
+                p,
+                "bevel_sh",
+                "Shadow:",
+                shadow,
+                effect_idx.map(|i| (i, true)),
+            );
         }
         LiveEffect::GaussianBlur { radius, .. } => {
             changed |= ui

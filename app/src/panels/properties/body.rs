@@ -1287,7 +1287,12 @@ pub fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                                                 Vec2::new(2.0, 0.0);
                                                             ui.menu_button("⚙", |ui| {
                                                                 let mut edited = eff.clone();
-                                                                if edit_live_effect_ui(ui, p, &mut edited) {
+                                                                if edit_live_effect_ui(
+                                                                    ui,
+                                                                    p,
+                                                                    &mut edited,
+                                                                    Some(ei),
+                                                                ) {
                                                                     app.update_live_effect(ei, edited);
                                                                 }
                                                             });
@@ -1403,7 +1408,7 @@ pub fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 .default_width(280.0)
                                 .show(ui.ctx(), |ui| {
                                     ui.spacing_mut().item_spacing = Vec2::new(6.0, 5.0);
-                                    changed |= edit_live_effect_ui(ui, p, &mut edited);
+                                    changed |= edit_live_effect_ui(ui, p, &mut edited, Some(dlg_ei));
                                     ui.separator();
                                     ui.horizontal(|ui| {
                                         if ui.checkbox(&mut preview, "Preview").changed() {
