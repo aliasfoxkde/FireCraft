@@ -441,7 +441,7 @@ fn at10_red_eye_removal_neutralizes_red_pixels() {
     let mut harness = Harness::new();
     blank(&mut harness);
     harness.app.brush_size = 24.0;
-    harness.app.fill = egui::Color32::from_rgb(220, 20, 20);
+    harness.app.stroke = egui::Color32::from_rgb(220, 20, 20);
     harness.app.set_tool(crate::app::Tool::Brush);
     drag(
         &mut harness,
@@ -450,6 +450,8 @@ fn at10_red_eye_removal_neutralizes_red_pixels() {
     );
     let before = bitmap_red(&harness);
     assert!(before > 0, "the brush must leave red pixels");
+    harness.app.set_tool(crate::app::Tool::Select);
+    harness.click(W, H, Pos2::new(560.0, 360.0));
     harness.app.set_tool(crate::app::Tool::RedEye);
     harness.click(W, H, Pos2::new(560.0, 360.0));
     let after = bitmap_red(&harness);
