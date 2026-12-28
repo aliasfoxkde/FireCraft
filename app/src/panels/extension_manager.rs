@@ -74,6 +74,10 @@ pub struct ExtensionManagerState {
     pub search: String,
     pub selected_key: Option<String>,
     pub install_drawer_open: bool,
+    pub jsf_drawer_open: bool,
+    pub catalog_drawer_open: bool,
+    pub jsf_draft: String,
+    pub jsf_log: Vec<String>,
     pub mxi_draft: String,
     pub install_status: String,
     pub mxp_packages: Vec<MxpPackage>,
@@ -378,6 +382,34 @@ pub fn extension_manager_window(app: &mut FireCraft) {
             {
                 app.code_workspace.ext_manager.install_drawer_open =
                     !app.code_workspace.ext_manager.install_drawer_open;
+                if app.code_workspace.ext_manager.install_drawer_open {
+                    app.code_workspace.ext_manager.jsf_drawer_open = false;
+                    app.code_workspace.ext_manager.catalog_drawer_open = false;
+                }
+            }
+            if ui
+                .small_button("Run .jsf")
+                .on_hover_text("Run a Fireworks CS6 .jsf command snippet (fw.getDocumentDOM / dom.*)")
+                .clicked()
+            {
+                app.code_workspace.ext_manager.jsf_drawer_open =
+                    !app.code_workspace.ext_manager.jsf_drawer_open;
+                if app.code_workspace.ext_manager.jsf_drawer_open {
+                    app.code_workspace.ext_manager.install_drawer_open = false;
+                    app.code_workspace.ext_manager.catalog_drawer_open = false;
+                }
+            }
+            if ui
+                .small_button("CS6 Catalog")
+                .on_hover_text("Browse classic John Dunning, Aaron Beall, and Smashing Magazine extensions")
+                .clicked()
+            {
+                app.code_workspace.ext_manager.catalog_drawer_open =
+                    !app.code_workspace.ext_manager.catalog_drawer_open;
+                if app.code_workspace.ext_manager.catalog_drawer_open {
+                    app.code_workspace.ext_manager.install_drawer_open = false;
+                    app.code_workspace.ext_manager.jsf_drawer_open = false;
+                }
             }
             egui::ComboBox::from_id_salt("ext_mgr_set_filter")
                 .selected_text(app.code_workspace.ext_manager.set_filter.label())
@@ -438,6 +470,100 @@ pub fn extension_manager_window(app: &mut FireCraft) {
             return;
         }
         ui.separator();
+
+        if app.code_workspace.ext_manager.jsf_drawer_open {
+            Frame::new()
+                .fill(p.panel_alt)
+                .stroke(Stroke::new(1.0, p.stroke))
+                .corner_radius(3.0)
+                .inner_margin(egui::Margin::symmetric(8, 6))
+                .show(ui, |ui| {
+                    ui.label(
+                        RichText::new("Clean-Room Fireworks CS6 .jsf Command Runner")
+                            .small()
+                            .strong(),
+                    );
+                    ui.add(
+                        egui::TextEdit::multiline(&mut app.code_workspace.ext_manager.jsf_draft)
+                            .desired_rows(5)
+                            .desired_width(ui.available_width())
+                            .font(egui::FontId::monospace(11.0))
+                            .hint_text("var dom = fw.getDocumentDOM();\ndom.addNewPage();\ndom.setFillColor(\"#BE161F\");"),
+                    );
+                    ui.horizontal(|ui| {
+                        if ui.small_button("Run Script").clicked() {
+                            let script = app.code_workspace.ext_manager.jsf_draft.clone();
+                            let report = crate::jsf_compat::run_jsf_script(app, &script);
+                            app.code_workspace.ext_manager.install_status = format!(
+                                ".jsf: {} executed, {} skipped, {} failed",
+                                report.executed, report.skipped, report.failed
+                            );
+                            app.code_workspace.ext_manager.jsf_log = report.log;
+                        }
+                        if ui.small_button("Load Sample").clicked() {
+                            app.code_workspace.ext_manager.jsf_draft =
+                                "var dom = fw.getDocumentDOM();\ndom.addNewLayer(\"JSF Layer\");\ndom.setFillColor(\"#BE161F\");\n".to_string();
+                        }
+                        if ui.small_button("Close").clicked() {
+                            app.code_workspace.ext_manager.jsf_drawer_open = false;
+                        }
+                    });
+                    for line in &app.code_workspace.ext_manager.jsf_log {
+                        ui.label(RichText::new(format!("• {line}")).small().color(p.text_dim));
+                    }
+                });
+            ui.add_space(4.0);
+        }
+
+        if app.code_workspace.ext_manager.catalog_drawer_open {
+            Frame::new()
+                .fill(p.panel_alt)
+                .stroke(Stroke::new(1.0, p.stroke))
+                .corner_radius(3.0)
+                .inner_margin(egui::Margin::symmetric(8, 6))
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            RichText::new(
+                                "Fireworks CS6 Compatibility Catalog (John Dunning · Aaron Beall · Smashing Mag)",
+                            )
+                            .small()
+                            .strong(),
+                        );
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if ui.small_button("Close").clicked() {
+                                app.code_workspace.ext_manager.catalog_drawer_open = false;
+                            }
+                        });
+                    });
+                    egui::ScrollArea::vertical()
+                        .id_salt("ext_mgr_cs6_catalog_scroll")
+                        .max_height(150.0)
+                        .show(ui, |ui| {
+                            for entry in crate::jsf_compat::CS6_COMPAT_CATALOG {
+                                ui.horizontal(|ui| {
+                                    ui.label(RichText::new(entry.name).small().strong());
+                                    ui.label(
+                                        RichText::new(format!("by {} [{}]", entry.author, entry.category))
+                                            .small()
+                                            .color(p.text_dim),
+                                    );
+                                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                        if ui.small_button("Source ↗").clicked() {
+                                            ui.ctx().open_url(egui::OpenUrl::new_tab(entry.url));
+                                        }
+                                        ui.label(
+                                            RichText::new(entry.firecraft_equiv)
+                                                .small()
+                                                .color(p.accent),
+                                        );
+                                    });
+                                });
+                            }
+                        });
+                });
+            ui.add_space(4.0);
+        }
 
         // Optional inline .mxi XML installer drawer
         if app.code_workspace.ext_manager.install_drawer_open {

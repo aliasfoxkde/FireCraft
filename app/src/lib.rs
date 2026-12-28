@@ -26,6 +26,7 @@ mod harness;
 mod host_client;
 mod icons;
 mod jobs;
+mod jsf_compat;
 mod knife_tool;
 pub(crate) mod layer_ops;
 mod layout;
