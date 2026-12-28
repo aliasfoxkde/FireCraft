@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1160" viewBox="0 0 900 1160" role="img" aria-labelledby="title desc">
+<title id="title">FireCraft mobile canvas-first workspace reference</title>
+<desc id="desc">A dark smartphone mockup with a compact top menu, large white canvas, floating zoom controls, horizontal tool shelf and persistent Tools, Layers, Pages, States and More navigation.</desc>
+<defs>
+ <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#091d36"/><stop offset=".55" stop-color="#252b61"/><stop offset="1" stop-color="#321d54"/></linearGradient>
+ <linearGradient id="frame" x2="1" y2="1"><stop stop-color="#aeb9cd"/><stop offset=".25" stop-color="#11151e"/><stop offset=".75" stop-color="#05070c"/><stop offset="1" stop-color="#8a98ad"/></linearGradient>
+ <linearGradient id="bar" x2="0" y2="1"><stop stop-color="#252b38"/><stop offset="1" stop-color="#151a24"/></linearGradient>
+ <linearGradient id="blue" x2="1" y2="1"><stop stop-color="#1685ff"/><stop offset="1" stop-color="#0643b7"/></linearGradient>
+ <linearGradient id="wing" x2="1" y2="1"><stop stop-color="#f12bb5"/><stop offset=".45" stop-color="#6545ff"/><stop offset="1" stop-color="#00b4df"/></linearGradient>
+ <linearGradient id="body" x2="1" y2="1"><stop stop-color="#05c8d5"/><stop offset=".45" stop-color="#1674ec"/><stop offset="1" stop-color="#f32c70"/></linearGradient>
+ <linearGradient id="petal" x2="1" y2="1"><stop stop-color="#ffce35"/><stop offset=".5" stop-color="#ff7139"/><stop offset="1" stop-color="#ed2488"/></linearGradient>
+ <filter id="shadow"><feGaussianBlur stdDeviation="18"/></filter>
+ </defs>
+<rect width="900" height="1160" rx="32" fill="url(#bg)"/>
+<circle cx="90" cy="280" r="160" fill="#0878c6" opacity=".22" filter="url(#shadow)"/><circle cx="810" cy="900" r="180" fill="#7434b5" opacity=".25" filter="url(#shadow)"/>
+<!-- phone frame -->
+<rect x="207" y="28" width="486" height="1095" rx="66" fill="#000" opacity=".55" filter="url(#shadow)"/>
+<rect x="190" y="18" width="520" height="1110" rx="64" fill="url(#frame)" stroke="#aab4c7" stroke-width="3"/>
+<rect x="204" y="34" width="492" height="1078" rx="52" fill="#070a10"/>
+<rect x="218" y="52" width="464" height="1040" rx="40" fill="#141923"/>
+<rect x="405" y="61" width="92" height="18" rx="9" fill="#05070b"/>
+<!-- status -->
+<text x="244" y="91" fill="#f4f7fb" font-family="Arial,sans-serif" font-size="18" font-weight="700">11:54</text>
+<g fill="none" stroke="#e9eef8" stroke-width="3" stroke-linecap="round"><path d="M607 78h18m-9-9v18"/><path d="M640 69l15 15m0-15-15 15"/><path d="M665 71h10v15h-10z"/></g>
+<!-- header -->
+<rect x="218" y="111" width="464" height="78" fill="url(#bar)"/>
+<g stroke="#e6ebf4" stroke-width="3" stroke-linecap="round"><path d="M240 135h28M240 146h28M240 157h28"/></g>
+<path d="M294 133c-15 17-5 29 7 27 11-2 14-12 6-22-3-4-5-8-6-14-2 4-3 7-7 9z" fill="#ff8a20"/>
+<text x="318" y="153" fill="#fff" font-size="20" font-family="Arial,sans-serif" font-weight="700">FireCraft</text>
+<path d="M421 122v44" stroke="#697385" stroke-width="1.5"/>
+<text x="437" y="151" fill="#e5eaf2" font-size="17" font-family="Arial,sans-serif">Untitled-1 ▾</text>
+<g fill="none" stroke="#e5eaf2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M580 137q-7-8-15-1l-5 5m0 0 2-10m-2 10 10-1"/><path d="M616 134v25m-8-8 8 8 8-8"/></g>
+<circle cx="655" cy="139" r="2.5" fill="#f3f5f9"/><circle cx="655" cy="149" r="2.5" fill="#f3f5f9"/><circle cx="655" cy="159" r="2.5" fill="#f3f5f9"/>
+<!-- canvas -->
+<rect x="231" y="190" width="438" height="546" fill="#d7dce5"/>
+<rect x="236" y="195" width="428" height="536" rx="3" fill="#fff"/>
+<circle cx="450" cy="455" r="185" fill="#e0f1ff"/>
+<circle cx="450" cy="455" r="142" fill="#c3e8fa"/>
+<!-- leaves -->
+<path d="M333 600Q275 460 350 370Q357 480 396 520Q360 552 333 600Z" fill="#12b8ae"/>
+<path d="M350 645Q365 525 425 496Q410 575 380 660Z" fill="#0877bb"/>
+<path d="M450 657Q516 548 594 580Q530 631 490 690Z" fill="#087eb0"/>
+<!-- flower petals -->
+<g transform="translate(525 615)">
+ <ellipse cx="0" cy="-54" rx="35" ry="76" fill="url(#petal)" transform="rotate(-10)"/>
+ <ellipse cx="50" cy="-18" rx="35" ry="73" fill="url(#petal)" transform="rotate(55)"/>
+ <ellipse cx="33" cy="43" rx="35" ry="70" fill="url(#petal)" transform="rotate(125)"/>
+ <ellipse cx="-36" cy="38" rx="35" ry="70" fill="url(#petal)" transform="rotate(-125)"/>
+ <ellipse cx="-52" cy="-20" rx="35" ry="70" fill="url(#petal)" transform="rotate(-55)"/>
+ <circle r="13" fill="#ffbd27"/>
+ <path d="M0-5Q22-65 51-103" stroke="#e88a19" stroke-width="7" fill="none"/>
+ <g fill="#ffb525"><circle cx="32" cy="-82" r="8"/><circle cx="50" cy="-102" r="7"/><circle cx="61" cy="-74" r="8"/></g>
+</g>
+<!-- stylized hummingbird -->
+<path d="M385 442Q318 315 284 254Q411 300 456 399Q480 430 520 430L620 385Q566 436 526 457Q491 496 448 500Q399 492 375 466Z" fill="url(#wing)"/>
+<path d="M390 446Q330 350 311 291Q405 338 450 415Q432 410 390 446Z" fill="#be36e7" opacity=".8"/>
+<path d="M426 458Q469 418 519 420Q560 421 584 443Q535 482 490 485Q447 486 426 458Z" fill="url(#body)"/>
+<path d="M545 426Q581 399 611 380L650 365Q614 396 574 437Z" fill="#12264c"/>
+<circle cx="552" cy="430" r="8" fill="#101827"/><circle cx="554" cy="427" r="3" fill="#fff"/>
+<path d="M445 478Q383 528 350 645Q424 570 475 506Z" fill="#3b42d7"/>
+<!-- floating zoom -->
+<rect x="620" y="386" width="39" height="128" rx="19" fill="#111722" opacity=".94"/>
+<g stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M639 403v20m-10-10h20M629 486h20"/></g>
+<text x="639" y="453" font-size="12" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif">100%</text>
+<!-- horizontal tools -->
+<rect x="218" y="744" width="464" height="80" rx="21" fill="url(#bar)" stroke="#424a5b" stroke-width="2"/>
+<path d="M230 784l-9 0 8-10m-8 10 8 10" fill="none" stroke="#d8e0ec" stroke-width="3"/>
+<rect x="250" y="756" width="45" height="54" rx="12" fill="url(#blue)"/>
+<path d="M269 770l17 14-9 2 2 10-5 1-4-10-6 7z" fill="#fff"/>
+<g fill="none" stroke="#e2e9f4" stroke-width="3"><rect x="315" y="770" width="20" height="20" stroke-dasharray="4 3"/><circle cx="368" cy="780" r="11"/><rect x="402" y="769" width="21" height="21"/><path d="M448 792l20-26 5 5-20 26z"/><path d="M499 767v28m-11-14h22"/></g>
+<path d="M541 793l18-27" stroke="#dfe7f2" stroke-width="4" stroke-linecap="round"/>
+<text x="599" y="788" fill="#f7f9fc" font-size="24" font-family="Arial,sans-serif">…</text>
+<!-- bottom navigation -->
+<rect x="218" y="824" width="464" height="95" fill="#10151e"/>
+<g font-family="Arial,sans-serif" font-size="12" text-anchor="middle">
+ <g fill="#3d92ff"><rect x="253" y="843" width="13" height="13" rx="3"/><rect x="270" y="843" width="13" height="13" rx="3"/><rect x="253" y="860" width="13" height="13" rx="3"/><rect x="270" y="860" width="13" height="13" rx="3"/><text x="267" y="896" fill="#48a0ff">Tools</text></g>
+ <g stroke="#cbd5e4" stroke-width="3" fill="none"><path d="M353 849l15-8 15 8-15 8zM353 859l15 8 15-8"/></g><text x="368" y="896" fill="#e2e8f2">Layers</text>
+ <g stroke="#cbd5e4" stroke-width="3" fill="none"><rect x="435" y="841" width="20" height="30" rx="3"/><path d="M440 849h10m-10 7h10"/></g><text x="445" y="896" fill="#e2e8f2">Pages</text>
+ <path d="M531 843l-10 17h10l-4 13 16-20h-11z" fill="#d7deea"/><text x="531" y="896" fill="#e2e8f2">States</text>
+ <circle cx="613" cy="850" r="2.7" fill="#d7deea"/><circle cx="624" cy="850" r="2.7" fill="#d7deea"/><circle cx="635" cy="850" r="2.7" fill="#d7deea"/><text x="624" y="896" fill="#e2e8f2">More</text>
+</g>
+<rect x="380" y="1072" width="140" height="6" rx="3" fill="#f3f5fa"/>
+<!-- callouts -->
+<g font-family="Arial,sans-serif">
+ <g><rect x="22" y="142" width="148" height="112" rx="16" fill="#151d30" stroke="#6f6acd" stroke-width="2"/><text x="38" y="174" fill="#fff" font-size="17" font-weight="700">Compact menu</text><text x="38" y="199" fill="#d7dfef" font-size="14">Document, undo,</text><text x="38" y="219" fill="#d7dfef" font-size="14">redo and save.</text><path d="M170 199H207" stroke="#21b5ff" stroke-width="4"/></g>
+ <g><rect x="18" y="474" width="154" height="105" rx="16" fill="#151d30" stroke="#6f6acd" stroke-width="2"/><text x="34" y="508" fill="#fff" font-size="17" font-weight="700">Canvas first</text><text x="34" y="533" fill="#d7dfef" font-size="14">No permanent</text><text x="34" y="553" fill="#d7dfef" font-size="14">side panels.</text><path d="M172 528H230" stroke="#21b5ff" stroke-width="4"/></g>
+ <g><rect x="728" y="746" width="153" height="107" rx="16" fill="#151d30" stroke="#6f6acd" stroke-width="2"/><text x="745" y="779" fill="#fff" font-size="17" font-weight="700">Swipeable tools</text><text x="745" y="804" fill="#d7dfef" font-size="14">Full tool set via</text><text x="745" y="824" fill="#d7dfef" font-size="14">horizontal shelf.</text><path d="M728 800H684" stroke="#21b5ff" stroke-width="4"/></g>
+ <g><rect x="726" y="934" width="155" height="108" rx="16" fill="#151d30" stroke="#6f6acd" stroke-width="2"/><text x="742" y="969" fill="#fff" font-size="17" font-weight="700">Bottom nav</text><text x="742" y="994" fill="#d7dfef" font-size="14">Tools, Layers, Pages,</text><text x="742" y="1014" fill="#d7dfef" font-size="14">States and More.</text><path d="M726 987H682" stroke="#21b5ff" stroke-width="4"/></g>
+</g>
+</svg>

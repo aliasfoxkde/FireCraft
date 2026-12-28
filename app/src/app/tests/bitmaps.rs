@@ -357,7 +357,8 @@ fn eraser_drag_interpolates_pixels_and_undoes_as_one_gesture() {
 fn brush_paints_raster_bitmap_with_feather_and_opacity_instead_of_vector_path() {
     let mut app = FireCraft::new(None);
     app.set_tool(Tool::Brush);
-    app.fill = Color32::from_rgb(200, 40, 20);
+    app.stroke = Color32::from_rgb(200, 40, 20);
+    app.fill = Color32::WHITE;
     app.brush_size = 10.0;
     app.brush_feather = 0.0;
     app.brush_opacity = 0.5;
@@ -381,6 +382,13 @@ fn brush_paints_raster_bitmap_with_feather_and_opacity_instead_of_vector_path() 
             "single dab alpha={}",
             pixels[idx + 3]
         );
+        assert!(
+            pixels[idx] > 180 && pixels[idx + 1] < 60 && pixels[idx + 2] < 40,
+            "Brush must paint using stroke color even when fill is white, got rgb=({}, {}, {})",
+            pixels[idx],
+            pixels[idx + 1],
+            pixels[idx + 2]
+        );
     }
     app.on_pointer_drag(Vec2::new(30.0, 20.0), false);
     app.on_pointer_up(Vec2::new(30.0, 20.0), false);
@@ -403,6 +411,152 @@ fn brush_paints_raster_bitmap_with_feather_and_opacity_instead_of_vector_path() 
             pixels[idx + 3]
         );
     }
+}
+
+#[test]
+fn brush_on_web_layer_routes_to_top_paint_layer_and_paints_pixels() {
+    let mut app = FireCraft::new(None);
+    let web_idx = app
+        .doc()
+        .page()
+        .layers
+        .iter()
+        .position(|l| l.is_web_layer)
+        .unwrap_or_else(|| {
+            let mut web = crate::doc::Layer::new("Web Layer");
+            web.is_web_layer = true;
+            let idx = app.doc().page().layers.len();
+            app.doc_mut().page_mut().layers.push(web);
+            idx
+        });
+    app.selected_layer = web_idx;
+    app.set_tool(Tool::Brush);
+    app.stroke = Color32::from_rgb(190, 22, 31);
+    app.brush_size = 12.0;
+    app.brush_feather = 0.0;
+    app.brush_opacity = 1.0;
+
+    app.on_pointer_down(
+        Vec2::new(40.0, 40.0),
+        Vec2::new(40.0, 40.0),
+        false,
+        false,
+        false,
+    );
+    app.on_pointer_up(Vec2::new(40.0, 40.0), false);
+
+    assert!(
+        !app.doc().page().layers[app.selected_layer].is_web_layer,
+        "Brush must not remain trapped on Web Layer"
+    );
+    let painted = app.doc().page().layers[app.selected_layer]
+        .objects
+        .last()
+        .expect("Brush should create/paint on a non-web layer");
+    let Shape::Bitmap {
+        pixels, pixel_size, ..
+    } = &painted.kind
+    else {
+        panic!("expected Paint Layer bitmap");
+    };
+    let pw = pixel_size.x as usize;
+    let idx = (40 * pw + 40) * 4;
+    assert_eq!(pixels[idx + 3], 255);
+}
+
+#[test]
+fn brush_creates_top_paint_layer_when_existing_bitmap_is_occluded_by_vector() {
+    let mut app = FireCraft::new(None);
+    app.set_tool(Tool::Brush);
+    app.stroke = Color32::from_rgb(180, 20, 30);
+    app.brush_size = 10.0;
+    app.brush_feather = 0.0;
+    app.brush_opacity = 1.0;
+
+    // 1. First stroke creates base Paint Layer at index 0.
+    app.on_pointer_down(
+        Vec2::new(25.0, 25.0),
+        Vec2::new(25.0, 25.0),
+        false,
+        false,
+        false,
+    );
+    app.on_pointer_up(Vec2::new(25.0, 25.0), false);
+
+    // 2. Add a visible vector shape ABOVE the base Paint Layer and select it.
+    let rect_obj = Obj::new(
+        Shape::Rect {
+            min: Vec2::new(10.0, 10.0),
+            max: Vec2::new(120.0, 120.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::from_rgb(94, 63, 49)),
+        None,
+    );
+    let rect_idx = app.push_object(rect_obj);
+    app.select_single(Some(rect_idx));
+    let before = app.doc().page().layers[app.selected_layer].objects.len();
+
+    // 3. Painting over the vector shape must create a NEW top Paint Layer above it.
+    app.on_pointer_down(
+        Vec2::new(50.0, 50.0),
+        Vec2::new(50.0, 50.0),
+        false,
+        false,
+        false,
+    );
+    app.on_pointer_up(Vec2::new(50.0, 50.0), false);
+
+    let objs = &app.doc().page().layers[app.selected_layer].objects;
+    assert_eq!(
+        objs.len(),
+        before + 1,
+        "Brush must create a new top Paint Layer above occluding vector objects"
+    );
+    assert!(matches!(objs.last().unwrap().kind, Shape::Bitmap { .. }));
+    if let Shape::Bitmap {
+        pixels, pixel_size, ..
+    } = &objs.last().unwrap().kind
+    {
+        let pw = pixel_size.x as usize;
+        let idx = (50 * pw + 50) * 4;
+        assert_eq!(pixels[idx + 3], 255);
+    }
+}
+
+#[test]
+fn brush_paints_non_occluded_top_bitmap_without_duplicating() {
+    let mut app = FireCraft::new(None);
+    app.set_tool(Tool::Brush);
+    app.stroke = Color32::from_rgb(20, 140, 60);
+    app.brush_size = 10.0;
+    app.brush_feather = 0.0;
+    app.brush_opacity = 1.0;
+
+    app.on_pointer_down(
+        Vec2::new(20.0, 20.0),
+        Vec2::new(20.0, 20.0),
+        false,
+        false,
+        false,
+    );
+    app.on_pointer_up(Vec2::new(20.0, 20.0), false);
+    let after_first = app.doc().page().layers[app.selected_layer].objects.len();
+
+    app.on_pointer_down(
+        Vec2::new(60.0, 60.0),
+        Vec2::new(60.0, 60.0),
+        false,
+        false,
+        false,
+    );
+    app.on_pointer_up(Vec2::new(60.0, 60.0), false);
+    assert_eq!(
+        app.doc().page().layers[app.selected_layer].objects.len(),
+        after_first,
+        "non-occluded top Paint Layer should be reused"
+    );
 }
 
 #[test]

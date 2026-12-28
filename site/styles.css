@@ -242,7 +242,7 @@ a {
   width: 380px;
   height: 380px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 139, 36, 0.22), transparent 65%);
+  background: radial-gradient(circle, rgba(174, 181, 194, 0.1), transparent 65%);
   filter: blur(56px);
   z-index: -1;
   transform: translate3d(calc(var(--px, 0) * 18px), calc(var(--py, 0) * 14px), 0);
@@ -250,7 +250,7 @@ a {
 }
 .hero-mark {
   width: min(60%, 300px);
-  filter: drop-shadow(0 24px 48px rgba(255, 123, 32, 0.18));
+  filter: drop-shadow(0 24px 48px rgba(12, 14, 19, 0.28));
   transform: translate3d(calc(var(--px, 0) * -10px), calc(var(--py, 0) * -8px), 0);
   transition: transform 0.25s ease-out;
   will-change: transform;
@@ -427,7 +427,19 @@ a {
     system-ui,
     sans-serif;
   color: #ffae45;
-  margin-bottom: 18px;
+  flex: 0 0 46px;
+  margin-bottom: 0;
+}
+.feature-card-heading,
+.ai-card-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.feature-card-heading h3,
+.ai-card-heading h3 {
+  margin: 0;
 }
 .feature-card h3 {
   font:
@@ -590,7 +602,8 @@ a {
   background: rgba(255, 139, 36, 0.1);
   border: 1px solid rgba(255, 139, 36, 0.2);
   font-size: 22px;
-  margin-bottom: 16px;
+  flex: 0 0 44px;
+  margin-bottom: 0;
 }
 .ai-card h3 {
   font:
@@ -825,7 +838,7 @@ a {
   border-radius: 12px;
   background: linear-gradient(145deg, #ffb04a, #ff7b20);
   color: #16181d;
-  box-shadow: 0 8px 18px rgba(255, 123, 32, 0.26);
+  box-shadow: 0 8px 18px rgba(12, 14, 19, 0.22);
 }
 .download-icon svg,
 .download-icon-img {

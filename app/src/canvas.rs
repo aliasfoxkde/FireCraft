@@ -177,6 +177,56 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         paint_viewport_badge(&painter, *vp_rect, badge_label);
     }
     draw_preview_overlay(ui, &painter, app, content_rect);
+    let drag_shape_id = egui::Id::unique("dragging_auto_shape");
+    if let Some(drag_kind) = ui
+        .ctx()
+        .data(|d| d.get_temp::<crate::doc::AutoShapeKind>(drag_shape_id))
+    {
+        if let Some(ptr) = ui.ctx().pointer_latest_pos() {
+            let badge_rect =
+                Rect::from_min_size(ptr + Vec2::new(12.0, 12.0), Vec2::new(128.0, 24.0));
+            ui.ctx()
+                .layer_painter(egui::LayerId::new(
+                    egui::Order::Tooltip,
+                    egui::Id::unique("auto_shape_drag_ghost"),
+                ))
+                .rect_filled(badge_rect, 4.0, app.palette.panel_alt);
+            ui.ctx()
+                .layer_painter(egui::LayerId::new(
+                    egui::Order::Tooltip,
+                    egui::Id::unique("auto_shape_drag_ghost"),
+                ))
+                .rect_stroke(
+                    badge_rect,
+                    4.0,
+                    Stroke::new(1.0, app.palette.accent),
+                    egui::StrokeKind::Inside,
+                );
+            ui.ctx()
+                .layer_painter(egui::LayerId::new(
+                    egui::Order::Tooltip,
+                    egui::Id::unique("auto_shape_drag_ghost"),
+                ))
+                .text(
+                    badge_rect.center(),
+                    egui::Align2::CENTER_CENTER,
+                    format!("Drop {}", drag_kind.label()),
+                    FontId::proportional(11.0),
+                    app.palette.text,
+                );
+            if !ui.input(|i| i.pointer.any_down()) {
+                if content_rect.contains(ptr) {
+                    let doc_pt = (ptr - origin) / zoom.max(0.01);
+                    app.insert_auto_shape_at(drag_kind, Vec2::new(doc_pt.x, doc_pt.y));
+                }
+                ui.ctx()
+                    .data_mut(|d| d.remove::<crate::doc::AutoShapeKind>(drag_shape_id));
+            }
+        } else if !ui.input(|i| i.pointer.any_down()) {
+            ui.ctx()
+                .data_mut(|d| d.remove::<crate::doc::AutoShapeKind>(drag_shape_id));
+        }
+    }
     if app.show_rulers {
         draw_rulers(
             &painter,
@@ -598,6 +648,28 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             if down && dragged {
                 if app.tool == Tool::Path {
                     app.pen_update_active_handle(doc_pos);
+                } else if app
+                    .drag
+                    .as_ref()
+                    .is_some_and(|d| matches!(d.kind, DragKind::Paint | DragKind::Lasso))
+                {
+                    let mut samples: Vec<Vec2> = ui.input(|i| {
+                        i.events
+                            .iter()
+                            .filter_map(|ev| match ev {
+                                egui::Event::PointerMoved(p) => {
+                                    Some((*p - pointer_origin.to_pos2()) / zoom)
+                                }
+                                _ => None,
+                            })
+                            .collect()
+                    });
+                    if samples.is_empty() {
+                        samples.push(doc_pos);
+                    }
+                    for sample in samples {
+                        app.on_pointer_drag(sample, shift);
+                    }
                 } else {
                     app.on_pointer_drag(doc_pos, shift);
                 }
@@ -2438,7 +2510,7 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                             distance: 5.0,
                             angle_deg: 45.0,
                             blur: 5.0,
-                            color: Color32::from_black_alpha(150),
+                            color: Color32::BLACK,
                             enabled: true,
                         });
                         close_menu = true;
@@ -3514,6 +3586,7 @@ fn fill_polygon(painter: &Painter, pts: &[Pos2], star_inner: f32, center: Pos2, 
 /// the actual shape inside the clip, so rectangles, ellipses, polygons, and paths all get a
 /// gradient that respects their silhouette.
 #[cfg(test)]
+#[allow(dead_code)]
 fn paint_gradient(
     painter: &Painter,
     bounds: Rect,
@@ -3726,6 +3799,7 @@ fn draw_checkerboard(painter: &Painter, rect: Rect) {
 
 #[path = "canvas/grid_rulers.rs"]
 mod grid_rulers;
+pub mod render;
 use grid_rulers::*;
 
 fn draw_page(

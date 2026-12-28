@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="790" viewBox="0 0 1200 790" role="img" aria-labelledby="title desc">
+<title id="title">FireCraft tablet portrait and landscape reference</title>
+<desc id="desc">Two dark tablet mockups show the same canvas-first editor in portrait and landscape. Landscape has a bounded Layers overlay over the right side of the canvas.</desc>
+<defs>
+ <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#071c35"/><stop offset=".5" stop-color="#232a66"/><stop offset="1" stop-color="#321d54"/></linearGradient>
+ <linearGradient id="frame" x2="1" y2="1"><stop stop-color="#b7c1d0"/><stop offset=".2" stop-color="#171b25"/><stop offset=".8" stop-color="#05070b"/><stop offset="1" stop-color="#9aa8be"/></linearGradient>
+ <linearGradient id="panel" x2="0" y2="1"><stop stop-color="#242b39"/><stop offset="1" stop-color="#111722"/></linearGradient>
+ <linearGradient id="blue" x2="1" y2="1"><stop stop-color="#1888ff"/><stop offset="1" stop-color="#0746b7"/></linearGradient>
+ <linearGradient id="bird" x2="1" y2="1"><stop stop-color="#f127ad"/><stop offset=".45" stop-color="#4e4df4"/><stop offset="1" stop-color="#03bfd1"/></linearGradient>
+ <linearGradient id="flower" x2="1" y2="1"><stop stop-color="#ffd43b"/><stop offset=".5" stop-color="#ff7542"/><stop offset="1" stop-color="#ef258e"/></linearGradient>
+ <filter id="shadow"><feGaussianBlur stdDeviation="16"/></filter>
+</defs>
+<rect width="1200" height="790" rx="28" fill="url(#bg)"/>
+<!-- Portrait tablet -->
+<rect x="56" y="110" width="474" height="590" rx="36" fill="#000" opacity=".55" filter="url(#shadow)"/>
+<rect x="44" y="82" width="474" height="610" rx="34" fill="url(#frame)" stroke="#b5c2d4" stroke-width="3"/>
+<rect x="58" y="96" width="446" height="582" rx="26" fill="#111722"/>
+<rect x="72" y="111" width="418" height="36" fill="url(#panel)"/>
+<path d="M88 124h20m-20 7h20m-20 7h20" stroke="#e7edf6" stroke-width="2" stroke-linecap="round"/>
+<path d="M126 125c-9 10-2 18 6 16s8-8 3-14c-2-2-3-5-3-8z" fill="#ff8a22"/>
+<text x="143" y="136" font-family="Arial,sans-serif" font-size="15" font-weight="700" fill="#fff">FireCraft</text>
+<text x="222" y="136" font-family="Arial,sans-serif" font-size="13" fill="#dce4f0">Untitled-1 ▾</text>
+<g stroke="#e8edf5" stroke-width="2" fill="none"><path d="M400 122q-8-5-13 3m0 0 1-8m-1 8 8-1"/><rect x="435" y="119" width="16" height="19" rx="2"/></g>
+<rect x="73" y="148" width="416" height="436" fill="#fff"/>
+<circle cx="280" cy="365" r="160" fill="#dceefe"/><circle cx="280" cy="365" r="115" fill="#bce6f5"/>
+<g transform="translate(365 480)"><ellipse cy="-35" rx="27" ry="57" fill="url(#flower)"/><ellipse cx="40" cy="-10" rx="27" ry="53" fill="url(#flower)" transform="rotate(58 40 -10)"/><ellipse cx="25" cy="39" rx="27" ry="53" fill="url(#flower)" transform="rotate(125 25 39)"/><ellipse cx="-29" cy="35" rx="27" ry="53" fill="url(#flower)" transform="rotate(-125 -29 35)"/><ellipse cx="-44" cy="-8" rx="27" ry="53" fill="url(#flower)" transform="rotate(-55 -44 -8)"/><circle r="10" fill="#ffc52d"/></g>
+<path d="M240 335Q170 234 155 203Q254 225 291 327Q319 349 362 333L441 302Q395 350 352 362Q320 399 274 374Q254 361 240 335Z" fill="url(#bird)"/>
+<path d="M281 360Q324 327 361 341Q388 350 403 370Q361 397 323 393Q293 390 281 360Z" fill="#11a9d5"/>
+<path d="M389 344L465 303Q427 342 403 361Z" fill="#15254a"/>
+<g fill="none" stroke="#e9edf5" stroke-width="3"><rect x="90" y="596" width="34" height="34" rx="8" fill="url(#blue)" stroke="none"/><path d="M106 603l12 10-7 2 2 7-4 1-3-8-5 5z" fill="#fff" stroke="none"/><rect x="143" y="603" width="24" height="24" stroke-dasharray="4 3"/><circle cx="191" cy="615" r="12"/><rect x="221" y="603" width="24" height="24"/><path d="M273 627l19-24 4 4-19 24z"/><path d="M332 601v27m-11-13h22"/></g>
+<text x="438" y="624" font-family="Arial,sans-serif" font-size="26" fill="#fff">…</text>
+<rect x="73" y="638" width="416" height="40" fill="#10151e"/>
+<g fill="#ccd6e5" font-family="Arial,sans-serif" font-size="11" text-anchor="middle"><text x="124" y="664" fill="#4c9cff">Tools</text><text x="210" y="664">Layers</text><text x="287" y="664">Pages</text><text x="365" y="664">States</text><text x="446" y="664">More</text></g>
+<rect x="240" y="105" width="80" height="4" rx="2" fill="#4a5364"/>
+<rect x="232" y="681" width="96" height="4" rx="2" fill="#e6ebf3"/>
+<rect x="200" y="42" width="118" height="27" rx="13" fill="#151d30" stroke="#7c78da"/><text x="259" y="60" fill="#fff" font-family="Arial,sans-serif" font-size="14" text-anchor="middle">Portrait</text>
+<!-- Landscape tablet -->
+<rect x="596" y="210" width="558" height="400" rx="34" fill="#000" opacity=".5" filter="url(#shadow)"/>
+<rect x="580" y="180" width="570" height="420" rx="32" fill="url(#frame)" stroke="#b5c2d4" stroke-width="3"/>
+<rect x="594" y="194" width="542" height="392" rx="23" fill="#111722"/>
+<rect x="607" y="207" width="516" height="41" fill="url(#panel)"/>
+<path d="M625 220h20m-20 7h20m-20 7h20" stroke="#e7edf6" stroke-width="2" stroke-linecap="round"/>
+<path d="M660 221c-9 10-2 18 6 16s8-8 3-14c-2-2-3-5-3-8z" fill="#ff8a22"/>
+<text x="678" y="233" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#fff">FireCraft</text>
+<text x="760" y="233" font-family="Arial,sans-serif" font-size="14" fill="#dce4f0">Untitled-1 ▾</text>
+<g stroke="#e8edf5" stroke-width="2" fill="none"><path d="M1013 218q-8-5-13 3m0 0 1-8m-1 8 8-1"/><rect x="1050" y="215" width="17" height="20" rx="2"/></g>
+<rect x="608" y="249" width="515" height="288" fill="#fff"/>
+<circle cx="835" cy="389" r="126" fill="#def0fe"/><circle cx="835" cy="389" r="91" fill="#bde8f5"/>
+<g transform="translate(925 466)"><ellipse cy="-25" rx="21" ry="44" fill="url(#flower)"/><ellipse cx="32" cy="-7" rx="20" ry="40" fill="url(#flower)" transform="rotate(58 32 -7)"/><ellipse cx="20" cy="31" rx="20" ry="40" fill="url(#flower)" transform="rotate(125 20 31)"/><ellipse cx="-24" cy="28" rx="20" ry="40" fill="url(#flower)" transform="rotate(-125 -24 28)"/><ellipse cx="-34" cy="-7" rx="20" ry="40" fill="url(#flower)" transform="rotate(-55 -34 -7)"/><circle r="8" fill="#ffc52d"/></g>
+<path d="M797 371Q747 280 730 258Q813 278 842 366Q867 385 901 370L983 338Q942 379 905 388Q871 421 833 401Q809 391 797 371Z" fill="url(#bird)"/>
+<path d="M837 392Q873 361 905 374Q926 382 942 399Q908 424 875 419Q847 416 837 392Z" fill="#11a9d5"/>
+<path d="M925 378L1003 338Q966 376 941 393Z" fill="#15254a"/>
+<!-- layer overlay bounded on right -->
+<rect x="1011" y="253" width="101" height="260" rx="12" fill="#202838" stroke="#71809a" stroke-width="1.5"/>
+<text x="1024" y="274" fill="#fff" font-family="Arial,sans-serif" font-size="13" font-weight="700">Layers</text>
+<path d="M1020 283h84" stroke="#59667b"/>
+<g font-family="Arial,sans-serif" font-size="11" fill="#e1e8f3"><circle cx="1029" cy="303" r="6" fill="#229de2"/><text x="1041" y="307">Hummingbird</text><circle cx="1029" cy="333" r="6" fill="#f1a52e"/><text x="1041" y="337">Flower</text><circle cx="1029" cy="363" r="6" fill="#12b9ad"/><text x="1041" y="367">Leaves</text><circle cx="1029" cy="393" r="6" fill="#8c92a6"/><text x="1041" y="397">Background</text></g>
+<path d="M1020 416h84" stroke="#59667b"/>
+<g stroke="#cfd8e7" stroke-width="2" fill="none"><path d="M1028 439h12m-6-6v12"/><path d="M1057 439h12m-6-6v12"/><path d="M1086 433l12 12m0-12-12 12"/></g>
+<rect x="608" y="539" width="515" height="29" fill="#181f2a"/>
+<g fill="none" stroke="#e5ecf6" stroke-width="2.5"><rect x="633" y="544" width="22" height="20" rx="5" fill="url(#blue)" stroke="none"/><path d="M642 548l10 8-6 1 2 6-3 1-3-6-4 4z" fill="#fff" stroke="none"/><rect x="679" y="547" width="16" height="16" stroke-dasharray="3 2"/><circle cx="722" cy="555" r="9"/><rect x="751" y="547" width="16" height="16"/><path d="M795 563l14-17 4 4-14 17z"/><path d="M846 545v20m-9-10h18"/></g><text x="889" y="562" font-family="Arial,sans-serif" font-size="20" fill="#fff">…</text>
+<rect x="608" y="568" width="515" height="18" fill="#10151e"/>
+<g fill="#ccd6e5" font-family="Arial,sans-serif" font-size="10" text-anchor="middle"><text x="671" y="581" fill="#4c9cff">Tools</text><text x="775" y="581">Layers</text><text x="862" y="581">Pages</text><text x="952" y="581">States</text><text x="1052" y="581">More</text></g>
+<rect x="805" y="166" width="118" height="27" rx="13" fill="#151d30" stroke="#7c78da"/><text x="864" y="184" fill="#fff" font-family="Arial,sans-serif" font-size="14" text-anchor="middle">Landscape</text>
+<!-- footer labels -->
+<text x="280" y="739" fill="#d7e2f3" font-family="Arial,sans-serif" font-size="18" text-anchor="middle">Portrait</text>
+<text x="865" y="638" fill="#d7e2f3" font-family="Arial,sans-serif" font-size="18" text-anchor="middle">Landscape · bounded Layers overlay</text>
+<text x="600" y="772" fill="#fff" font-family="Arial,sans-serif" font-size="16" text-anchor="middle">Same navigation · more canvas · temporary panels · no permanent dock</text>
+</svg>

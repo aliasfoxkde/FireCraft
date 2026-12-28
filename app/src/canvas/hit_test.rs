@@ -4,7 +4,72 @@
 
 use crate::app::FireCraft;
 use crate::doc::{GradientFill, Obj, Shape};
-use eframe::egui::{Rect, Vec2};
+use eframe::egui::{Pos2, Rect, Vec2, pos2};
+
+/// Returns the 8 resize handle positions (4 corners + 4 edge midpoints) for a selection rect.
+#[allow(dead_code)]
+pub fn selection_handles(sel: Rect) -> [Pos2; 8] {
+    [
+        sel.left_top(),
+        pos2(sel.center().x, sel.top()),
+        sel.right_top(),
+        pos2(sel.right(), sel.center().y),
+        sel.right_bottom(),
+        pos2(sel.center().x, sel.bottom()),
+        sel.left_bottom(),
+        pos2(sel.left(), sel.center().y),
+    ]
+}
+
+/// Returns the position of the rotation handle (top-center, offset above the selection).
+#[allow(dead_code)]
+pub fn rotate_handle_pos(sel: Rect, zoom: f32) -> Pos2 {
+    pos2(sel.center().x, sel.top() - 22.0 / zoom.max(0.1))
+}
+/// Returns the cursor icon for a resize handle index.
+#[allow(dead_code)]
+pub fn resize_handle_cursor(handle_idx: usize) -> egui::CursorIcon {
+    match handle_idx {
+        0 | 4 => egui::CursorIcon::ResizeNwSe,
+        2 | 6 => egui::CursorIcon::ResizeNeSw,
+        1 | 5 => egui::CursorIcon::ResizeVertical,
+        3 | 7 => egui::CursorIcon::ResizeHorizontal,
+        _ => egui::CursorIcon::Default,
+    }
+}
+/// Returns the auto-shape control handle index and position for an object, if it has one.
+/// Index 0 = rectangle corner radius, 1 = polygon star inner radius, 2 = smart shape.
+#[allow(dead_code)]
+pub fn auto_handle_for(obj: &Obj) -> Option<(usize, Vec2)> {
+    if let Some(smart) = &obj.smart_shape {
+        return Some((2, smart.handle_pos()));
+    }
+    match &obj.kind {
+        Shape::Rect {
+            min,
+            max,
+            corner_radius,
+            ..
+        } => {
+            let lo = min.min(*max);
+            let hi = min.max(*max);
+            let x = lo.x + (*corner_radius).max(10.0).min((hi.x - lo.x) * 0.48);
+            Some((0, Vec2::new(x, lo.y + 10.0)))
+        }
+        Shape::Polygon {
+            center,
+            radius,
+            sides,
+            star_inner,
+            angle_rad,
+        } => {
+            let ang = *angle_rad + std::f32::consts::PI / (*sides).max(3) as f32;
+            let r = *radius * *star_inner;
+            Some((1, *center + Vec2::new(ang.cos(), ang.sin()) * r))
+        }
+        _ => None,
+    }
+}
 
 /// The editable endpoint (or connecting bar) selected by the Gradient or Pointer tool.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

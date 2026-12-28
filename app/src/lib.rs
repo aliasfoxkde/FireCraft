@@ -26,6 +26,7 @@ mod harness;
 mod host_client;
 mod icons;
 mod jobs;
+mod jsf_compat;
 mod knife_tool;
 pub(crate) mod layer_ops;
 mod layout;
@@ -314,10 +315,32 @@ pub fn run_native() {
                     fc.show_welcome = false;
                     fc.open_canvas_size_dialog();
                 }
+                // UI-PROP-05: floating Properties inspector at its default width
+                // so the five-column layout (incl. Column 5) can be verified.
+                Some("properties-floating") => {
+                    fc.show_welcome = false;
+                    if !load_demo {
+                        fc.load_demo_showcase();
+                    }
+                    fc.set_tool(crate::app::Tool::Select);
+                    fc.select_single(Some(2));
+                    fc.bottom_floating = true;
+                }
+                // MD-01: Markdown editor with inline formatting inside headings.
+                Some("markdown-headings") => {
+                    fc.show_welcome = false;
+                    fc.code_workspace.split_pane = crate::panels::CodeSplitPane::Markdown;
+                    fc.code_workspace.markdown.content = "# **Bold** heading with `code`\n\n## *Italic* subheading\n\n### `Code` in a third-level heading\n\nPlain paragraph with **bold** and *italic* runs.\n".to_string();
+                }
+                // EXT-MKT-ESC: Store Marketplace open as a foreground window.
+                Some("marketplace") => {
+                    fc.show_welcome = false;
+                    fc.code_workspace.marketplace_open = true;
+                }
                 other => {
                     if let Some(s) = other {
                         fc.status = format!(
-                            "Unknown --state '{s}' (menu|flyout|find-replace|component-catalog|tools-floating|transform|group-transform|filters|light|custom|file-dialog|canvas-size)"
+                            "Unknown --state '{s}' (menu|flyout|find-replace|component-catalog|tools-floating|transform|group-transform|filters|light|custom|file-dialog|canvas-size|properties-floating|markdown-headings|marketplace)"
                         );
                     }
                 }

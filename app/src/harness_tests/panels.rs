@@ -119,6 +119,37 @@ fn welcome_screen_opens_the_extensions_manager() {
     assert_eq!(harness.app.bottom_tab, 2);
 }
 
+#[test]
+fn marketplace_escape_closes_catalog_without_resetting_the_tool() {
+    let mut harness = Harness::new();
+    harness.app.show_welcome = false;
+    // A non-Pointer tool so we can prove the global Escape handler does NOT
+    // reset it while the marketplace owns the key.
+    harness.app.set_tool(crate::app::Tool::Rectangle);
+    harness.app.code_workspace.marketplace_open = true;
+    harness.frame(1360.0, 860.0, Vec::new());
+
+    // First Escape closes the marketplace and must leave the tool untouched.
+    press(&mut harness, 1360.0, 860.0, Key::Escape, Modifiers::NONE);
+    assert!(
+        !harness.app.code_workspace.marketplace_open,
+        "first Escape closes the marketplace"
+    );
+    assert_eq!(
+        harness.app.tool,
+        crate::app::Tool::Rectangle,
+        "Escape must not reset the tool while the catalog is open"
+    );
+
+    // Second Escape falls through to the editor and resets to Pointer.
+    press(&mut harness, 1360.0, 860.0, Key::Escape, Modifiers::NONE);
+    assert_eq!(
+        harness.app.tool,
+        crate::app::Tool::Select,
+        "second Escape reaches the editor and returns to Pointer"
+    );
+}
+
 // ---- 16.4 gesture semantics on the PanelGroup model. The drag/drop
 // hit-testing is egui-frame code; the dock/float/merge/stack/snap
 // outcomes are app methods, and that is where these live.

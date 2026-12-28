@@ -1,0 +1,212 @@
+{
+  "source_sha": "unknown-dirty-worktree",
+  "browser_capture": "Playwright Chromium headless; emulation only, not a physical device",
+  "run_seconds": 4.0,
+  "viewports": {
+    "phone-portrait": {
+      "ready_ms": 369.49,
+      "metrics": {
+        "frame_count": 247,
+        "frame_ms_p50": 16.699999999999818,
+        "frame_ms_p95": 16.700000000000728,
+        "frame_ms_p99": 16.800000000000182,
+        "input_to_next_raf_ms": [
+          8.5,
+          25.30000001192093
+        ],
+        "scroll_to_next_raf_ms": [
+          2.300000011920929
+        ],
+        "viewport": {
+          "width": 390,
+          "height": 844,
+          "dpr": 1
+        },
+        "canvas_css": {
+          "width": 390,
+          "height": 844
+        },
+        "memory": {
+          "used_js_bytes": 39600000
+        },
+        "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/145.0.7632.6 Safari/537.36",
+        "safe_area_top": "0px",
+        "safe_area_right": "0px",
+        "safe_area_bottom": "0px",
+        "safe_area_left": "0px"
+      },
+      "page_errors": [],
+      "screenshot": "docs/audits/responsive-mobile-tablet-2026-12-27/evidence/phone-portrait.png"
+    },
+    "phone-landscape": {
+      "ready_ms": 199.1,
+      "metrics": {
+        "frame_count": 245,
+        "frame_ms_p50": 16.699999999999818,
+        "frame_ms_p95": 16.799999999999955,
+        "frame_ms_p99": 16.800000000000182,
+        "input_to_next_raf_ms": [
+          7.899999976158142,
+          15.099999964237213
+        ],
+        "scroll_to_next_raf_ms": [
+          3.5
+        ],
+        "viewport": {
+          "width": 844,
+          "height": 390,
+          "dpr": 1
+        },
+        "canvas_css": {
+          "width": 844,
+          "height": 390
+        },
+        "memory": {
+          "used_js_bytes": 39600000
+        },
+        "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/145.0.7632.6 Safari/537.36",
+        "safe_area_top": "0px",
+        "safe_area_right": "0px",
+        "safe_area_bottom": "0px",
+        "safe_area_left": "0px"
+      },
+      "page_errors": [],
+      "screenshot": "docs/audits/responsive-mobile-tablet-2026-12-27/evidence/phone-landscape.png"
+    },
+    "small-phone": {
+      "ready_ms": 183.81,
+      "metrics": {
+        "frame_count": 245,
+        "frame_ms_p50": 16.699999999999818,
+        "frame_ms_p95": 16.700000000000273,
+        "frame_ms_p99": 16.800000000000182,
+        "input_to_next_raf_ms": [
+          7.399999976158142,
+          12.5
+        ],
+        "scroll_to_next_raf_ms": [
+          3.800000011920929
+        ],
+        "viewport": {
+          "width": 360,
+          "height": 740,
+          "dpr": 1
+        },
+        "canvas_css": {
+          "width": 360,
+          "height": 740
+        },
+        "memory": {
+          "used_js_bytes": 39600000
+        },
+        "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/145.0.7632.6 Safari/537.36",
+        "safe_area_top": "0px",
+        "safe_area_right": "0px",
+        "safe_area_bottom": "0px",
+        "safe_area_left": "0px"
+      },
+      "page_errors": [],
+      "screenshot": "docs/audits/responsive-mobile-tablet-2026-12-27/evidence/small-phone.png"
+    },
+    "tablet-portrait": {
+      "ready_ms": 472.28,
+      "metrics": {
+        "frame_count": 236,
+        "frame_ms_p50": 16.699999999999818,
+        "frame_ms_p95": 16.700000000000728,
+        "frame_ms_p99": 16.800000000000182,
+        "input_to_next_raf_ms": [
+          13.699999988079071,
+          16
+        ],
+        "scroll_to_next_raf_ms": [
+          10.299999952316284
+        ],
+        "viewport": {
+          "width": 820,
+          "height": 1180,
+          "dpr": 1
+        },
+        "canvas_css": {
+          "width": 820,
+          "height": 1180
+        },
+        "memory": {
+          "used_js_bytes": 39600000
+        },
+        "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/145.0.7632.6 Safari/537.36",
+        "safe_area_top": "0px",
+        "safe_area_right": "0px",
+        "safe_area_bottom": "0px",
+        "safe_area_left": "0px"
+      },
+      "page_errors": [],
+      "screenshot": "docs/audits/responsive-mobile-tablet-2026-12-27/evidence/tablet-portrait.png"
+    },
+    "tablet-landscape": {
+      "ready_ms": 193.75,
+      "metrics": {
+        "frame_count": 241,
+        "frame_ms_p50": 16.699999999999818,
+        "frame_ms_p95": 16.700000000000273,
+        "frame_ms_p99": 16.800000000000182,
+        "input_to_next_raf_ms": [
+          16.5
+        ],
+        "scroll_to_next_raf_ms": [],
+        "viewport": {
+          "width": 1180,
+          "height": 820,
+          "dpr": 1
+        },
+        "canvas_css": {
+          "width": 1180,
+          "height": 820
+        },
+        "memory": {
+          "used_js_bytes": 39600000
+        },
+        "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/145.0.7632.6 Safari/537.36",
+        "safe_area_top": "0px",
+        "safe_area_right": "0px",
+        "safe_area_bottom": "0px",
+        "safe_area_left": "0px"
+      },
+      "page_errors": [],
+      "screenshot": "docs/audits/responsive-mobile-tablet-2026-12-27/evidence/tablet-landscape.png"
+    },
+    "desktop": {
+      "ready_ms": 195.36,
+      "metrics": {
+        "frame_count": 241,
+        "frame_ms_p50": 16.699999999999818,
+        "frame_ms_p95": 16.700000000000273,
+        "frame_ms_p99": 16.800000000000182,
+        "input_to_next_raf_ms": [
+          15.800000011920929
+        ],
+        "scroll_to_next_raf_ms": [],
+        "viewport": {
+          "width": 1280,
+          "height": 800,
+          "dpr": 1
+        },
+        "canvas_css": {
+          "width": 1280,
+          "height": 800
+        },
+        "memory": {
+          "used_js_bytes": 39600000
+        },
+        "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/145.0.7632.6 Safari/537.36",
+        "safe_area_top": "0px",
+        "safe_area_right": "0px",
+        "safe_area_bottom": "0px",
+        "safe_area_left": "0px"
+      },
+      "page_errors": [],
+      "screenshot": "docs/audits/responsive-mobile-tablet-2026-12-27/evidence/desktop.png"
+    }
+  },
+  "failures": []
+}
