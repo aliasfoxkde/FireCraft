@@ -1084,9 +1084,9 @@ impl Obj {
                 if let Some((old_lo, old_hi)) = prev_bounds {
                     let old_size = (old_hi - old_lo).max(Vec2::splat(1.0));
                     let scale = (new_size.x / old_size.x).max(new_size.y / old_size.y);
-                    *size = (*size * scale).clamp(6.0, 240.0);
+                    *size = (*size * scale).clamp(6.0, 2048.0);
                 } else {
-                    *size = (new_size.y / 1.2).clamp(6.0, 240.0);
+                    *size = (new_size.y / 1.2).clamp(6.0, 2048.0);
                 }
                 let anchor_x = match self.text_style.align {
                     TextAlign::Left => lo.x,

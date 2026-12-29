@@ -445,6 +445,7 @@ fn valid_live_effect(effect: &crate::doc::LiveEffect) -> bool {
         } => [brightness, contrast, saturation]
             .iter()
             .all(|v| v.is_finite()),
+        LiveEffect::ColorFill { opacity, .. } => opacity.is_finite(),
         LiveEffect::Levels {
             black,
             white,

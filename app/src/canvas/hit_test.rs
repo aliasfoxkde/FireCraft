@@ -332,10 +332,9 @@ fn hit_obj_with_zoom(obj: &Obj, p: Vec2, zoom: f32) -> bool {
                 .iter()
                 .any(|hole| hit_ring_stroke(hole, true))
         }
-        Shape::Text { at, text, size, .. } => {
-            let w = crate::doc::text_width(text, *size);
-            p.x >= at.x && p.x <= at.x + w && p.y >= at.y - size * 1.2 && p.y <= at.y
-        }
+        Shape::Text { .. } => obj
+            .bounds()
+            .is_some_and(|(lo, hi)| p.x >= lo.x && p.x <= hi.x && p.y >= lo.y && p.y <= hi.y),
         Shape::Bitmap {
             at,
             pixels,

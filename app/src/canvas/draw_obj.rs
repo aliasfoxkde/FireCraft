@@ -59,6 +59,27 @@ pub(crate) fn draw_obj(
                     c.a(),
                 );
             }
+            if let LiveEffect::ColorFill {
+                color,
+                opacity,
+                enabled: true,
+            } = eff
+            {
+                let t = opacity.clamp(0.0, 1.0);
+                let [tr, tg, tb, _] = color.to_srgba_unmultiplied();
+                c = Color32::from_rgba_unmultiplied(
+                    (c.r() as f32 * (1.0 - t) + tr as f32 * t)
+                        .round()
+                        .clamp(0.0, 255.0) as u8,
+                    (c.g() as f32 * (1.0 - t) + tg as f32 * t)
+                        .round()
+                        .clamp(0.0, 255.0) as u8,
+                    (c.b() as f32 * (1.0 - t) + tb as f32 * t)
+                        .round()
+                        .clamp(0.0, 255.0) as u8,
+                    c.a(),
+                );
+            }
             if let LiveEffect::Levels {
                 black,
                 white,

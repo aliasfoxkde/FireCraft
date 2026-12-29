@@ -253,6 +253,16 @@ fn edit_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     ) {
         app.crop_selected_bitmap();
     }
+    if nav.row(
+        ui,
+        p,
+        app.selected_object()
+            .is_some_and(|o| matches!(o.kind, crate::doc::Shape::Bitmap { .. })),
+        "Trim Transparent Bounds",
+        "",
+    ) {
+        app.trim_selected_bitmap_transparent();
+    }
     if nav.row(ui, p, has_sel, "Crop Document", "")
         && let Some((lo, hi)) = app.selected_object().and_then(|o| o.bounds())
     {
@@ -1037,6 +1047,13 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
                     black: 0.0,
                     white: 255.0,
                     gamma: 1.0,
+                    enabled: true,
+                });
+            }
+            if nav.row(ui, p, true, "Color Fill", "") {
+                app.add_live_effect(LiveEffect::ColorFill {
+                    color: Color32::from_rgb(235, 64, 52),
+                    opacity: 1.0,
                     enabled: true,
                 });
             }
