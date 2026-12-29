@@ -1,6 +1,6 @@
 # Agentic IDE browser smoke — 2026-12-29
 
-**Source commit:** pending until the integration commit is recorded.
+**Source commit:** `27abed67eabc4fdb54f0878b912d04c0e6259f9b`.
 **Scope:** built local IDE iframe and its same-origin host-message harness, not a complete FireCraft WASM deployment.
 
 ## Results
