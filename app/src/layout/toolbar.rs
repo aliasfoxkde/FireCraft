@@ -118,7 +118,10 @@ pub(super) fn main_toolbar(ui: &mut Ui, app: &mut FireCraft, is_floating: bool) 
                     .ctx()
                     .data(|d| d.get_temp::<egui::Pos2>(tb_pos_id))
                     .unwrap_or(egui::pos2(90.0, 68.0));
-                let offset = ptr.map(|p| p - current).unwrap_or(Vec2::new(10.0, 12.0));
+                let start_ptr = ptr.map(|p| p - grip_resp.drag_delta());
+                let offset = start_ptr
+                    .map(|p| p - current)
+                    .unwrap_or(Vec2::new(10.0, 12.0));
                 ui.ctx().data_mut(|d| {
                     d.insert_temp(tb_drag_id, true);
                     d.insert_temp(tb_drag_offset_id, offset);
@@ -130,16 +133,20 @@ pub(super) fn main_toolbar(ui: &mut Ui, app: &mut FireCraft, is_floating: bool) 
                 || grip_resp.dragged();
             if dragging_now && primary_down && !any_released {
                 let screen = ui.ctx().content_rect();
+                let grip_is_dragged = grip_resp.dragged();
+                let grip_delta = grip_resp.drag_delta();
                 ui.ctx().data_mut(|data| {
-                    let next = if let Some(p) = ptr
+                    let current = data
+                        .get_temp::<egui::Pos2>(tb_pos_id)
+                        .unwrap_or(egui::pos2(90.0, 68.0));
+                    let next = if grip_is_dragged {
+                        current + grip_delta
+                    } else if let Some(p) = ptr
                         && let Some(off) = data.get_temp::<Vec2>(tb_drag_offset_id)
                     {
                         p - off
                     } else {
-                        let current = data
-                            .get_temp::<egui::Pos2>(tb_pos_id)
-                            .unwrap_or(egui::pos2(90.0, 68.0));
-                        current + grip_resp.drag_delta()
+                        current
                     };
                     data.insert_temp(
                         tb_pos_id,
