@@ -7,6 +7,7 @@
 - [Hybrid Editor Extension POC Design — 2026-12-29](planning/HYBRID-EDITOR-POC-IMPLEMENTATION-2026-12-29.md) — one persisted note source across Notepad, Markdown, and supported formatted preview modes.
 - [Agentic IDE Extension POC Design — 2026-12-29](planning/AGENTIC-IDE-POC-IMPLEMENTATION-2026-12-29.md) — local Monaco bundle, browser host bridge, settings, and preview boundary.
 - [Agentic IDE Browser Smoke — 2026-12-29](evidence/AGENTIC-IDE-BROWSER-SMOKE-2026-12-29.md) — local 390×844 iframe interaction and capture limits.
+- [SimpleSculpt3D FireCraft Integration Design — 2026-12-29](planning/SIMPLE-SCULPT3D-FIRECRAFT-INTEGRATION-2026-12-29.md) — disabled-by-default launcher and explicit file-exchange ownership.
 
 ## Active Core
 - [Creative Extension Library Audit](audits/CREATIVE-EXTENSION-LIBRARY-AUDIT-2026-12-27.md) — source-backed assessment of architecture, current gaps, branch divergence and release priorities.
