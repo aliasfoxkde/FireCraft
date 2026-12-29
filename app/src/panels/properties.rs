@@ -3876,8 +3876,20 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             .selected_text(app.doc().optimize.format.as_str())
                             .show_ui(ui, |ui| {
                                 for fmt in [
-                                    "PNG 32", "PNG 24", "PNG 8", "JPEG", "GIF", "WebP", "SVG",
+                                    "PNG 32",
+                                    "PNG 24",
+                                    "PNG 8",
+                                    "JPEG",
+                                    "GIF",
+                                    "Animated GIF",
+                                    "WebP Lossless",
+                                    "WebP Lossy",
                                     "AVIF",
+                                    "HEIC",
+                                    "SVG Vector",
+                                    "ICO",
+                                    "TIFF",
+                                    "BMP",
                                 ] {
                                     let active = app.doc().optimize.format == fmt;
                                     if ui.selectable_label(active, fmt).clicked() {
