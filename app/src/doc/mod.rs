@@ -926,13 +926,38 @@ impl Obj {
 
     /// Resize the object's bounding box to `(new_lo, new_hi)`.
     pub fn set_bounds(&mut self, new_lo: Vec2, new_hi: Vec2) {
-        let lo = new_lo.min(new_hi);
-        let hi = new_lo.max(new_hi);
+        let mut lo = new_lo.min(new_hi);
+        let mut hi = new_lo.max(new_hi);
+        let prev_unrotated = self.unrotated_bounds();
+        // For objects stored axis-aligned with a separate `rotation_rad`
+        // (`Bitmap`, `Text`, `SymbolInstance`, `Gradient`, `Slice`), `bounds()`
+        // returns the expanded rotated AABB. Map the resized AABB back into
+        // unrotated local coordinates so dragging a handle never turns a
+        // rotated graphic into a square or swaps axes wrong.
+        if self.rotation_rad.abs() > 1e-6
+            && let (Some((old_ulo, old_uhi)), Some((old_rlo, old_rhi))) =
+                (prev_unrotated, self.bounds())
+        {
+            let old_usize = (old_uhi - old_ulo).max(Vec2::splat(f32::EPSILON));
+            let old_rsize = (old_rhi - old_rlo).max(Vec2::splat(f32::EPSILON));
+            let new_rsize = (hi - lo).max(Vec2::splat(f32::EPSILON));
+            let sx_aabb = new_rsize.x / old_rsize.x;
+            let sy_aabb = new_rsize.y / old_rsize.y;
+            let (sin_a, cos_a) = self.rotation_rad.sin_cos();
+            let c2 = cos_a * cos_a;
+            let s2 = sin_a * sin_a;
+            let local_sx = (sx_aabb * c2 + sy_aabb * s2).max(f32::EPSILON);
+            let local_sy = (sx_aabb * s2 + sy_aabb * c2).max(f32::EPSILON);
+            let new_usize = Vec2::new(old_usize.x * local_sx, old_usize.y * local_sy);
+            let new_center = (lo + hi) * 0.5;
+            lo = new_center - new_usize * 0.5;
+            hi = new_center + new_usize * 0.5;
+        }
         // Preserve deliberate sub-pixel sizes. A one-unit floor makes an
         // aggregate resize expand small objects independently, so they no
         // longer scale with the rest of the selection.
         let new_size = (hi - lo).max(Vec2::splat(f32::EPSILON));
-        let prev_bounds = self.bounds();
+        let prev_bounds = prev_unrotated;
         let nine_slice = self.nine_slice;
         if let (Shape::Rect { corner_radius, .. }, Some((old_lo, old_hi))) =
             (&self.kind, prev_bounds)

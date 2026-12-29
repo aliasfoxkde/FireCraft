@@ -333,7 +333,7 @@ fn hit_obj_with_zoom(obj: &Obj, p: Vec2, zoom: f32) -> bool {
                 .any(|hole| hit_ring_stroke(hole, true))
         }
         Shape::Text { .. } => obj
-            .bounds()
+            .unrotated_bounds()
             .is_some_and(|(lo, hi)| p.x >= lo.x && p.x <= hi.x && p.y >= lo.y && p.y <= hi.y),
         Shape::Bitmap {
             at,
