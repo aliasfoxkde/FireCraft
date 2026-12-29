@@ -5350,12 +5350,10 @@ impl FireCraft {
                 }
             }
             Tool::NineSlice => {
-                // First check if the user grabbed one of the 4 9-slice guide lines or
-                // one of the 8 outer resize handles on the already-selected object.
+                // Compare exact distance to the 8 outer resize handles vs the 4 inner 9-slice
+                // guides and pick whichever is closer (default guides sit at the thirds).
                 let hit_tol = 12.0 / self.doc().zoom.max(0.1);
                 let mut handled_existing = false;
-                // Check the 8 outer resize handles FIRST so small shapes or zoomed-out views
-                // never let inner 9-slice guides steal clicks from the outer scale handles.
                 if let Some(obj) = self.selected_object()
                     && let Some((lo, hi)) = obj.bounds()
                 {
@@ -5364,53 +5362,59 @@ impl FireCraft {
                     let scale =
                         Vec2::new(size.x / ref_size.x.max(1.0), size.y / ref_size.y.max(1.0));
                     let insets = obj.nine_slice.unwrap_or([
-                        ref_size.x * 0.25,
-                        ref_size.y * 0.25,
-                        ref_size.x * 0.25,
-                        ref_size.y * 0.25,
+                        ref_size.x / 3.0,
+                        ref_size.y / 3.0,
+                        ref_size.x / 3.0,
+                        ref_size.y / 3.0,
                     ]);
-                    if let Some(handle_idx) = canvas::hit_test_handle(self, raw_doc_pos) {
-                        self.push_undo("9-Slice Scale");
-                        if obj.nine_slice.is_none() {
-                            self.set_selected_nine_slice(Some(insets));
+                    let lines = [
+                        lo.x + insets[0] * scale.x,
+                        lo.y + insets[1] * scale.y,
+                        hi.x - insets[2] * scale.x,
+                        hi.y - insets[3] * scale.y,
+                    ];
+                    let in_x_span =
+                        raw_doc_pos.x >= lo.x - hit_tol && raw_doc_pos.x <= hi.x + hit_tol;
+                    let in_y_span =
+                        raw_doc_pos.y >= lo.y - hit_tol && raw_doc_pos.y <= hi.y + hit_tol;
+                    let guide_hit = [
+                        (0usize, (raw_doc_pos.x - lines[0]).abs(), in_y_span),
+                        (1, (raw_doc_pos.y - lines[1]).abs(), in_x_span),
+                        (2, (raw_doc_pos.x - lines[2]).abs(), in_y_span),
+                        (3, (raw_doc_pos.y - lines[3]).abs(), in_x_span),
+                    ]
+                    .into_iter()
+                    .filter(|(_, d, valid)| *valid && *d <= hit_tol)
+                    .min_by(|a, b| a.1.total_cmp(&b.1));
+
+                    let sel = egui::Rect::from_min_max(lo.to_pos2(), hi.to_pos2());
+                    let handle_hit = canvas::hit_test_handle(self, raw_doc_pos).map(|idx| {
+                        let hpos = canvas::selection_handles(sel)[idx].to_vec2();
+                        (idx, (hpos - raw_doc_pos).length())
+                    });
+
+                    match (handle_hit, guide_hit) {
+                        (Some((handle_idx, hd)), Some((_, gd, _))) if hd <= gd => {
+                            self.push_undo("9-Slice Scale");
+                            if obj.nine_slice.is_none() {
+                                self.set_selected_nine_slice(Some(insets));
+                            }
+                            self.drag = Some(Drag {
+                                kind: DragKind::Resize(handle_idx),
+                                start: doc_pos,
+                                current: doc_pos,
+                                orig_bounds: Some((lo, hi)),
+                                path: vec![],
+                            });
+                            handled_existing = true;
                         }
-                        self.drag = Some(Drag {
-                            kind: DragKind::Resize(handle_idx),
-                            start: doc_pos,
-                            current: doc_pos,
-                            orig_bounds: Some((lo, hi)),
-                            path: vec![],
-                        });
-                        handled_existing = true;
-                    } else {
-                        let lines = [
-                            lo.x + insets[0] * scale.x,
-                            lo.y + insets[1] * scale.y,
-                            hi.x - insets[2] * scale.x,
-                            hi.y - insets[3] * scale.y,
-                        ];
-                        let in_x_span =
-                            raw_doc_pos.x >= lo.x - hit_tol && raw_doc_pos.x <= hi.x + hit_tol;
-                        let in_y_span =
-                            raw_doc_pos.y >= lo.y - hit_tol && raw_doc_pos.y <= hi.y + hit_tol;
-                        let candidates = [
-                            (0usize, (raw_doc_pos.x - lines[0]).abs(), in_y_span),
-                            (1, (raw_doc_pos.y - lines[1]).abs(), in_x_span),
-                            (2, (raw_doc_pos.x - lines[2]).abs(), in_y_span),
-                            (3, (raw_doc_pos.y - lines[3]).abs(), in_x_span),
-                        ];
-                        if let Some((edge, distance, _)) = candidates
-                            .iter()
-                            .filter(|(_, _, valid)| *valid)
-                            .min_by(|a, b| a.1.total_cmp(&b.1))
-                            && *distance <= hit_tol
-                        {
+                        (_, Some((edge, _, _))) => {
                             self.push_undo("9-Slice Guides");
                             if obj.nine_slice.is_none() {
                                 self.set_selected_nine_slice(Some(insets));
                             }
                             self.drag = Some(Drag {
-                                kind: DragKind::NineSlice(*edge),
+                                kind: DragKind::NineSlice(edge),
                                 start: raw_doc_pos,
                                 current: raw_doc_pos,
                                 orig_bounds: Some((lo, hi)),
@@ -5418,6 +5422,21 @@ impl FireCraft {
                             });
                             handled_existing = true;
                         }
+                        (Some((handle_idx, _)), None) => {
+                            self.push_undo("9-Slice Scale");
+                            if obj.nine_slice.is_none() {
+                                self.set_selected_nine_slice(Some(insets));
+                            }
+                            self.drag = Some(Drag {
+                                kind: DragKind::Resize(handle_idx),
+                                start: doc_pos,
+                                current: doc_pos,
+                                orig_bounds: Some((lo, hi)),
+                                path: vec![],
+                            });
+                            handled_existing = true;
+                        }
+                        (None, None) => {}
                     }
                 }
                 if !handled_existing {

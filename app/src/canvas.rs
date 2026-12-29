@@ -6005,10 +6005,10 @@ fn draw_obj(
         let ref_size = obj.bitmap_pixel_size().unwrap_or(size);
         let scale = Vec2::new(size.x / ref_size.x.max(1.0), size.y / ref_size.y.max(1.0));
         let insets = obj.nine_slice.unwrap_or([
-            ref_size.x * 0.25,
-            ref_size.y * 0.25,
-            ref_size.x * 0.25,
-            ref_size.y * 0.25,
+            ref_size.x / 3.0,
+            ref_size.y / 3.0,
+            ref_size.x / 3.0,
+            ref_size.y / 3.0,
         ]);
         let a = to_screen(origin, zoom, lo);
         let b = to_screen(origin, zoom, hi);
