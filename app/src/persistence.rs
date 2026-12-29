@@ -788,8 +788,12 @@ pub fn doc_revision_sig(app: &FireCraft) -> u64 {
 
 /// Save the snapshot to storage. Returns `true` when a snapshot was written.
 pub fn save(app: &mut FireCraft) -> bool {
+    save_with_writer(app, write_stored)
+}
+
+fn save_with_writer(app: &mut FireCraft, write: impl FnOnce(&str) -> Result<(), String>) -> bool {
     let (json, documents_skipped) = serialize_snapshot(app);
-    match write_snapshot_with(&json, documents_skipped, write_stored) {
+    match write_snapshot_with(&json, documents_skipped, write) {
         Ok(()) => {
             if documents_skipped {
                 app.status = format!(
@@ -803,9 +807,7 @@ pub fn save(app: &mut FireCraft) -> bool {
         }
         Err(err) => {
             app.status = format!("Auto-save failed: {err}");
-            if documents_skipped {
-                set_flag_once(app, true);
-            }
+            set_flag_once(app, true);
             false
         }
     }
@@ -817,7 +819,7 @@ pub fn maybe_persist(app: &mut FireCraft, now: f64) {
     let ws_changed = workspace_sig(app) != app.last_workspace_sig;
     let doc_changed = doc_revision_sig(app) != app.last_saved_doc_sig;
     let docs_dirty = any_docs_dirty(app);
-    set_flag_once(app, docs_dirty);
+    set_flag_once(app, docs_dirty || ws_changed || doc_changed);
     if !ws_changed && !doc_changed {
         return;
     }
@@ -983,6 +985,50 @@ mod tests {
         assert!(!wrote);
         assert!(error.contains("previous snapshot was kept"));
         assert!(error.contains("Export the document before closing"));
+    }
+
+    #[test]
+    fn pending_workspace_change_marks_snapshot_dirty_before_debounce() {
+        let mut app = FireCraft::new(None);
+        app.last_workspace_sig = workspace_sig(&app);
+        app.last_saved_doc_sig = doc_revision_sig(&app);
+        app.last_persist = 0.0;
+        app.show_grid = !app.show_grid;
+
+        maybe_persist(&mut app, 1.0);
+
+        assert!(app.last_dirty_flag);
+        assert!(has_pending_changes(&app, 1.0));
+    }
+
+    #[test]
+    fn failed_workspace_snapshot_keeps_browser_dirty_guard_enabled() {
+        let mut app = FireCraft::new(None);
+        app.last_workspace_sig = workspace_sig(&app);
+        app.last_saved_doc_sig = doc_revision_sig(&app);
+        app.last_dirty_flag = false;
+        app.show_grid = !app.show_grid;
+
+        let saved = save_with_writer(&mut app, |_| Err("storage unavailable".to_string()));
+
+        assert!(!saved);
+        assert!(app.last_dirty_flag);
+        assert!(app.status.contains("storage unavailable"));
+    }
+
+    #[test]
+    fn successful_workspace_snapshot_clears_dirty_guard_without_dirty_documents() {
+        let mut app = FireCraft::new(None);
+        app.last_workspace_sig = workspace_sig(&app);
+        app.last_saved_doc_sig = doc_revision_sig(&app);
+        app.last_dirty_flag = true;
+        app.show_grid = !app.show_grid;
+
+        let saved = save_with_writer(&mut app, |_| Ok(()));
+
+        assert!(saved);
+        assert!(!app.last_dirty_flag);
+        assert_eq!(app.last_workspace_sig, workspace_sig(&app));
     }
 
     #[test]
