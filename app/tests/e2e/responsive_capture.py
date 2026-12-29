@@ -111,9 +111,25 @@ def main() -> int:
                     page.wait_for_timeout(100)
                     menu_capture = args.out / f"{name}-menu.png"
                     page.screenshot(path=str(menu_capture), full_page=True)
+                    cdp = context.new_cdp_session(page)
+                    menu_x = min(160.0, width - 24.0)
+                    cdp.send("Input.dispatchTouchEvent", {
+                        "type": "touchStart",
+                        "touchPoints": [{"x": menu_x, "y": height * 0.48, "id": 2, "radiusX": 1, "radiusY": 1, "force": 1}],
+                    })
+                    cdp.send("Input.dispatchTouchEvent", {
+                        "type": "touchMove",
+                        "touchPoints": [{"x": menu_x, "y": height * 0.18, "id": 2, "radiusX": 1, "radiusY": 1, "force": 1}],
+                    })
+                    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+                    cdp.detach()
+                    page.wait_for_timeout(100)
+                    menu_scroll_capture = args.out / f"{name}-menu-scroll.png"
+                    page.screenshot(path=str(menu_scroll_capture), full_page=True)
                     page.touchscreen.tap(22, 24)
                     page.wait_for_timeout(100)
                     interactions["hamburger_menu_tapped"] = True
+                    interactions["menu_scroll_touch_dispatched"] = True
                     page.touchscreen.tap(width * 0.7, height - 27)
                     page.touchscreen.tap(width * 0.1, height - 27)
                     cdp = context.new_cdp_session(page)
@@ -168,6 +184,7 @@ def main() -> int:
                 "screenshot": str(screenshot),
                 "baseline_screenshot": str(baseline),
                 "menu_screenshot": str(args.out / f"{name}-menu.png") if width < 900 else None,
+                "menu_scroll_screenshot": str(args.out / f"{name}-menu-scroll.png") if width < 900 else None,
             }
             if errors:
                 failures.extend(f"{name}: {error}" for error in errors)

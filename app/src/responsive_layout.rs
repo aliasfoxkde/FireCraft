@@ -475,110 +475,96 @@ fn menu(ui: &mut egui::Ui, app: &mut FireCraft, state: &mut State) {
                     egui::ScrollArea::vertical()
                         .max_height(max_menu_height)
                         .show(ui, |ui| {
-                            ui.set_min_width(196.0);
-                            for (label, mode) in [
+                            ui.set_min_width(224.0);
+                            ui.horizontal(|ui| {
+                                if ui
+                                    .add_sized([108.0, 44.0], egui::Button::new("Palette"))
+                                    .clicked()
+                                {
+                                    state.destination = Destination::Panel(PanelId::ColorPalette);
+                                    state.menu_open = false;
+                                }
+                                if ui
+                                    .add_sized([108.0, 44.0], egui::Button::new("Examples"))
+                                    .clicked()
+                                {
+                                    app.show_welcome = true;
+                                    state.menu_open = false;
+                                }
+                            });
+                            ui.label(RichText::new("Theme").small().color(app.palette.text_dim));
+                            egui::ComboBox::from_id_salt("responsive_theme")
+                                .selected_text(app.theme_mode.label())
+                                .width(ui.available_width())
+                                .show_ui(ui, |ui| {
+                                    for mode in [
+                                        crate::theme::ThemeMode::System,
+                                        crate::theme::ThemeMode::Dark,
+                                        crate::theme::ThemeMode::Light,
+                                    ] {
+                                        if ui.selectable_label(app.theme_mode == mode, mode.label()).clicked() {
+                                            app.set_theme(mode);
+                                            state.menu_open = false;
+                                        }
+                                    }
+                                    if ui.button("Customize Theme…").clicked() {
+                                        app.show_custom_theme_dialog = true;
+                                        state.menu_open = false;
+                                    }
+                                });
+                            ui.separator();
+                            ui.label(
+                                RichText::new("LAYOUT")
+                                    .small()
+                                    .strong()
+                                    .color(app.palette.text_dim),
+                            );
+                            let layout_label = match state.mode {
+                                PresentationOverride::Auto => "Auto",
+                                PresentationOverride::Phone => "Phone",
+                                PresentationOverride::Tablet => "Tablet",
+                                PresentationOverride::Desktop => "Desktop",
+                            };
+                            egui::ComboBox::from_id_salt("responsive_layout_mode")
+                                .selected_text(format!("{layout_label} layout"))
+                                .width(ui.available_width())
+                                .show_ui(ui, |ui| {
+                                    for (label, mode) in [
                                 ("Auto layout", PresentationOverride::Auto),
                                 ("Phone layout", PresentationOverride::Phone),
                                 ("Tablet layout", PresentationOverride::Tablet),
                                 ("Desktop layout", PresentationOverride::Desktop),
                             ] {
-                                if ui
-                                    .add_sized([164.0, 44.0], egui::Button::new(label))
-                                    .clicked()
-                                {
-                                    state.mode = mode;
-                                    state.menu_open = false;
-                                }
-                            }
-                            ui.separator();
+                                        if ui.selectable_label(state.mode == mode, label).clicked() {
+                                            state.mode = mode;
+                                            state.menu_open = false;
+                                        }
+                                    }
+                                });
                             ui.checkbox(&mut state.gestures_enabled, "Gesture shortcuts");
-                            ui.separator();
-                            ui.label(
-                                RichText::new("WORKSPACE")
-                                    .small()
-                                    .strong()
-                                    .color(app.palette.text_dim),
-                            );
-                            ui.label(
-                                RichText::new(format!("Current: {}", app.workspace_preset)).small(),
-                            );
-                            for preset in [
-                                "Expanded Mode",
-                                "CS6 Dual-Column",
-                                "All Panels Floating",
-                                "Iconic Mode",
-                                "Iconic Mode With Panel Names",
-                                "Tablet Mode",
-                                "Mobile Mode",
-                                "Netbook Mode",
-                            ] {
-                                if ui
-                                    .add_sized(
-                                        [ui.available_width(), 40.0],
-                                        egui::Button::new(preset),
-                                    )
-                                    .clicked()
-                                {
-                                    app.apply_workspace_preset(preset);
-                                    state.menu_open = false;
-                                }
-                            }
-                            ui.separator();
-                            ui.label(
-                                RichText::new("APPEARANCE & CONTENT")
-                                    .small()
-                                    .strong()
-                                    .color(app.palette.text_dim),
-                            );
+                            ui.label(RichText::new("Workspace mode").small().color(app.palette.text_dim));
+                            egui::ComboBox::from_id_salt("responsive_workspace_mode")
+                                .selected_text(app.workspace_preset)
+                                .width(ui.available_width())
+                                .show_ui(ui, |ui| {
+                                    for preset in [
+                                        "Expanded Mode",
+                                        "CS6 Dual-Column",
+                                        "All Panels Floating",
+                                        "Iconic Mode",
+                                        "Iconic Mode With Panel Names",
+                                        "Tablet Mode",
+                                        "Mobile Mode",
+                                        "Netbook Mode",
+                                    ] {
+                                        if ui.selectable_label(app.workspace_preset == preset, preset).clicked() {
+                                            app.apply_workspace_preset(preset);
+                                            state.menu_open = false;
+                                        }
+                                    }
+                                });
                             if ui
-                                .add_sized(
-                                    [ui.available_width(), 44.0],
-                                    egui::Button::new("Color Palette"),
-                                )
-                                .clicked()
-                            {
-                                state.destination = Destination::Panel(PanelId::ColorPalette);
-                                state.menu_open = false;
-                            }
-                            ui.label(RichText::new("Theme").small());
-                            for mode in [
-                                crate::theme::ThemeMode::System,
-                                crate::theme::ThemeMode::Dark,
-                                crate::theme::ThemeMode::Light,
-                            ] {
-                                if ui
-                                    .selectable_label(app.theme_mode == mode, mode.label())
-                                    .clicked()
-                                {
-                                    app.set_theme(mode);
-                                    state.menu_open = false;
-                                }
-                            }
-                            if ui
-                                .add_sized(
-                                    [ui.available_width(), 40.0],
-                                    egui::Button::new("Customize Theme…"),
-                                )
-                                .clicked()
-                            {
-                                app.show_custom_theme_dialog = true;
-                                state.menu_open = false;
-                            }
-                            if ui
-                                .add_sized(
-                                    [ui.available_width(), 44.0],
-                                    egui::Button::new("Examples & Templates…"),
-                                )
-                                .clicked()
-                            {
-                                app.show_welcome = true;
-                                state.menu_open = false;
-                            }
-                            if ui
-                                .add_sized(
-                                    [ui.available_width(), 40.0],
-                                    egui::Button::new("Load FireCraft Demo"),
-                                )
+                                .add_sized([ui.available_width(), 40.0], egui::Button::new("Load FireCraft Demo"))
                                 .clicked()
                             {
                                 app.load_demo_showcase();
@@ -598,81 +584,38 @@ fn menu(ui: &mut egui::Ui, app: &mut FireCraft, state: &mut State) {
                                 ))
                                 .small(),
                             );
-                            if ui
-                                .add_sized(
-                                    [ui.available_width(), 40.0],
-                                    egui::Button::new("Check for Updates…"),
-                                )
-                                .clicked()
-                            {
-                                app.show_update_dialog = true;
-                                app.check_for_updates();
-                                state.menu_open = false;
-                            }
-                            if ui
-                                .add_sized(
-                                    [ui.available_width(), 44.0],
-                                    egui::Button::new(format!(
-                                        "Notifications ({})",
-                                        app.unread_notification_count()
-                                    )),
-                                )
-                                .clicked()
-                            {
-                                state.notifications_open = true;
-                                state.menu_open = false;
-                            }
-                            if ui
-                                .add_sized(
-                                    [ui.available_width(), 40.0],
-                                    egui::Button::new("Help & Documentation"),
-                                )
-                                .clicked()
-                            {
-                                app.open_external_url(
-                                    "https://aliasfoxkde.github.io/FireCraft/documentation/",
-                                );
-                                state.menu_open = false;
-                            }
-                            if ui
-                                .add_sized(
-                                    [ui.available_width(), 40.0],
-                                    egui::Button::new("Keyboard Shortcuts"),
-                                )
-                                .clicked()
-                            {
-                                app.open_shortcuts_dialog();
-                                state.menu_open = false;
-                            }
-                            if ui
-                                .add_sized(
-                                    [ui.available_width(), 40.0],
-                                    egui::Button::new("Support Ticket Manager…"),
-                                )
-                                .clicked()
-                            {
-                                app.show_support_ticket_dialog = true;
-                                state.menu_open = false;
-                            }
-                            if ui
-                                .add_sized(
-                                    [ui.available_width(), 40.0],
-                                    egui::Button::new("FireCraft on GitHub ↗"),
-                                )
-                                .clicked()
-                            {
-                                app.open_external_url("https://github.com/aliasfoxkde/FireCraft");
-                                state.menu_open = false;
-                            }
-                            if ui
-                                .add_sized(
-                                    [ui.available_width(), 40.0],
-                                    egui::Button::new("Toggle Full Screen"),
-                                )
-                                .clicked()
-                            {
-                                app.toggle_window_fullscreen();
-                                state.menu_open = false;
+                            for (label, action) in [
+                                ("Check for Updates…", 0),
+                                ("Notifications", 1),
+                                ("Help & Documentation", 2),
+                                ("Keyboard Shortcuts", 3),
+                                ("Support Ticket Manager…", 4),
+                                ("FireCraft on GitHub ↗", 5),
+                                ("Toggle Full Screen", 6),
+                            ] {
+                                let label = if action == 1 {
+                                    format!("{label} ({})", app.unread_notification_count())
+                                } else {
+                                    label.to_owned()
+                                };
+                                if ui
+                                    .add_sized([ui.available_width(), 40.0], egui::Button::new(label))
+                                    .clicked()
+                                {
+                                    match action {
+                                        0 => {
+                                            app.show_update_dialog = true;
+                                            app.check_for_updates();
+                                        }
+                                        1 => state.notifications_open = true,
+                                        2 => app.open_external_url("https://aliasfoxkde.github.io/FireCraft/documentation/"),
+                                        3 => app.open_shortcuts_dialog(),
+                                        4 => app.show_support_ticket_dialog = true,
+                                        5 => app.open_external_url("https://github.com/aliasfoxkde/FireCraft"),
+                                        _ => app.toggle_window_fullscreen(),
+                                    }
+                                    state.menu_open = false;
+                                }
                             }
                             ui.separator();
                             ui.label(
