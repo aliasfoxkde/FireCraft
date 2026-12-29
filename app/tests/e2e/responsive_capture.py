@@ -111,6 +111,16 @@ def main() -> int:
                     page.wait_for_timeout(100)
                     menu_capture = args.out / f"{name}-menu.png"
                     page.screenshot(path=str(menu_capture), full_page=True)
+                    notifications_capture = None
+                    if name == "phone-portrait":
+                        page.touchscreen.tap(width * 0.3, 420)
+                        page.wait_for_timeout(100)
+                        notifications_capture = args.out / f"{name}-notifications.png"
+                        page.screenshot(path=str(notifications_capture), full_page=True)
+                        page.keyboard.press("Escape")
+                        page.wait_for_timeout(100)
+                        page.touchscreen.tap(22, 24)
+                        page.wait_for_timeout(100)
                     cdp = context.new_cdp_session(page)
                     menu_x = min(160.0, width - 24.0)
                     cdp.send("Input.dispatchTouchEvent", {
@@ -184,6 +194,7 @@ def main() -> int:
                 "screenshot": str(screenshot),
                 "baseline_screenshot": str(baseline),
                 "menu_screenshot": str(args.out / f"{name}-menu.png") if width < 900 else None,
+                "notifications_screenshot": str(args.out / f"{name}-notifications.png") if name == "phone-portrait" else None,
                 "menu_scroll_screenshot": str(args.out / f"{name}-menu-scroll.png") if width < 900 else None,
             }
             if errors:
