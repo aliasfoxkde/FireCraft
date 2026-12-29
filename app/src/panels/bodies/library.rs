@@ -204,7 +204,12 @@ pub fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                         {
                             cat_idx = 0;
                         }
-                        if ui.selectable_label(cat_idx == 1, "All Glyphs").clicked() {
+                        let total_glyphs: usize =
+                            CATEGORIES.iter().map(|&(_, list)| list.len()).sum();
+                        if ui
+                            .selectable_label(cat_idx == 1, format!("All Glyphs ({total_glyphs})"))
+                            .clicked()
+                        {
                             cat_idx = 1;
                         }
                         for (i, &(name, list)) in CATEGORIES.iter().enumerate() {
@@ -587,7 +592,7 @@ pub fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                 .show(ui, |ui| {
                     let gap = 4.0;
                     let min_card_w = 68.0;
-                    let avail_w = ui.available_width().max(min_card_w);
+                    let avail_w = (ui.available_width() - 8.0).max(min_card_w);
                     let cols = ((avail_w + gap) / (min_card_w + gap)).floor().max(2.0) as usize;
                     let card_w =
                         ((avail_w - gap * (cols.saturating_sub(1)) as f32) / cols as f32).max(58.0);
