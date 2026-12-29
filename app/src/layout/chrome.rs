@@ -1133,7 +1133,7 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
             app.snap_rotation_angles = next;
             app.snap_to_canvas_center = next;
             app.status = if next {
-                "Snapping enabled (Grid + Guides + Objects + Center)".to_string()
+                "Snapping enabled (Grid + Guides + Objects + Center + Touch Rotation)".to_string()
             } else {
                 "Snapping disabled".to_string()
             };
