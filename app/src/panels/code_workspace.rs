@@ -272,6 +272,8 @@ pub struct CodeWorkspaceState {
     pub whiteboard: super::whiteboard::WhiteboardState,
     /// Transient state for the browser-hosted Monaco IDE overlay.
     pub agentic_ide_open: bool,
+    /// Transient state for the standalone SimpleSculpt3D companion launcher.
+    pub simple_sculpt3d_open: bool,
     /// State owned by the CS6-inspired Extension Manager (.mxp / .mxi).
     pub ext_manager: super::extension_manager::ExtensionManagerState,
 }
@@ -530,6 +532,18 @@ planned: false,
                     planned: false,
                 },
                 ExtensionEntry {
+                    id: "core.simple-sculpt3d".to_string(),
+                    name: "SimpleSculpt3D".to_string(),
+                    version: "0.1.0".to_string(),
+                    author: "FireCraft Core".to_string(),
+                    category: ExtensionCategory::Creative,
+                    description: "Open the standalone Rust and WebAssembly mesh sculpting companion with OxyBrush project interchange.".to_string(),
+                    enabled: false,
+                    run_count: 0,
+                    manifest_only: false,
+                    planned: false,
+                },
+                ExtensionEntry {
                     id: "planned.intuitive-3d-viewer".to_string(),
                     name: "Intuitive 3D Viewer".to_string(),
                     version: "0.1.0".to_string(),
@@ -637,6 +651,7 @@ planned: false,
             diagram_studio: super::diagram_studio::DiagramStudioState::default(),
             whiteboard: super::whiteboard::WhiteboardState::default(),
             agentic_ide_open: false,
+            simple_sculpt3d_open: false,
             ext_manager: super::extension_manager::ExtensionManagerState::default(),
             debug_lines: vec![TerminalLine {
                 text: format!(
@@ -666,6 +681,7 @@ impl CodeWorkspaceState {
             self.diagram_studio.open = false;
             self.whiteboard.open = false;
             self.hybrid_editor.open = false;
+            self.simple_sculpt3d_open = false;
         }
     }
 
@@ -685,6 +701,9 @@ impl CodeWorkspaceState {
         }
         if id == "core.hybrid-editor" && !enabled {
             self.hybrid_editor.open = false;
+        }
+        if id == "core.simple-sculpt3d" && !enabled {
+            self.simple_sculpt3d_open = false;
         }
     }
 
@@ -769,6 +788,9 @@ impl CodeWorkspaceState {
             }
             if !self.extension_enabled("core.diagram-studio") {
                 self.diagram_studio.open = false;
+            }
+            if !self.extension_enabled("core.simple-sculpt3d") {
+                self.simple_sculpt3d_open = false;
             }
         }
         Ok(format!("Imported extension settings ({matched} active)."))
@@ -1073,6 +1095,10 @@ pub fn run_extension(app: &mut FireCraft, ext_idx: usize) {
             app.status = "Opened Hybrid Editor".to_string();
         }
         "core.agentic-ide" => super::agentic_ide::open(app),
+        "core.simple-sculpt3d" => {
+            app.code_workspace.simple_sculpt3d_open = true;
+            app.status = "Opened SimpleSculpt3D companion".to_string();
+        }
         _ => {
             if ext.manifest_only {
                 app.status = format!(
@@ -1994,6 +2020,37 @@ mod tests {
         app.code_workspace.set_extension_enabled(&parsed.id, false);
         crate::panels::agentic_ide::reconcile(&mut app);
         assert!(!app.code_workspace.agentic_ide_open);
+        assert_eq!(app.doc().total_objects_on_page(), object_count);
+    }
+
+    #[test]
+    fn simple_sculpt3d_is_bundled_disabled_and_launches_only_after_opt_in() {
+        let manifest = include_str!(
+            "../../../extensions/bundled/simple-sculpt3d/firecraft-extension.json"
+        );
+        let parsed = ::extensions::Manifest::parse_json(manifest)
+            .expect("bundled SimpleSculpt3D manifest should parse");
+        assert_eq!(parsed.id, super::super::simple_sculpt3d::EXTENSION_ID);
+        assert!(!parsed.default_enabled);
+        assert!(parsed.capabilities.is_empty());
+
+        let mut app = FireCraft::new(None);
+        let object_count = app.doc().total_objects_on_page();
+        let index = app
+            .code_workspace
+            .extensions
+            .iter()
+            .position(|extension| extension.id == parsed.id)
+            .expect("SimpleSculpt3D should be registered");
+        run_extension(&mut app, index);
+        assert!(!app.code_workspace.simple_sculpt3d_open);
+        assert_eq!(app.code_workspace.extensions[index].run_count, 0);
+
+        app.code_workspace.set_extension_enabled(&parsed.id, true);
+        run_extension(&mut app, index);
+        assert!(app.code_workspace.simple_sculpt3d_open);
+        app.code_workspace.set_extension_enabled(&parsed.id, false);
+        assert!(!app.code_workspace.simple_sculpt3d_open);
         assert_eq!(app.doc().total_objects_on_page(), object_count);
     }
 

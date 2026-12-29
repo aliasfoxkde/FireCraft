@@ -169,6 +169,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         panels::diagram_studio::show_window(&ctx, app);
         panels::whiteboard::show_window(&ctx, app);
         panels::show_hybrid_editor_window(&ctx, app);
+        panels::simple_sculpt3d::show_window(&ctx, app);
         screenshot(ui, app);
         return;
     }
@@ -1366,6 +1367,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     panels::diagram_studio::show_window(&ctx, app);
     panels::whiteboard::show_window(&ctx, app);
     panels::show_hybrid_editor_window(&ctx, app);
+    panels::simple_sculpt3d::show_window(&ctx, app);
 
     screenshot(ui, app);
 }

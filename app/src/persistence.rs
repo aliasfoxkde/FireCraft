@@ -992,6 +992,25 @@ mod tests {
     }
 
     #[test]
+    fn simple_sculpt3d_opt_in_preference_survives_workspace_restart() {
+        let mut app = FireCraft::new(None);
+        assert!(!app.code_workspace.extension_enabled("core.simple-sculpt3d"));
+        app.code_workspace
+            .set_extension_enabled("core.simple-sculpt3d", true);
+        app.code_workspace.simple_sculpt3d_open = true;
+
+        let (json, skipped) = serialize_snapshot(&app);
+        assert!(!skipped);
+        let snapshot: WorkspaceSnapshot =
+            serde_json::from_str(&json).expect("workspace snapshot parses");
+        let mut restored = FireCraft::new(None);
+        apply(&mut restored, &snapshot);
+
+        assert!(restored.code_workspace.extension_enabled("core.simple-sculpt3d"));
+        assert!(!restored.code_workspace.simple_sculpt3d_open);
+    }
+
+    #[test]
     fn extension_settings_change_workspace_signature_without_mutating_document() {
         let mut app = FireCraft::new(None);
         let original_signature = workspace_sig(&app);

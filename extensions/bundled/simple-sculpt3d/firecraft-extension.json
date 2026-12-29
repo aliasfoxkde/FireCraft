@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "core.simple-sculpt3d",
+  "version": "0.1.0",
+  "api_major": 1,
+  "name": "SimpleSculpt3D",
+  "author": "FireCraft Core",
+  "description": "Open the standalone Rust and WebAssembly mesh sculpting and painting companion.",
+  "bundled": true,
+  "default_enabled": false,
+  "targets": ["native", "wasm"],
+  "capabilities": []
+}

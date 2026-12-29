@@ -34,6 +34,7 @@ mod common_library;
 pub mod diagram_studio;
 pub mod extension_manager;
 mod properties;
+pub mod simple_sculpt3d;
 mod tools;
 pub mod whiteboard;
 pub use code_workspace::{

@@ -185,6 +185,14 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) -> bool {
                                     crate::panels::agentic_ide::open(app);
                                     state.menu_open = false;
                                 }
+                                if app
+                                    .code_workspace
+                                    .extension_enabled(crate::panels::simple_sculpt3d::EXTENSION_ID)
+                                    && ui.button("SimpleSculpt3D").clicked()
+                                {
+                                    app.code_workspace.simple_sculpt3d_open = true;
+                                    state.menu_open = false;
+                                }
                             });
                         });
                 });

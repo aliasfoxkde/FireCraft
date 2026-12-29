@@ -847,8 +847,16 @@ fn ai_tools_section(
     let show_whiteboard = app.code_workspace.extension_enabled("core.whiteboard");
     let show_hybrid_editor = app.code_workspace.extension_enabled("core.hybrid-editor");
     let show_agentic_ide = app.code_workspace.extension_enabled("core.agentic-ide");
+    let show_simple_sculpt3d = app
+        .code_workspace
+        .extension_enabled(super::simple_sculpt3d::EXTENSION_ID);
     let show_code_section =
-        show_notebook || show_diagram || show_whiteboard || show_hybrid_editor || show_agentic_ide;
+        show_notebook
+            || show_diagram
+            || show_whiteboard
+            || show_hybrid_editor
+            || show_agentic_ide
+            || show_simple_sculpt3d;
     let band_h = if compact { 14.0 } else { 15.0 };
 
     if show_code_section {
@@ -999,6 +1007,27 @@ fn ai_tools_section(
                 });
                 if ide_resp.clicked() {
                     super::agentic_ide::open(app);
+                }
+            }
+            if show_simple_sculpt3d {
+                let sculpt_open = app.code_workspace.simple_sculpt3d_open;
+                let (sculpt_resp, _) = draw_rail_btn(
+                    ui,
+                    icons::Icon::Polygon,
+                    sculpt_open,
+                    false,
+                    "SimpleSculpt3D — standalone mesh sculpting and painting companion",
+                );
+                sculpt_resp.widget_info(|| {
+                    egui::WidgetInfo::labeled(egui::Role::Button, true, "SimpleSculpt3D")
+                });
+                if sculpt_resp.clicked() {
+                    app.code_workspace.simple_sculpt3d_open = !sculpt_open;
+                    app.status = if app.code_workspace.simple_sculpt3d_open {
+                        "Opened SimpleSculpt3D launcher".to_string()
+                    } else {
+                        "Closed SimpleSculpt3D launcher".to_string()
+                    };
                 }
             }
         };

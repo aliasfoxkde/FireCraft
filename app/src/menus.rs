@@ -3467,6 +3467,15 @@ fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     {
         crate::panels::agentic_ide::open(app);
     }
+    if app
+        .code_workspace
+        .extension_enabled(crate::panels::simple_sculpt3d::EXTENSION_ID)
+    {
+        let mut sculpt_open = app.code_workspace.simple_sculpt3d_open;
+        if nav.check_row(ui, p, &mut sculpt_open, "SimpleSculpt3D…", "") {
+            app.code_workspace.simple_sculpt3d_open = sculpt_open;
+        }
+    }
     let mut main_tb = app.show_main_toolbar;
     if nav.check_row(ui, p, &mut main_tb, "Main Toolbar", "") {
         app.show_main_toolbar = main_tb;
