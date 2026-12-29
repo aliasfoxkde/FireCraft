@@ -420,7 +420,7 @@ fn convert_object_by_id(
         })?;
     match data {
         ObjectData::Path(p) => convert_path(p),
-        ObjectData::Text(t) => Ok(convert_text(t)),
+        ObjectData::Text(t) => convert_text(t),
         ObjectData::Group(g) => convert_group(core, g, depth + 1),
         ObjectData::Image(img) => Ok(convert_image(core, img)),
         ObjectData::Slice(s) => Ok(convert_slice(s)),
@@ -429,6 +429,12 @@ fn convert_object_by_id(
 }
 
 fn convert_path(p: &PathObject) -> Result<Obj, ConversionError> {
+    if p.contours.len() > 1 {
+        return Err(ConversionError::UnsupportedFeature {
+            feature: "multiple path contours".to_string(),
+            object_kind: Some("Path".to_string()),
+        });
+    }
     let mut points = Vec::new();
     let mut handles = Vec::new();
     let mut closed = false;
@@ -692,7 +698,16 @@ fn app_gradient_from_native(
     Ok(out)
 }
 
-fn convert_text(t: &TextObject) -> Obj {
+fn convert_text(t: &TextObject) -> Result<Obj, ConversionError> {
+    if t.runs
+        .windows(2)
+        .any(|runs| runs[0].changes != runs[1].changes)
+    {
+        return Err(ConversionError::UnsupportedFeature {
+            feature: "multiple text run styles".to_string(),
+            object_kind: Some("Text".to_string()),
+        });
+    }
     let text = t
         .runs
         .iter()
@@ -742,7 +757,7 @@ fn convert_text(t: &TextObject) -> Obj {
         t.opacity,
         t.blend,
     );
-    obj
+    Ok(obj)
 }
 
 fn convert_group(

@@ -1580,6 +1580,93 @@ fn adapter_round_trip_text_family() {
 }
 
 #[test]
+fn adapter_refuses_root_paths_with_multiple_contours() {
+    let mut app_doc = Document::new(200.0, 200.0);
+    app_doc.page_mut().layers[0].objects.push(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(10.0, 10.0),
+            max: Vec2::new(60.0, 60.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::from_rgb(255, 0, 0)),
+        None,
+    ));
+    let mut core = fw_adapter::to_core_document(&app_doc).expect("adapter conversion");
+    let id = core.pages[0].layers.layers[0].cells[0].elements[0];
+    let Some(::doc::ObjectData::Path(path)) = core.registry.get_mut(id) else {
+        panic!("rectangle should map to a core path");
+    };
+    path.contours.push(::doc::model::Contour {
+        closed: true,
+        point_count: 3,
+        points: vec![
+            ::doc::model::PathPoint {
+                anchor: ::geom::Point::new(80.0, 80.0),
+                primary: None,
+                secondary: None,
+                is_curve: false,
+            },
+            ::doc::model::PathPoint {
+                anchor: ::geom::Point::new(120.0, 80.0),
+                primary: None,
+                secondary: None,
+                is_curve: false,
+            },
+            ::doc::model::PathPoint {
+                anchor: ::geom::Point::new(120.0, 120.0),
+                primary: None,
+                secondary: None,
+                is_curve: false,
+            },
+        ],
+    });
+    let error = fw_adapter::from_core_document(&core, Path::new("multi-contour.fw.png"))
+        .expect_err("an extra contour must not be silently dropped");
+    assert!(matches!(
+        error,
+        fw_adapter::ConversionError::UnsupportedFeature { feature, .. }
+            if feature == "multiple path contours"
+    ));
+}
+
+#[test]
+fn adapter_refuses_text_with_differently_styled_runs() {
+    let mut app_doc = Document::new(200.0, 200.0);
+    app_doc.page_mut().layers[0].objects.push(Obj::new(
+        Shape::Text {
+            at: Vec2::new(10.0, 20.0),
+            text: "plain".to_string(),
+            size: 18.0,
+            bold: false,
+            italic: false,
+            font_family: "Sans".to_string(),
+        },
+        Some(Color32::BLACK),
+        None,
+    ));
+    let mut core = fw_adapter::to_core_document(&app_doc).expect("adapter conversion");
+    let id = core.pages[0].layers.layers[0].cells[0].elements[0];
+    let Some(::doc::ObjectData::Text(text)) = core.registry.get_mut(id) else {
+        panic!("text should map to a core text object");
+    };
+    text.runs.push(::doc::model::TextRun {
+        text: " bold".to_string(),
+        changes: ::doc::model::TextStyle {
+            bold: Some(true),
+            ..::doc::model::TextStyle::default()
+        },
+    });
+    let error = fw_adapter::from_core_document(&core, Path::new("styled-runs.fw.png"))
+        .expect_err("differently styled text must not be flattened into one style");
+    assert!(matches!(
+        error,
+        fw_adapter::ConversionError::UnsupportedFeature { feature, .. }
+            if feature == "multiple text run styles"
+    ));
+}
+
+#[test]
 fn adapter_round_trip_path_family() {
     let mut doc = Document::new(200.0, 200.0);
     let mut obj = Obj::new(
