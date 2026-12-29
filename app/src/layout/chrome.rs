@@ -693,10 +693,10 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
     let viewport_h = ui.ctx().content_rect().height().max(480.0);
     let min_bottom_h = (viewport_h * 0.11).clamp(88.0, 128.0);
     let max_bottom_h = (viewport_h * 0.38).clamp(220.0, 420.0);
-    let pinned_id = egui::Id::unique("bottom_dock_user_pinned");
-    let mut user_pinned = ui
+    let fit_pending_id = egui::Id::unique("bottom_dock_fit_pending");
+    let mut fit_pending = ui
         .ctx()
-        .data(|d| d.get_temp::<bool>(pinned_id).unwrap_or(false));
+        .data(|d| d.get_temp::<bool>(fit_pending_id).unwrap_or(false));
 
     if !collapsed && !app.bottom_floating {
         // Slim resize grip owned by the app so manual drags survive content re-measurement.
@@ -712,12 +712,12 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
             );
         }
         if grip_resp.double_clicked() {
-            user_pinned = false;
+            fit_pending = true;
         }
         if grip_resp.dragged() {
             let dy = ui.ctx().input(|i| i.pointer.delta().y);
             app.bottom_height = (app.bottom_height - dy).clamp(min_bottom_h, max_bottom_h);
-            user_pinned = true;
+            fit_pending = false;
             ui.ctx().request_repaint();
         }
         grip_resp.on_hover_text("Drag to resize · double-click to auto-fit content");
@@ -755,23 +755,31 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
             measured_body_h = (ui.min_rect().bottom() - body_start_y).max(0.0);
         },
     );
-    if !collapsed && !app.bottom_floating && !user_pinned && measured_body_h > 0.0 {
-        // Auto-fit bottom dock height to measured content, bounded proportionally to viewport.
+    // Only auto-fit when explicitly requested (tab switch or double-click reset) and
+    // never mid-drag, so selecting/drawing objects never shifts the canvas vertically.
+    if fit_pending
+        && !collapsed
+        && !app.bottom_floating
+        && app.drag.is_none()
+        && measured_body_h > 0.0
+    {
         let desired = (measured_body_h + 44.0).clamp(min_bottom_h, max_bottom_h);
         if (desired - app.bottom_height).abs() > 2.0 {
             app.bottom_height = desired;
             ui.ctx().request_repaint();
         }
+        fit_pending = false;
     }
     if app.bottom_tab == tab_before_body {
         let next_tab = tab_ids[visible_tab.min(tab_ids.len() - 1)];
         if next_tab != tab_before_body {
-            user_pinned = false;
+            fit_pending = true;
         }
     } else {
-        user_pinned = false;
+        fit_pending = true;
     }
-    ui.ctx().data_mut(|d| d.insert_temp(pinned_id, user_pinned));
+    ui.ctx()
+        .data_mut(|d| d.insert_temp(fit_pending_id, fit_pending));
     // Pop-out / Dock button on the right edge of the Properties tab bar
     if collapse_rect.is_positive() {
         let btn_w = if app.bottom_floating { 42.0 } else { 20.0 };
