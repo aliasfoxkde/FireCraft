@@ -2,7 +2,7 @@
 
 ## Source revision
 
-- Source: `a044b6087549a6e4db27dd46db70f427325e26a1`
+- Source: `66c10c789f2977d5ee444a3c7fb8860e783112f7`
 - Branch: `work/systematic-enhancements-2026-12-28`
 - PR: <https://github.com/aliasfoxkde/FireCraft/pull/419>
 
@@ -12,10 +12,12 @@ The Extension Manager details pane exposes a JSON data editor for selected insta
 
 The current UI intentionally provides a generic JSON editor rather than claiming manifest-specific schemas or runtime capability enforcement. Those remain separate acceptance work.
 
+Per-extension values are limited to 64 KiB serialized. Imported extension configuration is limited to 4 MiB. Known installed extension settings are size-checked before any global enablement, security-policy or enabled-ID change is applied, so a rejected settings import does not partially update configuration.
+
 ## Verification
 
 - Focused extension-manager tests: 3 passed, including valid save and invalid JSON preservation.
-- Full app suite: 853 library passed, 2 ignored; CLI 12; hygiene 5; MCP 10.
+- Full app suite: 854 library passed, 2 ignored; CLI 12; hygiene 5; MCP 10.
 - Strict all-target app Clippy passed.
 - App `wasm32-unknown-unknown` check passed.
 - App formatting check passed.
