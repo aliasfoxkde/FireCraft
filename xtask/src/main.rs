@@ -443,10 +443,8 @@ fn run_ci(full: Option<&str>, skip_fmt: bool, skip_wasm: bool) -> ExitCode {
             steps.remove(position);
         }
     }
-    if skip_wasm {
-        if let Some(position) = steps.iter().position(|(name, _)| *name == "wasm") {
-            steps.remove(position);
-        }
+    if skip_wasm && let Some(position) = steps.iter().position(|(name, _)| *name == "wasm") {
+        steps.remove(position);
     }
     if full == Some("--full") || full == Some("full") {
         steps.insert(steps.len() - 2, ("fuzz-full", fuzz::full));
