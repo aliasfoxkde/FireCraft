@@ -2143,6 +2143,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 | crate::doc::AutoShapeKind::LShape
                                 | crate::doc::AutoShapeKind::Crescent
                                 | crate::doc::AutoShapeKind::Heart
+                                | crate::doc::AutoShapeKind::Fire
                                 | crate::doc::AutoShapeKind::Cube
                                 | crate::doc::AutoShapeKind::Cylinder
                                 | crate::doc::AutoShapeKind::Frame
