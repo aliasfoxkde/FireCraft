@@ -21,4 +21,6 @@ The branch was 12 commits behind updated main. The only merge conflict was in br
 
 ## Remote status
 
-At the time of this receipt, PR #419 had no reported exact-head checks for `e01aead9969524c0e53583aa27f36a9abe9a9cec`. Keep that remote CI gate open until GitHub reports terminal exact-SHA results.
+The first exact-head CI batch on `630a8fd21418b80baa237cd92d19276fe34caaa8` found that the root formatter passed while the app-specific formatter failed on three formatting-only diffs. Backup CI run [52481002010](https://github.com/aliasfoxkde/FireCraft/actions/runs/52481002010) confirmed the failure; its Agentic IDE local bundle and classify-change jobs passed. The independent coverage run [52481002092](https://github.com/aliasfoxkde/FireCraft/actions/runs/52481002092) passed. Windows, CodeQL and cross-platform runs were still active when the formatting fix was pushed.
+
+At `6070efd795ecf3d36a98da6c5e7cf471da46ff1a`, `cargo fmt --manifest-path app/Cargo.toml -- --check` passes and the complete app test suite passes (844 library passed, 2 ignored; CLI 12, hygiene 5, MCP 10). New exact-head GitHub runs 52481823050 (backup), 52481823094 (cross-platform), 52481823036 (CodeQL) and 52481823015 (coverage) were in progress at the last check. Keep remote acceptance open until those runs reach terminal states; main CI and the configured macOS skip are not inferred from local results.
