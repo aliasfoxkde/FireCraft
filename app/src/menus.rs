@@ -2025,10 +2025,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
             if let Some((tag, version_url)) = pending_version_nav {
                 app.status = format!("Switching to FireCraft {tag}…");
                 #[cfg(target_arch = "wasm32")]
-                {
-                    crate::navigate_browser_url(&version_url);
-                    ui.ctx().open_url(egui::OpenUrl::same_tab(version_url));
-                }
+                crate::navigate_browser_url(&version_url);
                 #[cfg(not(target_arch = "wasm32"))]
                 app.open_external_url(&version_url);
             }

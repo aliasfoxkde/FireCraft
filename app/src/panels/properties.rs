@@ -221,178 +221,197 @@ fn filter_color_picker_ui(
             .corner_radius(4.0)
             .inner_margin(egui::Margin::same(8))
             .show(ui, |ui| {
-                const PICKER_W: f32 = 204.0;
-                ui.set_width(PICKER_W);
-                ui.spacing_mut().item_spacing = Vec2::new(4.0, 6.0);
+                const FIELD_H: f32 = 122.0;
+                const BAR_W: f32 = 15.0;
                 let mut hsva = egui::ecolor::Hsva::from(*color);
 
-                // 1) Saturation / Value gradient square
-                let (sv_rect, sv_resp) =
-                    ui.allocate_exact_size(Vec2::new(PICKER_W, 114.0), Sense::click_and_drag());
-                if (sv_resp.clicked() || sv_resp.dragged())
-                    && let Some(pos) = sv_resp.interact_pointer_pos()
-                {
-                    hsva.s = ((pos.x - sv_rect.left()) / sv_rect.width()).clamp(0.0, 1.0);
-                    hsva.v = (1.0 - (pos.y - sv_rect.top()) / sv_rect.height()).clamp(0.0, 1.0);
-                    *color = Color32::from(hsva);
-                    changed = true;
-                }
-                let hue_rgb = Color32::from(egui::ecolor::Hsva::new(hsva.h, 1.0, 1.0, 1.0));
-                {
-                    let mut mesh = egui::Mesh::default();
-                    let base = mesh.vertices.len() as u32;
-                    mesh.colored_vertex(sv_rect.left_top(), Color32::WHITE);
-                    mesh.colored_vertex(sv_rect.right_top(), hue_rgb);
-                    mesh.colored_vertex(sv_rect.left_bottom(), Color32::BLACK);
-                    mesh.colored_vertex(sv_rect.right_bottom(), Color32::BLACK);
-                    mesh.add_triangle(base, base + 1, base + 2);
-                    mesh.add_triangle(base + 1, base + 3, base + 2);
-                    ui.painter().add(mesh);
-                    ui.painter().rect_stroke(
-                        sv_rect,
-                        2.0,
-                        Stroke::new(1.0, p.stroke),
-                        egui::StrokeKind::Inside,
-                    );
-                    let marker = egui::pos2(
-                        sv_rect.left() + hsva.s * sv_rect.width(),
-                        sv_rect.top() + (1.0 - hsva.v) * sv_rect.height(),
-                    );
-                    ui.painter()
-                        .circle_stroke(marker, 5.5, Stroke::new(1.5, Color32::WHITE));
-                    ui.painter()
-                        .circle_stroke(marker, 4.0, Stroke::new(1.0, Color32::BLACK));
-                }
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing = Vec2::new(7.0, 0.0);
 
-                // 2) Horizontal Hue spectrum strip
-                let (h_rect, h_resp) =
-                    ui.allocate_exact_size(Vec2::new(PICKER_W, 12.0), Sense::click_and_drag());
-                if (h_resp.clicked() || h_resp.dragged())
-                    && let Some(pos) = h_resp.interact_pointer_pos()
-                {
-                    hsva.h = ((pos.x - h_rect.left()) / h_rect.width()).clamp(0.0, 1.0);
-                    *color = Color32::from(hsva);
-                    changed = true;
-                }
-                {
-                    let stops = [
-                        (0.0_f32, Color32::from_rgb(255, 0, 0)),
-                        (1.0 / 6.0, Color32::from_rgb(255, 255, 0)),
-                        (2.0 / 6.0, Color32::from_rgb(0, 255, 0)),
-                        (3.0 / 6.0, Color32::from_rgb(0, 255, 255)),
-                        (4.0 / 6.0, Color32::from_rgb(0, 0, 255)),
-                        (5.0 / 6.0, Color32::from_rgb(255, 0, 255)),
-                        (1.0, Color32::from_rgb(255, 0, 0)),
-                    ];
-                    let mut mesh = egui::Mesh::default();
-                    for i in 0..stops.len() - 1 {
-                        let (t0, c0) = stops[i];
-                        let (t1, c1) = stops[i + 1];
-                        let x0 = h_rect.left() + t0 * h_rect.width();
-                        let x1 = h_rect.left() + t1 * h_rect.width();
+                    // 1) Saturation / Value square with large live-color thumb
+                    let (sv_rect, sv_resp) =
+                        ui.allocate_exact_size(Vec2::splat(FIELD_H), Sense::click_and_drag());
+                    if (sv_resp.clicked() || sv_resp.dragged())
+                        && let Some(pos) = sv_resp.interact_pointer_pos()
+                    {
+                        hsva.s = ((pos.x - sv_rect.left()) / sv_rect.width()).clamp(0.0, 1.0);
+                        hsva.v = (1.0 - (pos.y - sv_rect.top()) / sv_rect.height()).clamp(0.0, 1.0);
+                        *color = Color32::from(hsva);
+                        changed = true;
+                    }
+                    let hue_rgb = Color32::from(egui::ecolor::Hsva::new(hsva.h, 1.0, 1.0, 1.0));
+                    {
+                        let mut mesh = egui::Mesh::default();
+                        let base = mesh.vertices.len() as u32;
+                        mesh.colored_vertex(sv_rect.left_top(), Color32::WHITE);
+                        mesh.colored_vertex(sv_rect.right_top(), hue_rgb);
+                        mesh.colored_vertex(sv_rect.left_bottom(), Color32::BLACK);
+                        mesh.colored_vertex(sv_rect.right_bottom(), Color32::BLACK);
+                        mesh.add_triangle(base, base + 1, base + 2);
+                        mesh.add_triangle(base + 1, base + 3, base + 2);
+                        ui.painter().add(mesh);
+                        ui.painter().rect_stroke(
+                            sv_rect,
+                            2.0,
+                            Stroke::new(1.0, p.stroke),
+                            egui::StrokeKind::Inside,
+                        );
+                        let marker = egui::pos2(
+                            sv_rect.left() + hsva.s * sv_rect.width(),
+                            sv_rect.top() + (1.0 - hsva.v) * sv_rect.height(),
+                        );
+                        let opaque_cur = Color32::from_rgb(color.r(), color.g(), color.b());
+                        ui.painter().circle_filled(marker, 7.0, opaque_cur);
+                        ui.painter()
+                            .circle_stroke(marker, 7.5, Stroke::new(1.5, Color32::WHITE));
+                    }
+
+                    // 2) Vertical Hue spectrum strip
+                    let (h_rect, h_resp) =
+                        ui.allocate_exact_size(Vec2::new(BAR_W, FIELD_H), Sense::click_and_drag());
+                    if (h_resp.clicked() || h_resp.dragged())
+                        && let Some(pos) = h_resp.interact_pointer_pos()
+                    {
+                        hsva.h = (1.0 - (pos.y - h_rect.top()) / h_rect.height()).clamp(0.0, 1.0);
+                        *color = Color32::from(hsva);
+                        changed = true;
+                    }
+                    {
+                        let stops = [
+                            (0.0_f32, Color32::from_rgb(255, 0, 0)),
+                            (1.0 / 6.0, Color32::from_rgb(255, 0, 255)),
+                            (2.0 / 6.0, Color32::from_rgb(0, 0, 255)),
+                            (3.0 / 6.0, Color32::from_rgb(0, 255, 255)),
+                            (4.0 / 6.0, Color32::from_rgb(0, 255, 0)),
+                            (5.0 / 6.0, Color32::from_rgb(255, 255, 0)),
+                            (1.0, Color32::from_rgb(255, 0, 0)),
+                        ];
+                        let mut mesh = egui::Mesh::default();
+                        for i in 0..stops.len() - 1 {
+                            let (t0, c0) = stops[i];
+                            let (t1, c1) = stops[i + 1];
+                            let y0 = h_rect.top() + t0 * h_rect.height();
+                            let y1 = h_rect.top() + t1 * h_rect.height();
+                            let b = mesh.vertices.len() as u32;
+                            mesh.colored_vertex(egui::pos2(h_rect.left(), y0), c0);
+                            mesh.colored_vertex(egui::pos2(h_rect.right(), y0), c0);
+                            mesh.colored_vertex(egui::pos2(h_rect.left(), y1), c1);
+                            mesh.colored_vertex(egui::pos2(h_rect.right(), y1), c1);
+                            mesh.add_triangle(b, b + 1, b + 2);
+                            mesh.add_triangle(b + 1, b + 3, b + 2);
+                        }
+                        ui.painter().add(mesh);
+                        ui.painter().rect_stroke(
+                            h_rect,
+                            2.0,
+                            Stroke::new(1.0, p.stroke),
+                            egui::StrokeKind::Inside,
+                        );
+                        let hy = h_rect.top() + (1.0 - hsva.h) * h_rect.height();
+                        let tri = vec![
+                            egui::pos2(h_rect.right() - 5.0, hy),
+                            egui::pos2(h_rect.right() + 4.0, hy - 4.5),
+                            egui::pos2(h_rect.right() + 4.0, hy + 4.5),
+                        ];
+                        ui.painter().add(egui::Shape::convex_polygon(
+                            tri,
+                            p.accent,
+                            Stroke::new(1.0, Color32::WHITE),
+                        ));
+                    }
+
+                    // 3) Vertical Opacity (Alpha) checkerboard strip
+                    let (a_rect, a_resp) =
+                        ui.allocate_exact_size(Vec2::new(BAR_W, FIELD_H), Sense::click_and_drag());
+                    if (a_resp.clicked() || a_resp.dragged())
+                        && let Some(pos) = a_resp.interact_pointer_pos()
+                    {
+                        let na = (1.0 - (pos.y - a_rect.top()) / a_rect.height()).clamp(0.0, 1.0);
+                        *color = Color32::from_rgba_unmultiplied(
+                            color.r(),
+                            color.g(),
+                            color.b(),
+                            (na * 255.0).round() as u8,
+                        );
+                        changed = true;
+                    }
+                    {
+                        paint_checkerboard(ui.painter(), a_rect, 4.0);
+                        let top_c =
+                            Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 255);
+                        let bot_c =
+                            Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 0);
+                        let mut mesh = egui::Mesh::default();
                         let b = mesh.vertices.len() as u32;
-                        mesh.colored_vertex(egui::pos2(x0, h_rect.top()), c0);
-                        mesh.colored_vertex(egui::pos2(x1, h_rect.top()), c1);
-                        mesh.colored_vertex(egui::pos2(x0, h_rect.bottom()), c0);
-                        mesh.colored_vertex(egui::pos2(x1, h_rect.bottom()), c1);
+                        mesh.colored_vertex(a_rect.left_top(), top_c);
+                        mesh.colored_vertex(a_rect.right_top(), top_c);
+                        mesh.colored_vertex(a_rect.left_bottom(), bot_c);
+                        mesh.colored_vertex(a_rect.right_bottom(), bot_c);
                         mesh.add_triangle(b, b + 1, b + 2);
                         mesh.add_triangle(b + 1, b + 3, b + 2);
+                        ui.painter().add(mesh);
+                        ui.painter().rect_stroke(
+                            a_rect,
+                            2.0,
+                            Stroke::new(1.0, p.stroke),
+                            egui::StrokeKind::Inside,
+                        );
+                        let ay = a_rect.top() + (1.0 - color.a() as f32 / 255.0) * a_rect.height();
+                        let tri = vec![
+                            egui::pos2(a_rect.right() - 5.0, ay),
+                            egui::pos2(a_rect.right() + 4.0, ay - 4.5),
+                            egui::pos2(a_rect.right() + 4.0, ay + 4.5),
+                        ];
+                        ui.painter().add(egui::Shape::convex_polygon(
+                            tri,
+                            p.accent,
+                            Stroke::new(1.0, Color32::WHITE),
+                        ));
                     }
-                    ui.painter().add(mesh);
-                    ui.painter().rect_stroke(
-                        h_rect,
-                        2.0,
-                        Stroke::new(1.0, p.stroke),
-                        egui::StrokeKind::Inside,
-                    );
-                    let hx = h_rect.left() + hsva.h * h_rect.width();
-                    let thumb = Rect::from_center_size(
-                        egui::pos2(hx, h_rect.center().y),
-                        Vec2::new(4.0, h_rect.height() + 4.0),
-                    );
-                    ui.painter().rect_filled(thumb, 1.5, Color32::WHITE);
-                    ui.painter().rect_stroke(
-                        thumb,
-                        1.5,
-                        Stroke::new(1.0, Color32::BLACK),
-                        egui::StrokeKind::Outside,
-                    );
-                }
 
-                // 3) Horizontal Opacity (Alpha) strip
-                let (a_rect, a_resp) =
-                    ui.allocate_exact_size(Vec2::new(PICKER_W, 12.0), Sense::click_and_drag());
-                if (a_resp.clicked() || a_resp.dragged())
-                    && let Some(pos) = a_resp.interact_pointer_pos()
-                {
-                    let na = ((pos.x - a_rect.left()) / a_rect.width()).clamp(0.0, 1.0);
-                    *color = Color32::from_rgba_unmultiplied(
-                        color.r(),
-                        color.g(),
-                        color.b(),
-                        (na * 255.0).round() as u8,
-                    );
-                    changed = true;
-                }
-                {
-                    paint_checkerboard(ui.painter(), a_rect, 4.0);
-                    let left_c =
-                        Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 0);
-                    let right_c =
-                        Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 255);
-                    let mut mesh = egui::Mesh::default();
-                    let b = mesh.vertices.len() as u32;
-                    mesh.colored_vertex(a_rect.left_top(), left_c);
-                    mesh.colored_vertex(a_rect.right_top(), right_c);
-                    mesh.colored_vertex(a_rect.left_bottom(), left_c);
-                    mesh.colored_vertex(a_rect.right_bottom(), right_c);
-                    mesh.add_triangle(b, b + 1, b + 2);
-                    mesh.add_triangle(b + 1, b + 3, b + 2);
-                    ui.painter().add(mesh);
-                    ui.painter().rect_stroke(
-                        a_rect,
-                        2.0,
-                        Stroke::new(1.0, p.stroke),
-                        egui::StrokeKind::Inside,
-                    );
-                    let ax = a_rect.left() + (color.a() as f32 / 255.0) * a_rect.width();
-                    let thumb = Rect::from_center_size(
-                        egui::pos2(ax, a_rect.center().y),
-                        Vec2::new(4.0, a_rect.height() + 4.0),
-                    );
-                    ui.painter().rect_filled(thumb, 1.5, Color32::WHITE);
-                    ui.painter().rect_stroke(
-                        thumb,
-                        1.5,
-                        Stroke::new(1.0, Color32::BLACK),
-                        egui::StrokeKind::Outside,
-                    );
-                }
-
-                // 4) Compact R / G / B / A numeric inputs
-                let mut r = color.r();
-                let mut g = color.g();
-                let mut b = color.b();
-                let mut a = color.a();
-                let mut rgba_changed = false;
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
-                    for (lbl, val) in [("R", &mut r), ("G", &mut g), ("B", &mut b), ("A", &mut a)] {
-                        ui.label(RichText::new(lbl).small().color(p.text_dim));
-                        rgba_changed |= ui
-                            .add(
-                                egui::DragValue::new(val)
-                                    .range(0..=255)
-                                    .speed(1.0)
-                                    .clamp_existing_to_range(true),
-                            )
-                            .changed();
-                    }
+                    // 4) Stacked dark pill R / G / B / A / U8 controls
+                    ui.vertical(|ui| {
+                        ui.spacing_mut().item_spacing = Vec2::new(0.0, 4.0);
+                        let mut r = color.r();
+                        let mut g = color.g();
+                        let mut b = color.b();
+                        let mut a = color.a();
+                        let mut rgba_changed = false;
+                        for (lbl, val) in
+                            [("R", &mut r), ("G", &mut g), ("B", &mut b), ("A", &mut a)]
+                        {
+                            ui.horizontal(|ui| {
+                                ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
+                                ui.add_sized(
+                                    [12.0, 20.0],
+                                    egui::Label::new(
+                                        RichText::new(lbl).small().monospace().color(p.text_dim),
+                                    ),
+                                );
+                                rgba_changed |= ui
+                                    .add_sized(
+                                        [42.0, 20.0],
+                                        egui::DragValue::new(val)
+                                            .range(0..=255)
+                                            .speed(1.0)
+                                            .clamp_existing_to_range(true),
+                                    )
+                                    .changed();
+                            });
+                        }
+                        if rgba_changed {
+                            *color = Color32::from_rgba_unmultiplied(r, g, b, a);
+                            changed = true;
+                        }
+                        ui.add_sized(
+                            [57.0, 20.0],
+                            egui::Button::new(RichText::new("U8").small().color(p.text_dim))
+                                .fill(p.panel_alt)
+                                .stroke(Stroke::new(1.0, p.stroke)),
+                        )
+                        .on_hover_text("8-bit per channel RGBA (0–255)");
+                    });
                 });
-                if rgba_changed {
-                    *color = Color32::from_rgba_unmultiplied(r, g, b, a);
-                    changed = true;
-                }
             });
     }
     ui.ctx().data_mut(|d| d.insert_temp(open_id, expanded));

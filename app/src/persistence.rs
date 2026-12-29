@@ -242,6 +242,7 @@ fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
         }
     }
     app.last_workspace_sig = workspace_sig(app);
+    app.last_saved_doc_sig = doc_revision_sig(app);
 
     if snap.documents.is_empty() {
         return;
@@ -265,6 +266,7 @@ fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
     app.selected_set.clear();
     app.selected_path_nodes.clear();
     app.selected_extra_layers.clear();
+    app.last_saved_doc_sig = doc_revision_sig(app);
 }
 
 /// Shared snapshot builder so workspace-only, full, and signature serialization stay in lockstep.
@@ -649,6 +651,24 @@ fn restore_from(path: &std::path::Path, app: &mut FireCraft) -> bool {
     restore_str_with_migration(&raw, app).unwrap_or(false)
 }
 
+/// Cheap O(tabs) signature of open document sessions and their edit revisions.
+/// Prevents re-serializing unchanged dirty documents every 2.5s (which caused
+/// periodic main-thread stutter and allowed background tabs to overwrite storage
+/// after another tab closed a document with "Don't Save").
+pub fn doc_revision_sig(app: &FireCraft) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    app.active_session.hash(&mut h);
+    app.sessions.len().hash(&mut h);
+    for s in &app.sessions {
+        s.id.0.hash(&mut h);
+        s.revision.hash(&mut h);
+        s.doc.dirty.hash(&mut h);
+        s.doc.name.hash(&mut h);
+    }
+    h.finish()
+}
+
 /// Save the snapshot to storage. Returns `true` when a snapshot was written.
 pub fn save(app: &mut FireCraft) -> bool {
     let (json, documents_skipped) = serialize_snapshot(app);
@@ -659,6 +679,8 @@ pub fn save(app: &mut FireCraft) -> bool {
                     "Workspace auto-saved (documents skipped: {MAX_DOC_BYTES} byte limit reached)"
                 );
             }
+            app.last_workspace_sig = workspace_sig(app);
+            app.last_saved_doc_sig = doc_revision_sig(app);
             set_flag_once(app, any_docs_dirty(app));
             true
         }
@@ -673,16 +695,16 @@ pub fn save(app: &mut FireCraft) -> bool {
 /// Called once per UI frame; cheaply no-ops otherwise.
 pub fn maybe_persist(app: &mut FireCraft, now: f64) {
     let ws_changed = workspace_sig(app) != app.last_workspace_sig;
+    let doc_changed = doc_revision_sig(app) != app.last_saved_doc_sig;
     let docs_dirty = any_docs_dirty(app);
     set_flag_once(app, docs_dirty);
-    if !ws_changed && !docs_dirty {
+    if !ws_changed && !doc_changed {
         return;
     }
     if now - app.last_persist < PERSIST_INTERVAL_SECONDS {
         return;
     }
     app.last_persist = now;
-    app.last_workspace_sig = workspace_sig(app);
     let _ = save(app);
 }
 
@@ -690,7 +712,8 @@ pub fn maybe_persist(app: &mut FireCraft, now: f64) {
 /// Drives the periodic repaint so the app saves even without user interaction.
 pub fn has_pending_changes(app: &FireCraft, now: f64) -> bool {
     workspace_sig(app) != app.last_workspace_sig
-        || (any_docs_dirty(app) && now - app.last_persist < PERSIST_INTERVAL_SECONDS * 4.0)
+        || (doc_revision_sig(app) != app.last_saved_doc_sig
+            && now - app.last_persist < PERSIST_INTERVAL_SECONDS * 4.0)
 }
 
 pub const PERSIST_INTERVAL_SECONDS: f64 = 2.5;

@@ -884,7 +884,8 @@ pub(super) fn cs6_color_button(
 fn draw_hsv_color_wheel_picker(ui: &mut Ui, color: &mut Color32, p: crate::theme::Palette) -> bool {
     let mut changed = false;
     let mut hsv = colors::rgb_to_hsv(*color);
-    let col_w = ui.available_width().max(150.0);
+    let col_w = ui.available_width().max(196.0);
+    ui.set_min_width(col_w);
 
     // Header row: label + live Hue/Sat summary
     ui.horizontal(|ui| {
@@ -1080,89 +1081,113 @@ fn draw_hsv_color_wheel_picker(ui: &mut Ui, color: &mut Color32, p: crate::theme
         }
     });
 
-    // Harmony strip: Complementary + Analogous + Triadic quick swatches
+    // Aligned Harmony + Custom swatch rows (single horizontal rows, never wrapping vertically)
     ui.add_space(5.0);
-    ui.horizontal(|ui| {
-        ui.label(RichText::new("Harmony").size(10.0).color(p.text_dim));
-        ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
-        for (offset, tip) in [
-            (-30.0, "Analogous (-30°)"),
-            (30.0, "Analogous (+30°)"),
-            (120.0, "Triadic (+120°)"),
-            (180.0, "Complementary (180°)"),
-            (240.0, "Triadic (-120°)"),
-        ] {
-            let hc = colors::hsv_to_rgb(colors::Hsv {
-                h: (hsv.h + offset).rem_euclid(360.0),
-                s: hsv.s.max(0.15),
-                v: hsv.v.max(0.25),
+    egui::Grid::new("hsv_wheel_swatch_grid")
+        .num_columns(2)
+        .spacing([6.0, 4.0])
+        .min_col_width(44.0)
+        .show(ui, |ui| {
+            ui.label(RichText::new("Harmony").size(10.0).color(p.text_dim));
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+                for (offset, tip) in [
+                    (-30.0, "Analogous (-30°)"),
+                    (30.0, "Analogous (+30°)"),
+                    (120.0, "Triadic (+120°)"),
+                    (180.0, "Complementary (180°)"),
+                    (240.0, "Triadic (-120°)"),
+                ] {
+                    let hc = colors::hsv_to_rgb(colors::Hsv {
+                        h: (hsv.h + offset).rem_euclid(360.0),
+                        s: hsv.s.max(0.15),
+                        v: hsv.v.max(0.25),
+                    });
+                    let (hr, hresp) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::click());
+                    ui.painter().rect_filled(hr, 2.0, hc);
+                    ui.painter().rect_stroke(
+                        hr,
+                        2.0,
+                        Stroke::new(1.0, if hresp.hovered() { p.accent } else { p.stroke }),
+                        egui::StrokeKind::Inside,
+                    );
+                    if hresp
+                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                        .on_hover_text(format!("{tip} {}", colors::hex_of(hc)))
+                        .clicked()
+                    {
+                        *color = Color32::from_rgba_unmultiplied(hc.r(), hc.g(), hc.b(), color.a());
+                        changed = true;
+                    }
+                }
             });
-            let (hr, hresp) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::click());
-            ui.painter().rect_filled(hr, 2.0, hc);
-            ui.painter().rect_stroke(
-                hr,
-                2.0,
-                Stroke::new(1.0, if hresp.hovered() { p.accent } else { p.stroke }),
-                egui::StrokeKind::Inside,
-            );
-            if hresp
-                .on_hover_cursor(egui::CursorIcon::PointingHand)
-                .on_hover_text(format!("{tip} {}", colors::hex_of(hc)))
-                .clicked()
-            {
-                *color = Color32::from_rgba_unmultiplied(hc.r(), hc.g(), hc.b(), color.a());
-                changed = true;
-            }
-        }
-    });
+            ui.end_row();
 
-    // Fireworks CS6-inspired Custom Colors strip (shared across all pickers in session)
-    let custom_id = egui::Id::unique("firecraft_custom_color_slots");
-    let mut slots: Vec<Color32> = ui
-        .ctx()
-        .data(|d| d.get_temp(custom_id))
-        .unwrap_or_else(|| vec![Color32::WHITE; 6]);
-    ui.add_space(4.0);
-    ui.horizontal(|ui| {
-        ui.label(RichText::new("Custom").size(10.0).color(p.text_dim));
-        ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
-        for slot in &slots {
-            let (cr, cresp) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::click());
-            ui.painter().rect_filled(cr, 2.0, *slot);
-            ui.painter().rect_stroke(
-                cr,
-                2.0,
-                Stroke::new(1.0, if cresp.hovered() { p.accent } else { p.stroke }),
-                egui::StrokeKind::Inside,
-            );
-            if cresp
-                .on_hover_cursor(egui::CursorIcon::PointingHand)
-                .on_hover_text(format!("Apply custom color {}", colors::hex_of(*slot)))
-                .clicked()
-            {
-                let [r, g, b, _] = slot.to_srgba_unmultiplied();
-                *color = Color32::from_rgba_unmultiplied(r, g, b, color.a());
-                changed = true;
-            }
-        }
-        if ui
-            .add(
-                egui::Button::new(RichText::new("+").size(11.0).strong().color(p.text))
-                    .min_size(Vec2::new(18.0, 16.0))
-                    .fill(p.well)
-                    .stroke(Stroke::new(1.0, p.stroke)),
-            )
-            .on_hover_text("Add current color to Custom Colors")
-            .clicked()
-        {
-            let [r, g, b, _] = color.to_srgba_unmultiplied();
-            let saved = Color32::from_rgb(r, g, b);
-            slots.retain(|c| *c != saved);
-            slots.insert(0, saved);
-            slots.truncate(6);
-            ui.ctx().data_mut(|d| d.insert_temp(custom_id, slots));
-        }
-    });
+            let custom_id = egui::Id::unique("firecraft_custom_color_slots_v2");
+            let mut slots: Vec<Option<Color32>> = ui
+                .ctx()
+                .data(|d| d.get_temp(custom_id))
+                .unwrap_or_else(|| vec![None; 6]);
+            ui.label(RichText::new("Custom").size(10.0).color(p.text_dim));
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
+                for slot in &slots {
+                    let (cr, cresp) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::click());
+                    if let Some(sc) = slot {
+                        ui.painter().rect_filled(cr, 2.0, *sc);
+                        ui.painter().rect_stroke(
+                            cr,
+                            2.0,
+                            Stroke::new(1.0, if cresp.hovered() { p.accent } else { p.stroke }),
+                            egui::StrokeKind::Inside,
+                        );
+                        if cresp
+                            .on_hover_cursor(egui::CursorIcon::PointingHand)
+                            .on_hover_text(format!("Apply custom color {}", colors::hex_of(*sc)))
+                            .clicked()
+                        {
+                            let [r, g, b, _] = sc.to_srgba_unmultiplied();
+                            *color = Color32::from_rgba_unmultiplied(r, g, b, color.a());
+                            changed = true;
+                        }
+                    } else {
+                        ui.painter().rect_filled(cr, 2.0, p.well);
+                        ui.painter().rect_stroke(
+                            cr,
+                            2.0,
+                            Stroke::new(
+                                1.0,
+                                if cresp.hovered() {
+                                    p.accent
+                                } else {
+                                    p.stroke.gamma_multiply(0.75)
+                                },
+                            ),
+                            egui::StrokeKind::Inside,
+                        );
+                        cresp.on_hover_text("Empty slot — click + to save current color");
+                    }
+                }
+                if ui
+                    .add(
+                        egui::Button::new(RichText::new("+").size(11.0).strong().color(p.text))
+                            .min_size(Vec2::new(16.0, 16.0))
+                            .fill(p.panel_alt)
+                            .stroke(Stroke::new(1.0, p.stroke)),
+                    )
+                    .on_hover_text("Add current color to Custom Colors")
+                    .clicked()
+                {
+                    let [r, g, b, _] = color.to_srgba_unmultiplied();
+                    let saved = Some(Color32::from_rgb(r, g, b));
+                    slots.retain(|c| *c != saved);
+                    slots.insert(0, saved);
+                    slots.truncate(6);
+                    ui.ctx().data_mut(|d| d.insert_temp(custom_id, slots));
+                }
+            });
+            ui.end_row();
+        });
     changed
 }
 
