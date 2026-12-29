@@ -310,3 +310,26 @@ h1 { margin-bottom: .55rem; font-size: clamp(2rem, 3.6vw, 2.9rem); line-height: 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+
+/* ── Precision Drafting Ruler (matching landing page) ─────────────────────── */
+.drafting-ruler {
+  height: 14px;
+  width: 100%;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.2) 0 1px,
+      transparent 1px 10px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(56, 189, 248, 0.45) 0 1px,
+      transparent 1px 100px
+    );
+  background-size: 100% 5px, 100% 10px;
+  background-position: left bottom, left bottom;
+  background-repeat: no-repeat;
+  opacity: 0.7;
+}
