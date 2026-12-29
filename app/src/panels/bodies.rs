@@ -302,26 +302,54 @@ pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
             });
             ui.end_row();
 
+            let val_box_w = 50.0_f32;
+            let slider_gap = 6.0_f32;
+            let track_w = (ctrl_w - val_box_w - slider_gap).max(52.0);
+
             ui.label(RichText::new("Quality:").small().color(p.text_dim));
             let mut q = app.doc().optimize.quality as f32;
-            ui.spacing_mut().slider_width = (ctrl_w - 52.0).max(60.0);
-            if ui
-                .add(egui::Slider::new(&mut q, 1.0..=100.0).suffix("%"))
-                .changed()
-            {
-                app.doc_mut().optimize.quality = q as u8;
-            }
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(slider_gap, 0.0);
+                ui.spacing_mut().slider_width = track_w;
+                let mut changed = ui
+                    .add(egui::Slider::new(&mut q, 1.0..=100.0).show_value(false))
+                    .changed();
+                changed |= ui
+                    .add_sized(
+                        [val_box_w, 18.0],
+                        egui::DragValue::new(&mut q)
+                            .range(1.0..=100.0)
+                            .fixed_decimals(1)
+                            .suffix("%"),
+                    )
+                    .changed();
+                if changed {
+                    app.doc_mut().optimize.quality = q.round().clamp(1.0, 100.0) as u8;
+                }
+            });
             ui.end_row();
 
             ui.label(RichText::new("Dither:").small().color(p.text_dim));
             let mut d = app.doc().optimize.dither as f32;
-            ui.spacing_mut().slider_width = (ctrl_w - 52.0).max(60.0);
-            if ui
-                .add(egui::Slider::new(&mut d, 0.0..=100.0).suffix("%"))
-                .changed()
-            {
-                app.doc_mut().optimize.dither = d as u8;
-            }
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(slider_gap, 0.0);
+                ui.spacing_mut().slider_width = track_w;
+                let mut changed = ui
+                    .add(egui::Slider::new(&mut d, 0.0..=100.0).show_value(false))
+                    .changed();
+                changed |= ui
+                    .add_sized(
+                        [val_box_w, 18.0],
+                        egui::DragValue::new(&mut d)
+                            .range(0.0..=100.0)
+                            .fixed_decimals(1)
+                            .suffix("%"),
+                    )
+                    .changed();
+                if changed {
+                    app.doc_mut().optimize.dither = d.round().clamp(0.0, 100.0) as u8;
+                }
+            });
             ui.end_row();
 
             ui.label(RichText::new("Loss:").small().color(p.text_dim));
