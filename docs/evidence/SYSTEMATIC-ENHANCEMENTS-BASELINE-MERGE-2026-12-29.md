@@ -3,8 +3,8 @@
 ## Exact revisions
 
 - Branch: `work/systematic-enhancements-2026-12-28`
-- Updated main: `origin/main` at `b04741328747413442ac60b85f2a289c1bcbef87`
-- Integration merge: `e01aead9969524c0e53583aa27f36a9abe9a9cec`
+- Updated main: `origin/main` at `3fafbbbf84965d73a289e527178feb78ea06e553`
+- Initial integration merge: `e01aead9969524c0e53583aa27f36a9abe9a9cec`
 - PR #419: <https://github.com/aliasfoxkde/FireCraft/pull/419>
 
 The branch was 12 commits behind updated main. The only merge conflict was in browser workspace persistence. The resolution retained the newer skipped-document status/signature updates and the systematic branch's dirty-document flag tracking.
@@ -32,3 +32,7 @@ Main advanced to `b04741328747413442ac60b85f2a289c1bcbef87` while PR #419 checks
 ## Canonical adapter vertical slice
 
 At source `f49e908859fa5f8386e695a92d0e0395e4908639`, the app-to-root adapter now emits the generated closed polygon/star contour instead of the former four-corner bounding rectangle. A two-shape round-trip test checks every vertex and order; an oversized-side test confirms rejection before expansion at the 1,024-side cap. The documented fidelity matrix names all 11 app shapes and six root object variants and records remaining losses. Verification at this source: focused polygon tests passed; app suite passed (851 library, 2 ignored; CLI 12; hygiene 5; MCP 10); strict all-target Clippy, wasm32 check, app formatting, docs links (612 files), `git diff --check`, and Aegis passed. Root workspace gate and exact-head remote checks remain open, and root/app session convergence is not claimed.
+
+## Latest main task-index integration
+
+Main advanced to `3fafbbbf84965d73a289e527178feb78ea06e553`. The merge had one conflict in `docs/TASKS.md`; resolution retained this branch's SE-01 entry and all of main's release, pull-request, branch, shipped-feature and issue rows. Main also added its branch/worktree audit, agent handoff and roadmap updates. The app tree was unchanged by this merge. Docs links passed for 615 Markdown files, `git diff --check` passed and Aegis covered every finding. Integration merge: `d0d35b30d399954cff8d64aa5428f92593bb23c8`. Exact-head CI for this post-merge branch is pending.
