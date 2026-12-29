@@ -27,7 +27,7 @@ Hide `planned.*` entries in release builds or label them. Never report "Ran" whe
 4. Add cancel, clear errors and streaming.
 
 ## Integrations
-Pick one companion app and prove a full round trip before adding more. API commands that write require the bearer token, validation and undo.
+Pick one companion app and prove a full round trip before adding more. API commands that write require authentication, validation and undo.
 
 ## Performance
 Record before and after on named hardware at 1080p and 4K: brush latency, idle frame cost, zoom and viewport drag, filter preview, open and save, memory after 100 strokes. No optimization without a number.
