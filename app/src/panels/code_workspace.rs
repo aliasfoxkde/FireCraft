@@ -22,6 +22,7 @@ pub use notebook::run_notebook_cell;
 
 use super::*;
 use crate::doc::{Obj, Shape};
+use std::collections::BTreeMap;
 
 /// Which right-hand split pane (if any) is open beside the live canvas.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -159,6 +160,9 @@ pub struct CodeWorkspaceState {
     pub markdown: MarkdownState,
     pub terminal: TerminalState,
     pub extensions: Vec<ExtensionEntry>,
+    /// Inert JSON settings keyed by installed extension ID. Values are data
+    /// only; the host never interprets them as code.
+    pub extension_settings: BTreeMap<String, serde_json::Value>,
     pub extensions_global_enabled: bool,
     pub ext_allow_community_manifests: bool,
     pub ext_require_manifest_verify: bool,
@@ -486,6 +490,7 @@ planned: false,
                     planned: true,
                 },
             ],
+            extension_settings: BTreeMap::new(),
             extensions_global_enabled: true,
             ext_allow_community_manifests: true,
             ext_require_manifest_verify: true,
@@ -549,6 +554,22 @@ impl CodeWorkspaceState {
         }
     }
 
+    pub fn set_extension_setting(
+        &mut self,
+        id: &str,
+        value: serde_json::Value,
+    ) -> Result<(), String> {
+        if !self
+            .extensions
+            .iter()
+            .any(|ext| ext.id == id && !ext.planned)
+        {
+            return Err(format!("Extension `{id}` is not installed"));
+        }
+        self.extension_settings.insert(id.to_owned(), value);
+        Ok(())
+    }
+
     /// Serializes extension preferences (global switch, security policy, enabled IDs) to JSON.
     pub fn export_extensions_config_json(&self) -> String {
         let enabled_ids: Vec<&str> = self
@@ -563,6 +584,7 @@ impl CodeWorkspaceState {
             "ext_allow_community_manifests": self.ext_allow_community_manifests,
             "ext_require_manifest_verify": self.ext_require_manifest_verify,
             "enabled_ids": enabled_ids,
+            "settings": &self.extension_settings,
         });
         serde_json::to_string_pretty(&value).unwrap_or_default()
     }
@@ -588,6 +610,17 @@ impl CodeWorkspaceState {
             .and_then(|v| v.as_bool())
         {
             self.ext_require_manifest_verify = verify;
+        }
+        if let Some(settings) = value.get("settings").and_then(|v| v.as_object()) {
+            for (id, setting) in settings {
+                if self
+                    .extensions
+                    .iter()
+                    .any(|ext| ext.id == *id && !ext.planned)
+                {
+                    self.extension_settings.insert(id.clone(), setting.clone());
+                }
+            }
         }
         let mut matched = 0usize;
         if let Some(ids) = value.get("enabled_ids").and_then(|v| v.as_array()) {
@@ -1833,6 +1866,11 @@ mod tests {
     fn extension_config_export_import_round_trip_and_security_policy() {
         let mut ws = CodeWorkspaceState::default();
         ws.set_extension_enabled("core.notebook", true);
+        ws.set_extension_setting(
+            "core.notebook",
+            serde_json::json!({"autosave_minutes": 15, "restore_last_tab": true}),
+        )
+        .expect("installed extension accepts inert settings");
         ws.ext_allow_community_manifests = false;
         let json = ws.export_extensions_config_json();
 
@@ -1848,6 +1886,23 @@ mod tests {
         assert!(msg.contains("1 active"));
         assert!(other.extension_enabled("core.notebook"));
         assert!(!other.ext_allow_community_manifests);
+        assert_eq!(
+            other.extension_settings.get("core.notebook"),
+            ws.extension_settings.get("core.notebook")
+        );
+    }
+
+    #[test]
+    fn extension_settings_reject_uninstalled_and_planned_extensions() {
+        let mut ws = CodeWorkspaceState::default();
+        assert!(
+            ws.set_extension_setting("org.missing", serde_json::json!({"enabled": true}))
+                .is_err()
+        );
+        assert!(
+            ws.set_extension_setting("core.asset-manager", serde_json::json!({"enabled": true}))
+                .is_err()
+        );
     }
 
     #[test]

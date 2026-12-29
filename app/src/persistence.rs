@@ -113,6 +113,8 @@ struct WorkspaceSnapshot {
     mcp_third_party_servers: Vec<(String, String, bool)>,
     #[serde(default)]
     enabled_extensions: Vec<String>,
+    #[serde(default)]
+    extension_settings: std::collections::BTreeMap<String, serde_json::Value>,
     #[serde(default = "default_extensions_global_enabled")]
     extensions_global_enabled: bool,
     #[serde(default = "default_community_manifests_allowed")]
@@ -262,6 +264,11 @@ fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
             ext.enabled = true;
         }
     }
+    for (id, setting) in &snap.extension_settings {
+        let _ = app
+            .code_workspace
+            .set_extension_setting(id, setting.clone());
+    }
     app.last_workspace_sig = workspace_sig(app);
 
     if snap.documents.is_empty() {
@@ -331,6 +338,7 @@ fn build_workspace_snapshot(
             .filter(|e| e.enabled)
             .map(|e| e.id.clone())
             .collect(),
+        extension_settings: app.code_workspace.extension_settings.clone(),
         extensions_global_enabled: app.code_workspace.extensions_global_enabled,
         ext_allow_community_manifests: app.code_workspace.ext_allow_community_manifests,
         ext_require_manifest_verify: app.code_workspace.ext_require_manifest_verify,
@@ -945,6 +953,12 @@ mod tests {
         let mut app = FireCraft::new(None);
         app.code_workspace
             .set_extension_enabled("core.diagram-studio", true);
+        app.code_workspace
+            .set_extension_setting(
+                "core.diagram-studio",
+                serde_json::json!({"snap_angles": [0, 45, 90, 180, 270]}),
+            )
+            .expect("bundled extension accepts settings");
 
         let (json, skipped) = serialize_snapshot(&app);
         assert!(!skipped);
@@ -959,6 +973,13 @@ mod tests {
                 .extension_enabled("core.diagram-studio")
         );
         assert!(!restored.code_workspace.diagram_studio.open);
+        assert_eq!(
+            restored
+                .code_workspace
+                .extension_settings
+                .get("core.diagram-studio"),
+            Some(&serde_json::json!({"snap_angles": [0, 45, 90, 180, 270]}))
+        );
     }
 
     #[test]
@@ -993,10 +1014,12 @@ mod tests {
         obj.remove("ai_base_url");
         obj.remove("ai_model");
         obj.remove("ai_style_override");
+        obj.remove("extension_settings");
         let snap: WorkspaceSnapshot =
             serde_json::from_str(&value.to_string()).expect("older snapshots stay readable");
         assert!(snap.ai_base_url.is_empty());
         assert_eq!(snap.ai_style_override, None);
+        assert!(snap.extension_settings.is_empty());
     }
 
     #[test]
