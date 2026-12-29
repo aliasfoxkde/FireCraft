@@ -983,6 +983,21 @@ mod tests {
     }
 
     #[test]
+    fn extension_settings_change_workspace_signature_without_mutating_document() {
+        let mut app = FireCraft::new(None);
+        let original_signature = workspace_sig(&app);
+        assert!(!app.session().is_dirty());
+
+        app.code_workspace
+            .set_extension_setting("core.notebook", serde_json::json!({"autosave_minutes": 15}))
+            .expect("installed extension accepts settings");
+
+        assert_ne!(workspace_sig(&app), original_signature);
+        assert!(!app.session().is_dirty());
+        assert!(app.session().undo.is_empty());
+    }
+
+    #[test]
     fn restore_rotates_legacy_generated_api_tokens_and_keeps_api_disabled() {
         let mut app = FireCraft::new(None);
         app.api_config.enabled = true;
