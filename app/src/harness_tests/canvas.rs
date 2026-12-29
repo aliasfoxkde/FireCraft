@@ -369,6 +369,103 @@ fn blank_canvas_context_menu_undo_and_redo_restore_document_edits() {
 }
 
 #[test]
+fn two_finger_canvas_gesture_zooms_and_moves_the_viewport() {
+    let mut harness = Harness::new();
+    harness.app.doc_mut().zoom = 1.0;
+    harness.app.doc_mut().pan = Vec2::ZERO;
+    let device_id = egui::TouchDeviceId(1);
+    let first_touch = egui::TouchId(1);
+    let second_touch = egui::TouchId(2);
+    let first_center = Pos2::new(195.0, 380.0);
+    let moved_center = Pos2::new(195.0, 395.0);
+    harness.frame_at(
+        390.0,
+        844.0,
+        1.0,
+        vec![
+            egui::Event::PointerMoved(first_center),
+            egui::Event::Touch {
+                device_id,
+                id: first_touch,
+                phase: egui::TouchPhase::Start,
+                pos: Pos2::new(145.0, 380.0),
+                force: None,
+            },
+            egui::Event::Touch {
+                device_id,
+                id: second_touch,
+                phase: egui::TouchPhase::Start,
+                pos: Pos2::new(245.0, 380.0),
+                force: None,
+            },
+        ],
+    );
+    let undo_depth = harness.app.session().undo.len();
+    let object_count = harness.app.doc().total_objects_on_page();
+    harness.frame_at(
+        390.0,
+        844.0,
+        1.1,
+        vec![
+            egui::Event::PointerMoved(moved_center),
+            egui::Event::Touch {
+                device_id,
+                id: first_touch,
+                phase: egui::TouchPhase::Move,
+                pos: Pos2::new(130.0, 395.0),
+                force: None,
+            },
+            egui::Event::Touch {
+                device_id,
+                id: second_touch,
+                phase: egui::TouchPhase::Move,
+                pos: Pos2::new(260.0, 395.0),
+                force: None,
+            },
+        ],
+    );
+    let fitted_zoom = harness.app.doc().zoom;
+    harness.frame_at(
+        390.0,
+        844.0,
+        1.2,
+        vec![
+            egui::Event::PointerMoved(Pos2::new(195.0, 410.0)),
+            egui::Event::Touch {
+                device_id,
+                id: first_touch,
+                phase: egui::TouchPhase::Move,
+                pos: Pos2::new(120.0, 410.0),
+                force: None,
+            },
+            egui::Event::Touch {
+                device_id,
+                id: second_touch,
+                phase: egui::TouchPhase::Move,
+                pos: Pos2::new(270.0, 410.0),
+                force: None,
+            },
+        ],
+    );
+
+    assert!(
+        harness.app.doc().zoom > fitted_zoom * 1.1,
+        "pinch should zoom the canvas, got zoom={} pan={:?} touch={:?}",
+        harness.app.doc().zoom,
+        harness.app.doc().pan,
+        harness.ctx.input(|input| input.multi_touch())
+    );
+    assert!(
+        harness.app.doc().pan.y > 10.0,
+        "two-finger translation should move the canvas, got pan={:?} touch={:?}",
+        harness.app.doc().pan,
+        harness.ctx.input(|input| input.multi_touch())
+    );
+    assert_eq!(harness.app.session().undo.len(), undo_depth);
+    assert_eq!(harness.app.doc().total_objects_on_page(), object_count);
+}
+
+#[test]
 fn canvas_preview_overlay_renders_when_enabled() {
     let mut harness = Harness::new();
     harness.app.show_welcome = false;

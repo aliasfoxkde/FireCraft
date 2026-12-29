@@ -275,6 +275,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     }
 
     let pointer = ui.input(|i| {
+        let multi_touch = i.multi_touch();
         (
             i.pointer.primary_pressed(),
             i.pointer.primary_down(),
@@ -283,8 +284,9 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             i.pointer.secondary_clicked(),
             i.pointer.button_down(egui::PointerButton::Middle),
             i.pointer.delta(),
-            i.pointer
-                .interact_pos()
+            multi_touch
+                .map(|gesture| gesture.center_pos)
+                .or_else(|| i.pointer.interact_pos())
                 .or_else(|| i.pointer.latest_pos())
                 .unwrap_or(Pos2::ZERO),
             i.modifiers.alt,
@@ -293,6 +295,9 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             i.key_down(egui::Key::Space),
             i.smooth_scroll_delta(),
             i.zoom_delta(),
+            multi_touch.map_or(Vec2::ZERO, |gesture| gesture.translation_delta),
+            multi_touch.is_some(),
+            multi_touch.map(|gesture| gesture.center_pos),
         )
     });
     let (
@@ -310,7 +315,17 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         space_down,
         scroll_vec,
         egui_zoom_delta,
+        multi_touch_delta,
+        multi_touch_active,
+        multi_touch_center,
     ) = pointer;
+    let pressed = pressed && !multi_touch_active;
+    let down = down && !multi_touch_active;
+    let released = released && !multi_touch_active;
+
+    if multi_touch_active && (app.drag.is_some() || app.pen_drag_anchor.is_some()) {
+        app.cancel_active_gesture();
+    }
 
     if !alt {
         app.alt_hand_pan = false;
@@ -696,7 +711,9 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         let has_egui_zoom = (egui_zoom_delta - 1.0).abs() > 0.001;
         if has_egui_zoom || scroll_vec.length_sq() > 0.05 {
             if ctrl || has_egui_zoom {
-                let before = doc_pos;
+                let before = multi_touch_center
+                    .map(|center| (center - pointer_origin.to_pos2()) / zoom)
+                    .unwrap_or(doc_pos);
                 let factor = if has_egui_zoom {
                     egui_zoom_delta
                 } else if wheel_delta > 0.0 {
@@ -791,6 +808,10 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                             .to_string();
                 }
             }
+            ui.ctx().request_repaint();
+        }
+        if multi_touch_active && multi_touch_delta.length_sq() > 0.01 {
+            app.doc_mut().pan += multi_touch_delta;
             ui.ctx().request_repaint();
         }
     } else {
