@@ -1,6 +1,6 @@
 # Responsive Mobile & Tablet Workspace — Atomic Task Ledger
 
-**Branch:** `work/responsive-mobile-tablet-2026-12-27`  
+**Active integration branch:** `work/systematic-enhancements-2026-12-28`
 **Base:** `main` at `e3c81e2d319812949fb65938ac581b18ce49b8ef`  
 **Authority:** [Responsive plan](../planning/RESPONSIVE-MOBILE-TABLET-PLAN-2026-12-27.md) and [source audit](../audits/RESPONSIVE-MOBILE-TABLET-AUDIT-2026-12-27.md).  
 **Status convention:** PLANNED → IN PROGRESS → IMPLEMENTED / ACCEPTANCE OPEN → VERIFIED. A code change alone never closes a task.
@@ -32,8 +32,8 @@
 | RMT-023 | 6 | P0 | RMT-007..018 | IMPLEMENTED / ACCEPTANCE OPEN | `viewport-fit=cover`, dynamic viewport height and safe-area host padding added; installed browser/PWA behavior remains unverified. |
 | RMT-024 | 6 | P1 | RMT-023 | PLANNED | Verify installed-PWA behavior on available physical devices and document unsupported browser/OS limitations precisely. |
 | RMT-025 | 7 | P0 | RMT-007..024 | IMPLEMENTED / ACCEPTANCE OPEN | Classifier and override unit tests added; overlay geometry, navigation, gesture cancellation and native/WASM suite results remain open. |
-| RMT-026 | 7 | P0 | RMT-025 | IMPLEMENTED / ACCEPTANCE OPEN | Playwright Chromium capture/E2E harness added for phone/tablet portrait/landscape, input, scrolling and screenshots; app run remains blocked on a clean release WASM build. |
-| RMT-027 | 7 | P0 | RMT-025..026 | IN PROGRESS | Build-matched six-viewport screenshot/metadata capture is scripted; exact-SHA captures have not been produced. |
+| RMT-026 | 7 | P0 | RMT-025 | IMPLEMENTED / ACCEPTANCE OPEN | Playwright Chromium capture harness ran against a release WASM build at the pinned source SHA for phone/tablet portrait/landscape and desktop. It currently uses mouse input in emulated touch viewports; browser touch traces and physical-device behavior remain open. |
+| RMT-027 | 7 | P0 | RMT-025..026 | IMPLEMENTED / ACCEPTANCE OPEN | Six build-matched viewport captures and metrics are attached for `0aa84cd920531379de4290faaa0e6f1808d87d9b`; screenshots are post-harness-interaction states, including Pages open on phone captures. All six reported a canvas and no page errors. Emulation is not device acceptance. |
 | RMT-028 | 7 | P0 | RMT-025..027 | PLANNED | Run app fmt, strict Clippy, all-target tests, native check/build, release WASM build/smoke, docs links, exact-head CI, required performance and lifecycle evidence is attached by RMT-039..042. |
 | RMT-029 | 7 | P1 | RMT-025..028 | IN PROGRESS | Accessible names were added for responsive header controls and primary targets are enlarged; full screen-reader/focus/contrast/text-scale/reduced-motion review remains. |
 | RMT-030 | 7 | P0 | RMT-027..029 | PLANNED | Regression review at desktop 1280×800 and 1920×1080; verify saved workspace/presets, menu parity, document geometry, undo/redo and existing panel behavior. |
@@ -68,3 +68,4 @@
 |---|---|
 | `7df184b919c36f6d1b92d9f9b62a64050fb65583` | Added an optional upward Tools-nav gesture to open the existing Properties inspector, a hamburger-menu toggle, and a direct Properties destination. The gesture threshold test passes. Full app suite: 816 library passed/2 ignored, CLI 12, hygiene 5, MCP 10; strict Clippy, WASM check, app formatting and docs links pass. Browser/device interaction and full responsive acceptance remain open. |
 | `06d929ec1e06db4cbecd957185bace85ed1e1a8e` | Mobile touch rotation snaps within 5° of 0°, 45°, 90°, 180° or 270° with an opt-out in Snap Settings. Common-angle, preference round-trip and legacy workspace default tests pass. Full app suite (817 library passed/2 ignored, CLI 12, hygiene 5, MCP 10), strict Clippy, WASM check, formatting and docs links pass. Browser/PWA touch traces and physical-device evidence remain open. |
+| `0aa84cd920531379de4290faaa0e6f1808d87d9b` | Release WASM build and six-viewport Playwright Chromium emulation completed. Receipt: [`responsive-browser-receipt.json`](../audits/responsive-mobile-tablet-2026-12-27/evidence/0aa84cd/responsive-browser-receipt.json). Phone portrait/landscape, small phone, tablet portrait/landscape and desktop all reached `ready`, reported viewport-sized canvas CSS bounds, and had no page errors. Full app suite: 817 library passed/2 ignored, CLI 12, hygiene 5, MCP 10; strict Clippy, app format check and docs links pass. The harness uses mouse interactions even in touch-emulated contexts; captures are post-interaction (phone sheet is Pages). Reported frame p95 is about 16.7 ms under headless emulation, not a device performance result. Touch event traces, default-state captures, installed PWA, physical devices and exact-head remote CI remain open. |
