@@ -71,6 +71,7 @@
         >
       </nav>
     </header>
+    <div class="drafting-ruler" aria-hidden="true"></div>
 
     <main id="main">
       <!-- Hero -->
@@ -105,39 +106,96 @@
           </div>
           <div class="hero-art">
             <div class="art-glow"></div>
-            <div class="art-orbit orbit-one"></div>
-            <div class="art-orbit orbit-two"></div>
-            <img
-              class="hero-mark"
-              src="./assets/firecraft-mark.png"
-              alt="FireCraft flame mark"
-            />
-            <div class="art-caption">
-              <span class="caption-line"></span> CREATE WITHOUT LIMITS
+            <div class="selection-frame">
+              <span class="sel-handle tl" aria-hidden="true"></span>
+              <span class="sel-handle tc" aria-hidden="true"></span>
+              <span class="sel-handle tr" aria-hidden="true"></span>
+              <span class="sel-handle ml" aria-hidden="true"></span>
+              <span class="sel-handle mr" aria-hidden="true"></span>
+              <span class="sel-handle bl" aria-hidden="true"></span>
+              <span class="sel-handle bc" aria-hidden="true"></span>
+              <span class="sel-handle br" aria-hidden="true"></span>
+              <div class="selection-frame-bar">
+                <span class="frame-dot"></span>
+                <span>FireCraft Studio · 1920×1080 @ 144 ppi</span>
+              </div>
+              <img
+                class="hero-preview-shot"
+                src="./documentation/assets/screenshots/01-workspace-home.png"
+                alt="FireCraft editor workspace with vector tools, layers, and live inspector"
+              />
+              <div class="format-pill-row" aria-label="Supported formats">
+                <span>.FW.PNG</span>
+                <span>.PSD</span>
+                <span>.SVG</span>
+                <span>.PNG</span>
+                <span>.WEBP</span>
+                <span>.GIF</span>
+              </div>
             </div>
-            <div class="art-chip chip-top">✦ Vector + Bitmap</div>
-            <div class="art-chip chip-bottom">Automation-ready</div>
           </div>
         </div>
       </section>
 
-      <!-- Proof strip -->
-      <section class="proof-strip">
+      <!-- Proof strip (OpenCodifier-inspired single-container hairline KPI bar) -->
+      <section class="proof-strip" aria-label="Key capabilities">
         <div>
-          <strong>Rust</strong>
-          <span>Native core engine</span>
+          <strong>Rust + WebGL2</strong>
+          <span>Native core engine in browser &amp; desktop</span>
         </div>
         <div>
-          <strong>WebAssembly</strong>
-          <span>Runs in browser</span>
+          <strong>Local-First PWA</strong>
+          <span>Zero uploads · works offline</span>
         </div>
         <div>
-          <strong>Automation + Extensions</strong>
-          <span>Opt-in interfaces; extension runtime in development</span>
+          <strong>20+ Extensions</strong>
+          <span>Opt-in catalog + .mxp / schema v1</span>
         </div>
         <div>
-          <strong>Cross-platform</strong>
+          <strong>Cross-Platform</strong>
           <span>Windows · macOS · Linux · Web</span>
+        </div>
+      </section>
+
+      <!-- Guided learning route (DiaCraft-inspired numbered horizontal stepper) -->
+      <section class="route-band" aria-label="Documentation quick route">
+        <div class="section-wrap">
+          <div class="route-head">
+            <span class="route-eyebrow">FIVE GUIDES · ONE ROUTE</span>
+            <h2>From first canvas to full workflow.</h2>
+          </div>
+          <ol class="route-steps">
+            <li>
+              <span class="step-num">01</span>
+              <h3>Getting Started</h3>
+              <p>Tour the studio workspace, rulers, layers, and saving.</p>
+              <a href="./documentation/#doc=docs/tutorials/getting-started.md">START HERE →</a>
+            </li>
+            <li>
+              <span class="step-num">02</span>
+              <h3>All Tools</h3>
+              <p>Vector shapes, Pen paths, Bitmap brushes, and Web slices.</p>
+              <a href="./documentation/#doc=docs/features/TOOLS-REFERENCE.md">READ →</a>
+            </li>
+            <li>
+              <span class="step-num">03</span>
+              <h3>Live Filters &amp; Styles</h3>
+              <p>Non-destructive shadows, glows, textures, and CSS3 export.</p>
+              <a href="./documentation/#doc=docs/features/textures-and-styles.md">READ →</a>
+            </li>
+            <li>
+              <span class="step-num">04</span>
+              <h3>Shortcuts &amp; CLI</h3>
+              <p>Command Palette (Ctrl+K), keybindings, and batch automation.</p>
+              <a href="./documentation/#doc=docs/tutorials/keybindings.md">READ →</a>
+            </li>
+            <li>
+              <span class="step-num">05</span>
+              <h3>Extensions &amp; .mxp</h3>
+              <p>Install bundled tools, Fireworks .mxp packages, and manifests.</p>
+              <a href="./extensions.html">BROWSE →</a>
+            </li>
+          </ol>
         </div>
       </section>
 

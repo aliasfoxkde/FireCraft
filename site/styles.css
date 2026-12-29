@@ -1476,3 +1476,209 @@ html[data-color-scheme="light"] .ai-section {
     animation: none !important;
   }
 }
+
+
+/* ── Precision Drafting Ruler (DiaCraft-inspired) ─────────────────────────── */
+.drafting-ruler {
+  height: 16px;
+  width: 100%;
+  border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.22) 0 1px,
+      transparent 1px 10px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(56, 189, 248, 0.45) 0 1px,
+      transparent 1px 100px
+    );
+  background-size: 100% 6px, 100% 12px;
+  background-position: left bottom, left bottom;
+  background-repeat: no-repeat;
+  opacity: 0.72;
+}
+
+/* ── Editor-Native Vector Selection Box (Fireworks Guru + DiaCraft) ───────── */
+.selection-frame {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  border: 1px solid #38bdf8;
+  background: rgba(12, 16, 22, 0.92);
+  padding: 10px;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.45);
+}
+
+.sel-handle {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  background: #ffffff;
+  border: 1.5px solid #38bdf8;
+  box-sizing: border-box;
+}
+.sel-handle.tl { top: -4px; left: -4px; }
+.sel-handle.tc { top: -4px; left: calc(50% - 3.5px); }
+.sel-handle.tr { top: -4px; right: -4px; }
+.sel-handle.ml { top: calc(50% - 3.5px); left: -4px; }
+.sel-handle.mr { top: calc(50% - 3.5px); right: -4px; }
+.sel-handle.bl { bottom: -4px; left: -4px; }
+.sel-handle.bc { bottom: -4px; left: calc(50% - 3.5px); }
+.sel-handle.br { bottom: -4px; right: -4px; }
+
+.selection-frame-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: rgba(226, 232, 240, 0.78);
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 8px;
+}
+
+.frame-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #38bdf8;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.75);
+}
+
+.hero-preview-shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.format-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.format-pill-row span {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.05em;
+  padding: 2px 7px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(56, 189, 248, 0.08);
+  color: #bae6fd;
+}
+
+/* ── Numbered Horizontal Learning Route (DiaCraft-inspired) ───────────────── */
+.route-band {
+  padding: 48px 0 36px;
+  border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+}
+
+.route-head {
+  margin-bottom: 24px;
+}
+
+.route-eyebrow {
+  display: inline-block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: #38bdf8;
+  margin-bottom: 6px;
+}
+
+.route-head h2 {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.2vw, 1.85rem);
+}
+
+.route-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+  position: relative;
+}
+
+.route-steps::before {
+  content: "";
+  position: absolute;
+  top: 13px;
+  left: 14px;
+  right: 14px;
+  height: 1px;
+  background: linear-gradient(90deg, #38bdf8, rgba(56, 189, 248, 0.25));
+  pointer-events: none;
+}
+
+.route-steps li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 0;
+}
+
+.route-steps .step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 26px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  color: #38bdf8;
+  background: var(--bg, #0d1117);
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  position: relative;
+  z-index: 1;
+}
+
+.route-steps h3 {
+  margin: 6px 0 0;
+  font-size: 0.98rem;
+}
+
+.route-steps p {
+  margin: 0;
+  font-size: 0.86rem;
+  opacity: 0.78;
+  line-height: 1.45;
+  flex: 1;
+}
+
+.route-steps a {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: #38bdf8;
+  text-decoration: none;
+  margin-top: 4px;
+}
+
+.route-steps a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 960px) {
+  .route-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .route-steps::before {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .route-steps {
+    grid-template-columns: 1fr;
+  }
+}

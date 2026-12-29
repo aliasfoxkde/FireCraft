@@ -13,6 +13,11 @@ pub fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
     match app.library_tab {
         0 => {
             // Special Characters & Glyphs — categorized, searchable, responsive glyph browser.
+            const COMMON_GLYPHS: &[&str] = &[
+                "©", "®", "™", "°", "±", "×", "÷", "≈", "≠", "≤", "≥", "∞", "—", "–", "…", "•",
+                "·", "§", "¶", "†", "€", "£", "¥", "¢", "₹", "«", "»", "“", "”", "‘", "’", "←",
+                "↑", "→", "↓", "↔", "✓", "✕", "★", "☆", "♥", "♦", "¼", "½", "¾", "⌘", "⌥", "⇧",
+            ];
             const CATEGORIES: &[(&str, &[&str])] = &[
                 (
                     "Currency",
@@ -175,32 +180,42 @@ pub fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
             let mut last_hover: String = ui.ctx().data(|d| d.get_temp(last_id).unwrap_or_default());
 
             // Compact filter toolbar: Category selector + live search input (char or U+XXXX).
+            // cat_idx: 0 = Common (default), 1 = All Glyphs, 2.. = individual CATEGORIES.
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(4.0, 2.0);
-                let active_label = if cat_idx == 0 {
-                    "All Glyphs"
-                } else {
-                    CATEGORIES
-                        .get(cat_idx - 1)
+                let active_label = match cat_idx {
+                    0 => "Common",
+                    1 => "All Glyphs",
+                    n => CATEGORIES
+                        .get(n - 2)
                         .map(|&(name, _)| name)
-                        .unwrap_or("All Glyphs")
+                        .unwrap_or("Common"),
                 };
                 egui::ComboBox::from_id_salt("glyphs_category_combo")
                     .width(96.0)
                     .selected_text(RichText::new(active_label).small())
                     .show_ui(ui, |ui| {
-                        if ui.selectable_label(cat_idx == 0, "All Glyphs").clicked() {
+                        if ui
+                            .selectable_label(
+                                cat_idx == 0,
+                                format!("Common ({})", COMMON_GLYPHS.len()),
+                            )
+                            .clicked()
+                        {
                             cat_idx = 0;
+                        }
+                        if ui.selectable_label(cat_idx == 1, "All Glyphs").clicked() {
+                            cat_idx = 1;
                         }
                         for (i, &(name, list)) in CATEGORIES.iter().enumerate() {
                             if ui
                                 .selectable_label(
-                                    cat_idx == i + 1,
+                                    cat_idx == i + 2,
                                     format!("{name} ({})", list.len()),
                                 )
                                 .clicked()
                             {
-                                cat_idx = i + 1;
+                                cat_idx = i + 2;
                             }
                         }
                     });
@@ -220,10 +235,13 @@ pub fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
             let needle = search.trim().to_ascii_uppercase();
             let needle_hex = needle.strip_prefix("U+").unwrap_or(&needle);
             let mut filtered: Vec<(&'static str, String)> = Vec::new();
-            let iter_cats = if cat_idx == 0 {
+            let common_slice: &[(&str, &[&str])] = &[("Common", COMMON_GLYPHS)];
+            let iter_cats: &[(&str, &[&str])] = if cat_idx == 0 && needle.is_empty() {
+                common_slice
+            } else if cat_idx <= 1 {
                 CATEGORIES
             } else {
-                &CATEGORIES[cat_idx - 1..cat_idx]
+                &CATEGORIES[cat_idx - 2..cat_idx - 1]
             };
             for &(cat_name, list) in iter_cats {
                 let cat_matches =

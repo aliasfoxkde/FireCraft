@@ -343,11 +343,15 @@ pub(super) fn dock_column(ui: &mut Ui, app: &mut FireCraft, zone: DockZone) {
         }
         return;
     }
+    let outer_max_w = ui.available_width().max(160.0);
+    ui.set_max_width(outer_max_w);
     egui::ScrollArea::vertical()
         .id_salt(("dock_scroll", zone as u8))
+        .auto_shrink([false, false])
         .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
         .show(ui, |ui| {
             let dock_w = ui.available_width().max(160.0);
+            ui.set_width(dock_w);
             ui.set_max_width(dock_w);
             ui.spacing_mut().item_spacing.y = 0.0;
             for idx in indices {
