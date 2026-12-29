@@ -705,7 +705,7 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
             );
         }
         if grip_resp.double_clicked() {
-            app.bottom_height = 104.0;
+            app.bottom_height = 134.0;
         }
         if grip_resp.dragged() {
             let dy = ui.ctx().input(|i| i.pointer.delta().y);

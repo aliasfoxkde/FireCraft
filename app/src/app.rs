@@ -1351,7 +1351,7 @@ impl FireCraft {
             show_bottom_inspector: true,
             bottom_collapsed: false,
             bottom_floating: false,
-            bottom_height: 104.0,
+            bottom_height: 134.0,
             #[cfg(test)]
             properties_collapse_rect: None,
             #[cfg(test)]
