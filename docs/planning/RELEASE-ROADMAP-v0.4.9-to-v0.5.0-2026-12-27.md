@@ -1,18 +1,18 @@
 # Release roadmap — v0.4.9 through v0.5.0
 
-**Planned:** 2026-12-27  
-**Starting baseline:** source v0.4.8 / tag `v0.4.8`  
-**Status:** proposed sequence; release gates below are not claims of completion.
+**Updated:** 2026-12-29  
+**Starting baseline:** published `v0.4.9` (2026-12-28) + 20 commits on `origin/main` (`b0474132`, live on GitHub Pages)  
+**Status:** `v0.4.8` and `v0.4.9` are published; next SemVer decision is `v0.4.9-patch.2` (or `v0.4.10` Code Quality Refinement & Audit Pass).
 
-## Baseline gate — close v0.4.8 first
+> **SemVer note on `v0.4.9.2`:** Cargo, `xtask stamp`, and `.github/workflows/release.yml` enforce 3-part SemVer (`X.Y.Z`), and `app/src/product_copy.rs` reserves the 4th segment (`.N`) for git-commit patch counts since the last tag. Do not stamp `0.4.9.2` into `Cargo.toml`; use `v0.4.9-patch.2` (pre-release on the `v0.4.9` line) or promote directly to `v0.4.10`.
 
-Do not begin the next release candidate from an ambiguous baseline.
+## Baseline gate — v0.4.8 & v0.4.9 status
 
-- [ ] Merge/reconcile the release-note change in `docs/release-v048-notes` (currently one commit ahead of main, adding `docs/releases/v0.4.8.md`).
-- [ ] The current v0.4.8 Release workflow failed at **Create draft release** because `docs/releases/v0.4.8.md` was absent. Artifact builds, aggregate validation and the Windows archive job succeeded; macOS was skipped. The cross-platform CI for the same SHA passed.
-- [ ] Re-run the release workflow after the tracked notes are present and verify draft/release creation, asset attachments, checksums, SBOM, provenance, manifest and published tag.
-- [ ] Confirm the correct v0.4.8 release is published before treating it as the v0.4.9 parent baseline.
-- [ ] Record the supported-platform truth: Windows x64, Linux x86_64, Web/WASM and the explicit macOS deferral. Do not infer signing from a configured hook; confirm whether signing secrets were present and verify signatures on the actual artifacts.
+- [x] `docs/releases/v0.4.8.md` is tracked on `origin/main` and GitHub release `v0.4.8` is published (2026-12-27).
+- [x] `docs/releases/v0.4.9.md` is tracked on `origin/main` and GitHub release `v0.4.9` is published (2026-12-28).
+- [x] Post-`v0.4.9` UX, shapes, tooling, upscaler, Application Bridge MVP, File Info, and movable-dialog wave (PRs `#424`–`#437`) is merged on `origin/main` (`b0474132`) and deployed live to GitHub Pages (`52506735204`).
+- [ ] Reconcile remaining open PRs (`#419`, `#422`) and audit branches listed in [BRANCH-AND-WORKTREE-AUDIT-2026-12-29.md](../audits/BRANCH-AND-WORKTREE-AUDIT-2026-12-29.md) before cutting the next desktop/binary release.
+- [ ] Record supported-platform truth: Windows x64, Linux x86_64, Web/WASM and explicit macOS deferral. Verify artifact signatures/checksums on the actual published assets.
 
 Source and published release are different states. The tag/source version is not considered released merely because its compilation passed.
 
