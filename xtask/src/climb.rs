@@ -280,26 +280,30 @@ fn wasm_bytes(root: &Path) -> Option<usize> {
 }
 
 fn godfiles(root: &Path) -> usize {
-    fn walk(dir: &Path, out: &mut usize) {
-        let Ok(entries) = std::fs::read_dir(dir) else {
-            return;
-        };
-        for entry in entries.filter_map(Result::ok) {
-            let path = entry.path();
-            if path.is_dir() {
-                walk(&path, out);
-            } else if path.extension().and_then(|e| e.to_str()) == Some("rs")
-                && std::fs::read_to_string(&path).is_ok_and(|text| text.lines().count() > 2000)
-            {
-                *out += 1;
-            }
-        }
-    }
     let mut out = 0;
     for dir in ["crates", "web", "xtask"] {
-        walk(&root.join(dir), &mut out);
+        count_godfiles(&root.join(dir), &mut out);
     }
+    let mut app_out = 0;
+    count_godfiles(&root.join("app"), &mut app_out);
+    eprintln!("[xtask] climb: app godfiles (outside S7_godfiles): {app_out}");
     out
+}
+
+fn count_godfiles(dir: &Path, out: &mut usize) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.filter_map(Result::ok) {
+        let path = entry.path();
+        if path.is_dir() {
+            count_godfiles(&path, out);
+        } else if path.extension().and_then(|e| e.to_str()) == Some("rs")
+            && std::fs::read_to_string(&path).is_ok_and(|text| text.lines().count() > 2000)
+        {
+            *out += 1;
+        }
+    }
 }
 
 impl Row {

@@ -1371,7 +1371,7 @@ checksum = "66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099"
 name = "engine"
 version = "0.4.9"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "compose",
  "criterion",
  "diagram",
@@ -2292,7 +2292,7 @@ dependencies = [
 name = "io"
 version = "0.4.9"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "color_quant 2.0.0",
  "compose",
  "doc",
