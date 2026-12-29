@@ -871,6 +871,7 @@ pub enum EyedropperTarget {
     SelectedFill,
     SelectedStroke,
     CanvasBg,
+    GradientStop,
     LiveEffectColor { effect_idx: usize, secondary: bool },
 }
 
@@ -5057,6 +5058,29 @@ impl FireCraft {
                                 "Set Canvas Background to {} (selection preserved)",
                                 colors::hex_of(picked)
                             );
+                        }
+                        EyedropperTarget::GradientStop => {
+                            if let Some(mut g) =
+                                self.selected_object().and_then(|o| o.gradient.clone())
+                            {
+                                g.normalize_stops();
+                                let idx = self
+                                    .selected_gradient_stop
+                                    .min(g.stops.len().saturating_sub(1));
+                                if let Some(stop) = g.stops.get_mut(idx) {
+                                    let [pr, pg, pb, _] = picked.to_srgba_unmultiplied();
+                                    stop.color =
+                                        Color32::from_rgba_unmultiplied(pr, pg, pb, stop.color.a());
+                                    g.normalize_stops();
+                                    self.push_undo("Sample Gradient Stop Color");
+                                    self.set_selected_gradient(Some(g));
+                                    self.status = format!(
+                                        "Sampled Gradient Stop {} color {}",
+                                        idx + 1,
+                                        colors::hex_of(picked)
+                                    );
+                                }
+                            }
                         }
                         EyedropperTarget::LiveEffectColor {
                             effect_idx,

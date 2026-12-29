@@ -28,6 +28,20 @@ fn panel_mini_icon(id: PanelId) -> icons::Icon {
 }
 
 pub(super) fn dock_column(ui: &mut Ui, app: &mut FireCraft, zone: DockZone) {
+    // Isolate the dock column inside an exact-size clipped child UI so no inner
+    // panel can push `Panel::right("dock")` past its allocated width (which in
+    // egui 0.38 shifts the panel's left edge rightward under `CentralPanel`).
+    let avail = ui.available_size();
+    let exact_size = Vec2::new(avail.x.max(1.0), avail.y.max(1.0));
+    let (exact_rect, _) = ui.allocate_exact_size(exact_size, egui::Sense::hover());
+    let mut isolated = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(exact_rect)
+            .layout(egui::Layout::top_down(egui::Align::Min)),
+    );
+    isolated.shrink_clip_rect(exact_rect);
+    let ui = &mut isolated;
+
     let p = app.palette;
     let is_right_outer = zone == DockZone::RightOuter;
     let collapsed_iconic = is_right_outer && app.right_dock_collapsed;

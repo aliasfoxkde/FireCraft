@@ -1296,6 +1296,9 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 Some((crate::app::EyedropperTarget::SelectedFill, _)) => "Click to set Fill",
                 Some((crate::app::EyedropperTarget::SelectedStroke, _)) => "Click to set Stroke",
                 Some((crate::app::EyedropperTarget::CanvasBg, _)) => "Click to set Canvas BG",
+                Some((crate::app::EyedropperTarget::GradientStop, _)) => {
+                    "Click to set Gradient Stop"
+                }
                 Some((crate::app::EyedropperTarget::LiveEffectColor { .. }, _)) => {
                     "Click to set Filter"
                 }

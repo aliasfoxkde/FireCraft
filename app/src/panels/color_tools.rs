@@ -686,7 +686,7 @@ pub(super) fn cs6_color_button(
                                                         Sense::click(),
                                                     );
                                                     let (eye_r, eye_resp) = ui.allocate_exact_size(
-                                                        Vec2::new(68.0, 22.0),
+                                                        Vec2::new(22.0, 22.0),
                                                         Sense::click(),
                                                     );
                                                     let eye_bg = if eye_resp.hovered() {
@@ -709,22 +709,12 @@ pub(super) fn cs6_color_button(
                                                     icons::draw(
                                                         ui.painter(),
                                                         Rect::from_center_size(
-                                                            pos2(
-                                                                eye_r.left() + 12.0,
-                                                                eye_r.center().y,
-                                                            ),
-                                                            Vec2::splat(12.0),
+                                                            eye_r.center(),
+                                                            Vec2::splat(13.0),
                                                         ),
                                                         icons::Icon::Picker,
                                                         p.accent,
                                                         1.2,
-                                                    );
-                                                    ui.painter().text(
-                                                        pos2(eye_r.left() + 23.0, eye_r.center().y),
-                                                        Align2::LEFT_CENTER,
-                                                        "Sample",
-                                                        FontId::proportional(11.0),
-                                                        p.text,
                                                     );
                                                     let eye_resp = eye_resp
                                                         .on_hover_cursor(
@@ -856,6 +846,22 @@ pub(super) fn cs6_color_button(
         } else if changed && let Some(h) = has_color {
             *h = true;
         }
+        // Auto-eyedropper when the pointer moves outside the open color picker onto the canvas.
+        if !just_opened
+            && !close_pop
+            && ui.input(|i| {
+                i.pointer
+                    .hover_pos()
+                    .is_some_and(|pp| !area_resp.response.rect.contains(pp) && !well_r.contains(pp))
+            })
+        {
+            ui.ctx().data_mut(|d| {
+                d.insert_temp(
+                    egui::Id::unique("firecraft_auto_eyedropper_target"),
+                    id_salt.to_string(),
+                );
+            });
+        }
         if !just_opened
             && ui.input(|i| {
                 i.pointer.any_pressed()
@@ -890,7 +896,7 @@ fn draw_hsv_color_wheel_picker(ui: &mut Ui, color: &mut Color32, p: crate::theme
     // Header row: label + live Hue/Sat summary
     ui.horizontal(|ui| {
         ui.label(
-            RichText::new("HSV WHEEL")
+            RichText::new("Custom & Wheel")
                 .size(10.0)
                 .strong()
                 .color(p.text_dim),
@@ -906,89 +912,153 @@ fn draw_hsv_color_wheel_picker(ui: &mut Ui, color: &mut Color32, p: crate::theme
     });
     ui.add_space(4.0);
 
-    // Centered circular HSV wheel
-    let wheel_size = 152.0_f32.min(col_w);
+    // Side-by-side: vertical Custom color column (left) + circular HSV Wheel (right)
+    let custom_id = egui::Id::unique("firecraft_custom_color_slots_v2");
+    let mut slots: Vec<Option<Color32>> = ui
+        .ctx()
+        .data(|d| d.get_temp(custom_id))
+        .unwrap_or_else(|| vec![None; 6]);
+    let wheel_size = 148.0_f32.min((col_w - 28.0).max(116.0));
     let radius = wheel_size * 0.5 - 4.0;
-    let (slot_r, _) = ui.allocate_exact_size(Vec2::new(col_w, wheel_size), Sense::hover());
-    let wheel_rect = Rect::from_center_size(slot_r.center(), Vec2::splat(wheel_size));
-    let resp = ui.interact(
-        wheel_rect,
-        ui.scope_id().with("hsv_wheel_disc"),
-        Sense::click_and_drag(),
-    );
-    let center = wheel_rect.center();
-    let painter = ui.painter();
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(8.0, 0.0);
+        // Vertical Custom color swatches + "+" button
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(0.0, 3.0);
+            ui.add_space(4.0);
+            for slot in &slots {
+                let (cr, cresp) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::click());
+                if let Some(sc) = slot {
+                    ui.painter().rect_filled(cr, 2.0, *sc);
+                    ui.painter().rect_stroke(
+                        cr,
+                        2.0,
+                        Stroke::new(1.0, if cresp.hovered() { p.accent } else { p.stroke }),
+                        egui::StrokeKind::Inside,
+                    );
+                    if cresp
+                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                        .on_hover_text(format!("Apply custom color {}", colors::hex_of(*sc)))
+                        .clicked()
+                    {
+                        let [r, g, b, _] = sc.to_srgba_unmultiplied();
+                        *color = Color32::from_rgba_unmultiplied(r, g, b, color.a());
+                        changed = true;
+                    }
+                } else {
+                    ui.painter().rect_filled(cr, 2.0, p.well);
+                    ui.painter().rect_stroke(
+                        cr,
+                        2.0,
+                        Stroke::new(
+                            1.0,
+                            if cresp.hovered() {
+                                p.accent
+                            } else {
+                                p.stroke.gamma_multiply(0.75)
+                            },
+                        ),
+                        egui::StrokeKind::Inside,
+                    );
+                    cresp.on_hover_text("Empty slot — click + to save current color");
+                }
+            }
+            if ui
+                .add(
+                    egui::Button::new(RichText::new("+").size(11.0).strong().color(p.text))
+                        .min_size(Vec2::new(16.0, 16.0))
+                        .fill(p.panel_alt)
+                        .stroke(Stroke::new(1.0, p.stroke)),
+                )
+                .on_hover_text("Add current color to Custom Colors")
+                .clicked()
+            {
+                let [r, g, b, _] = color.to_srgba_unmultiplied();
+                let saved = Some(Color32::from_rgb(r, g, b));
+                slots.retain(|c| *c != saved);
+                slots.insert(0, saved);
+                slots.truncate(6);
+                ui.ctx().data_mut(|d| d.insert_temp(custom_id, slots));
+            }
+        });
 
-    let segs = 64usize;
-    let wheel_v = hsv.v.max(0.18);
-    for s in 0..segs {
-        let a0 = (s as f32 / segs as f32) * std::f32::consts::TAU;
-        let a1 = ((s + 1) as f32 / segs as f32) * std::f32::consts::TAU;
-        let hue = (s as f32 / segs as f32) * 360.0;
-        let rim = colors::hsv_to_rgb(colors::Hsv {
-            h: hue,
-            s: 1.0,
-            v: wheel_v,
-        });
-        let mid_col = colors::hsv_to_rgb(colors::Hsv {
-            h: hue,
-            s: 0.5,
-            v: wheel_v,
-        });
-        let core_col = colors::hsv_to_rgb(colors::Hsv {
-            h: hue,
-            s: 0.0,
-            v: wheel_v,
-        });
-        let p_in0 = pos2(
-            center.x + a0.cos() * radius * 0.5,
-            center.y + a0.sin() * radius * 0.5,
-        );
-        let p_in1 = pos2(
-            center.x + a1.cos() * radius * 0.5,
-            center.y + a1.sin() * radius * 0.5,
-        );
-        let p_out0 = pos2(center.x + a0.cos() * radius, center.y + a0.sin() * radius);
-        let p_out1 = pos2(center.x + a1.cos() * radius, center.y + a1.sin() * radius);
-        let mut mesh = egui::Mesh::default();
-        let i_c = mesh.vertices.len() as u32;
-        mesh.colored_vertex(center, core_col);
-        mesh.colored_vertex(p_in0, mid_col);
-        mesh.colored_vertex(p_in1, mid_col);
-        mesh.colored_vertex(p_out0, rim);
-        mesh.colored_vertex(p_out1, rim);
-        mesh.add_triangle(i_c, i_c + 1, i_c + 2);
-        mesh.add_triangle(i_c + 1, i_c + 3, i_c + 4);
-        mesh.add_triangle(i_c + 1, i_c + 4, i_c + 2);
-        painter.add(egui::Shape::mesh(mesh));
-    }
-    painter.circle_stroke(center, radius, Stroke::new(1.0, p.stroke));
+        // Circular HSV wheel beside the vertical custom swatches
+        let (wheel_rect, resp) =
+            ui.allocate_exact_size(Vec2::splat(wheel_size), Sense::click_and_drag());
+        let center = wheel_rect.center();
+        let painter = ui.painter();
 
-    if (resp.clicked() || resp.dragged())
-        && let Some(pos) = resp.interact_pointer_pos()
-    {
-        let dv = pos - center;
-        let dist = dv.length().min(radius);
-        let mut ang = dv.y.atan2(dv.x).to_degrees();
-        if ang < 0.0 {
-            ang += 360.0;
+        let segs = 64usize;
+        let wheel_v = hsv.v.max(0.18);
+        for s in 0..segs {
+            let a0 = (s as f32 / segs as f32) * std::f32::consts::TAU;
+            let a1 = ((s + 1) as f32 / segs as f32) * std::f32::consts::TAU;
+            let hue = (s as f32 / segs as f32) * 360.0;
+            let rim = colors::hsv_to_rgb(colors::Hsv {
+                h: hue,
+                s: 1.0,
+                v: wheel_v,
+            });
+            let mid_col = colors::hsv_to_rgb(colors::Hsv {
+                h: hue,
+                s: 0.5,
+                v: wheel_v,
+            });
+            let core_col = colors::hsv_to_rgb(colors::Hsv {
+                h: hue,
+                s: 0.0,
+                v: wheel_v,
+            });
+            let p_in0 = pos2(
+                center.x + a0.cos() * radius * 0.5,
+                center.y + a0.sin() * radius * 0.5,
+            );
+            let p_in1 = pos2(
+                center.x + a1.cos() * radius * 0.5,
+                center.y + a1.sin() * radius * 0.5,
+            );
+            let p_out0 = pos2(center.x + a0.cos() * radius, center.y + a0.sin() * radius);
+            let p_out1 = pos2(center.x + a1.cos() * radius, center.y + a1.sin() * radius);
+            let mut mesh = egui::Mesh::default();
+            let i_c = mesh.vertices.len() as u32;
+            mesh.colored_vertex(center, core_col);
+            mesh.colored_vertex(p_in0, mid_col);
+            mesh.colored_vertex(p_in1, mid_col);
+            mesh.colored_vertex(p_out0, rim);
+            mesh.colored_vertex(p_out1, rim);
+            mesh.add_triangle(i_c, i_c + 1, i_c + 2);
+            mesh.add_triangle(i_c + 1, i_c + 3, i_c + 4);
+            mesh.add_triangle(i_c + 1, i_c + 4, i_c + 2);
+            painter.add(egui::Shape::mesh(mesh));
         }
-        hsv.h = ang;
-        hsv.s = (dist / radius).clamp(0.0, 1.0);
-        let c = colors::hsv_to_rgb(hsv);
-        *color = Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), color.a());
-        changed = true;
-    }
+        painter.circle_stroke(center, radius, Stroke::new(1.0, p.stroke));
 
-    let rad = hsv.h.to_radians();
-    let dot = pos2(
-        center.x + rad.cos() * radius * hsv.s,
-        center.y + rad.sin() * radius * hsv.s,
-    );
-    let dot_fill = colors::hsv_to_rgb(hsv);
-    painter.circle_filled(dot, 5.0, dot_fill);
-    painter.circle_stroke(dot, 5.5, Stroke::new(1.5, Color32::WHITE));
-    painter.circle_stroke(dot, 6.5, Stroke::new(0.8, Color32::BLACK));
+        if (resp.clicked() || resp.dragged())
+            && let Some(pos) = resp.interact_pointer_pos()
+        {
+            let dv = pos - center;
+            let dist = dv.length().min(radius);
+            let mut ang = dv.y.atan2(dv.x).to_degrees();
+            if ang < 0.0 {
+                ang += 360.0;
+            }
+            hsv.h = ang;
+            hsv.s = (dist / radius).clamp(0.0, 1.0);
+            let c = colors::hsv_to_rgb(hsv);
+            *color = Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), color.a());
+            changed = true;
+        }
+
+        let rad = hsv.h.to_radians();
+        let dot = pos2(
+            center.x + rad.cos() * radius * hsv.s,
+            center.y + rad.sin() * radius * hsv.s,
+        );
+        let dot_fill = colors::hsv_to_rgb(hsv);
+        painter.circle_filled(dot, 5.0, dot_fill);
+        painter.circle_stroke(dot, 5.5, Stroke::new(1.5, Color32::WHITE));
+        painter.circle_stroke(dot, 6.5, Stroke::new(0.8, Color32::BLACK));
+    });
 
     // Custom Brightness gradient bar (#000 -> current hue/sat at V=1.0)
     ui.add_space(6.0);
@@ -1081,113 +1151,373 @@ fn draw_hsv_color_wheel_picker(ui: &mut Ui, color: &mut Color32, p: crate::theme
         }
     });
 
-    // Aligned Harmony + Custom swatch rows (single horizontal rows, never wrapping vertically)
-    ui.add_space(5.0);
-    egui::Grid::new("hsv_wheel_swatch_grid")
-        .num_columns(2)
-        .spacing([6.0, 4.0])
-        .min_col_width(44.0)
-        .show(ui, |ui| {
-            ui.label(RichText::new("Harmony").size(10.0).color(p.text_dim));
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
-                for (offset, tip) in [
-                    (-30.0, "Analogous (-30°)"),
-                    (30.0, "Analogous (+30°)"),
-                    (120.0, "Triadic (+120°)"),
-                    (180.0, "Complementary (180°)"),
-                    (240.0, "Triadic (-120°)"),
-                ] {
-                    let hc = colors::hsv_to_rgb(colors::Hsv {
-                        h: (hsv.h + offset).rem_euclid(360.0),
-                        s: hsv.s.max(0.15),
-                        v: hsv.v.max(0.25),
-                    });
-                    let (hr, hresp) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::click());
-                    ui.painter().rect_filled(hr, 2.0, hc);
-                    ui.painter().rect_stroke(
-                        hr,
-                        2.0,
-                        Stroke::new(1.0, if hresp.hovered() { p.accent } else { p.stroke }),
-                        egui::StrokeKind::Inside,
-                    );
-                    if hresp
-                        .on_hover_cursor(egui::CursorIcon::PointingHand)
-                        .on_hover_text(format!("{tip} {}", colors::hex_of(hc)))
-                        .clicked()
-                    {
-                        *color = Color32::from_rgba_unmultiplied(hc.r(), hc.g(), hc.b(), color.a());
-                        changed = true;
-                    }
-                }
-            });
-            ui.end_row();
-
-            let custom_id = egui::Id::unique("firecraft_custom_color_slots_v2");
-            let mut slots: Vec<Option<Color32>> = ui
-                .ctx()
-                .data(|d| d.get_temp(custom_id))
-                .unwrap_or_else(|| vec![None; 6]);
-            ui.label(RichText::new("Custom").size(10.0).color(p.text_dim));
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
-                for slot in &slots {
-                    let (cr, cresp) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::click());
-                    if let Some(sc) = slot {
-                        ui.painter().rect_filled(cr, 2.0, *sc);
-                        ui.painter().rect_stroke(
-                            cr,
-                            2.0,
-                            Stroke::new(1.0, if cresp.hovered() { p.accent } else { p.stroke }),
-                            egui::StrokeKind::Inside,
-                        );
-                        if cresp
-                            .on_hover_cursor(egui::CursorIcon::PointingHand)
-                            .on_hover_text(format!("Apply custom color {}", colors::hex_of(*sc)))
-                            .clicked()
-                        {
-                            let [r, g, b, _] = sc.to_srgba_unmultiplied();
-                            *color = Color32::from_rgba_unmultiplied(r, g, b, color.a());
-                            changed = true;
-                        }
-                    } else {
-                        ui.painter().rect_filled(cr, 2.0, p.well);
-                        ui.painter().rect_stroke(
-                            cr,
-                            2.0,
-                            Stroke::new(
-                                1.0,
-                                if cresp.hovered() {
-                                    p.accent
-                                } else {
-                                    p.stroke.gamma_multiply(0.75)
-                                },
-                            ),
-                            egui::StrokeKind::Inside,
-                        );
-                        cresp.on_hover_text("Empty slot — click + to save current color");
-                    }
-                }
-                if ui
-                    .add(
-                        egui::Button::new(RichText::new("+").size(11.0).strong().color(p.text))
-                            .min_size(Vec2::new(16.0, 16.0))
-                            .fill(p.panel_alt)
-                            .stroke(Stroke::new(1.0, p.stroke)),
-                    )
-                    .on_hover_text("Add current color to Custom Colors")
+    // Single clean Harmony swatch row below H/S/V (Custom slots sit vertically left of the wheel)
+    ui.add_space(6.0);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(6.0, 0.0);
+        ui.label(RichText::new("Harmony").size(10.0).color(p.text_dim));
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+            for (offset, tip) in [
+                (-30.0, "Analogous (-30°)"),
+                (30.0, "Analogous (+30°)"),
+                (120.0, "Triadic (+120°)"),
+                (180.0, "Complementary (180°)"),
+                (240.0, "Triadic (-120°)"),
+            ] {
+                let hc = colors::hsv_to_rgb(colors::Hsv {
+                    h: (hsv.h + offset).rem_euclid(360.0),
+                    s: hsv.s.max(0.15),
+                    v: hsv.v.max(0.25),
+                });
+                let (hr, hresp) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::click());
+                ui.painter().rect_filled(hr, 2.0, hc);
+                ui.painter().rect_stroke(
+                    hr,
+                    2.0,
+                    Stroke::new(1.0, if hresp.hovered() { p.accent } else { p.stroke }),
+                    egui::StrokeKind::Inside,
+                );
+                if hresp
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                    .on_hover_text(format!("{tip} {}", colors::hex_of(hc)))
                     .clicked()
                 {
-                    let [r, g, b, _] = color.to_srgba_unmultiplied();
-                    let saved = Some(Color32::from_rgb(r, g, b));
-                    slots.retain(|c| *c != saved);
-                    slots.insert(0, saved);
-                    slots.truncate(6);
-                    ui.ctx().data_mut(|d| d.insert_temp(custom_id, slots));
+                    *color = Color32::from_rgba_unmultiplied(hc.r(), hc.g(), hc.b(), color.a());
+                    changed = true;
                 }
-            });
-            ui.end_row();
+            }
         });
+    });
+    changed
+}
+
+/// Compact dark-theme SV-square + vertical Hue/Alpha strips + stacked R/G/B/A/U8
+/// color picker popup used by the Left Tools Rail Fill & Stroke swatches.
+pub(crate) fn compact_sv_color_popup_ui(
+    ui: &mut Ui,
+    p: crate::theme::Palette,
+    title: &str,
+    color: &mut Color32,
+    target_widget_id: &str,
+) -> bool {
+    let mut changed = false;
+    let [mut r_u8, mut g_u8, mut b_u8, mut a_u8] = color.to_srgba_unmultiplied();
+    let mut hsv = colors::rgb_to_hsv(Color32::from_rgb(r_u8, g_u8, b_u8));
+
+    // Title bar: color swatch + title on left, Copy-Hex + Eyedropper icons on right
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(6.0, 0.0);
+        let (sw, _) = ui.allocate_exact_size(Vec2::splat(14.0), Sense::hover());
+        ui.painter().rect_filled(sw, 2.0, *color);
+        ui.painter().rect_stroke(
+            sw,
+            2.0,
+            Stroke::new(1.0, p.stroke),
+            egui::StrokeKind::Inside,
+        );
+        ui.label(RichText::new(title).strong().color(p.text));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+            let (eye_r, eye_resp) = ui.allocate_exact_size(Vec2::splat(18.0), Sense::click());
+            if eye_resp.hovered() {
+                ui.painter().rect_filled(eye_r, 2.0, p.well);
+            }
+            icons::draw(
+                ui.painter(),
+                eye_r.shrink(2.0),
+                icons::Icon::Picker,
+                if eye_resp.hovered() {
+                    p.accent
+                } else {
+                    p.text_dim
+                },
+                1.15,
+            );
+            if eye_resp
+                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                .on_hover_text("Eyedropper (I) — sample color from canvas")
+                .clicked()
+            {
+                ui.ctx().data_mut(|d| {
+                    d.insert_temp(egui::Id::unique("firecraft_activate_eyedropper"), true);
+                    d.insert_temp(
+                        egui::Id::unique("firecraft_activate_eyedropper_target"),
+                        target_widget_id.to_string(),
+                    );
+                });
+                ui.close();
+            }
+            let (cp_r, cp_resp) = ui.allocate_exact_size(Vec2::splat(18.0), Sense::click());
+            if cp_resp.hovered() {
+                ui.painter().rect_filled(cp_r, 2.0, p.well);
+            }
+            icons::draw(
+                ui.painter(),
+                cp_r.shrink(2.0),
+                icons::Icon::Copy,
+                if cp_resp.hovered() {
+                    p.accent
+                } else {
+                    p.text_dim
+                },
+                1.15,
+            );
+            if cp_resp
+                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                .on_hover_text(format!("Copy hex {}", colors::hex_of(*color)))
+                .clicked()
+            {
+                ui.ctx().copy_text(colors::hex_of(*color));
+            }
+        });
+    });
+    ui.add_space(5.0);
+
+    // Body: 122x122 SV square + vertical Hue strip + vertical Alpha strip + stacked R/G/B/A/U8
+    let sv_sz = 122.0_f32;
+    let bar_w = 16.0_f32;
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(7.0, 0.0);
+        // 1. SV Square
+        let (sv_rect, sv_resp) =
+            ui.allocate_exact_size(Vec2::splat(sv_sz), Sense::click_and_drag());
+        let hue_pure = colors::hsv_to_rgb(colors::Hsv {
+            h: hsv.h,
+            s: 1.0,
+            v: 1.0,
+        });
+        let mut sv_mesh = egui::Mesh::default();
+        let cols = 16usize;
+        let rows = 16usize;
+        for gy in 0..=rows {
+            let v = 1.0 - gy as f32 / rows as f32;
+            for gx in 0..=cols {
+                let s = gx as f32 / cols as f32;
+                let c = colors::hsv_to_rgb(colors::Hsv { h: hsv.h, s, v });
+                sv_mesh.colored_vertex(
+                    pos2(
+                        sv_rect.left() + s * sv_rect.width(),
+                        sv_rect.top() + (1.0 - v) * sv_rect.height(),
+                    ),
+                    c,
+                );
+            }
+        }
+        let stride = (cols + 1) as u32;
+        for gy in 0..rows as u32 {
+            for gx in 0..cols as u32 {
+                let i0 = gy * stride + gx;
+                let i1 = i0 + 1;
+                let i2 = i0 + stride;
+                let i3 = i2 + 1;
+                sv_mesh.add_triangle(i0, i1, i3);
+                sv_mesh.add_triangle(i0, i3, i2);
+            }
+        }
+        ui.painter().add(egui::Shape::mesh(sv_mesh));
+        ui.painter().rect_stroke(
+            sv_rect,
+            1.0,
+            Stroke::new(1.0, p.stroke),
+            egui::StrokeKind::Inside,
+        );
+        if (sv_resp.clicked() || sv_resp.dragged())
+            && let Some(pos) = sv_resp.interact_pointer_pos()
+        {
+            hsv.s = ((pos.x - sv_rect.left()) / sv_rect.width()).clamp(0.0, 1.0);
+            hsv.v = (1.0 - (pos.y - sv_rect.top()) / sv_rect.height()).clamp(0.0, 1.0);
+            let c = colors::hsv_to_rgb(hsv);
+            r_u8 = c.r();
+            g_u8 = c.g();
+            b_u8 = c.b();
+            *color = Color32::from_rgba_unmultiplied(r_u8, g_u8, b_u8, a_u8);
+            changed = true;
+        }
+        let thumb_pos = pos2(
+            sv_rect.left() + hsv.s.clamp(0.0, 1.0) * sv_rect.width(),
+            sv_rect.top() + (1.0 - hsv.v.clamp(0.0, 1.0)) * sv_rect.height(),
+        );
+        ui.painter()
+            .circle_filled(thumb_pos, 8.5, Color32::from_rgb(r_u8, g_u8, b_u8));
+        ui.painter()
+            .circle_stroke(thumb_pos, 8.5, Stroke::new(1.6, Color32::WHITE));
+
+        // 2. Vertical Hue Strip (bottom=0° red -> top=360° red, matching reference)
+        let (h_rect, h_resp) =
+            ui.allocate_exact_size(Vec2::new(bar_w, sv_sz), Sense::click_and_drag());
+        let h_steps = 24usize;
+        let mut h_mesh = egui::Mesh::default();
+        for i in 0..=h_steps {
+            let t = i as f32 / h_steps as f32;
+            let hue = (1.0 - t) * 360.0;
+            let hc = colors::hsv_to_rgb(colors::Hsv {
+                h: hue,
+                s: 1.0,
+                v: 1.0,
+            });
+            let y = h_rect.top() + t * h_rect.height();
+            h_mesh.colored_vertex(pos2(h_rect.left(), y), hc);
+            h_mesh.colored_vertex(pos2(h_rect.right(), y), hc);
+        }
+        for i in 0..h_steps as u32 {
+            let base = i * 2;
+            h_mesh.add_triangle(base, base + 1, base + 3);
+            h_mesh.add_triangle(base, base + 3, base + 2);
+        }
+        ui.painter().add(egui::Shape::mesh(h_mesh));
+        ui.painter().rect_stroke(
+            h_rect,
+            1.0,
+            Stroke::new(1.0, p.stroke),
+            egui::StrokeKind::Inside,
+        );
+        if (h_resp.clicked() || h_resp.dragged())
+            && let Some(pos) = h_resp.interact_pointer_pos()
+        {
+            let t = ((pos.y - h_rect.top()) / h_rect.height()).clamp(0.0, 1.0);
+            hsv.h = (1.0 - t) * 360.0;
+            let c = colors::hsv_to_rgb(hsv);
+            r_u8 = c.r();
+            g_u8 = c.g();
+            b_u8 = c.b();
+            *color = Color32::from_rgba_unmultiplied(r_u8, g_u8, b_u8, a_u8);
+            changed = true;
+        }
+        let hy = h_rect.top() + (1.0 - (hsv.h / 360.0).clamp(0.0, 1.0)) * h_rect.height();
+        let h_tri = vec![
+            pos2(h_rect.center().x + 1.0, hy),
+            pos2(h_rect.right() + 3.0, hy - 4.5),
+            pos2(h_rect.right() + 3.0, hy + 4.5),
+        ];
+        ui.painter().add(egui::Shape::convex_polygon(
+            h_tri.clone(),
+            hue_pure,
+            Stroke::NONE,
+        ));
+        ui.painter().add(egui::Shape::closed_line(
+            h_tri,
+            Stroke::new(1.1, Color32::WHITE),
+        ));
+
+        // 3. Vertical Alpha Checkerboard Strip (top=255 -> bottom=0)
+        let (a_rect, a_resp) =
+            ui.allocate_exact_size(Vec2::new(bar_w, sv_sz), Sense::click_and_drag());
+        let cell = 4.0_f32;
+        let nx = (a_rect.width() / cell).ceil() as i32;
+        let ny = (a_rect.height() / cell).ceil() as i32;
+        for cy_i in 0..ny {
+            for cx_i in 0..nx {
+                let dark = (cx_i + cy_i) % 2 == 0;
+                let cr = Rect::from_min_max(
+                    pos2(
+                        a_rect.left() + cx_i as f32 * cell,
+                        a_rect.top() + cy_i as f32 * cell,
+                    ),
+                    pos2(
+                        (a_rect.left() + (cx_i + 1) as f32 * cell).min(a_rect.right()),
+                        (a_rect.top() + (cy_i + 1) as f32 * cell).min(a_rect.bottom()),
+                    ),
+                );
+                ui.painter().rect_filled(
+                    cr,
+                    0.0,
+                    if dark {
+                        Color32::from_gray(52)
+                    } else {
+                        Color32::from_gray(96)
+                    },
+                );
+            }
+        }
+        let mut a_mesh = egui::Mesh::default();
+        let top_c = Color32::from_rgba_unmultiplied(r_u8, g_u8, b_u8, 255);
+        let bot_c = Color32::from_rgba_unmultiplied(r_u8, g_u8, b_u8, 0);
+        a_mesh.colored_vertex(a_rect.left_top(), top_c);
+        a_mesh.colored_vertex(a_rect.right_top(), top_c);
+        a_mesh.colored_vertex(a_rect.right_bottom(), bot_c);
+        a_mesh.colored_vertex(a_rect.left_bottom(), bot_c);
+        a_mesh.add_triangle(0, 1, 2);
+        a_mesh.add_triangle(0, 2, 3);
+        ui.painter().add(egui::Shape::mesh(a_mesh));
+        ui.painter().rect_stroke(
+            a_rect,
+            1.0,
+            Stroke::new(1.0, p.stroke),
+            egui::StrokeKind::Inside,
+        );
+        if (a_resp.clicked() || a_resp.dragged())
+            && let Some(pos) = a_resp.interact_pointer_pos()
+        {
+            let t = ((pos.y - a_rect.top()) / a_rect.height()).clamp(0.0, 1.0);
+            a_u8 = ((1.0 - t) * 255.0).round() as u8;
+            *color = Color32::from_rgba_unmultiplied(r_u8, g_u8, b_u8, a_u8);
+            changed = true;
+        }
+        let ay = a_rect.top() + (1.0 - a_u8 as f32 / 255.0) * a_rect.height();
+        let a_tri = vec![
+            pos2(a_rect.center().x + 1.0, ay),
+            pos2(a_rect.right() + 3.0, ay - 4.5),
+            pos2(a_rect.right() + 3.0, ay + 4.5),
+        ];
+        ui.painter().add(egui::Shape::convex_polygon(
+            a_tri.clone(),
+            p.accent,
+            Stroke::NONE,
+        ));
+        ui.painter().add(egui::Shape::closed_line(
+            a_tri,
+            Stroke::new(1.1, Color32::WHITE),
+        ));
+
+        // 4. Stacked R / G / B / A / U8 column
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(0.0, 4.0);
+            let mut ch_changed = false;
+            for (prefix, val) in [
+                ("R ", &mut r_u8),
+                ("G ", &mut g_u8),
+                ("B ", &mut b_u8),
+                ("A ", &mut a_u8),
+            ] {
+                if ui
+                    .add_sized(
+                        [52.0, 21.0],
+                        egui::DragValue::new(val).prefix(prefix).speed(1.0),
+                    )
+                    .changed()
+                {
+                    ch_changed = true;
+                }
+            }
+            if ch_changed {
+                *color = Color32::from_rgba_unmultiplied(r_u8, g_u8, b_u8, a_u8);
+                changed = true;
+            }
+            ui.add_sized(
+                [52.0, 21.0],
+                egui::Button::new(RichText::new("U8").small().color(p.text_dim))
+                    .fill(p.panel_alt)
+                    .stroke(Stroke::new(1.0, p.stroke)),
+            )
+            .on_hover_text("8-bit sRGBA channels (0–255)");
+        });
+    });
+
+    // Auto-eyedropper when the pointer hovers outside this popup onto the canvas
+    let pop_rect = ui.min_rect().expand(6.0);
+    if ui.input(|i| {
+        i.pointer
+            .hover_pos()
+            .is_some_and(|pp| !pop_rect.contains(pp))
+    }) {
+        ui.ctx().data_mut(|d| {
+            d.insert_temp(
+                egui::Id::unique("firecraft_auto_eyedropper_target"),
+                target_widget_id.to_string(),
+            );
+        });
+    }
     changed
 }
 

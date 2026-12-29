@@ -662,6 +662,15 @@ pub fn draw_auto_shape_preview(
                 .collect();
             painter.add(egui::Shape::closed_line(pts, st));
         }
+        AutoShapeKind::Fire => {
+            let rx = rect.width() * 0.40;
+            let ry = rect.height() * 0.46;
+            let pts: Vec<egui::Pos2> = crate::doc::fire_flame_normalized_points()
+                .iter()
+                .map(|&(nx, ny)| pos2(c.x + nx * rx, c.y + ny * ry))
+                .collect();
+            painter.add(egui::Shape::closed_line(pts, st));
+        }
         AutoShapeKind::Cube => {
             let b = rect.shrink(2.0);
             let d = 5.0;

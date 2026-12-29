@@ -26,6 +26,7 @@ pub enum AutoShapeKind {
     Heart,
     Cube,
     Cylinder,
+    Fire,
     Frame,
     Pinwheel,
     Wave,
@@ -35,7 +36,7 @@ pub enum AutoShapeKind {
 }
 
 impl AutoShapeKind {
-    pub const ALL: [AutoShapeKind; 26] = [
+    pub const ALL: [AutoShapeKind; 27] = [
         AutoShapeKind::Arrow,
         AutoShapeKind::ArrowLine,
         AutoShapeKind::BeveledRect,
@@ -47,6 +48,7 @@ impl AutoShapeKind {
         AutoShapeKind::Cube,
         AutoShapeKind::Cylinder,
         AutoShapeKind::Donut,
+        AutoShapeKind::Fire,
         AutoShapeKind::Frame,
         AutoShapeKind::Gear,
         AutoShapeKind::Heart,
@@ -103,6 +105,7 @@ impl AutoShapeKind {
             AutoShapeKind::Heart => "Heart",
             AutoShapeKind::Cube => "3D Cube",
             AutoShapeKind::Cylinder => "Cylinder",
+            AutoShapeKind::Fire => "Fire",
             AutoShapeKind::Frame => "Frame",
             AutoShapeKind::Pinwheel => "Pinwheel",
             AutoShapeKind::Wave => "Wave",
@@ -239,6 +242,13 @@ impl SmartShapeParams {
                 param1: 0.55,
                 param2: 0.0,
             },
+            AutoShapeKind::Fire => Self {
+                kind,
+                center,
+                half_size: Vec2::new(52.0, 66.0),
+                param1: 0.55,
+                param2: 0.0,
+            },
             AutoShapeKind::Cube => Self {
                 kind,
                 center,
@@ -354,6 +364,7 @@ impl SmartShapeParams {
             }
             AutoShapeKind::Crescent
             | AutoShapeKind::Heart
+            | AutoShapeKind::Fire
             | AutoShapeKind::Cube
             | AutoShapeKind::Cylinder
             | AutoShapeKind::Frame
@@ -445,6 +456,7 @@ impl SmartShapeParams {
             }
             AutoShapeKind::Crescent
             | AutoShapeKind::Heart
+            | AutoShapeKind::Fire
             | AutoShapeKind::Cube
             | AutoShapeKind::Cylinder
             | AutoShapeKind::Frame
@@ -706,6 +718,17 @@ impl SmartShapeParams {
                     handles: vec![],
                 }
             }
+            AutoShapeKind::Fire => {
+                let pts = fire_flame_normalized_points()
+                    .iter()
+                    .map(|&(nx, ny)| c + Vec2::new(nx * hs.x, ny * hs.y))
+                    .collect();
+                Shape::Path {
+                    points: pts,
+                    closed: true,
+                    handles: vec![],
+                }
+            }
             AutoShapeKind::Cube => {
                 let d = hs.x * self.param1.clamp(0.15, 0.45);
                 let lo = c - hs + Vec2::new(0.0, d);
@@ -942,6 +965,66 @@ pub enum Shape {
 
 fn default_symbol_instance_size() -> Vec2 {
     Vec2::splat(64.0)
+}
+
+/// Normalized `[-1, 1]` closed silhouette contour for the FireCraft Flame (`AutoShapeKind::Fire`).
+pub fn fire_flame_normalized_points() -> &'static [(f32, f32)] {
+    &[
+        (0.12, -1.00),
+        (0.02, -0.86),
+        (-0.22, -0.70),
+        (-0.34, -0.56),
+        (-0.34, -0.42),
+        (-0.48, -0.58),
+        (-0.54, -0.42),
+        (-0.44, -0.18),
+        (-0.40, -0.02),
+        (-0.54, 0.06),
+        (-0.66, -0.14),
+        (-0.78, -0.32),
+        (-0.98, -0.38),
+        (-0.82, -0.20),
+        (-0.78, 0.00),
+        (-0.94, 0.30),
+        (-0.94, 0.56),
+        (-0.76, 0.78),
+        (-0.48, 0.92),
+        (-0.22, 1.00),
+        (-0.46, 0.80),
+        (-0.56, 0.56),
+        (-0.44, 0.34),
+        (-0.20, 0.14),
+        (-0.08, -0.08),
+        (-0.14, -0.24),
+        (0.06, -0.12),
+        (0.14, 0.08),
+        (0.06, 0.30),
+        (-0.04, 0.50),
+        (0.02, 0.64),
+        (0.14, 0.68),
+        (0.28, 0.56),
+        (0.30, 0.36),
+        (0.26, 0.24),
+        (0.46, 0.40),
+        (0.54, 0.64),
+        (0.46, 0.82),
+        (0.34, 0.96),
+        (0.62, 0.84),
+        (0.84, 0.64),
+        (0.98, 0.40),
+        (0.98, 0.18),
+        (0.88, 0.04),
+        (0.84, 0.24),
+        (0.74, 0.04),
+        (0.56, -0.16),
+        (0.38, -0.32),
+        (0.28, -0.44),
+        (0.26, -0.28),
+        (0.12, -0.44),
+        (0.10, -0.60),
+        (0.20, -0.78),
+        (0.18, -0.92),
+    ]
 }
 
 /// Geometry shape used by a web hotspot overlay.

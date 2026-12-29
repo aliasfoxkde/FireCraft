@@ -800,16 +800,22 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
         let menu_w = 20.0;
         let btn_h = 18.0;
 
-        // Flat "+" button next to the last visible tab for adding custom tabs / extensions
-        let tabs_right_est = collapse_rect.right()
-            + 8.0
-            + tab_labels
-                .iter()
-                .map(|l| (l.len() as f32 * 6.6) + 20.0)
-                .sum::<f32>();
+        // Flat "+" button placed directly after the last rendered tab using its measured end X.
+        let tabs_right_exact = ui
+            .ctx()
+            .data(|d| d.get_temp::<f32>(egui::Id::unique(("panel_tabs_end_x", "Properties"))))
+            .map(|end_x| end_x + 4.0)
+            .unwrap_or_else(|| {
+                collapse_rect.right()
+                    + 6.0
+                    + tab_labels
+                        .iter()
+                        .map(|l| (l.len() as f32 * 5.6) + 12.0)
+                        .sum::<f32>()
+            });
         let add_r = egui::Rect::from_min_size(
             egui::pos2(
-                tabs_right_est.min(ui.max_rect().right() - btn_w - menu_w - 28.0),
+                tabs_right_exact.min(ui.max_rect().right() - btn_w - menu_w - 28.0),
                 collapse_rect.center().y - btn_h * 0.5,
             ),
             Vec2::new(20.0, btn_h),

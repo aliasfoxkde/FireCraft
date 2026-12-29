@@ -390,31 +390,37 @@ pub(crate) fn take_browser_pastes() -> Vec<String> {
 #[wasm_bindgen::prelude::wasm_bindgen(inline_js = "
 export function fc_write_clipboard_formats(privateBytes, svgText, pngBytes, onResult) {
   try {
-    if (!navigator.clipboard || typeof ClipboardItem === 'undefined') return false;
-    const privateBlob = new Blob([privateBytes], { type: 'application/x-firecraft-objects+json' });
-    const svgBlob = new Blob([svgText], { type: 'image/svg+xml' });
+    // Persist full editable FireCraft object data in same-origin localStorage for
+    // instant, zero-permission lossless copy/paste across FireCraft tabs & PWA.
+    try {
+      let bin = '';
+      const chunk = 0x8000;
+      for (let i = 0; i < privateBytes.length; i += chunk) {
+        bin += String.fromCharCode.apply(null, privateBytes.subarray(i, i + chunk));
+      }
+      window.localStorage.setItem('firecraft:clipboard_v1', btoa(bin));
+    } catch (_) {}
+    if (!navigator.clipboard || typeof ClipboardItem === 'undefined') {
+      onResult(false);
+      return false;
+    }
+    // Avoid Chromium/Edge's clipboard-read permission dialog caused by custom
+    // web MIME types or missing user activation.
+    if (navigator.userActivation && !navigator.userActivation.isActive) {
+      onResult(false);
+      return true;
+    }
     const pngBlob = new Blob([pngBytes], { type: 'image/png' });
     const data = { 'image/png': pngBlob };
-    if (typeof ClipboardItem.supports === 'function') {
-      if (ClipboardItem.supports('image/svg+xml')) data['image/svg+xml'] = svgBlob;
-      const privateType = 'web application/x-firecraft-objects+json';
-      if (ClipboardItem.supports(privateType)) data[privateType] = privateBlob;
+    if (typeof ClipboardItem.supports === 'function' && ClipboardItem.supports('image/svg+xml')) {
+      data['image/svg+xml'] = new Blob([svgText], { type: 'image/svg+xml' });
     }
     navigator.clipboard.write([new ClipboardItem(data)])
       .then(() => onResult(true)).catch(() => onResult(false));
     return true;
   } catch (_) {
-    try {
-      if (!navigator.clipboard || typeof ClipboardItem === 'undefined') return false;
-      const pngBlob = new Blob([pngBytes], { type: 'image/png' });
-      const data = { 'image/png': pngBlob };
-      if (typeof ClipboardItem.supports === 'function' && ClipboardItem.supports('image/svg+xml')) {
-        data['image/svg+xml'] = new Blob([svgText], { type: 'image/svg+xml' });
-      }
-      navigator.clipboard.write([new ClipboardItem(data)])
-        .then(() => onResult(true)).catch(() => onResult(false));
-      return true;
-    } catch (_) { onResult(false); return true; }
+    onResult(false);
+    return false;
   }
 }
 
