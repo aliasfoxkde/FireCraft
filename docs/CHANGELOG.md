@@ -2193,6 +2193,7 @@ Current version: **0.4.9**.
 
 ### Fixes
 
+- **ci**: overwrite cached llvm cov binary on cache miss (649a5a48)
 - **persistence**: guard pending browser snapshots (efdd8ab8)
 - **formats**: refuse lossy group and slice conversions (26eff1bb)
 - **site**: improve hero mobile fit and legibility (dad4c0f3)
@@ -2223,6 +2224,7 @@ Current version: **0.4.9**.
 
 ### Documentation
 
+- refresh generated changelog (983f2551)
 - record current-main size gate validation (4c3c9557)
 - record browser lifecycle persistence guard (1dc73687)
 - record full workspace and exact-head gates (d4de5e9d)
