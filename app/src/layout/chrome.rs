@@ -670,6 +670,14 @@ fn extensions_panel(ui: &mut Ui, app: &mut FireCraft) {
     panels::extensions_manager_panel(ui, app);
 }
 
+fn recommended_bottom_tab_height(tab: usize) -> f32 {
+    match tab {
+        2 => 152.0,     // Extensions: header + 3 equal-height compact cards
+        3..=6 => 210.0, // Intelligence / Notebook / Terminal / Debug
+        _ => 134.0,     // Properties / Symbol Properties
+    }
+}
+
 pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
     // Core Fireworks CS6 bottom dock tabs are always visible; Intelligence, Notebook,
     // Terminal, and Debug appear only when their corresponding extension is enabled.
@@ -708,7 +716,7 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
             );
         }
         if grip_resp.double_clicked() {
-            app.bottom_height = 134.0;
+            app.bottom_height = recommended_bottom_tab_height(active_tab);
         }
         if grip_resp.dragged() {
             let dy = ui.ctx().input(|i| i.pointer.delta().y);
@@ -853,7 +861,13 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
         app.bottom_collapsed = !app.bottom_collapsed;
     }
     if app.bottom_tab == tab_before_body {
-        app.bottom_tab = tab_ids[visible_tab.min(tab_ids.len() - 1)];
+        let next_tab = tab_ids[visible_tab.min(tab_ids.len() - 1)];
+        if next_tab != tab_before_body {
+            app.bottom_tab = next_tab;
+            app.bottom_height = recommended_bottom_tab_height(next_tab);
+        }
+    } else {
+        app.bottom_height = recommended_bottom_tab_height(app.bottom_tab);
     }
 
     // Right-click context menu for ALL bottom dock tabs (Properties, Symbol Properties,

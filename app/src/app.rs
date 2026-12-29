@@ -960,6 +960,8 @@ pub struct FireCraft {
     pub last_persist: f64,
     /// Workspace hash written during the last snapshot.
     pub last_workspace_sig: u64,
+    /// Document session revision signature written during the last snapshot.
+    pub last_saved_doc_sig: u64,
     /// Last `firecraft:dirty` flag value pushed to the browser.
     pub last_dirty_flag: bool,
     pub dragging_panel: Option<PanelId>,
@@ -1368,6 +1370,7 @@ impl FireCraft {
             next_panel_group_id: 100,
             last_persist: 0.0,
             last_workspace_sig: 0,
+            last_saved_doc_sig: 0,
             last_dirty_flag: false,
             dragging_panel: None,
             dragging_group: None,
