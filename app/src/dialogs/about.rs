@@ -20,7 +20,9 @@ pub fn update_dialog(app: &mut FireCraft) {
         .resizable(false)
         .movable(true)
         .default_width(470.0)
-        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+        .movable(true)
+        .pivot(egui::Align2::CENTER_CENTER)
+        .default_pos(app.ctx.content_rect().center())
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,
@@ -143,7 +145,9 @@ pub fn about_dialog(app: &mut FireCraft) {
         .min_width(520.0)
         .default_height(440.0)
         .min_height(360.0)
-        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+        .movable(true)
+        .pivot(egui::Align2::CENTER_CENTER)
+        .default_pos(app.ctx.content_rect().center())
         .show(&app.ctx.clone(), |ui| {
             ui.horizontal(|ui| {
                 if let Some(tex) = &app.logo_tex {
@@ -280,7 +284,9 @@ pub fn pwa_install_dialog(app: &mut FireCraft) {
         .resizable(false)
         .movable(true)
         .default_width(440.0)
-        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+        .movable(true)
+        .pivot(egui::Align2::CENTER_CENTER)
+        .default_pos(app.ctx.content_rect().center())
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,
@@ -359,7 +365,9 @@ pub fn keyboard_shortcuts_dialog(app: &mut FireCraft) {
         .movable(true)
         .default_width(560.0)
         .default_height(420.0)
-        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+        .movable(true)
+        .pivot(egui::Align2::CENTER_CENTER)
+        .default_pos(app.ctx.content_rect().center())
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,

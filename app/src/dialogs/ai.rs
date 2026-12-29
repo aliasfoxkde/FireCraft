@@ -27,7 +27,9 @@ pub fn custom_theme_dialog(app: &mut FireCraft) {
         .movable(true)
         .default_width(480.0)
         .default_height(540.0)
-        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+        .movable(true)
+        .pivot(egui::Align2::CENTER_CENTER)
+        .default_pos(app.ctx.content_rect().center())
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,
@@ -538,7 +540,9 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
         .resizable(false)
         .movable(true)
         .default_width(470.0)
-        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+        .movable(true)
+        .pivot(egui::Align2::CENTER_CENTER)
+        .default_pos(app.ctx.content_rect().center())
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,

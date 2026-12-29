@@ -12,7 +12,7 @@ pub fn find_replace_dialog(app: &mut FireCraft) {
     let mut open = app.show_find_replace;
     let mut close_now = false;
     let selected_colors = collect_selection_colors(app);
-    modal_window("Find and Replace", 500.0)
+    modal_window(&app.ctx, "Find and Replace", 500.0)
         .open(&mut open)
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
