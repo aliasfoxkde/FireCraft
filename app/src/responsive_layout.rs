@@ -40,6 +40,7 @@ struct State {
     tool_chooser_open: bool,
     gestures_enabled: bool,
     edge_swipe_start: Option<egui::Pos2>,
+    panel_handle_swipe_start: Option<egui::Pos2>,
 }
 impl Default for State {
     fn default() -> Self {
@@ -52,6 +53,7 @@ impl Default for State {
             tool_chooser_open: false,
             gestures_enabled: true,
             edge_swipe_start: None,
+            panel_handle_swipe_start: None,
         }
     }
 }
@@ -413,6 +415,28 @@ fn panel_overlay(
                 .show(ui, |ui| {
                     ui.set_width(width - 16.0);
                     ui.set_max_height(height - 16.0);
+                    ui.horizontal(|ui| {
+                        let leading = ((ui.available_width() - 80.0) * 0.5).max(0.0);
+                        ui.add_space(leading);
+                        let (handle, response) =
+                            ui.allocate_exact_size(Vec2::new(80.0, 44.0), Sense::click_and_drag());
+                        ui.painter().rect_filled(
+                            egui::Rect::from_center_size(handle.center(), Vec2::new(40.0, 5.0)),
+                            2.5,
+                            app.palette.text_dim,
+                        );
+                        response.widget_info(|| {
+                            egui::WidgetInfo::labeled(
+                                egui::Role::Button,
+                                true,
+                                "Dismiss mobile panel with downward swipe",
+                            )
+                        });
+                        if handle_panel_handle_swipe(ui.ctx(), handle, app, state) {
+                            state.destination = Destination::Tools;
+                        }
+                        response.on_hover_text("Swipe down to close this panel");
+                    });
                     ui.horizontal(|ui| {
                         ui.heading(match state.destination {
                             Destination::Properties => "Properties",
@@ -839,7 +863,7 @@ fn handle_right_edge_swipe(
             input.pointer.interact_pos(),
         )
     });
-    if pressed {
+    if pressed || (down && state.edge_swipe_start.is_none()) {
         state.edge_swipe_start = press_origin.filter(|point| {
             point.x >= viewport.right() - 32.0
                 && point.y >= viewport.top() + 48.0
@@ -862,6 +886,46 @@ fn handle_right_edge_swipe(
 fn should_open_more_from_right_edge(start: egui::Pos2, end: egui::Pos2) -> bool {
     let delta = end - start;
     delta.x <= -64.0 && delta.y.abs() <= (delta.x.abs() * 0.7).max(72.0)
+}
+
+fn should_close_panel_on_swipe(enabled: bool, delta: Vec2) -> bool {
+    enabled && delta.y >= 64.0 && delta.y > delta.x.abs()
+}
+
+fn handle_panel_handle_swipe(
+    ctx: &egui::Context,
+    handle: egui::Rect,
+    app: &mut FireCraft,
+    state: &mut State,
+) -> bool {
+    if !state.gestures_enabled || !ctx.input(|input| input.has_touch_screen()) {
+        state.panel_handle_swipe_start = None;
+        return false;
+    }
+    let (pressed, released, down, press_origin, position) = ctx.input(|input| {
+        (
+            input.pointer.button_pressed(egui::PointerButton::Primary),
+            input.pointer.button_released(egui::PointerButton::Primary),
+            input.pointer.primary_down(),
+            input.pointer.press_origin(),
+            input.pointer.interact_pos(),
+        )
+    });
+    if pressed || (down && state.panel_handle_swipe_start.is_none()) {
+        state.panel_handle_swipe_start =
+            press_origin.filter(|origin| handle.expand(16.0).contains(*origin));
+    }
+    let triggered = state
+        .panel_handle_swipe_start
+        .zip(position)
+        .is_some_and(|(start, end)| should_close_panel_on_swipe(true, end - start));
+    if released || !down || triggered {
+        state.panel_handle_swipe_start = None;
+    }
+    if triggered {
+        app.cancel_active_gesture();
+    }
+    triggered
 }
 
 #[cfg(test)]
@@ -923,8 +987,25 @@ mod tests {
     #[test]
     fn inward_right_edge_swipe_opens_more_without_accepting_canvas_or_diagonal_drags() {
         let start = egui::pos2(388.0, 420.0);
-        assert!(should_open_more_from_right_edge(start, egui::pos2(320.0, 430.0)));
-        assert!(!should_open_more_from_right_edge(start, egui::pos2(340.0, 430.0)));
-        assert!(!should_open_more_from_right_edge(start, egui::pos2(300.0, 500.0)));
+        assert!(should_open_more_from_right_edge(
+            start,
+            egui::pos2(320.0, 430.0)
+        ));
+        assert!(!should_open_more_from_right_edge(
+            start,
+            egui::pos2(340.0, 430.0)
+        ));
+        assert!(!should_open_more_from_right_edge(
+            start,
+            egui::pos2(300.0, 500.0)
+        ));
+    }
+
+    #[test]
+    fn downward_panel_handle_swipe_requires_enabled_and_vertical_motion() {
+        assert!(should_close_panel_on_swipe(true, Vec2::new(8.0, 72.0)));
+        assert!(!should_close_panel_on_swipe(true, Vec2::new(8.0, 52.0)));
+        assert!(!should_close_panel_on_swipe(true, Vec2::new(80.0, 72.0)));
+        assert!(!should_close_panel_on_swipe(false, Vec2::new(0.0, 90.0)));
     }
 }
