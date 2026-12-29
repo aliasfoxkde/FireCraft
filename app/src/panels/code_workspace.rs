@@ -8,6 +8,7 @@ mod marketplace;
 pub use marketplace::extensions_marketplace_window;
 
 mod hybrid_editor;
+pub use hybrid_editor::flush_before_shutdown as flush_hybrid_editor_before_shutdown;
 pub use hybrid_editor::restore_from_workspace_settings as restore_hybrid_editor_settings;
 pub use hybrid_editor::show_window as show_hybrid_editor_window;
 

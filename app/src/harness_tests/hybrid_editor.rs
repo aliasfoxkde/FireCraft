@@ -38,10 +38,9 @@ fn hybrid_editor_settings_round_trip_through_workspace_preferences() {
     state.content = "# Plan\n\nKeep one source.".to_string();
     state.mode = crate::panels::code_workspace::HybridEditorMode::Markdown;
     state.autosave_minutes = 7;
-    let stored = state.stored_value();
-    app.code_workspace
-        .set_extension_setting("core.hybrid-editor", stored)
-        .expect("installed extension accepts its data settings");
+    state.dirty_since = Some(1.0);
+    crate::panels::code_workspace::flush_hybrid_editor_before_shutdown(&mut app.code_workspace);
+    assert!(app.code_workspace.hybrid_editor.dirty_since.is_none());
 
     let mut restored = crate::panels::CodeWorkspaceState::default();
     restored.set_extension_enabled("core.hybrid-editor", true);

@@ -11405,6 +11405,9 @@ impl eframe::App for FireCraft {
 
     fn on_exit(&mut self, _gl: Option<&glow::Context>) {
         // Flush the workspace snapshot once, at quit, so nothing is lost.
+        crate::panels::code_workspace::flush_hybrid_editor_before_shutdown(
+            &mut self.code_workspace,
+        );
         crate::persistence::save(self);
     }
 

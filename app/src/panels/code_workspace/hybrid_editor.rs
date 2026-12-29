@@ -141,3 +141,12 @@ pub fn restore_from_workspace_settings(workspace: &mut CodeWorkspaceState) {
         workspace.hybrid_editor.restore_value(&value);
     }
 }
+
+pub fn flush_before_shutdown(workspace: &mut CodeWorkspaceState) {
+    let value = workspace.hybrid_editor.stored_value();
+    if workspace.extension_settings.get(EXTENSION_ID) != Some(&value) {
+        let _ = workspace.set_extension_setting(EXTENSION_ID, value);
+    }
+    workspace.hybrid_editor.last_saved_content = workspace.hybrid_editor.content.clone();
+    workspace.hybrid_editor.dirty_since = None;
+}
