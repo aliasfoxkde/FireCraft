@@ -771,14 +771,24 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
     // Only auto-fit when explicitly requested (tab switch or double-click reset) and
     // never mid-drag, so selecting/drawing objects never shifts the canvas vertically.
     if fit_pending && !collapsed && !app.bottom_floating && app.drag.is_none() {
+        // `panel_impl` wraps the body in a greedy ScrollArea, and the Properties /
+        // Symbol Properties bodies add their own greedy ScrollArea on top. A greedy
+        // body therefore reports the container height back instead of its natural
+        // content height; trusting that measurement grows the dock +4px on every tab
+        // switch (the height ratchet). Only trust the measurement when the content is
+        // genuinely shorter than the viewport; otherwise keep the current height and
+        // let the content scroll.
+        let alloc_body_h = (app.bottom_height - 36.0).clamp(58.0, (max_bottom_h - 36.0).max(64.0));
         let desired = if matches!(active_tab, 3..=6) {
             // Internal-scroll developer panes (Intelligence / Notebook / Terminal / Debug)
             // use a clean viewport-proportional height instead of greedy ScrollArea height.
             (viewport_h * 0.24).clamp(176.0, 260.0)
-        } else if measured_body_h > 0.0 {
+        } else if measured_body_h <= 0.0 {
+            recommended_bottom_tab_height(active_tab)
+        } else if measured_body_h < alloc_body_h - 1.0 {
             (measured_body_h + 36.0).clamp(min_bottom_h, max_bottom_h)
         } else {
-            recommended_bottom_tab_height(active_tab)
+            app.bottom_height
         };
         if (desired - app.bottom_height).abs() > 2.0 {
             app.bottom_height = desired;

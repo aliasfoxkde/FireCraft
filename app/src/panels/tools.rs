@@ -1798,13 +1798,13 @@ fn tool_group_flyout(ui: &mut Ui, app: &mut FireCraft, opened_now: bool) {
                             fly_w,
                             icons::Icon::Undo,
                             "Reset Pencil",
-                            "Reset Pencil size (2 px) and smoothing (35%)",
+                            "Reset Pencil size (2 px) and smoothing (0%)",
                             false,
                         ) {
                             app.brush_size = 2.0;
-                            app.stroke_smoothing = 0.35;
+                            app.stroke_smoothing = 0.0;
                             app.set_tool(Tool::Pencil);
-                            app.status = "Reset Pencil to defaults (2 px, 35% smooth)".to_string();
+                            app.status = "Reset Pencil to defaults (2 px, 0% smooth)".to_string();
                             custom_close = true;
                         }
                     } else if group.name == "Line" {

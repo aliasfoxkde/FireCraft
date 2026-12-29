@@ -1495,7 +1495,7 @@ impl FireCraft {
             brush_feather: 0.25,
             brush_opacity: 1.0,
             brush_flow: 1.0,
-            stroke_smoothing: 0.35,
+            stroke_smoothing: 0.0,
             brush_pressure_size: true,
             brush_pressure_opacity: false,
             brush_pressure_flow: false,

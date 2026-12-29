@@ -117,3 +117,106 @@ fn mirror_tool_flips_raster_and_vector_objects() {
         _ => panic!("expected bitmap"),
     }
 }
+
+#[test]
+fn brush_fast_stroke_follows_raw_pointer_without_smoothing_lag() {
+    let mut app = FireCraft::new(None);
+    app.set_tool(Tool::Brush);
+    app.brush_size = 10.0;
+    app.stroke_smoothing = 0.0; // Default: no smoothing
+
+    let start = Vec2::new(100.0, 100.0);
+    app.on_pointer_down(start, Vec2::ZERO, false, false, false);
+    assert!(matches!(
+        app.drag.as_ref().map(|d| d.kind),
+        Some(DragKind::Paint)
+    ));
+
+    // Simulate fast pointer moves with large deltas
+    let points = [
+        Vec2::new(120.0, 105.0),
+        Vec2::new(150.0, 115.0),
+        Vec2::new(180.0, 130.0),
+        Vec2::new(210.0, 150.0),
+    ];
+    for &pt in &points {
+        app.on_pointer_drag(pt, false);
+    }
+
+    // With smoothing=0.0, the path should contain the raw pointer coordinates
+    let path = app.drag.as_ref().map(|d| &d.path).expect("drag active");
+    assert!(path.len() >= 2, "path should have at least 2 points");
+
+    // First point is the start
+    assert!((path[0] - start).length() < 0.5);
+
+    // Subsequent points should be close to the raw pointer positions
+    // (allowing for min_step filtering which may skip some points)
+    for (i, &expected) in points.iter().enumerate() {
+        if i + 1 < path.len() {
+            let actual = path[i + 1];
+            let dist = (actual - expected).length();
+            assert!(
+                dist < 15.0,
+                "point {} should be close to raw pointer {:?}, got {:?} (dist={})",
+                i + 1,
+                expected,
+                actual,
+                dist
+            );
+        }
+    }
+
+    app.on_pointer_up(points[points.len() - 1], false);
+}
+
+#[test]
+fn pencil_fast_stroke_follows_raw_pointer_without_smoothing_lag() {
+    let mut app = FireCraft::new(None);
+    app.set_tool(Tool::Pencil);
+    app.brush_size = 2.0;
+    app.stroke_smoothing = 0.0; // Default: no smoothing
+
+    let start = Vec2::new(50.0, 50.0);
+    app.on_pointer_down(start, Vec2::ZERO, false, false, false);
+    assert!(matches!(
+        app.drag.as_ref().map(|d| d.kind),
+        Some(DragKind::Paint)
+    ));
+
+    // Simulate fast pointer moves
+    let points = [
+        Vec2::new(70.0, 55.0),
+        Vec2::new(95.0, 65.0),
+        Vec2::new(120.0, 80.0),
+        Vec2::new(145.0, 100.0),
+    ];
+    for &pt in &points {
+        app.on_pointer_drag(pt, false);
+    }
+
+    // With smoothing=0.0, the path should contain the raw pointer coordinates
+    let path = app.drag.as_ref().map(|d| &d.path).expect("drag active");
+    assert!(path.len() >= 2, "path should have at least 2 points");
+
+    // First point is the start
+    assert!((path[0] - start).length() < 0.5);
+
+    // Subsequent points should be close to the raw pointer positions
+    for (i, &expected) in points.iter().enumerate() {
+        if i + 1 < path.len() {
+            let actual = path[i + 1];
+            let dist = (actual - expected).length();
+            assert!(
+                dist < 15.0,
+                "point {} should be close to raw pointer {:?}, got {:?} (dist={})",
+                i + 1,
+                expected,
+                actual,
+                dist
+            );
+        }
+    }
+
+    app.on_pointer_up(points[points.len() - 1], false);
+}
