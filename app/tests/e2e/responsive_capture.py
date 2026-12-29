@@ -108,9 +108,11 @@ def main() -> int:
             if width < 900:
                 if touch_context:
                     page.touchscreen.tap(22, 24)
+                    page.wait_for_timeout(100)
                     menu_capture = args.out / f"{name}-menu.png"
                     page.screenshot(path=str(menu_capture), full_page=True)
                     page.touchscreen.tap(22, 24)
+                    page.wait_for_timeout(100)
                     interactions["hamburger_menu_tapped"] = True
                     page.touchscreen.tap(width * 0.7, height - 27)
                     page.touchscreen.tap(width * 0.1, height - 27)
