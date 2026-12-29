@@ -26,6 +26,7 @@ pub enum PresentationOverride {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Destination {
     Tools,
+    Properties,
     Panel(PanelId),
     More,
 }
@@ -35,7 +36,11 @@ struct State {
     destination: Destination,
     more_panel: PanelId,
     menu_open: bool,
+    notifications_open: bool,
     tool_chooser_open: bool,
+    gestures_enabled: bool,
+    edge_swipe_start: Option<egui::Pos2>,
+    panel_handle_swipe_start: Option<egui::Pos2>,
 }
 impl Default for State {
     fn default() -> Self {
@@ -44,7 +49,11 @@ impl Default for State {
             destination: Destination::Tools,
             more_panel: PanelId::Align,
             menu_open: false,
+            notifications_open: false,
             tool_chooser_open: false,
+            gestures_enabled: true,
+            edge_swipe_start: None,
+            panel_handle_swipe_start: None,
         }
     }
 }
@@ -89,14 +98,17 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) -> bool {
     app.tick_animation(&ctx, ui.input(|i| i.time));
     let state_id = ui.make_persistent_id("responsive_editor_state");
     let mode_id = ui.make_persistent_id("responsive_editor_override");
+    let gestures_id = ui.make_persistent_id("responsive_gestures_enabled");
     let mut state = ctx.data_mut(|data| {
         let mut state = data.get_temp::<State>(state_id).unwrap_or_default();
         state.mode = data
             .get_persisted(mode_id)
             .unwrap_or(PresentationOverride::Auto);
+        state.gestures_enabled = data.get_persisted(gestures_id).unwrap_or(true);
         state
     });
     let stored_mode = state.mode;
+    let stored_gestures = state.gestures_enabled;
     let touch = ctx.input(|i| i.has_touch_screen());
     let (responsive, class, orientation) = resolve(viewport.size(), touch, state.mode);
     if !responsive {
@@ -106,6 +118,13 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) -> bool {
     if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
         state.destination = Destination::Tools;
         state.menu_open = false;
+        state.notifications_open = false;
+        state.tool_chooser_open = false;
+    }
+    if handle_right_edge_swipe(&ctx, viewport, app, &mut state) {
+        state.destination = Destination::More;
+        state.menu_open = false;
+        state.notifications_open = false;
         state.tool_chooser_open = false;
     }
 
@@ -143,11 +162,46 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) -> bool {
                                     app.pending_fit = true;
                                 }
                             });
+                            ui.horizontal(|ui| {
+                                if ui.button("Extensions…").clicked() {
+                                    app.code_workspace.ext_manager.open = true;
+                                    state.menu_open = false;
+                                }
+                                if app.code_workspace.extension_enabled("core.whiteboard")
+                                    && ui.button("Whiteboard").clicked()
+                                {
+                                    app.code_workspace.whiteboard.open = true;
+                                    state.menu_open = false;
+                                }
+                                if app.code_workspace.extension_enabled("core.hybrid-editor")
+                                    && ui.button("Hybrid Editor").clicked()
+                                {
+                                    app.code_workspace.hybrid_editor.open = true;
+                                    state.menu_open = false;
+                                }
+                                if app.code_workspace.extension_enabled("core.agentic-ide")
+                                    && ui.button("Agentic IDE").clicked()
+                                {
+                                    crate::panels::agentic_ide::open(app);
+                                    state.menu_open = false;
+                                }
+                                if app
+                                    .code_workspace
+                                    .extension_enabled(crate::panels::simple_sculpt3d::EXTENSION_ID)
+                                    && ui.button("SimpleSculpt3D").clicked()
+                                {
+                                    app.code_workspace.simple_sculpt3d_open = true;
+                                    state.menu_open = false;
+                                }
+                            });
                         });
                 });
         });
     if state.destination != Destination::Tools {
         panel_overlay(ui, app, &mut state, class, orientation);
+    }
+    if state.notifications_open {
+        notifications_overlay(ui, app, &mut state);
     }
     if state.menu_open {
         menu(ui, app, &mut state);
@@ -158,6 +212,9 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) -> bool {
     ctx.data_mut(|data| data.insert_temp(state_id, state));
     if state.mode != stored_mode {
         ctx.data_mut(|data| data.insert_persisted(mode_id, state.mode));
+    }
+    if state.gestures_enabled != stored_gestures {
+        ctx.data_mut(|data| data.insert_persisted(gestures_id, state.gestures_enabled));
     }
     true
 }
@@ -256,21 +313,28 @@ fn nav(ui: &mut egui::Ui, app: &mut FireCraft, state: &mut State) {
                 let width = ui.available_width() / 5.0;
                 for (label, destination) in [
                     ("Tools", Destination::Tools),
+                    ("Properties", Destination::Properties),
                     ("Layers", Destination::Panel(PanelId::Layers)),
                     ("Pages", Destination::Panel(PanelId::Pages)),
-                    ("States", Destination::Panel(PanelId::States)),
                     ("More", Destination::More),
                 ] {
                     let selected = state.destination == destination;
-                    if ui
-                        .add_sized(
-                            [width, 50.0],
-                            egui::Button::new(RichText::new(label).size(12.0))
-                                .selected(selected)
-                                .frame(false),
-                        )
-                        .clicked()
-                    {
+                    let response = ui.add_sized(
+                        [width, 50.0],
+                        egui::Button::new(RichText::new(label).size(12.0))
+                            .selected(selected)
+                            .frame(false)
+                            .sense(Sense::click_and_drag()),
+                    );
+                    let open_properties = destination == Destination::Tools
+                        && response.dragged()
+                        && should_open_properties_on_swipe(
+                            state.gestures_enabled,
+                            response.drag_delta(),
+                        );
+                    if open_properties {
+                        state.destination = Destination::Properties;
+                    } else if response.clicked() {
                         state.destination = if selected && destination != Destination::Tools {
                             Destination::Tools
                         } else {
@@ -349,6 +413,97 @@ fn panel_overlay(
     orientation: Orientation,
 ) {
     let viewport = ui.ctx().content_rect();
+    let bounds = panel_overlay_bounds(viewport, class, orientation);
+    egui::Area::new(ui.make_persistent_id("responsive_panel"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(bounds.min)
+        .show(ui.ctx(), |ui| {
+            Frame::new()
+                .fill(app.palette.panel)
+                .stroke(Stroke::new(1.0, app.palette.stroke))
+                .corner_radius(12.0)
+                .inner_margin(egui::Margin::same(8))
+                .show(ui, |ui| {
+                    ui.set_width(bounds.width() - 16.0);
+                    ui.set_max_height(bounds.height() - 16.0);
+                    ui.horizontal(|ui| {
+                        let leading = ((ui.available_width() - 80.0) * 0.5).max(0.0);
+                        ui.add_space(leading);
+                        let (handle, response) =
+                            ui.allocate_exact_size(Vec2::new(80.0, 44.0), Sense::click_and_drag());
+                        ui.painter().rect_filled(
+                            egui::Rect::from_center_size(handle.center(), Vec2::new(40.0, 5.0)),
+                            2.5,
+                            app.palette.text_dim,
+                        );
+                        response.widget_info(|| {
+                            egui::WidgetInfo::labeled(
+                                egui::Role::Button,
+                                true,
+                                "Dismiss mobile panel with downward swipe",
+                            )
+                        });
+                        if handle_panel_handle_swipe(ui.ctx(), handle, app, state) {
+                            state.destination = Destination::Tools;
+                        }
+                        response.on_hover_text("Swipe down to close this panel");
+                    });
+                    ui.horizontal(|ui| {
+                        ui.heading(match state.destination {
+                            Destination::Properties => "Properties",
+                            Destination::Panel(id) => id.title(),
+                            Destination::More => "More",
+                            Destination::Tools => "Tools",
+                        });
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if ui
+                                .add_sized([64.0, 44.0], egui::Button::new("Close"))
+                                .clicked()
+                            {
+                                state.destination = Destination::Tools;
+                            }
+                        });
+                    });
+                    ui.separator();
+                    if state.destination == Destination::Properties {
+                        super::chrome::bottom_properties_dock(ui, app);
+                    } else {
+                        if state.destination == Destination::More {
+                            egui::ComboBox::from_id_salt("responsive_more_panels")
+                                .selected_text(state.more_panel.title())
+                                .show_ui(ui, |ui| {
+                                    for id in PanelId::ALL {
+                                        if !matches!(
+                                            id,
+                                            PanelId::Layers | PanelId::Pages | PanelId::States
+                                        ) {
+                                            ui.selectable_value(
+                                                &mut state.more_panel,
+                                                id,
+                                                id.title(),
+                                            );
+                                        }
+                                    }
+                                });
+                        }
+                        let panel = match state.destination {
+                            Destination::Panel(id) => id,
+                            Destination::More => state.more_panel,
+                            Destination::Properties | Destination::Tools => PanelId::Layers,
+                        };
+                        egui::ScrollArea::vertical()
+                            .auto_shrink([false, false])
+                            .show(ui, |ui| panels::render_panel_by_id(ui, app, panel));
+                    }
+                });
+        });
+}
+
+fn panel_overlay_bounds(
+    viewport: egui::Rect,
+    class: ViewportClass,
+    orientation: Orientation,
+) -> egui::Rect {
     let side = orientation == Orientation::Landscape;
     let width = if side {
         (viewport.width()
@@ -366,63 +521,15 @@ fn panel_overlay(
     } else {
         (viewport.height() * 0.58).clamp(220.0, viewport.height())
     };
-    let pos = if side {
-        egui::pos2(viewport.right() - width, viewport.bottom() - 54.0 - height)
+    let left = if side {
+        viewport.right() - width
     } else {
-        egui::pos2(viewport.left(), viewport.bottom() - 54.0 - height)
+        viewport.left()
     };
-    egui::Area::new(ui.make_persistent_id("responsive_panel"))
-        .order(egui::Order::Foreground)
-        .fixed_pos(pos)
-        .show(ui.ctx(), |ui| {
-            Frame::new()
-                .fill(app.palette.panel)
-                .stroke(Stroke::new(1.0, app.palette.stroke))
-                .corner_radius(12.0)
-                .inner_margin(egui::Margin::same(8))
-                .show(ui, |ui| {
-                    ui.set_width(width - 16.0);
-                    ui.set_max_height(height - 16.0);
-                    ui.horizontal(|ui| {
-                        ui.heading(match state.destination {
-                            Destination::Panel(id) => id.title(),
-                            Destination::More => "More",
-                            Destination::Tools => "Tools",
-                        });
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            if ui
-                                .add_sized([64.0, 44.0], egui::Button::new("Close"))
-                                .clicked()
-                            {
-                                state.destination = Destination::Tools;
-                            }
-                        });
-                    });
-                    ui.separator();
-                    if state.destination == Destination::More {
-                        egui::ComboBox::from_id_salt("responsive_more_panels")
-                            .selected_text(state.more_panel.title())
-                            .show_ui(ui, |ui| {
-                                for id in PanelId::ALL {
-                                    if !matches!(
-                                        id,
-                                        PanelId::Layers | PanelId::Pages | PanelId::States
-                                    ) {
-                                        ui.selectable_value(&mut state.more_panel, id, id.title());
-                                    }
-                                }
-                            });
-                    }
-                    let panel = match state.destination {
-                        Destination::Panel(id) => id,
-                        Destination::More => state.more_panel,
-                        Destination::Tools => PanelId::Layers,
-                    };
-                    egui::ScrollArea::vertical()
-                        .auto_shrink([false, false])
-                        .show(ui, |ui| panels::render_panel_by_id(ui, app, panel));
-                });
-        });
+    egui::Rect::from_min_size(
+        egui::pos2(left, viewport.bottom() - 54.0 - height),
+        Vec2::new(width, height),
+    )
 }
 
 fn menu(ui: &mut egui::Ui, app: &mut FireCraft, state: &mut State) {
@@ -444,21 +551,155 @@ fn menu(ui: &mut egui::Ui, app: &mut FireCraft, state: &mut State) {
                     egui::ScrollArea::vertical()
                         .max_height(max_menu_height)
                         .show(ui, |ui| {
-                            for (label, mode) in [
+                            ui.set_min_width(224.0);
+                            ui.horizontal(|ui| {
+                                if ui
+                                    .add_sized([108.0, 44.0], egui::Button::new("Palette"))
+                                    .clicked()
+                                {
+                                    state.destination = Destination::Panel(PanelId::ColorPalette);
+                                    state.menu_open = false;
+                                }
+                                if ui
+                                    .add_sized([108.0, 44.0], egui::Button::new("Examples"))
+                                    .clicked()
+                                {
+                                    app.show_welcome = true;
+                                    state.menu_open = false;
+                                }
+                            });
+                            ui.label(RichText::new("Theme").small().color(app.palette.text_dim));
+                            egui::ComboBox::from_id_salt("responsive_theme")
+                                .selected_text(app.theme_mode.label())
+                                .width(ui.available_width())
+                                .show_ui(ui, |ui| {
+                                    for mode in [
+                                        crate::theme::ThemeMode::System,
+                                        crate::theme::ThemeMode::Dark,
+                                        crate::theme::ThemeMode::Light,
+                                    ] {
+                                        if ui.selectable_label(app.theme_mode == mode, mode.label()).clicked() {
+                                            app.set_theme(mode);
+                                            state.menu_open = false;
+                                        }
+                                    }
+                                    if ui.button("Customize Theme…").clicked() {
+                                        app.show_custom_theme_dialog = true;
+                                        state.menu_open = false;
+                                    }
+                                });
+                            ui.separator();
+                            ui.label(
+                                RichText::new("LAYOUT")
+                                    .small()
+                                    .strong()
+                                    .color(app.palette.text_dim),
+                            );
+                            let layout_label = match state.mode {
+                                PresentationOverride::Auto => "Auto",
+                                PresentationOverride::Phone => "Phone",
+                                PresentationOverride::Tablet => "Tablet",
+                                PresentationOverride::Desktop => "Desktop",
+                            };
+                            egui::ComboBox::from_id_salt("responsive_layout_mode")
+                                .selected_text(format!("{layout_label} layout"))
+                                .width(ui.available_width())
+                                .show_ui(ui, |ui| {
+                                    for (label, mode) in [
                                 ("Auto layout", PresentationOverride::Auto),
                                 ("Phone layout", PresentationOverride::Phone),
                                 ("Tablet layout", PresentationOverride::Tablet),
                                 ("Desktop layout", PresentationOverride::Desktop),
                             ] {
+                                        if ui.selectable_label(state.mode == mode, label).clicked() {
+                                            state.mode = mode;
+                                            state.menu_open = false;
+                                        }
+                                    }
+                                });
+                            ui.checkbox(&mut state.gestures_enabled, "Gesture shortcuts");
+                            ui.label(RichText::new("Workspace mode").small().color(app.palette.text_dim));
+                            egui::ComboBox::from_id_salt("responsive_workspace_mode")
+                                .selected_text(app.workspace_preset)
+                                .width(ui.available_width())
+                                .show_ui(ui, |ui| {
+                                    for preset in [
+                                        "Expanded Mode",
+                                        "CS6 Dual-Column",
+                                        "All Panels Floating",
+                                        "Iconic Mode",
+                                        "Iconic Mode With Panel Names",
+                                        "Tablet Mode",
+                                        "Mobile Mode",
+                                        "Netbook Mode",
+                                    ] {
+                                        if ui.selectable_label(app.workspace_preset == preset, preset).clicked() {
+                                            app.apply_workspace_preset(preset);
+                                            state.menu_open = false;
+                                        }
+                                    }
+                                });
+                            if ui
+                                .add_sized([ui.available_width(), 40.0], egui::Button::new("Load FireCraft Demo"))
+                                .clicked()
+                            {
+                                app.load_demo_showcase();
+                                state.menu_open = false;
+                            }
+                            ui.separator();
+                            ui.label(
+                                RichText::new("APP & SUPPORT")
+                                    .small()
+                                    .strong()
+                                    .color(app.palette.text_dim),
+                            );
+                            ui.label(
+                                RichText::new(format!(
+                                    "FireCraft v{}",
+                                    crate::product_copy::display_version()
+                                ))
+                                .small(),
+                            );
+                            for (label, action) in [
+                                ("Check for Updates…", 0),
+                                ("Notifications", 1),
+                                ("Help & Documentation", 2),
+                                ("Keyboard Shortcuts", 3),
+                                ("Support Ticket Manager…", 4),
+                                ("FireCraft on GitHub ↗", 5),
+                                ("Toggle Full Screen", 6),
+                            ] {
+                                let label = if action == 1 {
+                                    format!("{label} ({})", app.unread_notification_count())
+                                } else {
+                                    label.to_owned()
+                                };
                                 if ui
-                                    .add_sized([164.0, 44.0], egui::Button::new(label))
+                                    .add_sized([ui.available_width(), 40.0], egui::Button::new(label))
                                     .clicked()
                                 {
-                                    state.mode = mode;
+                                    match action {
+                                        0 => {
+                                            app.show_update_dialog = true;
+                                            app.check_for_updates();
+                                        }
+                                        1 => state.notifications_open = true,
+                                        2 => app.open_external_url("https://aliasfoxkde.github.io/FireCraft/documentation/"),
+                                        3 => app.open_shortcuts_dialog(),
+                                        4 => app.show_support_ticket_dialog = true,
+                                        5 => app.open_external_url("https://github.com/aliasfoxkde/FireCraft"),
+                                        _ => app.toggle_window_fullscreen(),
+                                    }
                                     state.menu_open = false;
                                 }
                             }
                             ui.separator();
+                            ui.label(
+                                RichText::new("DOCUMENT")
+                                    .small()
+                                    .strong()
+                                    .color(app.palette.text_dim),
+                            );
                             for (label, action) in [
                                 ("New document", 0),
                                 ("Open document…", 1),
@@ -551,6 +792,186 @@ fn icon_label(icon: icons::Icon) -> &'static str {
     }
 }
 
+fn notifications_overlay(ui: &mut egui::Ui, app: &mut FireCraft, state: &mut State) {
+    let viewport = ui.ctx().content_rect();
+    let width = viewport.width().min(340.0);
+    let height = (viewport.height() - 72.0).max(180.0);
+    egui::Area::new(ui.make_persistent_id("responsive_notifications"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(egui::pos2(
+            viewport.right() - width - 8.0,
+            viewport.top() + 52.0,
+        ))
+        .show(ui.ctx(), |ui| {
+            Frame::new()
+                .fill(app.palette.panel)
+                .stroke(Stroke::new(1.0, app.palette.stroke))
+                .corner_radius(10.0)
+                .inner_margin(egui::Margin::same(10))
+                .show(ui, |ui| {
+                    ui.set_width(width - 20.0);
+                    ui.set_max_height(height - 20.0);
+                    ui.horizontal(|ui| {
+                        ui.heading("Notifications");
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if ui.button("Close").clicked() {
+                                state.notifications_open = false;
+                            }
+                        });
+                    });
+                    ui.label(format!("{} unread", app.unread_notification_count()));
+                    ui.horizontal_wrapped(|ui| {
+                        if ui.small_button("Mark all read").clicked() {
+                            app.mark_all_notifications_read();
+                        }
+                        if ui.small_button("Clear all").clicked() {
+                            app.clear_notifications();
+                        }
+                    });
+                    ui.separator();
+                    egui::ScrollArea::vertical()
+                        .max_height(height - 116.0)
+                        .show(ui, |ui| {
+                            if app.notifications.is_empty() {
+                                ui.label("You’re all caught up.");
+                            }
+                            for notification in &app.notifications {
+                                ui.group(|ui| {
+                                    ui.horizontal(|ui| {
+                                        ui.label(if notification.unread { "●" } else { "○" });
+                                        ui.label(RichText::new(&notification.title).strong());
+                                    });
+                                    ui.label(&notification.detail);
+                                    if let Some(ticket_id) = notification.ticket_id
+                                        && ui.small_button("Open support ticket").clicked()
+                                    {
+                                        if let Some(ticket) = app
+                                            .ticket_queue
+                                            .iter()
+                                            .find(|ticket| ticket.id == ticket_id)
+                                            .cloned()
+                                        {
+                                            app.editing_ticket_id = Some(ticket_id);
+                                            ui.ctx().data_mut(|memory| {
+                                                memory.insert_temp(
+                                                    egui::Id::unique("ticket_category"),
+                                                    ticket.category,
+                                                );
+                                                memory.insert_temp(
+                                                    egui::Id::unique("ticket_summary"),
+                                                    ticket.summary,
+                                                );
+                                                memory.insert_temp(
+                                                    egui::Id::unique("ticket_steps"),
+                                                    ticket.steps,
+                                                );
+                                                memory.insert_temp(
+                                                    egui::Id::unique("ticket_expected"),
+                                                    ticket.expected,
+                                                );
+                                                memory.insert_temp(
+                                                    egui::Id::unique("ticket_actual"),
+                                                    ticket.actual,
+                                                );
+                                            });
+                                        }
+                                        app.show_support_ticket_dialog = true;
+                                    }
+                                });
+                            }
+                        });
+                });
+        });
+}
+
+fn should_open_properties_on_swipe(enabled: bool, delta: Vec2) -> bool {
+    enabled && delta.y <= -64.0 && delta.y.abs() > delta.x.abs()
+}
+
+fn handle_right_edge_swipe(
+    ctx: &egui::Context,
+    viewport: egui::Rect,
+    app: &mut FireCraft,
+    state: &mut State,
+) -> bool {
+    if !state.gestures_enabled || !ctx.input(|input| input.has_touch_screen()) {
+        state.edge_swipe_start = None;
+        return false;
+    }
+    let (pressed, released, down, press_origin, position) = ctx.input(|input| {
+        (
+            input.pointer.button_pressed(egui::PointerButton::Primary),
+            input.pointer.button_released(egui::PointerButton::Primary),
+            input.pointer.primary_down(),
+            input.pointer.press_origin(),
+            input.pointer.interact_pos(),
+        )
+    });
+    if pressed || (down && state.edge_swipe_start.is_none()) {
+        state.edge_swipe_start = press_origin.filter(|point| {
+            point.x >= viewport.right() - 32.0
+                && point.y >= viewport.top() + 48.0
+                && point.y <= viewport.bottom() - 112.0
+        });
+    }
+    let triggered = state
+        .edge_swipe_start
+        .zip(position)
+        .is_some_and(|(start, end)| should_open_more_from_right_edge(start, end));
+    if released || !down || triggered {
+        state.edge_swipe_start = None;
+    }
+    if triggered {
+        app.cancel_active_gesture();
+    }
+    triggered
+}
+
+fn should_open_more_from_right_edge(start: egui::Pos2, end: egui::Pos2) -> bool {
+    let delta = end - start;
+    delta.x <= -64.0 && delta.y.abs() <= (delta.x.abs() * 0.7).max(72.0)
+}
+
+fn should_close_panel_on_swipe(enabled: bool, delta: Vec2) -> bool {
+    enabled && delta.y >= 64.0 && delta.y > delta.x.abs()
+}
+
+fn handle_panel_handle_swipe(
+    ctx: &egui::Context,
+    handle: egui::Rect,
+    app: &mut FireCraft,
+    state: &mut State,
+) -> bool {
+    if !state.gestures_enabled || !ctx.input(|input| input.has_touch_screen()) {
+        state.panel_handle_swipe_start = None;
+        return false;
+    }
+    let (pressed, released, down, press_origin, position) = ctx.input(|input| {
+        (
+            input.pointer.button_pressed(egui::PointerButton::Primary),
+            input.pointer.button_released(egui::PointerButton::Primary),
+            input.pointer.primary_down(),
+            input.pointer.press_origin(),
+            input.pointer.interact_pos(),
+        )
+    });
+    if pressed || (down && state.panel_handle_swipe_start.is_none()) {
+        state.panel_handle_swipe_start =
+            press_origin.filter(|origin| handle.expand(16.0).contains(*origin));
+    }
+    let triggered = state
+        .panel_handle_swipe_start
+        .zip(position)
+        .is_some_and(|(start, end)| should_close_panel_on_swipe(true, end - start));
+    if released || !down || triggered {
+        state.panel_handle_swipe_start = None;
+    }
+    if triggered {
+        app.cancel_active_gesture();
+    }
+    triggered
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -588,5 +1009,75 @@ mod tests {
             )
             .0
         );
+    }
+
+    #[test]
+    fn upward_tools_navigation_swipe_opens_properties_only_when_enabled_and_vertical() {
+        assert!(should_open_properties_on_swipe(true, Vec2::new(8.0, -72.0)));
+        assert!(!should_open_properties_on_swipe(
+            true,
+            Vec2::new(20.0, -52.0)
+        ));
+        assert!(!should_open_properties_on_swipe(
+            true,
+            Vec2::new(-100.0, -80.0)
+        ));
+        assert!(!should_open_properties_on_swipe(
+            false,
+            Vec2::new(0.0, -90.0)
+        ));
+    }
+
+    #[test]
+    fn inward_right_edge_swipe_opens_more_without_accepting_canvas_or_diagonal_drags() {
+        let start = egui::pos2(388.0, 420.0);
+        assert!(should_open_more_from_right_edge(
+            start,
+            egui::pos2(320.0, 430.0)
+        ));
+        assert!(!should_open_more_from_right_edge(
+            start,
+            egui::pos2(340.0, 430.0)
+        ));
+        assert!(!should_open_more_from_right_edge(
+            start,
+            egui::pos2(300.0, 500.0)
+        ));
+    }
+
+    #[test]
+    fn downward_panel_handle_swipe_requires_enabled_and_vertical_motion() {
+        assert!(should_close_panel_on_swipe(true, Vec2::new(8.0, 72.0)));
+        assert!(!should_close_panel_on_swipe(true, Vec2::new(8.0, 52.0)));
+        assert!(!should_close_panel_on_swipe(true, Vec2::new(80.0, 72.0)));
+        assert!(!should_close_panel_on_swipe(false, Vec2::new(0.0, 90.0)));
+    }
+
+    #[test]
+    fn tablet_panel_bounds_fit_portrait_and_landscape_viewports() {
+        let portrait_viewport =
+            egui::Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(820.0, 1180.0));
+        let portrait = panel_overlay_bounds(
+            portrait_viewport,
+            ViewportClass::Tablet,
+            Orientation::Portrait,
+        );
+        assert_eq!(portrait.left(), 0.0);
+        assert_eq!(portrait.right(), 820.0);
+        assert!((portrait.height() - 684.4).abs() < 0.1);
+        assert!(portrait.top() >= 0.0 && portrait.bottom() <= 1180.0 - 54.0);
+
+        let landscape_viewport =
+            egui::Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(1180.0, 820.0));
+        let landscape = panel_overlay_bounds(
+            landscape_viewport,
+            ViewportClass::Tablet,
+            Orientation::Landscape,
+        );
+        assert!((landscape.width() - 495.6).abs() < 0.1);
+        assert!((landscape.height() - 639.6).abs() < 0.1);
+        assert!(landscape.left() > 0.5 * landscape_viewport.width());
+        assert!(landscape.right() <= landscape_viewport.right());
+        assert!(landscape.top() >= 0.0 && landscape.bottom() <= 820.0 - 54.0);
     }
 }

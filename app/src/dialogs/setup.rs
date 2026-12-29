@@ -9,24 +9,8 @@ use eframe::egui::{self, Color32, Key, RichText, Vec2};
 mod image_size;
 pub use image_size::image_size_dialog;
 
-/// Staged dialog state: edits live in egui's temp data until the dialog's OK
-/// commits them, so Cancel (or the close button) leaves the app untouched.
-fn draft_or_init<T: Clone + Send + Sync + 'static>(
-    ctx: &egui::Context,
-    id: egui::Id,
-    live: &T,
-) -> T {
-    ctx.data(|d| d.get_temp::<T>(id))
-        .unwrap_or_else(|| live.clone())
-}
-
-fn store_draft<T: Clone + Send + Sync + 'static>(ctx: &egui::Context, id: egui::Id, draft: &T) {
-    ctx.data_mut(|d| d.insert_temp(id, draft.clone()));
-}
-
-fn clear_draft<T: 'static>(ctx: &egui::Context, id: egui::Id) {
-    ctx.data_mut(|d| d.remove::<T>(id));
-}
+mod drafts;
+use drafts::{clear_draft, draft_or_init, store_draft};
 
 /// The Fireworks CS6 New Document dialog.
 pub fn new_document_dialog(app: &mut FireCraft) {
@@ -1454,6 +1438,10 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                         "Smart Guides (Snap to Objects)",
                     );
                     ui.checkbox(
+                        &mut app.prefs_draft_snap_rotation_angles,
+                        "Snap touch rotation near 0°, 45°, 90°, 180°, 270°",
+                    );
+                    ui.checkbox(
                         &mut app.snap_to_canvas_center,
                         "Snap to Canvas Center & Edges",
                     );
@@ -1471,12 +1459,14 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                             app.prefs_draft_snap_grid = true;
                             app.prefs_draft_snap_guides = true;
                             app.prefs_draft_snap_objects = true;
+                            app.prefs_draft_snap_rotation_angles = true;
                             app.snap_to_canvas_center = true;
                         }
                         if ui.button("Disable All Snapping").clicked() {
                             app.prefs_draft_snap_grid = false;
                             app.prefs_draft_snap_guides = false;
                             app.prefs_draft_snap_objects = false;
+                            app.prefs_draft_snap_rotation_angles = false;
                             app.snap_to_canvas_center = false;
                         }
                     });
@@ -1719,6 +1709,7 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                         app.snap_to_grid = app.prefs_draft_snap_grid;
                         app.snap_to_guides = app.prefs_draft_snap_guides;
                         app.snap_to_objects = app.prefs_draft_snap_objects;
+                        app.snap_rotation_angles = app.prefs_draft_snap_rotation_angles;
                         app.align_to_canvas = app.prefs_draft_align_canvas;
                         let _ = app.save_portable_config();
                         app.status = "Preferences saved to FireCraft.config".to_string();

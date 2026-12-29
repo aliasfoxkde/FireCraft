@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "core.hybrid-editor",
+  "name": "Hybrid Notepad & Editor",
+  "version": "0.1.0",
+  "api_major": 1,
+  "author": "FireCraft Core",
+  "description": "A shared note workspace with Notepad, Markdown and formatted preview modes.",
+  "bundled": true,
+  "default_enabled": false,
+  "targets": ["native", "wasm"],
+  "capabilities": []
+}

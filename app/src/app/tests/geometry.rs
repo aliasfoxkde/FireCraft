@@ -3,6 +3,29 @@ use super::*;
 use crate::geometry_ops::polygon_area;
 
 #[test]
+fn touch_rotation_snaps_near_requested_common_angles_only() {
+    for (input, target) in [
+        (3.0_f32, 0.0_f32),
+        (43.0, 45.0),
+        (94.0, 90.0),
+        (178.0, 180.0),
+        (273.0, 270.0),
+    ] {
+        let snapped = super::super::snap_touch_rotation_delta(input.to_radians())
+            .expect("nearby angle snaps");
+        assert!((snapped.to_degrees() - target).abs() < 0.01);
+    }
+    assert!(super::super::snap_touch_rotation_delta(111.0_f32.to_radians()).is_none());
+    assert!(
+        (super::super::snap_touch_rotation_delta(358.0_f32.to_radians())
+            .expect("wraps near zero")
+            .to_degrees())
+        .abs()
+            < 0.01
+    );
+}
+
+#[test]
 fn polygon_booleans_are_area_correct() {
     let a = vec![
         Vec2::new(0.0, 0.0),

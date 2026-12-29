@@ -25,7 +25,7 @@ Use the solid orange and amber values for brand emphasis. Keep body copy on the 
 - Body copy: 16px with 1.6 line height.
 - Hero heading: `clamp(52px, 7vw, 82px)`, 700 weight, 0.95 line height, and `-0.025em` tracking.
 - Hero description: 18px with 1.8 line height.
-- Hero metadata, feature callouts, and theme control: 14px minimum.
+- Hero metadata, feature callouts, and theme control: 14px minimum. Compact monospace annotations inside the editor artwork may use 12px when they remain readable at the shipped mobile size.
 - Actions: 14px bold.
 
 Keep headings self-contained. Do not add an eyebrow or kicker above them. Decorative uppercase microcopy does not replace a useful heading or product explanation.

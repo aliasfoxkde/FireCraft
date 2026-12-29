@@ -7,6 +7,11 @@
 mod marketplace;
 pub use marketplace::extensions_marketplace_window;
 
+mod hybrid_editor;
+pub use hybrid_editor::flush_before_shutdown as flush_hybrid_editor_before_shutdown;
+pub use hybrid_editor::restore_from_workspace_settings as restore_hybrid_editor_settings;
+pub use hybrid_editor::show_window as show_hybrid_editor_window;
+
 #[path = "code_workspace/notebook_terminal_ext.rs"]
 mod notebook_terminal_ext;
 pub use notebook_terminal_ext::{extensions_manager_panel, notebook_bottom_panel, terminal_panel};
@@ -21,695 +26,19 @@ use notebook::notebook_split_pane;
 pub use notebook::run_notebook_cell;
 
 use super::*;
-use crate::doc::{Obj, Shape};
 
-/// Which right-hand split pane (if any) is open beside the live canvas.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub enum CodeSplitPane {
-    #[default]
-    None,
-    Notebook,
-    Markdown,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum CellKind {
-    Code,
-    Markdown,
-}
-
-#[derive(Clone, Debug)]
-pub struct NotebookCell {
-    pub id: u64,
-    pub kind: CellKind,
-    pub source: String,
-    pub output: Vec<String>,
-    pub run_count: usize,
-    pub had_error: bool,
-}
-
-#[derive(Clone, Debug)]
-pub struct NotebookDoc {
-    pub name: String,
-    pub cells: Vec<NotebookCell>,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub enum MarkdownViewMode {
-    Edit,
-    #[default]
-    Split,
-    Preview,
-}
-
-#[derive(Clone, Debug)]
-pub struct MarkdownState {
-    pub title: String,
-    pub content: String,
-    pub monospace: bool,
-    pub font_size: f32,
-    pub view_mode: MarkdownViewMode,
-}
-
-#[derive(Clone, Debug)]
-pub struct TerminalLine {
-    pub text: String,
-    pub is_command: bool,
-    pub is_error: bool,
-}
-
-#[derive(Clone, Debug)]
-pub struct TerminalState {
-    pub input: String,
-    pub history: Vec<String>,
-    pub history_idx: Option<usize>,
-    pub lines: Vec<TerminalLine>,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum ExtensionCategory {
-    All,
-    Layout,
-    Color,
-    Export,
-    Vector,
-    Diagram,
-    Automation,
-    ThreeD,
-    Integration,
-    Creative,
-    Assets,
-}
-
-impl ExtensionCategory {
-    const ALL: &'static [Self] = &[
-        Self::All,
-        Self::Layout,
-        Self::Color,
-        Self::Export,
-        Self::Vector,
-        Self::Diagram,
-        Self::Automation,
-        Self::ThreeD,
-        Self::Integration,
-        Self::Creative,
-        Self::Assets,
-    ];
-
-    fn label(self) -> &'static str {
-        match self {
-            Self::All => "All",
-            Self::Layout => "Layout",
-            Self::Color => "Color",
-            Self::Export => "Export",
-            Self::Vector => "Vector",
-            Self::Diagram => "Diagram",
-            Self::Automation => "Automation",
-            Self::ThreeD => "3D",
-            Self::Integration => "Integration",
-            Self::Creative => "Creative",
-            Self::Assets => "Assets",
-        }
-    }
-}
-
-#[derive(Clone, Debug)]
-pub struct ExtensionEntry {
-    pub id: String,
-    pub name: String,
-    pub version: String,
-    pub author: String,
-    pub category: ExtensionCategory,
-    pub description: String,
-    pub enabled: bool,
-    pub run_count: usize,
-    pub manifest_only: bool,
-    /// Roadmap-only catalog entry. It is visible for planning but cannot be enabled or run.
-    pub planned: bool,
-}
-
-/// All state for Notebook, Markdown Editor, Terminal, and Extensions.
-#[derive(Clone, Debug)]
-pub struct CodeWorkspaceState {
-    pub split_pane: CodeSplitPane,
-    pub split_width: f32,
-    pub notebooks: Vec<NotebookDoc>,
-    pub active_notebook: usize,
-    pub next_cell_id: u64,
-    pub markdown: MarkdownState,
-    pub terminal: TerminalState,
-    pub extensions: Vec<ExtensionEntry>,
-    pub extensions_global_enabled: bool,
-    pub ext_allow_community_manifests: bool,
-    pub ext_require_manifest_verify: bool,
-    pub ext_filter: ExtensionCategory,
-    pub ext_search: String,
-    pub ext_install_open: bool,
-    pub ext_manifest_draft: String,
-    pub ext_install_status: String,
-    pub ext_config_io_open: bool,
-    pub ext_config_draft: String,
-    pub ext_config_status: String,
-    pub marketplace_open: bool,
-    pub marketplace_maximized: bool,
-    pub marketplace_minimized: bool,
-    pub marketplace_floating_pos: Option<egui::Pos2>,
-    pub marketplace_floating_size: Option<Vec2>,
-    pub marketplace_status_filter: u8,
-    pub marketplace_selected_id: Option<String>,
-    pub debug_input: String,
-    pub debug_lines: Vec<TerminalLine>,
-    /// State owned by the optional Diagram Studio extension.
-    pub diagram_studio: super::diagram_studio::DiagramStudioState,
-    /// State owned by the CS6-inspired Extension Manager (.mxp / .mxi).
-    pub ext_manager: super::extension_manager::ExtensionManagerState,
-}
-
-impl Default for CodeWorkspaceState {
-    fn default() -> Self {
-        let starter_nb = NotebookDoc {
-            name: "Canvas Automation.fcnb".to_string(),
-            cells: vec![
-                NotebookCell {
-                    id: 1,
-                    kind: CellKind::Markdown,
-                    source: "# FireCraft Live Notebook\nRun code cells below to build and transform objects on the live canvas in real time.".to_string(),
-                    output: Vec::new(),
-                    run_count: 0,
-                    had_error: false,
-                },
-                NotebookCell {
-                    id: 2,
-                    kind: CellKind::Code,
-                    source: "# Create a hero card + accent badge on the active canvas\nrect 60 60 280 140 #2563EB\nellipse 310 90 28 28 #F59E0B\ntext 84 118 \"FireCraft Live Notebook\"".to_string(),
-                    output: Vec::new(),
-                    run_count: 0,
-                    had_error: false,
-                },
-                NotebookCell {
-                    id: 3,
-                    kind: CellKind::Code,
-                    source: "# Inspect current canvas stats\nstatus\nobjects".to_string(),
-                    output: Vec::new(),
-                    run_count: 0,
-                    had_error: false,
-                },
-            ],
-        };
-        let env_note = if cfg!(target_arch = "wasm32") {
-            "FireCraft Automation Terminal (Sandboxed Web Runtime) — type `help` or press Tab to autocomplete."
-        } else {
-            "FireCraft Automation Terminal — type `help` or press Tab to autocomplete."
-        };
-        Self {
-            split_pane: CodeSplitPane::None,
-            split_width: 420.0,
-            notebooks: vec![starter_nb],
-            active_notebook: 0,
-            next_cell_id: 4,
-            markdown: MarkdownState {
-                title: "Design Notes.md".to_string(),
-                content: "# Design Notes\n\nUse **Edit**, **Split**, or **Preview** mode to draft specs, copy, or release notes alongside your canvas.\n\n## Checklist\n- Vector shapes & styles aligned\n- Export assets verified\n- Copy reviewed\n\n> Tip: Click **Insert on Canvas** to drop this text directly onto the active layer.".to_string(),
-                monospace: false,
-                font_size: 12.5,
-                view_mode: MarkdownViewMode::Split,
-            },
-            terminal: TerminalState {
-                input: String::new(),
-                history: Vec::new(),
-                history_idx: None,
-                lines: vec![TerminalLine {
-                    text: env_note.to_string(),
-                    is_command: false,
-                    is_error: false,
-                }],
-            },
-            extensions: vec![
-                ExtensionEntry {
-                    id: "core.auto-grid".to_string(),
-                    name: "Auto Grid Layout".to_string(),
-                    version: "1.2.0".to_string(),
-                    author: "FireCraft Core".to_string(),
-                    category: ExtensionCategory::Layout,
-                    description: "Arranges all objects on the active layer into a clean, evenly spaced responsive grid.".to_string(),
-                    enabled: false,
-                    run_count: 0,
-                    manifest_only: false,
-                    planned: false,
-                },
-                ExtensionEntry {
-                    id: "core.palette-extractor".to_string(),
-                    name: "Color Palette Extractor".to_string(),
-                    version: "1.1.0".to_string(),
-                    author: "FireCraft Core".to_string(),
-                    category: ExtensionCategory::Color,
-                    description: "Scans visible objects and adds a labeled color swatch strip along the bottom edge.".to_string(),
-                    enabled: false,
-                    run_count: 0,
-                    manifest_only: false,
-planned: false,
-                },
-                ExtensionEntry {
-                    id: "core.css-tokens".to_string(),
-                    name: "CSS Design Token Exporter".to_string(),
-                    version: "1.0.4".to_string(),
-                    author: "FireCraft Core".to_string(),
-                    category: ExtensionCategory::Export,
-                    description: "Generates CSS custom properties (--fc-color-*, --fc-canvas-w/h) and copies them to clipboard.".to_string(),
-                    enabled: false,
-                    run_count: 0,
-                    manifest_only: false,
-planned: false,
-                },
-                ExtensionEntry {
-                    id: "core.artboard-pack".to_string(),
-                    name: "Responsive Artboard Pack".to_string(),
-                    version: "1.0.2".to_string(),
-                    author: "FireCraft Core".to_string(),
-                    category: ExtensionCategory::Layout,
-                    description: "Creates Mobile (390×844), Tablet (768×1024), and Desktop (1440×900) pages in one click.".to_string(),
-                    enabled: false,
-                    run_count: 0,
-                    manifest_only: false,
-planned: false,
-                },
-                ExtensionEntry {
-                    id: "core.vector-cleanup".to_string(),
-                    name: "Smart Vector Cleanup".to_string(),
-                    version: "1.0.0".to_string(),
-                    author: "FireCraft Core".to_string(),
-                    category: ExtensionCategory::Vector,
-                    description: "Snaps all vector object coordinates to crisp whole pixels and simplifies selected paths.".to_string(),
-                    enabled: false,
-                    run_count: 0,
-                    manifest_only: false,
-planned: false,
-                },
-                ExtensionEntry {
-                    id: "core.lorem-filler".to_string(),
-                    name: "Lorem Ipsum Copy Filler".to_string(),
-                    version: "1.0.1".to_string(),
-                    author: "FireCraft Core".to_string(),
-                    category: ExtensionCategory::Automation,
-                    description: "Inserts clean placeholder headline & body copy onto the active layer for UI mockups.".to_string(),
-                    enabled: false,
-                    run_count: 0,
-                    manifest_only: false,
-planned: false,
-                },
-                ExtensionEntry {
-                    id: "core.intelligence".to_string(),
-                    name: "Intelligence".to_string(),
-                    version: "1.0.0".to_string(),
-                    author: "FireCraft Core".to_string(),
-                    category: ExtensionCategory::Automation,
-                    description: "Opt-in AI assistant, TraceDraw SVG generation, bitmap vectorization, memory, and model settings tab.".to_string(),
-                    enabled: false,
-                    run_count: 0,
-                    manifest_only: false,
-planned: false,
-                },
-                ExtensionEntry {
-                    id: "core.notebook".to_string(),
-                    name: "Notebook".to_string(),
-                    version: "1.0.0".to_string(),
-                    author: "FireCraft Core".to_string(),
-                    category: ExtensionCategory::Automation,
-                    description: "Opt-in interactive canvas scripting notebook (.fcnb) dock tab.".to_string(),
-                    enabled: false,
-                    run_count: 0,
-                    manifest_only: false,
-planned: false,
-                },
-                ExtensionEntry {
-                    id: "core.terminal".to_string(),
-                    name: "Terminal".to_string(),
-                    version: "1.0.0".to_string(),
-                    author: "FireCraft Core".to_string(),
-                    category: ExtensionCategory::Automation,
-                    description: "Opt-in FireCraft command-line terminal dock tab.".to_string(),
-                    enabled: false,
-                    run_count: 0,
-                    manifest_only: false,
-planned: false,
-                },
-                ExtensionEntry {
-                    id: "core.debug".to_string(),
-                    name: "Debug".to_string(),
-                    version: "1.0.0".to_string(),
-                    author: "FireCraft Core".to_string(),
-                    category: ExtensionCategory::Automation,
-                    description: "Opt-in diagnostics, state inspector, and document validator dock tab.".to_string(),
-                    enabled: false,
-                    run_count: 0,
-                    manifest_only: false,
-planned: false,
-                },
-                ExtensionEntry {
-                    id: "org.firecraft.img2svg".to_string(),
-                    name: "img2svg Integration".to_string(),
-                    version: "1.0.0".to_string(),
-                    author: "FireCraft Team".to_string(),
-                    category: ExtensionCategory::Vector,
-                    description: "Advanced bitmap-to-vector tracing with gradient detection, path optimization, and SVG export. Integrates with the img2svg companion app.".to_string(),
-                    enabled: false,
-                    run_count: 0,
-                    manifest_only: false,
-planned: false,
-                },
-                ExtensionEntry {
-                    id: "org.firecraft.clearocr".to_string(),
-                    name: "ClearOCR Integration".to_string(),
-                    version: "1.0.0".to_string(),
-                    author: "FireCraft Team".to_string(),
-                    category: ExtensionCategory::Automation,
-                    description: "Optical character recognition for extracting text from bitmaps. Integrates with the ClearOCR companion app for high-accuracy text detection.".to_string(),
-                    enabled: false,
-                    run_count: 0,
-                    manifest_only: false,
-planned: false,
-                },
-                ExtensionEntry {
-                    id: "core.diagram-studio".to_string(),
-                    name: "Diagram Studio".to_string(),
-                    version: "0.1.0".to_string(),
-                    author: "FireCraft Core".to_string(),
-                    category: ExtensionCategory::Diagram,
-                    description: "Opt-in structured diagram templates, rule checks, and editable vector-group output.".to_string(),
-                    enabled: false,
-                    run_count: 0,
-                    manifest_only: false,
-planned: false,
-                },
-                ExtensionEntry {
-                    id: "core.image-upscaler".to_string(),
-                    name: "Image Upscaler & Detail Restore".to_string(),
-                    version: "1.0.0".to_string(),
-                    author: "FireCraft Core".to_string(),
-                    category: ExtensionCategory::Export,
-                    description: "Deterministic 1×–4× image upscaling (Lanczos-3, Catmull-Rom, Bilinear, Pixel Art) with edge-preserving denoise, detail sharpening, clarity, halo defringe, and auto-levels (AI super-resolution ready).".to_string(),
-                    enabled: false,
-                    run_count: 0,
-                    manifest_only: false,
-                    planned: false,
-                },
-                ExtensionEntry {
-                    id: "planned.intuitive-3d-viewer".to_string(),
-                    name: "Intuitive 3D Viewer".to_string(),
-                    version: "0.1.0".to_string(),
-                    author: "FireCraft Core".to_string(),
-                    category: ExtensionCategory::ThreeD,
-                    description: "Open and inspect GLB/GLTF assets with orbit, viewport drag, zoom, wireframe/material modes and a model-information panel. Roadmap preview only; not yet executable.".to_string(),
-                    enabled: false,
-                    run_count: 0,
-                    manifest_only: true,
-                    planned: true,
-                },
-                ExtensionEntry {
-                    id: "planned.godot-integration".to_string(),
-                    name: "Godot 3D Engine Integration".to_string(),
-                    version: "0.1.0".to_string(),
-                    author: "FireCraft Core".to_string(),
-                    category: ExtensionCategory::Integration,
-                    description: "Package FireCraft artwork and 3D exports for Godot 4 projects, with texture atlases, metadata and a generated import manifest. Roadmap preview only; not yet executable.".to_string(),
-                    enabled: false,
-                    run_count: 0,
-                    manifest_only: true,
-                    planned: true,
-                },
-                ExtensionEntry {
-                    id: "planned.sprite-character-sheets".to_string(),
-                    name: "Sprite & Character Sheet Creator".to_string(),
-                    version: "0.1.0".to_string(),
-                    author: "FireCraft Core".to_string(),
-                    category: ExtensionCategory::Creative,
-                    description: "Build sprite sheets from pages, states and layers with frame ordering, trimming, pivots, padding, animation preview and metadata export. Roadmap preview only; not yet executable.".to_string(),
-                    enabled: false,
-                    run_count: 0,
-                    manifest_only: true,
-                    planned: true,
-                },
-                ExtensionEntry {
-                    id: "planned.storyboard-creator".to_string(),
-                    name: "Storyboard Creator".to_string(),
-                    version: "0.1.0".to_string(),
-                    author: "FireCraft Core".to_string(),
-                    category: ExtensionCategory::Creative,
-                    description: "Arrange visual shot cards with sketches, camera and action notes, dialogue, timing, sequence ordering and PDF/PNG export. Roadmap preview only; not yet executable.".to_string(),
-                    enabled: false,
-                    run_count: 0,
-                    manifest_only: true,
-                    planned: true,
-                },
-                ExtensionEntry {
-                    id: "planned.manga-comic-creator".to_string(),
-                    name: "Manga & Comic Creator".to_string(),
-                    version: "0.1.0".to_string(),
-                    author: "FireCraft Core".to_string(),
-                    category: ExtensionCategory::Creative,
-                    description: "Compose comic pages with panel layouts, gutters, speech balloons, narration, sound effects, reading order and print-safe export. Roadmap preview only; not yet executable.".to_string(),
-                    enabled: false,
-                    run_count: 0,
-                    manifest_only: true,
-                    planned: true,
-                },
-                ExtensionEntry {
-                    id: "planned.sculta-integration".to_string(),
-                    name: "Sculta 3D Integration".to_string(),
-                    version: "0.1.0".to_string(),
-                    author: "FireCraft Core".to_string(),
-                    category: ExtensionCategory::ThreeD,
-                    description: "Connect to a separate Sculta CLI/MCP process for model generation, inspection and interchange without bundling its GPL-3.0 engine. Roadmap preview only; not yet executable.".to_string(),
-                    enabled: false,
-                    run_count: 0,
-                    manifest_only: true,
-                    planned: true,
-                },
-                ExtensionEntry {
-                    id: "planned.file-manager-media-organizer".to_string(),
-                    name: "File Manager & Media Organizer".to_string(),
-                    version: "0.1.0".to_string(),
-                    author: "FireCraft Core".to_string(),
-                    category: ExtensionCategory::Assets,
-                    description: "Organize user-selected project folders with thumbnails, metadata, tags, collections, search and safe bulk asset operations. Roadmap preview only; not yet executable.".to_string(),
-                    enabled: false,
-                    run_count: 0,
-                    manifest_only: true,
-                    planned: true,
-                },
-            ],
-            extensions_global_enabled: true,
-            ext_allow_community_manifests: true,
-            ext_require_manifest_verify: true,
-            ext_filter: ExtensionCategory::All,
-            ext_search: String::new(),
-            ext_install_open: false,
-            ext_manifest_draft: String::new(),
-            ext_install_status: String::new(),
-            ext_config_io_open: false,
-            ext_config_draft: String::new(),
-            ext_config_status: String::new(),
-            marketplace_open: false,
-            marketplace_maximized: false,
-            marketplace_minimized: false,
-            marketplace_floating_pos: None,
-            marketplace_floating_size: None,
-            marketplace_status_filter: 0,
-            marketplace_selected_id: None,
-            debug_input: String::new(),
-            diagram_studio: super::diagram_studio::DiagramStudioState::default(),
-            ext_manager: super::extension_manager::ExtensionManagerState::default(),
-            debug_lines: vec![TerminalLine {
-                text: format!(
-                    "FireCraft Debug Terminal v{} ({}) — click Dump State, Inspect Selection, Validate Doc, or type `help`.",
-                    env!("CARGO_PKG_VERSION"),
-                    if cfg!(target_arch = "wasm32") {
-                        "wasm32"
-                    } else {
-                        "native"
-                    }
-                ),
-                is_command: false,
-                is_error: false,
-            }],
-        }
-    }
-}
-
-impl CodeWorkspaceState {
-    pub fn extension_enabled(&self, id: &str) -> bool {
-        self.extensions_global_enabled && self.extensions.iter().any(|e| e.id == id && e.enabled)
-    }
-
-    pub fn set_extensions_global_enabled(&mut self, enabled: bool) {
-        self.extensions_global_enabled = enabled;
-        if !enabled {
-            self.diagram_studio.open = false;
-        }
-    }
-
-    pub fn set_extension_enabled(&mut self, id: &str, enabled: bool) {
-        if let Some(ext) = self
-            .extensions
-            .iter_mut()
-            .find(|e| e.id == id && !e.planned)
-        {
-            ext.enabled = enabled;
-        }
-        if id == "core.diagram-studio" && !enabled {
-            self.diagram_studio.open = false;
-        }
-    }
-
-    /// Serializes extension preferences (global switch, security policy, enabled IDs) to JSON.
-    pub fn export_extensions_config_json(&self) -> String {
-        let enabled_ids: Vec<&str> = self
-            .extensions
-            .iter()
-            .filter(|e| e.enabled)
-            .map(|e| e.id.as_str())
-            .collect();
-        let value = serde_json::json!({
-            "schema": 1,
-            "extensions_global_enabled": self.extensions_global_enabled,
-            "ext_allow_community_manifests": self.ext_allow_community_manifests,
-            "ext_require_manifest_verify": self.ext_require_manifest_verify,
-            "enabled_ids": enabled_ids,
-        });
-        serde_json::to_string_pretty(&value).unwrap_or_default()
-    }
-
-    /// Imports an exported extension settings JSON bundle and updates matching extensions.
-    pub fn import_extensions_config_json(&mut self, json: &str) -> Result<String, String> {
-        let value: serde_json::Value =
-            serde_json::from_str(json).map_err(|e| format!("Invalid JSON: {e}"))?;
-        if let Some(global) = value
-            .get("extensions_global_enabled")
-            .and_then(|v| v.as_bool())
-        {
-            self.set_extensions_global_enabled(global);
-        }
-        if let Some(allow) = value
-            .get("ext_allow_community_manifests")
-            .and_then(|v| v.as_bool())
-        {
-            self.ext_allow_community_manifests = allow;
-        }
-        if let Some(verify) = value
-            .get("ext_require_manifest_verify")
-            .and_then(|v| v.as_bool())
-        {
-            self.ext_require_manifest_verify = verify;
-        }
-        let mut matched = 0usize;
-        if let Some(ids) = value.get("enabled_ids").and_then(|v| v.as_array()) {
-            let wanted: std::collections::HashSet<&str> =
-                ids.iter().filter_map(|v| v.as_str()).collect();
-            for ext in &mut self.extensions {
-                let enable = wanted.contains(ext.id.as_str()) && !ext.planned;
-                ext.enabled = enable;
-                if enable {
-                    matched += 1;
-                }
-            }
-            if !self.extension_enabled("core.diagram-studio") {
-                self.diagram_studio.open = false;
-            }
-        }
-        Ok(format!("Imported extension settings ({matched} active)."))
-    }
-
-    /// Validates a schema-v1 `firecraft-extension.json` manifest via `crates/extensions`
-    /// and installs it disabled-by-default.
-    pub fn install_extension_manifest(&mut self, json: &str) -> Result<String, String> {
-        if !self.ext_allow_community_manifests {
-            return Err(
-                "Community manifests are blocked by your Extensions security policy.".to_string(),
-            );
-        }
-        let manifest = ::extensions::Manifest::parse_json(json)
-            .map_err(|e| format!("Invalid manifest: {e}"))?;
-        if self.ext_require_manifest_verify && manifest.bundled {
-            return Err("Community manifests must set \"bundled\": false".to_string());
-        }
-        if self.extensions.iter().any(|e| e.id == manifest.id) {
-            return Err(format!("Extension `{}` is already installed", manifest.id));
-        }
-        let name = manifest.name.clone();
-        self.extensions.push(ExtensionEntry {
-            id: manifest.id,
-            name: manifest.name,
-            version: manifest.version,
-            author: manifest.author,
-            category: ExtensionCategory::Automation,
-            description: manifest.description,
-            enabled: false,
-            run_count: 0,
-            manifest_only: true,
-            planned: false,
-        });
-        Ok(format!(
-            "Installed `{name}` (disabled by default — enable in the Marketplace)"
-        ))
-    }
-}
-
-/// Autocomplete catalog shared by Terminal and Notebook.
-pub const TERMINAL_COMMANDS: &[(&str, &str)] = &[
-    ("help", "List all available automation commands"),
-    ("status", "Show active document, layer, tool, and zoom"),
-    (
-        "layers",
-        "List layers and object counts on the current page",
-    ),
-    ("objects", "List objects on the active layer"),
-    ("rect", "rect <x> <y> <w> <h> [#hex] — create a rectangle"),
-    (
-        "ellipse",
-        "ellipse <cx> <cy> <rx> <ry> [#hex] — create an ellipse",
-    ),
-    ("line", "line <x1> <y1> <x2> <y2> [#hex] — create a line"),
-    ("text", "text <x> <y> <message> — create a text label"),
-    ("fill", "fill <#rrggbb> — set fill color on selection"),
-    (
-        "stroke",
-        "stroke <#rrggbb> [width] — set stroke on selection",
-    ),
-    ("move", "move <dx> <dy> — nudge selected object(s)"),
-    (
-        "rotate",
-        "rotate <deg> — rotate selection (90 / -90 / angle)",
-    ),
-    ("scale", "scale <factor> — scale selected object(s)"),
-    ("duplicate", "Duplicate the current selection"),
-    ("delete", "Delete the current selection"),
-    ("select", "select <index|all|none> — change selection"),
-    ("layer", "layer add <name> — add a new layer"),
-    ("zoom", "zoom <percent|fit> — set canvas magnification"),
-    ("grid", "grid <on|off|size> — toggle or resize grid"),
-    ("snap", "snap <on|off> — toggle grid snapping"),
-    ("undo", "Undo the last action"),
-    ("redo", "Redo the last undone action"),
-    ("notebook", "Open the split-screen Notebook editor"),
-    ("markdown", "Open the split-screen Markdown editor"),
-    (
-        "js",
-        "js <code> — evaluate JavaScript in the page (web build)",
-    ),
-    (
-        "dom",
-        "dom <selector> — list DOM elements matching a CSS selector (web build)",
-    ),
-    (
-        "api",
-        "api <status|on|off|token|port> — control backend API access",
-    ),
-    (
-        "mcp",
-        "mcp <tools|command-id|jsonrpc> — list/run MCP catalog commands",
-    ),
-    ("clear", "Clear terminal output"),
-];
+mod state;
+use state::TERMINAL_COMMANDS;
+pub use state::{
+    CellKind, CodeSplitPane, CodeWorkspaceState, ExtensionCategory, ExtensionEntry,
+    HybridEditorMode, MarkdownViewMode, NotebookCell, NotebookDoc, TerminalLine,
+};
+#[allow(unused_imports)]
+// Public field types and config limits remain nameable by API consumers.
+pub use state::{
+    HybridEditorState, MAX_EXTENSION_CONFIG_BYTES, MAX_EXTENSION_SETTING_BYTES, MarkdownState,
+    TerminalState,
+};
 
 pub fn autocomplete_commands(prefix: &str) -> Vec<(&'static str, &'static str)> {
     let trimmed = prefix.trim_start().to_ascii_lowercase();
@@ -736,7 +65,7 @@ pub fn run_extension(app: &mut FireCraft, ext_idx: usize) {
         );
         return;
     }
-    if !ext.enabled {
+    if !app.code_workspace.extension_enabled(&ext.id) {
         app.status = format!("Enable '{}' before running it", ext.name);
         return;
     }
@@ -908,6 +237,19 @@ pub fn run_extension(app: &mut FireCraft, ext_idx: usize) {
         "core.diagram-studio" => {
             app.code_workspace.diagram_studio.open = true;
             app.status = "Opened Diagram Studio".to_string();
+        }
+        "core.whiteboard" => {
+            app.code_workspace.whiteboard.open = true;
+            app.status = "Opened Whiteboard".to_string();
+        }
+        "core.hybrid-editor" => {
+            app.code_workspace.hybrid_editor.open = true;
+            app.status = "Opened Hybrid Editor".to_string();
+        }
+        "core.agentic-ide" => super::agentic_ide::open(app),
+        "core.simple-sculpt3d" => {
+            app.code_workspace.simple_sculpt3d_open = true;
+            app.status = "Opened SimpleSculpt3D companion".to_string();
         }
         "core.image-upscaler" => {
             app.show_image_upscaler = true;
@@ -2026,6 +1368,137 @@ mod tests {
     }
 
     #[test]
+    fn whiteboard_is_bundled_disabled_and_closes_when_revoked() {
+        let manifest =
+            include_str!("../../../extensions/bundled/whiteboard/firecraft-extension.json");
+        let parsed = ::extensions::Manifest::parse_json(manifest)
+            .expect("bundled Whiteboard manifest must satisfy the schema");
+        assert_eq!(parsed.id, "core.whiteboard");
+        assert!(parsed.bundled);
+        assert!(!parsed.default_enabled);
+
+        let mut app = FireCraft::new(None);
+        let index = app
+            .code_workspace
+            .extensions
+            .iter()
+            .position(|extension| extension.id == parsed.id)
+            .expect("Whiteboard should be registered in Extension Manager");
+        assert!(!app.code_workspace.extension_enabled(&parsed.id));
+        crate::panels::code_workspace::run_extension(&mut app, index);
+        assert!(!app.code_workspace.whiteboard.open);
+        assert_eq!(app.code_workspace.extensions[index].run_count, 0);
+
+        app.code_workspace.set_extension_enabled(&parsed.id, true);
+        assert!(app.code_workspace.extension_enabled(&parsed.id));
+        crate::panels::code_workspace::run_extension(&mut app, index);
+        assert!(app.code_workspace.whiteboard.open);
+        app.code_workspace.set_extensions_global_enabled(false);
+        assert!(!app.code_workspace.extension_enabled(&parsed.id));
+        assert!(!app.code_workspace.whiteboard.open);
+        crate::panels::code_workspace::run_extension(&mut app, index);
+        assert!(!app.code_workspace.whiteboard.open);
+        assert_eq!(app.code_workspace.extensions[index].run_count, 1);
+    }
+
+    #[test]
+    fn hybrid_editor_is_bundled_disabled_and_restores_only_versioned_data() {
+        let manifest =
+            include_str!("../../../extensions/bundled/hybrid-editor/firecraft-extension.json");
+        let parsed = ::extensions::Manifest::parse_json(manifest)
+            .expect("bundled Hybrid Editor manifest should parse");
+        assert_eq!(parsed.id, "core.hybrid-editor");
+        assert!(!parsed.default_enabled);
+
+        let mut app = FireCraft::new(None);
+        assert!(!app.code_workspace.extension_enabled(&parsed.id));
+        app.code_workspace.set_extension_enabled(&parsed.id, true);
+        app.code_workspace.hybrid_editor.open = true;
+        let stored = serde_json::json!({
+            "schema": 1,
+            "title": "Restored",
+            "content": "## Shared source",
+            "mode": "rich_text",
+            "autosave_minutes": 20
+        });
+        app.code_workspace
+            .set_extension_setting(&parsed.id, stored.clone())
+            .expect("installed editor settings should be accepted");
+        restore_hybrid_editor_settings(&mut app.code_workspace);
+        assert_eq!(app.code_workspace.hybrid_editor.title, "Restored");
+        assert_eq!(app.code_workspace.hybrid_editor.content, "## Shared source");
+        assert_eq!(app.code_workspace.hybrid_editor.autosave_minutes, 20);
+        app.code_workspace.set_extension_enabled(&parsed.id, false);
+        assert!(!app.code_workspace.hybrid_editor.open);
+
+        let mut default = HybridEditorState::default();
+        default.restore_value(&serde_json::json!({"schema": 99, "content": "ignored"}));
+        assert_ne!(default.content, "ignored");
+    }
+
+    #[test]
+    fn agentic_ide_is_wasm_only_opt_in_and_reconciles_revocation() {
+        let manifest =
+            include_str!("../../../extensions/bundled/agentic-ide/firecraft-extension.json");
+        let parsed = ::extensions::Manifest::parse_json(manifest)
+            .expect("bundled Agentic IDE manifest should parse");
+        assert_eq!(parsed.id, "core.agentic-ide");
+        assert!(!parsed.default_enabled);
+        assert_eq!(parsed.targets, vec![::extensions::Target::Wasm]);
+        assert!(parsed.capabilities.is_empty());
+
+        let mut app = FireCraft::new(None);
+        let object_count = app.doc().total_objects_on_page();
+        let index = app
+            .code_workspace
+            .extensions
+            .iter()
+            .position(|extension| extension.id == parsed.id)
+            .expect("Agentic IDE should be registered");
+        run_extension(&mut app, index);
+        assert!(!app.code_workspace.agentic_ide_open);
+        assert_eq!(app.code_workspace.extensions[index].run_count, 0);
+
+        app.code_workspace.set_extension_enabled(&parsed.id, true);
+        run_extension(&mut app, index);
+        assert!(app.code_workspace.agentic_ide_open);
+        app.code_workspace.set_extension_enabled(&parsed.id, false);
+        crate::panels::agentic_ide::reconcile(&mut app);
+        assert!(!app.code_workspace.agentic_ide_open);
+        assert_eq!(app.doc().total_objects_on_page(), object_count);
+    }
+
+    #[test]
+    fn simple_sculpt3d_is_bundled_disabled_and_launches_only_after_opt_in() {
+        let manifest =
+            include_str!("../../../extensions/bundled/simple-sculpt3d/firecraft-extension.json");
+        let parsed = ::extensions::Manifest::parse_json(manifest)
+            .expect("bundled SimpleSculpt3D manifest should parse");
+        assert_eq!(parsed.id, super::super::simple_sculpt3d::EXTENSION_ID);
+        assert!(!parsed.default_enabled);
+        assert!(parsed.capabilities.is_empty());
+
+        let mut app = FireCraft::new(None);
+        let object_count = app.doc().total_objects_on_page();
+        let index = app
+            .code_workspace
+            .extensions
+            .iter()
+            .position(|extension| extension.id == parsed.id)
+            .expect("SimpleSculpt3D should be registered");
+        run_extension(&mut app, index);
+        assert!(!app.code_workspace.simple_sculpt3d_open);
+        assert_eq!(app.code_workspace.extensions[index].run_count, 0);
+
+        app.code_workspace.set_extension_enabled(&parsed.id, true);
+        run_extension(&mut app, index);
+        assert!(app.code_workspace.simple_sculpt3d_open);
+        app.code_workspace.set_extension_enabled(&parsed.id, false);
+        assert!(!app.code_workspace.simple_sculpt3d_open);
+        assert_eq!(app.doc().total_objects_on_page(), object_count);
+    }
+
+    #[test]
     fn diagram_studio_disabled_run_does_not_open_or_enable_it() {
         let mut app = FireCraft::new(None);
         let index = app
@@ -2138,6 +1611,11 @@ mod tests {
     fn extension_config_export_import_round_trip_and_security_policy() {
         let mut ws = CodeWorkspaceState::default();
         ws.set_extension_enabled("core.notebook", true);
+        ws.set_extension_setting(
+            "core.notebook",
+            serde_json::json!({"autosave_minutes": 15, "restore_last_tab": true}),
+        )
+        .expect("installed extension accepts inert settings");
         ws.ext_allow_community_manifests = false;
         let json = ws.export_extensions_config_json();
 
@@ -2153,6 +1631,51 @@ mod tests {
         assert!(msg.contains("1 active"));
         assert!(other.extension_enabled("core.notebook"));
         assert!(!other.ext_allow_community_manifests);
+        assert_eq!(
+            other.extension_settings.get("core.notebook"),
+            ws.extension_settings.get("core.notebook")
+        );
+    }
+
+    #[test]
+    fn extension_settings_reject_uninstalled_and_planned_extensions() {
+        let mut ws = CodeWorkspaceState::default();
+        assert!(
+            ws.set_extension_setting("org.missing", serde_json::json!({"enabled": true}))
+                .is_err()
+        );
+        assert!(
+            ws.set_extension_setting("core.asset-manager", serde_json::json!({"enabled": true}))
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn extension_settings_enforce_size_limits_without_partial_config_import() {
+        let mut ws = CodeWorkspaceState::default();
+        ws.set_extension_setting("core.notebook", serde_json::json!({"value": "kept"}))
+            .expect("small settings are accepted");
+        let oversized = "x".repeat(MAX_EXTENSION_SETTING_BYTES);
+        assert!(
+            ws.set_extension_setting("core.notebook", serde_json::json!(oversized))
+                .is_err()
+        );
+        assert_eq!(
+            ws.extension_settings.get("core.notebook"),
+            Some(&serde_json::json!({"value": "kept"}))
+        );
+
+        let import = format!(
+            "{{\"extensions_global_enabled\":false,\"enabled_ids\":[\"core.notebook\"],\"settings\":{{\"core.notebook\":\"{}\"}}}}",
+            "x".repeat(MAX_EXTENSION_SETTING_BYTES)
+        );
+        assert!(ws.import_extensions_config_json(&import).is_err());
+        assert!(ws.extensions_global_enabled);
+        assert!(!ws.extension_enabled("core.notebook"));
+        assert_eq!(
+            ws.extension_settings.get("core.notebook"),
+            Some(&serde_json::json!({"value": "kept"}))
+        );
     }
 
     #[test]

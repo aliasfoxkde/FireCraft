@@ -221,6 +221,18 @@ const CLASS_NOTES: &[(&str, &str)] = &[
          any network destination.",
     ),
     (
+        "content-security-policy",
+        "The IDE entry page and preview templates set early CSP meta policies. The scanner matches the policy directive text itself; the policies are active restrictions, not missing protection. Only the current fixed policy literals in the IDE source are baselined.",
+    ),
+    (
+        "missing-security-headers",
+        "The IDE entry page has an early CSP meta policy for static GitHub Pages, and the Pages workflow emits an IDE-specific response header policy for Cloudflare Pages. This scanner matches policy text but does not see generated edge headers. Only these fixed IDE policy literals are baselined.",
+    ),
+    (
+        "sox-compliance",
+        "The match is the pinned npm package-lock integrity SHA-512 for a platform-specific optional build package. It is registry-provided content verification required by npm ci; npm audit reports no dependency vulnerabilities. Only this exact lockfile integrity literal is baselined.",
+    ),
+    (
         "stored-xss",
         "The vendored annotation library escapes dynamic text and attribute \
          values before composing comment markup; its other matches are \

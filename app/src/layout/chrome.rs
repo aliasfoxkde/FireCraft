@@ -1262,6 +1262,7 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
         let snap_on = app.snap_to_guides
             || app.snap_to_objects
             || app.snap_to_grid
+            || app.snap_rotation_angles
             || app.snap_to_canvas_center;
         let snap_resp = ui
             .selectable_label(
@@ -1274,9 +1275,10 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
             app.snap_to_guides = next;
             app.snap_to_objects = next;
             app.snap_to_grid = next;
+            app.snap_rotation_angles = next;
             app.snap_to_canvas_center = next;
             app.status = if next {
-                "Snapping enabled (Grid + Guides + Objects + Center)".to_string()
+                "Snapping enabled (Grid + Guides + Objects + Center + Touch Rotation)".to_string()
             } else {
                 "Snapping disabled".to_string()
             };
@@ -1288,6 +1290,10 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
             ui.checkbox(&mut app.snap_to_grid, "Snap to Grid");
             ui.checkbox(&mut app.snap_to_guides, "Snap to Guides");
             ui.checkbox(&mut app.snap_to_objects, "Snap to Objects (Smart Guides)");
+            ui.checkbox(
+                &mut app.snap_rotation_angles,
+                "Snap touch rotation to common angles",
+            );
             ui.checkbox(&mut app.snap_to_canvas_center, "Snap to Canvas Center & Edges");
             ui.separator();
             ui.horizontal(|ui| {
