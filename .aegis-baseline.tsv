@@ -413,7 +413,9 @@ ssrf	./xtask/src/aegis.rs	02080ee9df2029343f4a9ce242af5ea993a030cc7d8e206f90eb5a
 # session's fixed loopback health probes, allowed same-origin hosts,
 # printed preview URL, loopback-only bind, and local WebGL screenshot
 # server that serves FireCraft to its own Firefox review browser. The
-# local API's fixed Host/Origin allowlist and its policy tests also name
+# local PWA lifecycle harness's fixed loopback preview server and its
+# documented invocation use the same local-only fixture origin. The
+# API's fixed Host/Origin allowlist and its policy tests also name
 # local-only authorities; they reject arbitrary destinations. No
 # destination is supplied by a user and no request is proxied to another
 # host. The repository quality ledger also records the local-only
@@ -434,6 +436,7 @@ ssrf-localhost	./app/src/dialogs/mcp_cli.rs	49960de5880e8c687434170f6476605b8fe4
 ssrf-localhost	./app/src/panels/bodies_intelligence.rs	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
 ssrf-localhost	./app/src/panels/bodies_intelligence.rs	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
 ssrf-localhost	./app/src/persistence.rs	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
+ssrf-localhost	./app/tests/e2e/pwa_lifecycle_capture.py	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
 ssrf-localhost	./app/tests/e2e/responsive_capture.py	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
 ssrf-localhost	./docs/SITE-DEPLOYMENT.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
 ssrf-localhost	./docs/archive/integration/2026-11-26-phase0-baseline.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
@@ -463,6 +466,7 @@ ssrf-localhost	./docs/audits/hill-climb-2026-12-12/14-SESSION-HANDOFF.md	12ca17b
 ssrf-localhost	./docs/audits/visual/current-wasm-2026-12-19/README.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	2
 ssrf-localhost	./docs/decisions/0074-aegis-content-keyed-baseline.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
 ssrf-localhost	./docs/decisions/0083-aegis-rebless-parity-matrix.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
+ssrf-localhost	./docs/evidence/SYSTEMATIC-ENHANCEMENTS-BASELINE-MERGE-2026-12-29.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
 ssrf-localhost	./docs/features/API-MCP-SDK-REFERENCE.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	3
 ssrf-localhost	./docs/planning/REMAINING-WORK-PLAN-2026-12-14.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
 ssrf-localhost	./docs/release/EXECUTION-BOARD.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	4

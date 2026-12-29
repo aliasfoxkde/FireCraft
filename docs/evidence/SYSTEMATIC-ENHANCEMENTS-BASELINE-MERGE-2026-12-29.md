@@ -51,6 +51,8 @@ Exact-head GitHub evidence for `092c87e9d1ca4fed89de99184947e3f032b6e248`: [back
 
 At code source `efdd8ab8f9d4f5e1b2a4aaac856d3dc315c010a`, browser `firecraft:dirty` now covers the whole workspace snapshot lifecycle. Before the debounce expires, changed workspace/document signatures set the guard; a failed write leaves it set; a successful write clears it when no document remains dirty. The new pre-debounce test failed before the change and passed after it. All three dirty-guard tests pass. Full app suite: 861 library passed, 2 ignored; CLI 12, hygiene 5, MCP 10. Strict all-target Clippy, app WASM check, app formatting, 616-file docs link check and Aegis pass. The full root CI passed at the parent code SHA `092c87e9d1ca4fed89de99184947e3f032b6e248`; rerun exact-head remote checks for this source. PWA reload/kill/tab-discard lifecycle automation and real browser storage quota tests remain acceptance work, so SE-004 stays open.
 
+At app code source `e44e85561ce2d2d4728a95919b9c6e75239d218e`, a release WASM build was packaged with `wasm-bindgen` and served locally to Chromium 154 on Linux. The new `app/tests/e2e/pwa_lifecycle_capture.py` passes snapshot recovery across page reload and browser-profile close/reopen, confirms the dirty `beforeunload` prompt, and injects `QuotaExceededError` to verify the previous snapshot remains and `firecraft:dirty` stays set. The harness reports no page errors. This is headless Chromium emulation and a simulated quota exception, not physical-device tab-discard or real quota-exhaustion certification. Run it with `python3 app/tests/e2e/pwa_lifecycle_capture.py --url http://127.0.0.1:8765/` against a freshly built standalone app.
+
 
 ## Current-main module-size integration slice
 
