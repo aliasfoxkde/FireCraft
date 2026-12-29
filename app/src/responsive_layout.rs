@@ -39,6 +39,7 @@ struct State {
     notifications_open: bool,
     tool_chooser_open: bool,
     gestures_enabled: bool,
+    edge_swipe_start: Option<egui::Pos2>,
 }
 impl Default for State {
     fn default() -> Self {
@@ -50,6 +51,7 @@ impl Default for State {
             notifications_open: false,
             tool_chooser_open: false,
             gestures_enabled: true,
+            edge_swipe_start: None,
         }
     }
 }
@@ -113,6 +115,12 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) -> bool {
     }
     if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
         state.destination = Destination::Tools;
+        state.menu_open = false;
+        state.notifications_open = false;
+        state.tool_chooser_open = false;
+    }
+    if handle_right_edge_swipe(&ctx, viewport, app, &mut state) {
+        state.destination = Destination::More;
         state.menu_open = false;
         state.notifications_open = false;
         state.tool_chooser_open = false;
@@ -812,6 +820,50 @@ fn should_open_properties_on_swipe(enabled: bool, delta: Vec2) -> bool {
     enabled && delta.y <= -64.0 && delta.y.abs() > delta.x.abs()
 }
 
+fn handle_right_edge_swipe(
+    ctx: &egui::Context,
+    viewport: egui::Rect,
+    app: &mut FireCraft,
+    state: &mut State,
+) -> bool {
+    if !state.gestures_enabled || !ctx.input(|input| input.has_touch_screen()) {
+        state.edge_swipe_start = None;
+        return false;
+    }
+    let (pressed, released, down, press_origin, position) = ctx.input(|input| {
+        (
+            input.pointer.button_pressed(egui::PointerButton::Primary),
+            input.pointer.button_released(egui::PointerButton::Primary),
+            input.pointer.primary_down(),
+            input.pointer.press_origin(),
+            input.pointer.interact_pos(),
+        )
+    });
+    if pressed {
+        state.edge_swipe_start = press_origin.filter(|point| {
+            point.x >= viewport.right() - 32.0
+                && point.y >= viewport.top() + 48.0
+                && point.y <= viewport.bottom() - 112.0
+        });
+    }
+    let triggered = state
+        .edge_swipe_start
+        .zip(position)
+        .is_some_and(|(start, end)| should_open_more_from_right_edge(start, end));
+    if released || !down || triggered {
+        state.edge_swipe_start = None;
+    }
+    if triggered {
+        app.cancel_active_gesture();
+    }
+    triggered
+}
+
+fn should_open_more_from_right_edge(start: egui::Pos2, end: egui::Pos2) -> bool {
+    let delta = end - start;
+    delta.x <= -64.0 && delta.y.abs() <= (delta.x.abs() * 0.7).max(72.0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -866,5 +918,13 @@ mod tests {
             false,
             Vec2::new(0.0, -90.0)
         ));
+    }
+
+    #[test]
+    fn inward_right_edge_swipe_opens_more_without_accepting_canvas_or_diagonal_drags() {
+        let start = egui::pos2(388.0, 420.0);
+        assert!(should_open_more_from_right_edge(start, egui::pos2(320.0, 430.0)));
+        assert!(!should_open_more_from_right_edge(start, egui::pos2(340.0, 430.0)));
+        assert!(!should_open_more_from_right_edge(start, egui::pos2(300.0, 500.0)));
     }
 }
