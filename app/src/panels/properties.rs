@@ -1401,6 +1401,21 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 |ui: &mut Ui, selected: bool, kind: u8, tip: &str| {
                                     let (r, resp) = ui
                                         .allocate_exact_size(Vec2::new(22.0, 20.0), Sense::click());
+                                    #[cfg(test)]
+                                    ui.ctx().data_mut(|d| {
+                                        d.insert_temp(
+                                            egui::Id::unique(("prop_fill_type_btn_rect", kind)),
+                                            r,
+                                        );
+                                    });
+                                    resp.widget_info(|| {
+                                        egui::WidgetInfo::selected(
+                                            egui::Role::Button,
+                                            true,
+                                            selected,
+                                            tip,
+                                        )
+                                    });
                                     if ui.is_rect_visible(r) {
                                         let painter = ui.painter();
                                         let bg = if selected {
@@ -1723,10 +1738,10 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         // Row 3: Edge (Hard / Anti-Alias / Feather) + Feather Radius
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
-                            ui.with_layout(
+                            ui.allocate_ui_with_layout(
+                                Vec2::new(48.0, 18.0),
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
-                                    ui.set_min_width(48.0);
                                     ui.label(RichText::new("Edge:").small().color(p.text_dim));
                                 },
                             );
@@ -1780,10 +1795,10 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         let mut tex_changed = false;
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
-                            ui.with_layout(
+                            ui.allocate_ui_with_layout(
+                                Vec2::new(48.0, 18.0),
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
-                                    ui.set_min_width(48.0);
                                     ui.label(RichText::new("Texture:").small().color(p.text_dim));
                                 },
                             );
@@ -2039,6 +2054,21 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 let selected = obj.stroke_position == pos;
                                 let (r, resp) =
                                     ui.allocate_exact_size(Vec2::new(22.0, 20.0), Sense::click());
+                                #[cfg(test)]
+                                ui.ctx().data_mut(|d| {
+                                    d.insert_temp(
+                                        egui::Id::unique(("prop_stroke_pos_btn_rect", mode)),
+                                        r,
+                                    );
+                                });
+                                resp.widget_info(|| {
+                                    egui::WidgetInfo::selected(
+                                        egui::Role::Button,
+                                        true,
+                                        selected,
+                                        tip,
+                                    )
+                                });
                                 if ui.is_rect_visible(r) {
                                     let painter = ui.painter();
                                     let bg = if selected {
@@ -6057,23 +6087,71 @@ mod tests {
         let ctx = egui::Context::default();
         crate::icons::install_phosphor_font(&ctx);
 
-        // Toggle Gradient fill via CS6 fill-mode bar (▤)
-        click_text(&ctx, &mut app, "▤");
+        let click_rect = |ctx: &egui::Context, app: &mut FireCraft, id: egui::Id| {
+            let _ = frame(ctx, app, Vec::new());
+            let rect = ctx
+                .data(|d| d.get_temp::<Rect>(id))
+                .unwrap_or_else(|| panic!("missing recorded button rect for {id:?}"));
+            let pos = rect.center();
+            frame(ctx, app, vec![Event::PointerMoved(pos)]);
+            frame(
+                ctx,
+                app,
+                vec![Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: true,
+                    modifiers: Modifiers::NONE,
+                }],
+            );
+            frame(
+                ctx,
+                app,
+                vec![
+                    Event::PointerMoved(pos),
+                    Event::PointerButton {
+                        pos,
+                        button: egui::PointerButton::Primary,
+                        pressed: false,
+                        modifiers: Modifiers::NONE,
+                    },
+                ],
+            );
+        };
+
+        // Toggle Gradient fill via CS6 fill-mode bar
+        click_rect(
+            &ctx,
+            &mut app,
+            egui::Id::unique(("prop_fill_type_btn_rect", 2u8)),
+        );
         assert!(app.selected_object().unwrap().gradient.is_some());
 
-        // Toggle Texture fill via CS6 fill-mode bar (▦)
-        click_text(&ctx, &mut app, "▦");
+        // Toggle Texture fill via CS6 fill-mode bar
+        click_rect(
+            &ctx,
+            &mut app,
+            egui::Id::unique(("prop_fill_type_btn_rect", 3u8)),
+        );
         let after_tex = app.selected_object().unwrap();
         assert_eq!(after_tex.fill_texture, crate::doc::FillTexture::Grain);
         assert!(after_tex.fill_texture_amount > 0.0);
 
-        // Toggle Stroke Position Inside (▣) and Outside (▢)
-        click_text(&ctx, &mut app, "▣");
+        // Toggle Stroke Position Inside and Outside
+        click_rect(
+            &ctx,
+            &mut app,
+            egui::Id::unique(("prop_stroke_pos_btn_rect", 0u8)),
+        );
         assert_eq!(
             app.selected_object().unwrap().stroke_position,
             crate::doc::StrokePosition::Inside
         );
-        click_text(&ctx, &mut app, "▢");
+        click_rect(
+            &ctx,
+            &mut app,
+            egui::Id::unique(("prop_stroke_pos_btn_rect", 2u8)),
+        );
         assert_eq!(
             app.selected_object().unwrap().stroke_position,
             crate::doc::StrokePosition::Outside
