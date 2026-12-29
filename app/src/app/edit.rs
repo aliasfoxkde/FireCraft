@@ -1125,7 +1125,7 @@ impl FireCraft {
             None,
             None,
         );
-        obj.name = format!("Pasted Bitmap ({width:.0}×{height:.0})");
+        obj.name = "Pasted Bitmap".to_string();
         self.push_undo("Paste Image");
         let idx = self.push_object(obj);
         self.select_single(Some(idx));
