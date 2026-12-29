@@ -75,3 +75,4 @@ The Whiteboard extension reuses the standalone app's existing `Tool`, canvas poi
 | 2026-12-28 | `5729a08698525ca2d4325ad392025a64412d6c51` | After merging #417, the full app suite passed again (810 library, 12 CLI, 5 hygiene, 10 MCP; 2 library tests ignored), strict all-target app Clippy passed, and the app WASM target checked cleanly. Draft PR exact-head CI is still pending. |
 | 2026-12-28 | `35f7a025184299a44cb84228a3c4be6fa09ca089` | Atomic native snapshot replacement and failure cleanup tests pass; full app suite (812 library/2 ignored, 12 CLI, 5 hygiene, 10 MCP), strict all-target Clippy, app WASM, format and docs checks pass. Remote validation for this new commit has not run yet. |
 
+| 2026-12-29 | `bab4b2670dd24842ef698b3a224f6c138fa10c98` | Whiteboard POC source: app suite passed (832 library/2 ignored, 12 CLI, 5 hygiene, 10 MCP); strict all-target Clippy, wasm32 check, app format, Aegis and 607-file docs-link check passed. New exact-head CI is pending. |
