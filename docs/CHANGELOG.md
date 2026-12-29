@@ -2224,6 +2224,7 @@ Current version: **0.4.9**.
 
 ### Documentation
 
+- refresh generated changelog (e44e8556)
 - record exact-head current-main CI results (f59c0ac8)
 - refresh generated changelog (6f4374c8)
 - refresh generated changelog (983f2551)
@@ -2275,6 +2276,7 @@ Current version: **0.4.9**.
 
 ### Tests
 
+- **pwa**: verify browser lifecycle recovery (ff1aa22a)
 - **mobile**: verify tablet overlay geometry (96dde48c)
 - **mobile**: isolate responsive gesture coverage (84467907)
 - **mobile**: close notification sheet before setup capture (7225506e)
