@@ -1,7 +1,7 @@
 use super::{dialog_footer_rule, dialog_header, primary_button};
 use crate::app::FireCraft;
 use crate::mcp;
-use eframe::egui::{self, Color32, RichText, Vec2};
+use eframe::egui::{self, Color32, RichText};
 
 /// Manage Saved Commands dialog (Commands > Manage Saved Commands).
 pub fn saved_commands_dialog(app: &mut FireCraft) {
@@ -18,7 +18,9 @@ pub fn saved_commands_dialog(app: &mut FireCraft) {
         .movable(true)
         .default_width(470.0)
         .default_height(330.0)
-        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+        .movable(true)
+        .pivot(egui::Align2::CENTER_CENTER)
+        .default_pos(app.ctx.content_rect().center())
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,

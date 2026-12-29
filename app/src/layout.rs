@@ -146,6 +146,8 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         panels::extension_manager_window(app);
         panels::animation_studio_window(app);
         panels::brush_studio_window(app);
+        panels::image_upscaler_window(app);
+        panels::img2svg_vectorizer_window(app);
         dialogs::pwa_install_dialog(app);
         dialogs::keyboard_shortcuts_dialog(app);
         dialogs::html_setup_dialog(app);
@@ -300,7 +302,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                 .data(|d| d.get_temp::<egui::Pos2>(tb_pos_id))
                 .unwrap_or(egui::pos2(90.0, 68.0));
             egui::Area::new(egui::Id::unique("main_toolbar_floating_area"))
-                .order(egui::Order::Middle)
+                .order(egui::Order::Foreground)
                 .fixed_pos(default_pos)
                 .constrain(true)
                 .show(ui.ctx(), |ui| {
@@ -931,6 +933,8 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     panels::extension_manager_window(app);
     panels::animation_studio_window(app);
     panels::brush_studio_window(app);
+    panels::image_upscaler_window(app);
+    panels::img2svg_vectorizer_window(app);
     dialogs::pwa_install_dialog(app);
     let eye_id = egui::Id::unique("firecraft_activate_eyedropper");
     let auto_eye_id = egui::Id::unique("firecraft_auto_eyedropper_target");

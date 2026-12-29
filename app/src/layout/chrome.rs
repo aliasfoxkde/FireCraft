@@ -751,7 +751,7 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
             // resizable floating egui::Window never enters a frame-over-frame growth loop.
             Some((ui.available_height() - 48.0).clamp(64.0, 380.0))
         } else {
-            Some((app.bottom_height - 40.0).clamp(58.0, (max_bottom_h - 40.0).max(64.0)))
+            Some((app.bottom_height - 36.0).clamp(58.0, (max_bottom_h - 36.0).max(64.0)))
         },
         collapsed,
         |ui| {
@@ -765,18 +765,21 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
                 6 => panels::debug_terminal_panel(ui, app),
                 _ => panels::properties_panel(ui, app),
             }
-            measured_body_h = (ui.min_rect().bottom() - body_start_y).max(0.0);
+            measured_body_h = (ui.cursor().top() - body_start_y).max(0.0);
         },
     );
     // Only auto-fit when explicitly requested (tab switch or double-click reset) and
     // never mid-drag, so selecting/drawing objects never shifts the canvas vertically.
-    if fit_pending
-        && !collapsed
-        && !app.bottom_floating
-        && app.drag.is_none()
-        && measured_body_h > 0.0
-    {
-        let desired = (measured_body_h + 44.0).clamp(min_bottom_h, max_bottom_h);
+    if fit_pending && !collapsed && !app.bottom_floating && app.drag.is_none() {
+        let desired = if matches!(active_tab, 3..=6) {
+            // Internal-scroll developer panes (Intelligence / Notebook / Terminal / Debug)
+            // use a clean viewport-proportional height instead of greedy ScrollArea height.
+            (viewport_h * 0.24).clamp(176.0, 260.0)
+        } else if measured_body_h > 0.0 {
+            (measured_body_h + 36.0).clamp(min_bottom_h, max_bottom_h)
+        } else {
+            recommended_bottom_tab_height(active_tab)
+        };
         if (desired - app.bottom_height).abs() > 2.0 {
             app.bottom_height = desired;
             ui.ctx().request_repaint();
@@ -980,15 +983,18 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
     }
     if toggle {
         app.bottom_collapsed = !app.bottom_collapsed;
+        if !app.bottom_collapsed {
+            ui.ctx().data_mut(|d| d.insert_temp(fit_pending_id, true));
+        }
     }
     if app.bottom_tab == tab_before_body {
         let next_tab = tab_ids[visible_tab.min(tab_ids.len() - 1)];
         if next_tab != tab_before_body {
             app.bottom_tab = next_tab;
-            app.bottom_height = recommended_bottom_tab_height(next_tab);
+            ui.ctx().data_mut(|d| d.insert_temp(fit_pending_id, true));
         }
     } else {
-        app.bottom_height = recommended_bottom_tab_height(app.bottom_tab);
+        ui.ctx().data_mut(|d| d.insert_temp(fit_pending_id, true));
     }
 
     // Right-click context menu for ALL bottom dock tabs (Properties, Symbol Properties,

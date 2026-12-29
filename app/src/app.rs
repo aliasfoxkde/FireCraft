@@ -62,6 +62,7 @@ mod ai_chat;
 mod arrange;
 mod edit;
 mod files;
+pub mod upscale;
 pub mod vectorize;
 #[cfg(test)]
 pub(crate) use files::FileService;
@@ -72,6 +73,29 @@ pub use object::symbol_union_bounds;
 pub use files::FileIntent;
 #[cfg(test)]
 pub use files::FileOutcome;
+
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub struct BridgeTransferItem {
+    pub id: u64,
+    pub target_app: String,
+    pub kind: String,
+    pub name: String,
+    pub payload: String,
+    pub bytes: usize,
+}
+
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub struct CustomShapeItem {
+    pub id: u64,
+    pub name: String,
+    pub object: crate::doc::Obj,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DraggedShape {
+    Builtin(crate::doc::AutoShapeKind),
+    Custom(usize),
+}
 
 /// What the file dialog is being used for.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -1204,6 +1228,27 @@ pub struct FireCraft {
     pub show_pwa_install_dialog: bool,
     pub show_brush_studio: bool,
     pub show_animation_studio: bool,
+    pub show_image_upscaler: bool,
+    pub upscale_options: upscale::UpscaleOptions,
+    pub bridge_target_app: String,
+    pub bridge_items: Vec<BridgeTransferItem>,
+    pub next_bridge_item_id: u64,
+    pub bridge_import_draft: String,
+    pub file_info_author: String,
+    pub file_info_description: String,
+    pub file_info_keywords: String,
+    pub file_info_copyright: String,
+    pub show_img2svg_studio: bool,
+    pub img2svg_options: crate::app::vectorize::TraceOptions,
+    pub img2svg_hide_source: bool,
+    pub img2svg_last_svg: String,
+    pub img2svg_last_count: usize,
+    pub custom_shapes: Vec<CustomShapeItem>,
+    pub next_custom_shape_id: u64,
+    pub shapes_search: String,
+    pub dragged_shape: Option<DraggedShape>,
+    pub shapes_panel_rect: Option<egui::Rect>,
+    pub shapes_import_pending: bool,
     pub pending_eyedropper: Option<(EyedropperTarget, Tool)>,
     pub pending_close_tab: Option<usize>,
     /// Remaining tabs in a multi-tab close, already ordered highest index first so an earlier
@@ -1578,6 +1623,27 @@ impl FireCraft {
             show_pwa_install_dialog: false,
             show_brush_studio: false,
             show_animation_studio: false,
+            show_image_upscaler: false,
+            upscale_options: upscale::UpscaleOptions::default(),
+            bridge_target_app: "VectorCraft".to_string(),
+            bridge_items: Vec::new(),
+            next_bridge_item_id: 1,
+            bridge_import_draft: String::new(),
+            file_info_author: String::new(),
+            file_info_description: String::new(),
+            file_info_keywords: String::new(),
+            file_info_copyright: String::new(),
+            show_img2svg_studio: false,
+            img2svg_options: crate::app::vectorize::TraceOptions::default(),
+            img2svg_hide_source: false,
+            img2svg_last_svg: String::new(),
+            img2svg_last_count: 0,
+            custom_shapes: Vec::new(),
+            next_custom_shape_id: 1,
+            shapes_search: String::new(),
+            dragged_shape: None,
+            shapes_panel_rect: None,
+            shapes_import_pending: false,
             pending_eyedropper: None,
             pending_close_tab: None,
             pending_close_tabs: Vec::new(),
@@ -2654,6 +2720,8 @@ impl FireCraft {
             || self.show_pwa_install_dialog
             || self.show_brush_studio
             || self.show_animation_studio
+            || self.show_image_upscaler
+            || self.show_img2svg_studio
             || self.show_quit_confirm
             || self.pending_close_tab.is_some()
             || self.show_file_dialog
@@ -5405,23 +5473,22 @@ impl FireCraft {
                 }
             }
             Tool::NineSlice => {
-                if !self.ensure_selection_at(raw_doc_pos) {
-                    return;
-                }
+                // Compare exact distance to the 8 outer resize handles vs the 4 inner 9-slice
+                // guides and pick whichever is closer (default guides sit at the thirds).
+                let hit_tol = 12.0 / self.doc().zoom.max(0.1);
+                let mut handled_existing = false;
                 if let Some(obj) = self.selected_object()
-                    && let (Some((lo, hi)), Some(pixel_size)) =
-                        (obj.bounds(), obj.bitmap_pixel_size())
+                    && let Some((lo, hi)) = obj.bounds()
                 {
                     let size = hi - lo;
-                    let scale = Vec2::new(
-                        size.x / pixel_size.x.max(1.0),
-                        size.y / pixel_size.y.max(1.0),
-                    );
+                    let ref_size = obj.bitmap_pixel_size().unwrap_or(size);
+                    let scale =
+                        Vec2::new(size.x / ref_size.x.max(1.0), size.y / ref_size.y.max(1.0));
                     let insets = obj.nine_slice.unwrap_or([
-                        pixel_size.x / 3.0,
-                        pixel_size.y / 3.0,
-                        pixel_size.x / 3.0,
-                        pixel_size.y / 3.0,
+                        ref_size.x / 3.0,
+                        ref_size.y / 3.0,
+                        ref_size.x / 3.0,
+                        ref_size.y / 3.0,
                     ]);
                     let lines = [
                         lo.x + insets[0] * scale.x,
@@ -5429,29 +5496,123 @@ impl FireCraft {
                         hi.x - insets[2] * scale.x,
                         hi.y - insets[3] * scale.y,
                     ];
-                    let candidates = [
-                        (0usize, (raw_doc_pos.x - lines[0]).abs()),
-                        (1, (raw_doc_pos.y - lines[1]).abs()),
-                        (2, (raw_doc_pos.x - lines[2]).abs()),
-                        (3, (raw_doc_pos.y - lines[3]).abs()),
-                    ];
-                    if let Some((edge, distance)) =
-                        candidates.iter().min_by(|a, b| a.1.total_cmp(&b.1))
-                        && *distance <= 12.0
+                    let in_x_span =
+                        raw_doc_pos.x >= lo.x - hit_tol && raw_doc_pos.x <= hi.x + hit_tol;
+                    let in_y_span =
+                        raw_doc_pos.y >= lo.y - hit_tol && raw_doc_pos.y <= hi.y + hit_tol;
+                    let guide_hit = [
+                        (0usize, (raw_doc_pos.x - lines[0]).abs(), in_y_span),
+                        (1, (raw_doc_pos.y - lines[1]).abs(), in_x_span),
+                        (2, (raw_doc_pos.x - lines[2]).abs(), in_y_span),
+                        (3, (raw_doc_pos.y - lines[3]).abs(), in_x_span),
+                    ]
+                    .into_iter()
+                    .filter(|(_, d, valid)| *valid && *d <= hit_tol)
+                    .min_by(|a, b| a.1.total_cmp(&b.1));
+
+                    let sel = egui::Rect::from_min_max(lo.to_pos2(), hi.to_pos2());
+                    let handle_hit = canvas::hit_test_handle(self, raw_doc_pos).map(|idx| {
+                        let hpos = canvas::selection_handles(sel)[idx].to_vec2();
+                        (idx, (hpos - raw_doc_pos).length())
+                    });
+
+                    match (handle_hit, guide_hit) {
+                        (Some((handle_idx, hd)), Some((_, gd, _))) if hd <= gd => {
+                            self.push_undo("9-Slice Scale");
+                            if obj.nine_slice.is_none() {
+                                self.set_selected_nine_slice(Some(insets));
+                            }
+                            self.drag = Some(Drag {
+                                kind: DragKind::Resize(handle_idx),
+                                start: doc_pos,
+                                current: doc_pos,
+                                orig_bounds: Some((lo, hi)),
+                                path: vec![],
+                            });
+                            handled_existing = true;
+                        }
+                        (_, Some((edge, _, _))) => {
+                            self.push_undo("9-Slice Guides");
+                            if obj.nine_slice.is_none() {
+                                self.set_selected_nine_slice(Some(insets));
+                            }
+                            self.drag = Some(Drag {
+                                kind: DragKind::NineSlice(edge),
+                                start: raw_doc_pos,
+                                current: raw_doc_pos,
+                                orig_bounds: Some((lo, hi)),
+                                path: vec![],
+                            });
+                            handled_existing = true;
+                        }
+                        (Some((handle_idx, _)), None) => {
+                            self.push_undo("9-Slice Scale");
+                            if obj.nine_slice.is_none() {
+                                self.set_selected_nine_slice(Some(insets));
+                            }
+                            self.drag = Some(Drag {
+                                kind: DragKind::Resize(handle_idx),
+                                start: doc_pos,
+                                current: doc_pos,
+                                orig_bounds: Some((lo, hi)),
+                                path: vec![],
+                            });
+                            handled_existing = true;
+                        }
+                        (None, None) => {}
+                    }
+                }
+                if !handled_existing {
+                    if !self.ensure_selection_at(raw_doc_pos) {
+                        return;
+                    }
+                    if let Some(obj) = self.selected_object()
+                        && let Some((lo, hi)) = obj.bounds()
                     {
-                        self.push_undo("9-Slice Guides");
-                        self.drag = Some(Drag {
-                            kind: DragKind::NineSlice(*edge),
-                            start: raw_doc_pos,
-                            current: raw_doc_pos,
-                            orig_bounds: Some((lo, hi)),
-                            path: vec![],
-                        });
+                        let size = hi - lo;
+                        let ref_size = obj.bitmap_pixel_size().unwrap_or(size);
+                        if obj.nine_slice.is_none() {
+                            self.set_selected_nine_slice(Some([
+                                ref_size.x * 0.25,
+                                ref_size.y * 0.25,
+                                ref_size.x * 0.25,
+                                ref_size.y * 0.25,
+                            ]));
+                        }
+                        self.status =
+                            "9-Slice Scaling: drag green dashed guides to set corners, or drag outer handles to scale"
+                                .to_string();
                     }
                 }
             }
             Tool::Skew => {
-                if !self.ensure_selection_at(raw_doc_pos) {
+                // Check rotation knob and transform handles on the current selection BEFORE
+                // ensure_selection_at so edge/corner handles outside tight fills are always grabbable.
+                if self.selected.is_some()
+                    && canvas::hit_test_rotate_handle(self, raw_doc_pos)
+                    && let Some((lo, hi)) = self.selected_bounds()
+                {
+                    let center = (lo + hi) * 0.5;
+                    let start_ang = (raw_doc_pos.y - center.y).atan2(raw_doc_pos.x - center.x);
+                    self.rotate_pivot = center;
+                    self.rotate_start_angle = start_ang;
+                    self.rotate_last_angle = start_ang;
+                    self.push_undo("Rotate");
+                    self.drag = Some(Drag {
+                        kind: DragKind::Rotate,
+                        start: raw_doc_pos,
+                        current: raw_doc_pos,
+                        orig_bounds: Some((lo, hi)),
+                        path: vec![],
+                    });
+                    return;
+                }
+                let grabbed_handle = if self.selected.is_some() {
+                    canvas::hit_test_handle(self, raw_doc_pos)
+                } else {
+                    None
+                };
+                if grabbed_handle.is_none() && !self.ensure_selection_at(raw_doc_pos) {
                     return;
                 }
                 if self.selected.is_none() && self.selected_set.is_empty() {
@@ -5465,18 +5626,34 @@ impl FireCraft {
                         if was_path {
                             self.push_undo("Skew");
                         }
+                        let orig = self.selected_object().and_then(|o| o.bounds());
+                        // Encode the grabbed handle index in path[0].x (-1.0 for body drag)
+                        // so side handles shear purely along their axis.
+                        let handle_marker = grabbed_handle.map(|h| h as f32).unwrap_or(-1.0);
                         self.drag = Some(Drag {
                             kind: DragKind::Skew,
                             start: raw_doc_pos,
                             current: raw_doc_pos,
-                            orig_bounds: None,
-                            path: vec![],
+                            orig_bounds: orig,
+                            path: vec![Vec2::new(handle_marker, 0.0)],
                         });
                     }
                 }
             }
             Tool::Distort => {
-                if !self.ensure_selection_at(raw_doc_pos) {
+                // Check if clicking near any corner/mesh handle of the already-selected object
+                // BEFORE ensure_selection_at so corner handles outside rounded/curved shapes work.
+                let hit_tol = 14.0 / self.doc().zoom.max(0.1);
+                let near_selected_handle = self
+                    .selected_object()
+                    .and_then(|o| o.bounds())
+                    .is_some_and(|(lo, hi)| {
+                        raw_doc_pos.x >= lo.x - hit_tol
+                            && raw_doc_pos.x <= hi.x + hit_tol
+                            && raw_doc_pos.y >= lo.y - hit_tol
+                            && raw_doc_pos.y <= hi.y + hit_tol
+                    });
+                if !near_selected_handle && !self.ensure_selection_at(raw_doc_pos) {
                     return;
                 }
                 if self.selected.is_none() && self.selected_set.is_empty() {
@@ -6658,31 +6835,31 @@ impl FireCraft {
                 let Some(obj) = self.selected_object() else {
                     return;
                 };
-                let Some(pixel_size) = obj.bitmap_pixel_size() else {
-                    return;
-                };
                 let size = hi - lo;
-                let scale = Vec2::new(
-                    size.x / pixel_size.x.max(1.0),
-                    size.y / pixel_size.y.max(1.0),
-                );
-                let mut insets = obj.nine_slice.unwrap_or([0.0; 4]);
+                let ref_size = obj.bitmap_pixel_size().unwrap_or(size);
+                let scale = Vec2::new(size.x / ref_size.x.max(1.0), size.y / ref_size.y.max(1.0));
+                let mut insets = obj.nine_slice.unwrap_or([
+                    ref_size.x * 0.25,
+                    ref_size.y * 0.25,
+                    ref_size.x * 0.25,
+                    ref_size.y * 0.25,
+                ]);
                 match edge {
                     0 => {
-                        insets[0] =
-                            ((doc_pos.x - lo.x) / scale.x.max(0.01)).clamp(0.0, pixel_size.x)
+                        insets[0] = ((doc_pos.x - lo.x) / scale.x.max(0.01))
+                            .clamp(0.0, (ref_size.x - insets[2]).max(0.0))
                     }
                     1 => {
-                        insets[1] =
-                            ((doc_pos.y - lo.y) / scale.y.max(0.01)).clamp(0.0, pixel_size.y)
+                        insets[1] = ((doc_pos.y - lo.y) / scale.y.max(0.01))
+                            .clamp(0.0, (ref_size.y - insets[3]).max(0.0))
                     }
                     2 => {
-                        insets[2] =
-                            ((hi.x - doc_pos.x) / scale.x.max(0.01)).clamp(0.0, pixel_size.x)
+                        insets[2] = ((hi.x - doc_pos.x) / scale.x.max(0.01))
+                            .clamp(0.0, (ref_size.x - insets[0]).max(0.0))
                     }
                     _ => {
-                        insets[3] =
-                            ((hi.y - doc_pos.y) / scale.y.max(0.01)).clamp(0.0, pixel_size.y)
+                        insets[3] = ((hi.y - doc_pos.y) / scale.y.max(0.01))
+                            .clamp(0.0, (ref_size.y - insets[1]).max(0.0))
                     }
                 }
                 self.set_selected_nine_slice(if insets.iter().all(|v| *v <= 0.0) {
@@ -6690,6 +6867,10 @@ impl FireCraft {
                 } else {
                     Some(insets)
                 });
+                self.status = format!(
+                    "9-Slice Insets: L {:.0}, T {:.0}, R {:.0}, B {:.0}",
+                    insets[0], insets[1], insets[2], insets[3]
+                );
                 self.doc_mut().dirty = true;
             }
             DragKind::Distort(corner) => {
@@ -6751,16 +6932,51 @@ impl FireCraft {
             DragKind::Skew => {
                 let delta = doc_pos - drag.current;
                 drag.current = doc_pos;
+                let handle_idx = drag.path.first().and_then(|v| {
+                    if v.x >= 0.0 {
+                        Some(v.x.round() as usize)
+                    } else {
+                        None
+                    }
+                });
                 let Some((lo, hi)) = self.selected_object().and_then(|o| o.bounds()) else {
                     return;
                 };
                 let (w, h) = ((hi.x - lo.x).max(1.0), (hi.y - lo.y).max(1.0));
                 let centre = (lo + hi) * 0.5;
-                if delta.x.abs() > f32::EPSILON {
-                    self.shear_around(centre, true, delta.x / h);
-                }
-                if delta.y.abs() > f32::EPSILON {
-                    self.shear_around(centre, false, delta.y / w);
+                match handle_idx {
+                    // Top edge: shear X anchored at bottom edge (dragging right tilts top right)
+                    Some(1) => {
+                        if delta.x.abs() > f32::EPSILON {
+                            self.shear_around(Vec2::new(centre.x, hi.y), true, -delta.x / h);
+                        }
+                    }
+                    // Bottom edge: shear X anchored at top edge (dragging right tilts bottom right)
+                    Some(5) => {
+                        if delta.x.abs() > f32::EPSILON {
+                            self.shear_around(Vec2::new(centre.x, lo.y), true, delta.x / h);
+                        }
+                    }
+                    // Left edge: shear Y anchored at right edge
+                    Some(7) => {
+                        if delta.y.abs() > f32::EPSILON {
+                            self.shear_around(Vec2::new(hi.x, centre.y), false, -delta.y / w);
+                        }
+                    }
+                    // Right edge: shear Y anchored at left edge
+                    Some(3) => {
+                        if delta.y.abs() > f32::EPSILON {
+                            self.shear_around(Vec2::new(lo.x, centre.y), false, delta.y / w);
+                        }
+                    }
+                    _ => {
+                        if delta.x.abs() > f32::EPSILON {
+                            self.shear_around(centre, true, delta.x / h);
+                        }
+                        if delta.y.abs() > f32::EPSILON {
+                            self.shear_around(centre, false, delta.y / w);
+                        }
+                    }
                 }
             }
             DragKind::MoveNode(node_idx) => {
@@ -9385,6 +9601,24 @@ impl FireCraft {
         let path = self.file_dialog_dir.join(self.file_dialog_name.trim());
         // The browser build delivers picked bytes through `open_browser_file`, which
         // intercepts the pending reference there; only the native path reads from disk.
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.shapes_import_pending && self.file_mode == FileMode::Import {
+            self.shapes_import_pending = false;
+            self.show_file_dialog = false;
+            match std::fs::read(&path) {
+                Ok(bytes) => {
+                    let name = path
+                        .file_name()
+                        .and_then(|s| s.to_str())
+                        .unwrap_or("shape.svg");
+                    if let Err(err) = self.import_shapes_from_bytes(name, &bytes) {
+                        self.status = err;
+                    }
+                }
+                Err(err) => self.status = format!("Could not read {}: {err}", path.display()),
+            }
+            return;
+        }
         #[cfg(not(target_arch = "wasm32"))]
         if self.preview_reference_pending && self.file_mode == FileMode::Import {
             self.preview_reference_pending = false;

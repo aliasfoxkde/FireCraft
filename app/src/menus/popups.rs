@@ -10,33 +10,36 @@ use crate::app::FireCraft;
 
 use super::{format_support_ticket, ticket_field};
 
-use eframe::egui::{self, Stroke, Ui, Vec2};
+use eframe::egui::{self, Stroke, Ui};
 
 /// Render the menu-bar popup windows. Called once per frame from `menu_bar`
 /// before the top-level menu buttons are drawn.
 pub(super) fn render_menu_popups(ui: &mut Ui, app: &mut FireCraft) {
+    let center = app.ctx.content_rect().center();
     let bridge_id = egui::Id::unique("app_bridge_popup");
     let mut show_bridge = ui
         .ctx()
         .data(|d| d.get_temp::<bool>(bridge_id).unwrap_or(false));
     if show_bridge {
-        let response = egui::Window::new("Application Bridge")
+        let ctx_clone = app.ctx.clone();
+        let mut close_bridge = false;
+        egui::Window::new("Application Bridge")
+            .id(egui::Id::new("application_bridge_window"))
             .open(&mut show_bridge)
-            .collapsible(false)
-            .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
-            .show(&app.ctx, |ui| {
-                ui.label(
-                    "Coming soon: an Application Bridge / connector for sharing media and \
-                     libraries across the supported apps and integrations.",
-                );
+            .collapsible(true)
+            .resizable(true)
+            .movable(true)
+            .pivot(egui::Align2::CENTER_CENTER)
+            .default_pos(center)
+            .default_width(580.0)
+            .default_height(460.0)
+            .min_width(440.0)
+            .show(&ctx_clone, |ui| {
+                crate::panels::bridge_and_info::application_bridge_body(ui, app, &mut close_bridge);
             });
-        crate::dialogs::popup_outside_click_closes(
-            &app.ctx,
-            "app_bridge_popup",
-            response.unwrap().response.rect,
-            &mut show_bridge,
-        );
+        if close_bridge {
+            show_bridge = false;
+        }
         ui.ctx().data_mut(|d| d.insert_temp(bridge_id, show_bridge));
     }
     let snap_id = egui::Id::unique("app_snap_settings_popup");
@@ -48,7 +51,9 @@ pub(super) fn render_menu_popups(ui: &mut Ui, app: &mut FireCraft) {
             .open(&mut show_snap)
             .collapsible(false)
             .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+            .movable(true)
+            .pivot(egui::Align2::CENTER_CENTER)
+            .default_pos(center)
             .show(&app.ctx, |ui| {
                 ui.label(
                     egui::RichText::new(
@@ -102,83 +107,20 @@ pub(super) fn render_menu_popups(ui: &mut Ui, app: &mut FireCraft) {
     if app.show_file_info {
         let mut open = app.show_file_info;
         let mut close_requested = false;
-        let doc = app.doc();
-        let page = doc.page();
-        let objects: usize = page.layers.iter().map(|l| l.objects.len()).sum();
-        let slices: usize = page
-            .layers
-            .iter()
-            .flat_map(|l| l.objects.iter())
-            .filter(|o| matches!(o.kind, crate::doc::Shape::Slice { .. }))
-            .count();
-        let info_lines: Vec<(String, String)> = vec![
-            ("Name".into(), doc.name.clone()),
-            (
-                "Path".into(),
-                app.current_path
-                    .as_ref()
-                    .map(|p| p.display().to_string())
-                    .unwrap_or_else(|| "(unsaved)".to_string()),
-            ),
-            (
-                "Canvas".into(),
-                format!(
-                    "{:.0} × {:.0} px · {} ppi",
-                    page.width, page.height, doc.dpi
-                ),
-            ),
-            ("Pages".into(), format!("{}", doc.pages.len())),
-            (
-                "Current page".into(),
-                format!("{} of {}", doc.current_page + 1, doc.pages.len()),
-            ),
-            ("Layers".into(), format!("{}", page.layers.len())),
-            ("Objects (current page)".into(), format!("{objects}")),
-            (
-                "States".into(),
-                format!("{} (current {})", page.states.len(), page.current_state + 1),
-            ),
-            ("Slices / hotspots".into(), format!("{slices}")),
-            (
-                "Guides".into(),
-                format!("{}", page.guides_v.len() + page.guides_h.len()),
-            ),
-            (
-                "Background".into(),
-                if page.transparent_bg {
-                    "Transparent".to_string()
-                } else {
-                    crate::colors::hex_of(page.bg_color)
-                },
-            ),
-        ];
-        let response = egui::Window::new("File Info")
+        let ctx_clone = app.ctx.clone();
+        egui::Window::new("File Info")
+            .id(egui::Id::new("file_info_window"))
             .open(&mut open)
-            .collapsible(false)
-            .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
-            .show(&app.ctx, |ui| {
-                egui::Grid::new("file_info_grid")
-                    .num_columns(2)
-                    .spacing([12.0, 4.0])
-                    .show(ui, |ui| {
-                        for (k, v) in &info_lines {
-                            ui.label(egui::RichText::new(k).small().color(app.palette.text_dim));
-                            ui.label(egui::RichText::new(v).small());
-                            ui.end_row();
-                        }
-                    });
-                ui.add_space(6.0);
-                if ui.button("Close").clicked() {
-                    close_requested = true;
-                }
+            .collapsible(true)
+            .resizable(true)
+            .movable(true)
+            .pivot(egui::Align2::CENTER_CENTER)
+            .default_pos(center)
+            .default_width(500.0)
+            .min_width(380.0)
+            .show(&ctx_clone, |ui| {
+                crate::panels::bridge_and_info::file_info_body(ui, app, &mut close_requested);
             });
-        crate::dialogs::popup_outside_click_closes(
-            &app.ctx,
-            "file_info_popup",
-            response.unwrap().response.rect,
-            &mut open,
-        );
         if close_requested {
             open = false;
         }
@@ -203,8 +145,10 @@ pub(super) fn render_menu_popups(ui: &mut Ui, app: &mut FireCraft) {
             .open(&mut show_ticket)
             .collapsible(false)
             .resizable(true)
+            .movable(true)
             .default_width(560.0)
-            .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+            .pivot(egui::Align2::CENTER_CENTER)
+            .default_pos(center)
             .show(&ctx_clone, |ui| {
                 let p = app.palette;
                 // Automated AI Triage & Review notice
@@ -500,7 +444,9 @@ pub(super) fn render_menu_popups(ui: &mut Ui, app: &mut FireCraft) {
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+            .movable(true)
+            .pivot(egui::Align2::CENTER_CENTER)
+            .default_pos(center)
             .show(&ctx, |ui| {
                 ui.label("Save current panels and docks as a custom Mode:");
                 let resp = ui.add(

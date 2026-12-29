@@ -715,23 +715,22 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
         .ctx()
         .data(|d| d.get_temp::<bool>(bridge_id).unwrap_or(false));
     if show_bridge {
+        let center = app.ctx.content_rect().center();
         let response = egui::Window::new("Application Bridge")
             .open(&mut show_bridge)
-            .collapsible(false)
-            .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
-            .show(&app.ctx, |ui| {
-                ui.label(
-                    "Coming soon: an Application Bridge / connector for sharing media and \
-                     libraries across the supported apps and integrations.",
-                );
+            .collapsible(true)
+            .resizable(true)
+            .movable(true)
+            .default_width(430.0)
+            .min_width(360.0)
+            .pivot(egui::Align2::CENTER_CENTER)
+            .default_pos(center)
+            .show(&app.ctx.clone(), |ui| {
+                crate::panels::bridge_and_info::application_bridge_body(ui, app);
             });
-        crate::dialogs::popup_outside_click_closes(
-            &app.ctx,
-            "app_bridge_popup",
-            response.unwrap().response.rect,
-            &mut show_bridge,
-        );
+        if let Some(resp) = response {
+            let _ = resp;
+        }
         ui.ctx().data_mut(|d| d.insert_temp(bridge_id, show_bridge));
     }
     let snap_id = egui::Id::unique("app_snap_settings_popup");
@@ -847,33 +846,23 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                 },
             ),
         ];
-        let response = egui::Window::new("File Info")
+        let center = app.ctx.content_rect().center();
+        let ctx_clone = app.ctx.clone();
+        let _ = egui::Window::new("File Info")
             .open(&mut open)
-            .collapsible(false)
-            .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
-            .show(&app.ctx, |ui| {
-                egui::Grid::new("file_info_grid")
-                    .num_columns(2)
-                    .spacing([12.0, 4.0])
-                    .show(ui, |ui| {
-                        for (k, v) in &info_lines {
-                            ui.label(egui::RichText::new(k).small().color(app.palette.text_dim));
-                            ui.label(egui::RichText::new(v).small());
-                            ui.end_row();
-                        }
-                    });
-                ui.add_space(6.0);
-                if ui.button("Close").clicked() {
+            .collapsible(true)
+            .resizable(true)
+            .movable(true)
+            .default_width(420.0)
+            .min_width(350.0)
+            .pivot(egui::Align2::CENTER_CENTER)
+            .default_pos(center)
+            .show(&ctx_clone, |ui| {
+                if crate::panels::bridge_and_info::file_info_body(ui, app) {
                     close_requested = true;
                 }
             });
-        crate::dialogs::popup_outside_click_closes(
-            &app.ctx,
-            "file_info_popup",
-            response.unwrap().response.rect,
-            &mut open,
-        );
+        let _ = info_lines;
         if close_requested {
             open = false;
         }
@@ -2989,8 +2978,8 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, has_sel, "Convert to Path", "Ctrl+Shift+P") {
         crate::commands::CommandRegistry::run(app, "object.convertToPath");
     }
-    if nav.row(ui, p, has_sel, "Trace Bitmap to Vector (img2svg)", "") {
-        app.trace_selected_bitmap_to_vector(crate::app::vectorize::TraceOptions::default());
+    if nav.row(ui, p, true, "img2svg — Trace Bitmap to Vector…", "") {
+        app.show_img2svg_studio = true;
     }
     nav.submenu(ui, p, app.frames as u64, "Alter Path", |ui, nav| {
         if nav.row(ui, p, has_sel, "Simplify Path", "") {
@@ -3537,6 +3526,14 @@ fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     let mut anim_studio = app.show_animation_studio;
     if nav.check_row(ui, p, &mut anim_studio, "Animation Studio…", "") {
         app.show_animation_studio = anim_studio;
+    }
+    let mut upscaler = app.show_image_upscaler;
+    if nav.check_row(ui, p, &mut upscaler, "Image Upscaler & Detail Restore…", "") {
+        app.show_image_upscaler = upscaler;
+    }
+    let mut img2svg_studio = app.show_img2svg_studio;
+    if nav.check_row(ui, p, &mut img2svg_studio, "img2svg Vectorizer…", "") {
+        app.show_img2svg_studio = img2svg_studio;
     }
     let mut intel = app.show_bottom_inspector && !app.bottom_collapsed && app.bottom_tab == 3;
     if nav.check_row(ui, p, &mut intel, "Intelligence", "") {

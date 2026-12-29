@@ -292,6 +292,14 @@ impl FireCraft {
         name: &str,
         bytes: &[u8],
     ) -> Result<(), String> {
+        if self.shapes_import_pending && mode == FileMode::Import {
+            self.shapes_import_pending = false;
+            self.show_file_dialog = false;
+            return self
+                .import_shapes_from_bytes(name, bytes)
+                .map(|_| ())
+                .inspect_err(|error| self.status = error.clone());
+        }
         if self.preview_reference_pending && mode == FileMode::Import {
             self.preview_reference_pending = false;
             self.show_file_dialog = false;

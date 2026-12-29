@@ -58,18 +58,24 @@ pub(super) fn main_toolbar(ui: &mut Ui, app: &mut FireCraft, is_floating: bool) 
     let p = app.palette;
     let tb_float_id = egui::Id::unique("main_toolbar_floating");
     let tb_pos_id = egui::Id::unique("main_toolbar_floating_pos");
+    let tb_drag_id = egui::Id::unique("main_toolbar_dragging");
+    let tb_drag_offset_id = egui::Id::unique("main_toolbar_drag_offset");
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing = Vec2::new(4.0, 2.0);
         // Fireworks CS6 left vertical dotted grip bar for tearing off / moving / redocking Main Toolbar
         let (grip_r, grip_resp) =
-            ui.allocate_exact_size(Vec2::new(10.0, 26.0), egui::Sense::click_and_drag());
+            ui.allocate_exact_size(Vec2::new(12.0, 26.0), egui::Sense::click_and_drag());
+        let continuous_drag = ui
+            .ctx()
+            .data(|d| d.get_temp::<bool>(tb_drag_id).unwrap_or(false));
+        let is_actively_dragging = grip_resp.dragged() || (is_floating && continuous_drag);
         #[cfg(test)]
         {
             app.main_toolbar_grip_rect = Some(grip_r);
-            app.main_toolbar_grip_drag_seen |= grip_resp.dragged();
+            app.main_toolbar_grip_drag_seen |= is_actively_dragging;
         }
         let gp = ui.painter();
-        let dot_col = if grip_resp.hovered() || grip_resp.dragged() {
+        let dot_col = if grip_resp.hovered() || is_actively_dragging {
             p.accent
         } else {
             p.text_dim
@@ -81,7 +87,7 @@ pub(super) fn main_toolbar(ui: &mut Ui, app: &mut FireCraft, is_floating: bool) 
             gp.circle_filled(egui::pos2(gx - 1.5, gy), 0.9, dot_col);
             gp.circle_filled(egui::pos2(gx + 1.5, gy), 0.9, dot_col);
         }
-        if grip_resp.dragged() {
+        if is_actively_dragging {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
         } else if grip_resp.hovered() {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
@@ -95,6 +101,7 @@ pub(super) fn main_toolbar(ui: &mut Ui, app: &mut FireCraft, is_floating: bool) 
         if grip_resp.double_clicked() {
             ui.ctx().data_mut(|d| {
                 d.insert_temp(tb_float_id, !is_floating);
+                d.insert_temp(tb_drag_id, false);
                 if !is_floating {
                     d.insert_temp(
                         tb_pos_id,
@@ -102,41 +109,80 @@ pub(super) fn main_toolbar(ui: &mut Ui, app: &mut FireCraft, is_floating: bool) 
                     );
                 }
             });
-        } else if is_floating && grip_resp.dragged() {
-            let delta = grip_resp.drag_delta();
-            let screen = ui.ctx().content_rect();
-            ui.ctx().data_mut(|data| {
-                let current = data
-                    .get_temp::<egui::Pos2>(tb_pos_id)
+        } else if is_floating {
+            let primary_down = ui.input(|i| i.pointer.primary_down());
+            let any_released = ui.input(|i| i.pointer.any_released());
+            let ptr = ui.ctx().pointer_latest_pos();
+            if grip_resp.drag_started() {
+                let current = ui
+                    .ctx()
+                    .data(|d| d.get_temp::<egui::Pos2>(tb_pos_id))
                     .unwrap_or(egui::pos2(90.0, 68.0));
-                let next = current + delta;
-                data.insert_temp(
-                    tb_pos_id,
-                    egui::pos2(
-                        next.x
-                            .clamp(screen.left(), (screen.right() - 24.0).max(screen.left())),
-                        next.y
-                            .clamp(screen.top(), (screen.bottom() - 20.0).max(screen.top())),
-                    ),
-                );
-            });
-        } else if is_floating && grip_resp.drag_stopped() {
-            let pos = ui
+                let start_ptr = ptr.map(|p| p - grip_resp.drag_delta());
+                let offset = start_ptr
+                    .map(|p| p - current)
+                    .unwrap_or(Vec2::new(10.0, 12.0));
+                ui.ctx().data_mut(|d| {
+                    d.insert_temp(tb_drag_id, true);
+                    d.insert_temp(tb_drag_offset_id, offset);
+                });
+            }
+            let dragging_now = ui
                 .ctx()
-                .data(|data| data.get_temp::<egui::Pos2>(tb_pos_id))
-                .unwrap_or(egui::pos2(90.0, 68.0));
-            if pos.y <= 44.0 {
-                ui.ctx()
-                    .data_mut(|data| data.insert_temp(tb_float_id, false));
+                .data(|d| d.get_temp::<bool>(tb_drag_id).unwrap_or(false))
+                || grip_resp.dragged();
+            if dragging_now && primary_down && !any_released {
+                let screen = ui.ctx().content_rect();
+                let grip_is_dragged = grip_resp.dragged();
+                let grip_delta = grip_resp.drag_delta();
+                ui.ctx().data_mut(|data| {
+                    let current = data
+                        .get_temp::<egui::Pos2>(tb_pos_id)
+                        .unwrap_or(egui::pos2(90.0, 68.0));
+                    let next = if grip_is_dragged {
+                        current + grip_delta
+                    } else if let Some(p) = ptr
+                        && let Some(off) = data.get_temp::<Vec2>(tb_drag_offset_id)
+                    {
+                        p - off
+                    } else {
+                        current
+                    };
+                    data.insert_temp(
+                        tb_pos_id,
+                        egui::pos2(
+                            next.x
+                                .clamp(screen.left(), (screen.right() - 24.0).max(screen.left())),
+                            next.y
+                                .clamp(screen.top(), (screen.bottom() - 20.0).max(screen.top())),
+                        ),
+                    );
+                });
+            } else if dragging_now && (!primary_down || any_released || grip_resp.drag_stopped()) {
+                let pos = ui
+                    .ctx()
+                    .data(|data| data.get_temp::<egui::Pos2>(tb_pos_id))
+                    .unwrap_or(egui::pos2(90.0, 68.0));
+                ui.ctx().data_mut(|data| {
+                    data.insert_temp(tb_drag_id, false);
+                    if pos.y <= 44.0 {
+                        data.insert_temp(tb_float_id, false);
+                    }
+                });
             }
         } else if !is_floating
             && grip_resp.dragged()
             && let Some(ptr) = ui.ctx().pointer_latest_pos()
             && (ptr.y - grip_r.center().y).abs() > 14.0
         {
+            // Hand off the active drag seamlessly across the docked Panel -> floating Area
+            // transition so the toolbar stays attached to the pointer without losing focus.
+            let offset = Vec2::new(10.0, 12.0);
             ui.ctx().data_mut(|d| {
                 d.insert_temp(tb_float_id, true);
-                d.insert_temp(tb_pos_id, ptr - Vec2::new(10.0, 12.0));
+                d.insert_temp(tb_drag_id, true);
+                d.insert_temp(tb_drag_offset_id, offset);
+                d.insert_temp(tb_pos_id, ptr - offset);
             });
         }
         if canvas::tool_button(ui, icons::Icon::New, false, "New Document (Ctrl+N)").clicked() {
@@ -390,16 +436,56 @@ pub(super) fn main_toolbar(ui: &mut Ui, app: &mut FireCraft, is_floating: bool) 
         if canvas::tool_button(ui, icons::Icon::FlipV, false, "Flip Vertical").clicked() {
             app.flip_vertical();
         }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
-            ui.visuals_mut().button_frame = false;
-            ui.menu_button(egui::RichText::new("≡").small().color(p.text_dim), |ui| {
-                ui.set_min_width(180.0);
+        let draw_dock_and_menu = |ui: &mut egui::Ui, app: &mut FireCraft| {
+            let draw_menu = |ui: &mut egui::Ui, app: &mut FireCraft| {
+                ui.menu_button(egui::RichText::new("≡").small().color(p.text_dim), |ui| {
+                    ui.set_min_width(180.0);
+                    if ui
+                        .button(if is_floating {
+                            "Dock Main Toolbar"
+                        } else {
+                            "Pop Out Main Toolbar"
+                        })
+                        .clicked()
+                    {
+                        ui.ctx().data_mut(|d| {
+                            d.insert_temp(tb_float_id, !is_floating);
+                            if !is_floating {
+                                d.insert_temp(tb_pos_id, egui::pos2(48.0, 62.0));
+                            }
+                        });
+                        ui.close();
+                    }
+                    ui.separator();
+                    ui.checkbox(&mut app.show_rulers, "Show Rulers");
+                    ui.checkbox(&mut app.show_grid, "Show Grid");
+                    ui.checkbox(&mut app.show_guides, "Show Guides");
+                    ui.separator();
+                    if ui.button("Hide Main Toolbar").clicked() {
+                        app.show_main_toolbar = false;
+                        ui.close();
+                    }
+                })
+                .response
+                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                .on_hover_text("Main Toolbar Options");
+            };
+            let draw_dock = |ui: &mut egui::Ui| {
                 if ui
-                    .button(if is_floating {
-                        "Dock Main Toolbar"
+                    .add(
+                        egui::Button::new(
+                            egui::RichText::new(if is_floating { "Dock" } else { "⧉" })
+                                .small()
+                                .color(p.text_dim),
+                        )
+                        .min_size(Vec2::new(if is_floating { 36.0 } else { 20.0 }, 18.0))
+                        .frame(false),
+                    )
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                    .on_hover_text(if is_floating {
+                        "Dock Main Toolbar back to top"
                     } else {
-                        "Pop Out Main Toolbar"
+                        "Pop out Main Toolbar into a movable floating bar"
                     })
                     .clicked()
                 {
@@ -409,47 +495,26 @@ pub(super) fn main_toolbar(ui: &mut Ui, app: &mut FireCraft, is_floating: bool) 
                             d.insert_temp(tb_pos_id, egui::pos2(48.0, 62.0));
                         }
                     });
-                    ui.close();
                 }
-                ui.separator();
-                ui.checkbox(&mut app.show_rulers, "Show Rulers");
-                ui.checkbox(&mut app.show_grid, "Show Grid");
-                ui.checkbox(&mut app.show_guides, "Show Guides");
-                ui.separator();
-                if ui.button("Hide Main Toolbar").clicked() {
-                    app.show_main_toolbar = false;
-                    ui.close();
-                }
-            })
-            .response
-            .on_hover_cursor(egui::CursorIcon::PointingHand)
-            .on_hover_text("Main Toolbar Options");
-            if ui
-                .add(
-                    egui::Button::new(
-                        egui::RichText::new(if is_floating { "Dock" } else { "⧉" })
-                            .small()
-                            .color(p.text_dim),
-                    )
-                    .min_size(Vec2::new(if is_floating { 36.0 } else { 20.0 }, 18.0))
-                    .frame(false),
-                )
-                .on_hover_cursor(egui::CursorIcon::PointingHand)
-                .on_hover_text(if is_floating {
-                    "Dock Main Toolbar back to top"
-                } else {
-                    "Pop out Main Toolbar into a movable floating bar"
-                })
-                .clicked()
-            {
-                ui.ctx().data_mut(|d| {
-                    d.insert_temp(tb_float_id, !is_floating);
-                    if !is_floating {
-                        d.insert_temp(tb_pos_id, egui::pos2(48.0, 62.0));
-                    }
+            };
+            if is_floating {
+                // In a floating auto-sized Area, Laying out left-to-right extends the
+                // toolbar width naturally so "Dock" and "≡" never overlap FlipV.
+                toolbar_sep(ui, sep_color);
+                ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
+                ui.visuals_mut().button_frame = false;
+                draw_dock(ui);
+                draw_menu(ui, app);
+            } else {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
+                    ui.visuals_mut().button_frame = false;
+                    draw_menu(ui, app);
+                    draw_dock(ui);
                 });
             }
-        });
+        };
+        draw_dock_and_menu(ui, app);
     });
 }
 

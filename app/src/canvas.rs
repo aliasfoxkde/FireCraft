@@ -573,8 +573,10 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         ) && hit_test_gradient_handle(app, doc_pos).is_some())
         {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
-        } else if matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
-            && hit_test_rotate_handle(app, doc_pos)
+        } else if matches!(
+            app.tool,
+            Tool::Select | Tool::Scale | Tool::Mirror | Tool::Skew
+        ) && hit_test_rotate_handle(app, doc_pos)
         {
             #[cfg(not(target_arch = "wasm32"))]
             ui.ctx()
@@ -584,10 +586,60 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 ui.ctx().set_cursor_image(None);
                 cursor_overlay = Some(crate::cursor::CursorOverlay::Rotate);
             }
-        } else if matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
-            && let Some(h) = hit_test_handle(app, doc_pos)
+        } else if app.tool == Tool::NineSlice
+            && let Some(obj) = app.selected_object()
+            && let Some((lo, hi)) = obj.bounds()
+            && {
+                let size = hi - lo;
+                let ref_size = obj.bitmap_pixel_size().unwrap_or(size);
+                let scale = Vec2::new(size.x / ref_size.x.max(1.0), size.y / ref_size.y.max(1.0));
+                let insets = obj.nine_slice.unwrap_or([
+                    ref_size.x * 0.25,
+                    ref_size.y * 0.25,
+                    ref_size.x * 0.25,
+                    ref_size.y * 0.25,
+                ]);
+                let hit_tol = 10.0 / zoom.max(0.1);
+                let near_v = ((doc_pos.x - (lo.x + insets[0] * scale.x)).abs() <= hit_tol
+                    || (doc_pos.x - (hi.x - insets[2] * scale.x)).abs() <= hit_tol)
+                    && doc_pos.y >= lo.y - hit_tol
+                    && doc_pos.y <= hi.y + hit_tol;
+                let near_h = ((doc_pos.y - (lo.y + insets[1] * scale.y)).abs() <= hit_tol
+                    || (doc_pos.y - (hi.y - insets[3] * scale.y)).abs() <= hit_tol)
+                    && doc_pos.x >= lo.x - hit_tol
+                    && doc_pos.x <= hi.x + hit_tol;
+                if near_v {
+                    ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+                    true
+                } else if near_h {
+                    ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeVertical);
+                    true
+                } else {
+                    false
+                }
+            }
         {
-            ui.ctx().set_cursor_icon(resize_handle_cursor(h));
+            // Cursor already set above for 9-slice guide hover.
+        } else if matches!(
+            app.tool,
+            Tool::Select
+                | Tool::Scale
+                | Tool::Mirror
+                | Tool::Skew
+                | Tool::Distort
+                | Tool::NineSlice
+        ) && let Some(h) = hit_test_handle(app, doc_pos)
+        {
+            let icon = match app.tool {
+                Tool::Skew => match h {
+                    1 | 5 => egui::CursorIcon::ResizeHorizontal,
+                    3 | 7 => egui::CursorIcon::ResizeVertical,
+                    _ => egui::CursorIcon::Move,
+                },
+                Tool::Distort => egui::CursorIcon::Grab,
+                _ => resize_handle_cursor(h),
+            };
+            ui.ctx().set_cursor_icon(icon);
         } else if (matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
             && hit_test_auto_handle(app, doc_pos).is_some())
             || hit_test_slice_behavior_handle(app, doc_pos)
@@ -925,6 +977,57 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         }
     } else {
         app.cursor_doc_pos = None;
+    }
+
+    // Drag-and-drop OUT of Shapes panel onto the canvas (inserts a copy at the drop point
+    // without removing the shape from the Shapes panel).
+    if let Some(dragged_shape) = app.dragged_shape {
+        let ptr_pos = ui.input(|i| i.pointer.latest_pos());
+        let ptr_released = ui.input(|i| i.pointer.any_released() || !i.pointer.primary_down());
+        if ptr_released {
+            app.dragged_shape = None;
+            if let Some(p) = ptr_pos
+                && content_rect.contains(p)
+            {
+                let drop_doc = (p - origin.to_pos2()) / zoom.max(0.05);
+                match dragged_shape {
+                    crate::app::DraggedShape::Builtin(kind) => {
+                        app.insert_auto_shape_at(kind, drop_doc);
+                    }
+                    crate::app::DraggedShape::Custom(idx) => {
+                        app.insert_custom_shape_at(idx, Some(drop_doc));
+                    }
+                }
+            }
+        } else if let Some(p) = ptr_pos
+            && content_rect.contains(p)
+        {
+            let col = app.palette.accent;
+            painter.circle_stroke(p, 10.0, Stroke::new(1.5, col));
+            painter.line_segment(
+                [pos2(p.x - 14.0, p.y), pos2(p.x + 14.0, p.y)],
+                Stroke::new(1.0, col),
+            );
+            painter.line_segment(
+                [pos2(p.x, p.y - 14.0), pos2(p.x, p.y + 14.0)],
+                Stroke::new(1.0, col),
+            );
+        }
+    }
+
+    // Drag-and-drop FROM canvas INTO the Shapes panel: save a reusable copy and snap the
+    // canvas object back to its pre-drag position.
+    if app.drag.as_ref().is_some_and(|d| d.kind == DragKind::Move)
+        && let Some(shapes_rect) = app.shapes_panel_rect
+        && let Some(p) = ui.input(|i| i.pointer.latest_pos())
+        && shapes_rect.contains(p)
+        && ui.input(|i| i.pointer.any_released())
+    {
+        let saved = app.add_selected_to_custom_shapes();
+        app.cancel_active_gesture();
+        if saved {
+            app.status = "Saved dragged object to Shapes panel".to_string();
+        }
     }
 
     if let Some(drag) = &app.drag {
@@ -4130,7 +4233,15 @@ fn draw_page(
     }
 
     if !preview_mode
-        && matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
+        && matches!(
+            app.tool,
+            Tool::Select
+                | Tool::Scale
+                | Tool::Mirror
+                | Tool::Skew
+                | Tool::Distort
+                | Tool::NineSlice
+        )
         && selection_count > 1
         && let Some((lo, hi)) = app.selected_bounds()
     {
@@ -4251,6 +4362,74 @@ fn draw_transform_box(
     let b = to_screen(origin, zoom, hi);
     let selection = Rect::from_min_max(a.min(b), a.max(b));
     let color = app.palette.selection;
+
+    // Distinct, unmistakable handle visuals for Skew and Distort so users
+    // immediately see which points to grab.
+    if app.tool == Tool::Distort {
+        let accent = Color32::from_rgb(245, 158, 11);
+        painter.add(egui::Shape::dashed_line(
+            &[
+                selection.left_top(),
+                selection.right_top(),
+                selection.right_bottom(),
+                selection.left_bottom(),
+                selection.left_top(),
+            ],
+            Stroke::new(1.2, accent),
+            5.0,
+            3.0,
+        ));
+        // For bitmaps with a multi-cell distort grid, show the full mesh points;
+        // for vectors, show the 4 corner diamond handles.
+        let is_bitmap = app
+            .selected_object()
+            .is_some_and(|o| matches!(o.kind, Shape::Bitmap { .. }));
+        let grid_n = if is_bitmap {
+            app.distort_grid.clamp(1, 4)
+        } else {
+            1
+        };
+        let draw_diamond = |pt: Pos2, radius: f32| {
+            painter.add(egui::Shape::convex_polygon(
+                vec![
+                    pos2(pt.x, pt.y - radius),
+                    pos2(pt.x + radius, pt.y),
+                    pos2(pt.x, pt.y + radius),
+                    pos2(pt.x - radius, pt.y),
+                ],
+                Color32::WHITE,
+                Stroke::new(1.6, accent),
+            ));
+        };
+        if grid_n > 1 {
+            let mesh_stroke = Stroke::new(1.0, accent.gamma_multiply(0.55));
+            for i in 1..grid_n {
+                let t = i as f32 / grid_n as f32;
+                let x = selection.left() + selection.width() * t;
+                let y = selection.top() + selection.height() * t;
+                painter.line_segment(
+                    [pos2(x, selection.top()), pos2(x, selection.bottom())],
+                    mesh_stroke,
+                );
+                painter.line_segment(
+                    [pos2(selection.left(), y), pos2(selection.right(), y)],
+                    mesh_stroke,
+                );
+            }
+        }
+        for row in 0..=grid_n {
+            for col in 0..=grid_n {
+                let pt = pos2(
+                    selection.left() + selection.width() * col as f32 / grid_n as f32,
+                    selection.top() + selection.height() * row as f32 / grid_n as f32,
+                );
+                let is_corner = (row == 0 || row == grid_n) && (col == 0 || col == grid_n);
+                draw_diamond(pt, if is_corner { 5.5 } else { 4.2 });
+            }
+        }
+        return;
+    }
+
     if draw_bounds_outline {
         painter.rect_stroke(
             selection,
@@ -4259,10 +4438,47 @@ fn draw_transform_box(
             egui::StrokeKind::Middle,
         );
     }
-    for handle in selection_handles(selection) {
-        let rect = Rect::from_center_size(handle, Vec2::splat(6.0));
-        painter.rect_filled(rect, 0.0, Color32::WHITE);
-        painter.rect_stroke(rect, 0.0, Stroke::new(1.2, color), egui::StrokeKind::Middle);
+
+    if app.tool == Tool::Skew {
+        let skew_col = Color32::from_rgb(56, 189, 248);
+        let handles = selection_handles(selection);
+        for (idx, handle) in handles.into_iter().enumerate() {
+            if matches!(idx, 1 | 3 | 5 | 7) {
+                // Edge midpoint skew handles: wider cyan pills oriented along their shear axis
+                let sz = if matches!(idx, 1 | 5) {
+                    Vec2::new(12.0, 6.0)
+                } else {
+                    Vec2::new(6.0, 12.0)
+                };
+                let rect = Rect::from_center_size(handle, sz);
+                painter.rect_filled(rect, 2.0, skew_col);
+                painter.rect_stroke(
+                    rect,
+                    2.0,
+                    Stroke::new(1.2, Color32::WHITE),
+                    egui::StrokeKind::Middle,
+                );
+            } else {
+                let rect = Rect::from_center_size(handle, Vec2::splat(7.0));
+                painter.rect_filled(rect, 1.0, Color32::WHITE);
+                painter.rect_stroke(
+                    rect,
+                    1.0,
+                    Stroke::new(1.4, skew_col),
+                    egui::StrokeKind::Middle,
+                );
+            }
+        }
+    } else {
+        for handle in selection_handles(selection) {
+            let rect = Rect::from_center_size(handle, Vec2::splat(6.0));
+            painter.rect_filled(rect, 0.0, Color32::WHITE);
+            painter.rect_stroke(rect, 0.0, Stroke::new(1.2, color), egui::StrokeKind::Middle);
+        }
+    }
+    if app.tool == Tool::NineSlice {
+        // 9-Slice Scaling uses the 8 outer resize handles + inner dashed guides (no rotate knob).
+        return;
     }
     let top_mid = pos2(selection.center().x, selection.top());
     let rotate_knob = pos2(selection.center().x, selection.top() - 22.0);
@@ -5734,9 +5950,17 @@ fn draw_obj(
     }
 
     // Selection highlight:
-    // Pointer uses a contour-hugging outline. Scale and Mirror use a transform box.
+    // Pointer uses a contour-hugging outline. Scale, Skew, Distort, 9-Slice, and Mirror use a transform box.
     if !preview_mode
-        && matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
+        && matches!(
+            app.tool,
+            Tool::Select
+                | Tool::Scale
+                | Tool::Mirror
+                | Tool::Skew
+                | Tool::Distort
+                | Tool::NineSlice
+        )
         && ((app.selected_layer == layer_index && app.is_selected(obj_index))
             || app
                 .selected_extra_layers
@@ -5891,7 +6115,8 @@ fn draw_obj(
         }
     }
 
-    // 9-slice guides: draggable lines over the selected bitmap.
+    // 9-slice guides: draggable green dashed lines + edge grab tabs over ANY selected object
+    // (both bitmaps and vector shapes/groups).
     if !preview_mode
         && app.tool == Tool::NineSlice
         && ((app.selected_layer == layer_index && app.is_selected(obj_index))
@@ -5899,45 +6124,63 @@ fn draw_obj(
                 .selected_extra_layers
                 .contains(&(layer_index, obj_index)))
         && let Some((lo, hi)) = obj.bounds()
-        && let Some(pixel_size) = obj.bitmap_pixel_size()
     {
         let size = hi - lo;
-        let scale = Vec2::new(
-            size.x / pixel_size.x.max(1.0),
-            size.y / pixel_size.y.max(1.0),
-        );
+        let ref_size = obj.bitmap_pixel_size().unwrap_or(size);
+        let scale = Vec2::new(size.x / ref_size.x.max(1.0), size.y / ref_size.y.max(1.0));
         let insets = obj.nine_slice.unwrap_or([
-            pixel_size.x / 3.0,
-            pixel_size.y / 3.0,
-            pixel_size.x / 3.0,
-            pixel_size.y / 3.0,
+            ref_size.x / 3.0,
+            ref_size.y / 3.0,
+            ref_size.x / 3.0,
+            ref_size.y / 3.0,
         ]);
         let a = to_screen(origin, zoom, lo);
         let b = to_screen(origin, zoom, hi);
+        let guide_col = Color32::from_rgb(34, 197, 94);
         let xs = [
-            a.x + insets[0] * scale.x * zoom,
-            b.x - insets[2] * scale.x * zoom,
+            (a.x + insets[0] * scale.x * zoom).clamp(a.x, b.x),
+            (b.x - insets[2] * scale.x * zoom).clamp(a.x, b.x),
         ];
         let ys = [
-            a.y + insets[1] * scale.y * zoom,
-            b.y - insets[3] * scale.y * zoom,
+            (a.y + insets[1] * scale.y * zoom).clamp(a.y, b.y),
+            (b.y - insets[3] * scale.y * zoom).clamp(a.y, b.y),
         ];
-        let stroke = Stroke::new(1.0, app.palette.selection);
+        let stroke = Stroke::new(1.4, guide_col);
         for x in xs {
             painter.extend(egui::Shape::dashed_line(
-                &[pos2(x, a.y), pos2(x, b.y)],
+                &[pos2(x, a.y - 6.0), pos2(x, b.y + 6.0)],
                 stroke,
-                4.0,
+                5.0,
                 3.0,
             ));
+            for gy in [a.y - 6.0, b.y + 6.0] {
+                let tab = Rect::from_center_size(pos2(x, gy), Vec2::new(6.0, 6.0));
+                painter.rect_filled(tab, 1.0, guide_col);
+                painter.rect_stroke(
+                    tab,
+                    1.0,
+                    Stroke::new(1.0, Color32::WHITE),
+                    egui::StrokeKind::Middle,
+                );
+            }
         }
         for y in ys {
             painter.extend(egui::Shape::dashed_line(
-                &[pos2(a.x, y), pos2(b.x, y)],
+                &[pos2(a.x - 6.0, y), pos2(b.x + 6.0, y)],
                 stroke,
-                4.0,
+                5.0,
                 3.0,
             ));
+            for gx in [a.x - 6.0, b.x + 6.0] {
+                let tab = Rect::from_center_size(pos2(gx, y), Vec2::new(6.0, 6.0));
+                painter.rect_filled(tab, 1.0, guide_col);
+                painter.rect_stroke(
+                    tab,
+                    1.0,
+                    Stroke::new(1.0, Color32::WHITE),
+                    egui::StrokeKind::Middle,
+                );
+            }
         }
     }
 

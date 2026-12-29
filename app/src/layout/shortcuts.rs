@@ -231,6 +231,8 @@ pub(super) fn shortcuts_with_deferred_close(
         app.show_pwa_install_dialog = false;
         app.show_brush_studio = false;
         app.show_animation_studio = false;
+        app.show_image_upscaler = false;
+        app.show_img2svg_studio = false;
         app.show_quit_confirm = false;
         app.pending_close_tab = None;
         app.pending_close_after_save = None;
@@ -239,15 +241,41 @@ pub(super) fn shortcuts_with_deferred_close(
         app.show_file_dialog = false;
         app.show_welcome = false;
         if !closed_popup {
-            // Cancel any in-progress creation/drag/text edit, then return to the Pointer tool.
-            // Selection is preserved so users can immediately continue editing.
+            // Cancel any in-progress gesture/text edit and clear active bitmap or object
+            // selections immediately so Escape never leaves a selection stuck on screen.
+            let had_drag = app.drag.is_some();
             app.drag = None;
             app.inline_text_edit_obj = None;
             app.alt_hand_pan = false;
-            if app.tool != Tool::Select {
+            app.polygon_lasso_nodes.clear();
+            let had_bitmap_sel = app.bitmap_selection.take().is_some();
+            let had_obj_sel = app.selected.is_some()
+                || !app.selected_set.is_empty()
+                || !app.selected_extra_layers.is_empty()
+                || !app.selected_path_nodes.is_empty();
+            if had_bitmap_sel {
+                app.status = "Selection cleared (Esc)".to_string();
+            } else if had_obj_sel
+                && matches!(
+                    app.tool,
+                    Tool::Select
+                        | Tool::Subselect
+                        | Tool::Marquee
+                        | Tool::OvalMarquee
+                        | Tool::Lasso
+                        | Tool::PolygonLasso
+                        | Tool::Wand
+                )
+            {
+                app.clear_selection();
+                app.selected_path_nodes.clear();
+                app.status = "Selection cleared (Esc)".to_string();
+            } else if !had_drag && app.tool != Tool::Select {
+                app.set_tool(Tool::Select);
                 app.status = "Pointer tool (Esc)".to_string();
+            } else if app.tool != Tool::Select {
+                app.set_tool(Tool::Select);
             }
-            app.set_tool(Tool::Select);
         }
         ui.ctx().request_repaint();
         return false;

@@ -42,7 +42,9 @@ pub fn new_document_dialog(app: &mut FireCraft) {
         .resizable(false)
         .movable(true)
         .default_width(430.0)
-        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+        .movable(true)
+        .pivot(egui::Align2::CENTER_CENTER)
+        .default_pos(app.ctx.content_rect().center())
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,
@@ -235,7 +237,9 @@ pub fn canvas_size_dialog(app: &mut FireCraft) {
         .resizable(false)
         .movable(true)
         .default_width(396.0)
-        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+        .movable(true)
+        .pivot(egui::Align2::CENTER_CENTER)
+        .default_pos(app.ctx.content_rect().center())
         .show(&app.ctx.clone(), |ui| {
             let dpi = app.doc().dpi as f32;
             let (orig_w, orig_h) = app.canvas_size_original;
@@ -629,7 +633,9 @@ pub fn html_setup_dialog(app: &mut FireCraft) {
         .movable(true)
         .default_width(max_w)
         .max_width(max_w)
-        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+        .movable(true)
+        .pivot(egui::Align2::CENTER_CENTER)
+        .default_pos(app.ctx.content_rect().center())
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,
@@ -888,7 +894,9 @@ pub fn page_setup_dialog(app: &mut FireCraft) {
         .resizable(false)
         .movable(true)
         .default_width(600.0)
-        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+        .movable(true)
+        .pivot(egui::Align2::CENTER_CENTER)
+        .default_pos(app.ctx.content_rect().center())
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,
@@ -1151,7 +1159,9 @@ pub fn print_dialog(app: &mut FireCraft) {
         .resizable(false)
         .movable(true)
         .default_width(620.0)
-        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+        .movable(true)
+        .pivot(egui::Align2::CENTER_CENTER)
+        .default_pos(app.ctx.content_rect().center())
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,
@@ -1404,7 +1414,9 @@ pub fn preferences_dialog(app: &mut FireCraft) {
         .resizable(true)
         .movable(true)
         .default_width(540.0)
-        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+        .movable(true)
+        .pivot(egui::Align2::CENTER_CENTER)
+        .default_pos(app.ctx.content_rect().center())
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,
@@ -1740,7 +1752,9 @@ pub fn image_preview_dialog(app: &mut FireCraft) {
         .resizable(false)
         .movable(true)
         .default_width(640.0)
-        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+        .movable(true)
+        .pivot(egui::Align2::CENTER_CENTER)
+        .default_pos(app.ctx.content_rect().center())
         .show(&ctx, |ui| {
             dialog_header(
                 ui,

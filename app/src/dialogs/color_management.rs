@@ -1,6 +1,6 @@
 use super::{dialog_footer_rule, dialog_header, primary_button};
 use crate::app::FireCraft;
-use eframe::egui::{self, RichText, Vec2};
+use eframe::egui::{self, RichText};
 
 /// Color Management dialog: load an OpenColorIO config, pick the working
 /// color space, display and view transform, and enable color-managed
@@ -26,7 +26,9 @@ pub fn color_management_dialog(app: &mut FireCraft) {
         .movable(true)
         .default_width(460.0)
         .default_height(480.0)
-        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+        .movable(true)
+        .pivot(egui::Align2::CENTER_CENTER)
+        .default_pos(app.ctx.content_rect().center())
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,

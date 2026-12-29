@@ -1,6 +1,6 @@
 use super::{DialogButtonSpec, dialog_action_bar, dialog_footer_rule, dialog_header};
 use crate::app::{FileMode, FireCraft};
-use eframe::egui::{self, Key, RichText, Vec2};
+use eframe::egui::{self, Key, RichText};
 
 /// Per-tab close confirmation. The window is deliberately not fixed-height: the old 145 px
 /// fixed size clipped the entire action row, which made Save / Don't Save / Cancel appear dead.
@@ -27,7 +27,9 @@ pub fn unsaved_changes_dialog(app: &mut FireCraft) {
         .movable(true)
         .default_width(432.0)
         .min_width(400.0)
-        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+        .movable(true)
+        .pivot(egui::Align2::CENTER_CENTER)
+        .default_pos(app.ctx.content_rect().center())
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,
@@ -126,7 +128,9 @@ pub fn quit_confirm_dialog(app: &mut FireCraft) {
         .movable(true)
         .default_width(460.0)
         .min_width(420.0)
-        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+        .movable(true)
+        .pivot(egui::Align2::CENTER_CENTER)
+        .default_pos(app.ctx.content_rect().center())
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,
