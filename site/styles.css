@@ -1358,7 +1358,8 @@ html[data-color-scheme="light"] .ai-section {
     padding: 40px 18px;
   }
   .hero-art {
-    height: 260px;
+    height: auto;
+    min-height: 260px;
   }
   .hero-mark {
     width: 180px;
@@ -1533,7 +1534,7 @@ html[data-color-scheme="light"] .ai-section {
   align-items: center;
   gap: 8px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.04em;
   color: rgba(226, 232, 240, 0.78);
   padding-bottom: 8px;
@@ -1546,7 +1547,6 @@ html[data-color-scheme="light"] .ai-section {
   height: 7px;
   border-radius: 50%;
   background: #38bdf8;
-  box-shadow: 0 0 8px rgba(56, 189, 248, 0.75);
 }
 
 .hero-preview-shot {
@@ -1565,7 +1565,7 @@ html[data-color-scheme="light"] .ai-section {
 
 .format-pill-row span {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.05em;
   padding: 2px 7px;
   border: 1px solid rgba(56, 189, 248, 0.35);
@@ -1581,15 +1581,6 @@ html[data-color-scheme="light"] .ai-section {
 
 .route-head {
   margin-bottom: 24px;
-}
-
-.route-eyebrow {
-  display: inline-block;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  color: #38bdf8;
-  margin-bottom: 6px;
 }
 
 .route-head h2 {
