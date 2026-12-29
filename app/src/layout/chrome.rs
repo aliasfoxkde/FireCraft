@@ -690,9 +690,16 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
     let active_tab = tab_ids[visible_tab];
     let palette = app.palette;
     let collapsed = app.bottom_collapsed;
+    let viewport_h = ui.ctx().content_rect().height().max(480.0);
+    let min_bottom_h = (viewport_h * 0.11).clamp(88.0, 128.0);
+    let max_bottom_h = (viewport_h * 0.38).clamp(220.0, 420.0);
+    let pinned_id = egui::Id::unique("bottom_dock_user_pinned");
+    let mut user_pinned = ui
+        .ctx()
+        .data(|d| d.get_temp::<bool>(pinned_id).unwrap_or(false));
 
     if !collapsed && !app.bottom_floating {
-        // Slim resize grip owned by the app so the height survives content re-measurement.
+        // Slim resize grip owned by the app so manual drags survive content re-measurement.
         let (grip, grip_resp) = ui.allocate_exact_size(
             Vec2::new(ui.available_width(), 4.0),
             Sense::click_and_drag(),
@@ -705,17 +712,19 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
             );
         }
         if grip_resp.double_clicked() {
-            app.bottom_height = 104.0;
+            user_pinned = false;
         }
         if grip_resp.dragged() {
             let dy = ui.ctx().input(|i| i.pointer.delta().y);
-            app.bottom_height = (app.bottom_height - dy).clamp(92.0, 340.0);
+            app.bottom_height = (app.bottom_height - dy).clamp(min_bottom_h, max_bottom_h);
+            user_pinned = true;
             ui.ctx().request_repaint();
         }
-        grip_resp.on_hover_text("Drag to resize · double-click to reset height");
+        grip_resp.on_hover_text("Drag to resize · double-click to auto-fit content");
     }
 
     let tab_before_body = app.bottom_tab;
+    let mut measured_body_h = 0.0_f32;
     let (toggle, collapse_rect) = panels::panel_collapsible(
         ui,
         "Properties",
@@ -729,19 +738,40 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
             // resizable floating egui::Window never enters a frame-over-frame growth loop.
             Some((ui.available_height() - 48.0).clamp(64.0, 380.0))
         } else {
-            Some((app.bottom_height - 42.0).clamp(58.0, 300.0))
+            Some((app.bottom_height - 40.0).clamp(58.0, (max_bottom_h - 40.0).max(64.0)))
         },
         collapsed,
-        |ui| match active_tab {
-            1 => panels::symbol_properties_panel(ui, app),
-            2 => extensions_panel(ui, app),
-            3 => panels::intelligence_panel(ui, app),
-            4 => panels::notebook_bottom_panel(ui, app),
-            5 => panels::terminal_panel(ui, app),
-            6 => panels::debug_terminal_panel(ui, app),
-            _ => panels::properties_panel(ui, app),
+        |ui| {
+            let body_start_y = ui.cursor().top();
+            match active_tab {
+                1 => panels::symbol_properties_panel(ui, app),
+                2 => extensions_panel(ui, app),
+                3 => panels::intelligence_panel(ui, app),
+                4 => panels::notebook_bottom_panel(ui, app),
+                5 => panels::terminal_panel(ui, app),
+                6 => panels::debug_terminal_panel(ui, app),
+                _ => panels::properties_panel(ui, app),
+            }
+            measured_body_h = (ui.min_rect().bottom() - body_start_y).max(0.0);
         },
     );
+    if !collapsed && !app.bottom_floating && !user_pinned && measured_body_h > 0.0 {
+        // Auto-fit bottom dock height to measured content, bounded proportionally to viewport.
+        let desired = (measured_body_h + 44.0).clamp(min_bottom_h, max_bottom_h);
+        if (desired - app.bottom_height).abs() > 2.0 {
+            app.bottom_height = desired;
+            ui.ctx().request_repaint();
+        }
+    }
+    if app.bottom_tab == tab_before_body {
+        let next_tab = tab_ids[visible_tab.min(tab_ids.len() - 1)];
+        if next_tab != tab_before_body {
+            user_pinned = false;
+        }
+    } else {
+        user_pinned = false;
+    }
+    ui.ctx().data_mut(|d| d.insert_temp(pinned_id, user_pinned));
     // Pop-out / Dock button on the right edge of the Properties tab bar
     if collapse_rect.is_positive() {
         let btn_w = if app.bottom_floating { 42.0 } else { 20.0 };
