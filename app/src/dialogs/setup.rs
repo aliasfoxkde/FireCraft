@@ -1266,6 +1266,7 @@ pub fn print_dialog(app: &mut FireCraft) {
     let mut do_print = false;
     let mut open_page_setup = false;
     let mut refresh_printers = false;
+    let mut open_printer_props = false;
     let p = app.palette;
     let page_count = app.doc().pages.len().max(1);
     let doc_aspect = {
@@ -1319,6 +1320,15 @@ pub fn print_dialog(app: &mut FireCraft) {
                                     });
                                 if ui.small_button("Refresh").clicked() {
                                     refresh_printers = true;
+                                }
+                                if ui
+                                    .small_button("Properties…")
+                                    .on_hover_text(
+                                        "Open native OS printer preferences (paper type, tray, ICC profile, borderless, driver options)",
+                                    )
+                                    .clicked()
+                                {
+                                    open_printer_props = true;
                                 }
                             });
                             ui.end_row();
@@ -1511,6 +1521,9 @@ pub fn print_dialog(app: &mut FireCraft) {
     if refresh_printers {
         app.refresh_installed_printers();
     }
+    if open_printer_props {
+        open_system_printer_properties(app);
+    }
     if open_page_setup {
         app.show_page_setup_dialog = true;
     }
@@ -1518,6 +1531,80 @@ pub fn print_dialog(app: &mut FireCraft) {
         app.print_document();
     }
     app.show_print_dialog = open && !close_now;
+}
+
+/// Opens the native OS printer preferences dialog for the currently selected
+/// printer (paper type, tray, borderless, ICC color profile, driver options).
+fn open_system_printer_properties(app: &mut FireCraft) {
+    let printer = app.print_config.printer_name.trim().to_string();
+    #[cfg(target_os = "windows")]
+    {
+        let use_specific = !printer.is_empty()
+            && !printer.eq_ignore_ascii_case("Default")
+            && !printer.eq_ignore_ascii_case("System Default");
+        let spawned = if use_specific {
+            std::process::Command::new("rundll32.exe")
+                .args(["printui.dll,PrintUIEntry", "/e", "/n", &printer])
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .spawn()
+        } else {
+            std::process::Command::new("control.exe")
+                .arg("printers")
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .spawn()
+        };
+        app.status = match spawned {
+            Ok(_) if use_specific => format!("Opened Printer Properties for '{printer}'"),
+            Ok(_) => "Opened Windows Printers & Scanners settings".to_string(),
+            Err(err) => format!("Could not open Printer Properties: {err}"),
+        };
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let _ = printer;
+        let spawned = std::process::Command::new("system-config-printer")
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .or_else(|_| {
+                std::process::Command::new("xdg-open")
+                    .arg("http://localhost:631/printers")
+                    .stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .spawn()
+            });
+        app.status = match spawned {
+            Ok(_) => "Opened system printer settings".to_string(),
+            Err(err) => format!("Could not open system printer settings: {err}"),
+        };
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let _ = printer;
+        let spawned = std::process::Command::new("open")
+            .arg("/System/Library/PreferencePanes/PrintAndScan.prefPane")
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn();
+        app.status = match spawned {
+            Ok(_) => "Opened macOS Printers & Scanners settings".to_string(),
+            Err(err) => format!("Could not open Printers & Scanners: {err}"),
+        };
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = printer;
+        app.status =
+            "Click Print to open your browser's native Print dialog for driver & printer properties"
+                .to_string();
+    }
 }
 
 /// Image Size dialog (Modify > Canvas > Image Size…): scales objects proportionally and
