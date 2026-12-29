@@ -150,7 +150,15 @@ def main() -> int:
                     page.wait_for_timeout(100)
                     menu_bottom_capture = args.out / f"{name}-menu-bottom.png"
                     page.screenshot(path=str(menu_bottom_capture), full_page=True)
-                    page.touchscreen.tap(22, 24)
+                    new_document_capture = None
+                    if name == "phone-portrait":
+                        page.touchscreen.tap(82, 207)
+                        page.wait_for_timeout(100)
+                        new_document_capture = args.out / f"{name}-new-document.png"
+                        page.screenshot(path=str(new_document_capture), full_page=True)
+                        page.keyboard.press("Escape")
+                    else:
+                        page.touchscreen.tap(22, 24)
                     page.wait_for_timeout(100)
                     interactions["hamburger_menu_tapped"] = True
                     interactions["menu_scroll_touch_dispatched"] = True
@@ -211,6 +219,7 @@ def main() -> int:
                 "notifications_screenshot": str(args.out / f"{name}-notifications.png") if name == "phone-portrait" else None,
                 "menu_scroll_screenshot": str(args.out / f"{name}-menu-scroll.png") if width < 900 else None,
                 "menu_bottom_screenshot": str(args.out / f"{name}-menu-bottom.png") if width < 900 else None,
+                "new_document_screenshot": str(args.out / f"{name}-new-document.png") if name == "phone-portrait" else None,
             }
             if errors:
                 failures.extend(f"{name}: {error}" for error in errors)
