@@ -33,10 +33,12 @@ pub(super) fn compact_tab_label(name: &str, max_chars: usize) -> String {
 
 pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
+    let max_strip_w = ui.available_width().max(120.0);
     egui::Frame::new()
         .fill(p.panel_alt)
         .inner_margin(egui::Margin::symmetric(4, 2))
         .show(ui, |ui| {
+            ui.set_max_width((max_strip_w - 8.0).max(112.0));
             // Row 1: Unified sculpted CS6 Document Tabs (middle-click or embedded '×' closes the tab)
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);

@@ -62,7 +62,7 @@ pub(super) fn main_toolbar(ui: &mut Ui, app: &mut FireCraft, is_floating: bool) 
         ui.spacing_mut().item_spacing = Vec2::new(4.0, 2.0);
         // Fireworks CS6 left vertical dotted grip bar for tearing off / moving / redocking Main Toolbar
         let (grip_r, grip_resp) =
-            ui.allocate_exact_size(Vec2::new(10.0, 22.0), egui::Sense::click_and_drag());
+            ui.allocate_exact_size(Vec2::new(10.0, 26.0), egui::Sense::click_and_drag());
         #[cfg(test)]
         {
             app.main_toolbar_grip_rect = Some(grip_r);
