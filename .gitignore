@@ -51,6 +51,7 @@ __pycache__/
 
 # npm installs + Playwright artifacts from the CDN/deploy scratch (generated, never tracked)
 node_modules/
+app/ide-dist/
 test-results/
 
 # Playwright CLI session captures (generated, never tracked)

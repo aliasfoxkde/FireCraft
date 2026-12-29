@@ -179,6 +179,12 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) -> bool {
                                     app.code_workspace.hybrid_editor.open = true;
                                     state.menu_open = false;
                                 }
+                                if app.code_workspace.extension_enabled("core.agentic-ide")
+                                    && ui.button("Agentic IDE").clicked()
+                                {
+                                    crate::panels::agentic_ide::open(app);
+                                    state.menu_open = false;
+                                }
                             });
                         });
                 });

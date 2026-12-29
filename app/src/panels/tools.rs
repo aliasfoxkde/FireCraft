@@ -846,7 +846,9 @@ fn ai_tools_section(
     let show_diagram = app.code_workspace.extension_enabled("core.diagram-studio");
     let show_whiteboard = app.code_workspace.extension_enabled("core.whiteboard");
     let show_hybrid_editor = app.code_workspace.extension_enabled("core.hybrid-editor");
-    let show_code_section = show_notebook || show_diagram || show_whiteboard || show_hybrid_editor;
+    let show_agentic_ide = app.code_workspace.extension_enabled("core.agentic-ide");
+    let show_code_section =
+        show_notebook || show_diagram || show_whiteboard || show_hybrid_editor || show_agentic_ide;
     let band_h = if compact { 14.0 } else { 15.0 };
 
     if show_code_section {
@@ -982,6 +984,21 @@ fn ai_tools_section(
                     } else {
                         "Closed Hybrid Editor".to_string()
                     };
+                }
+            }
+            if show_agentic_ide {
+                let (ide_resp, _) = draw_rail_btn(
+                    ui,
+                    icons::Icon::CodeEdit,
+                    false,
+                    false,
+                    "Agentic IDE — browser-only Monaco code editor",
+                );
+                ide_resp.widget_info(|| {
+                    egui::WidgetInfo::labeled(egui::Role::Button, true, "Agentic IDE")
+                });
+                if ide_resp.clicked() {
+                    super::agentic_ide::open(app);
                 }
             }
         };

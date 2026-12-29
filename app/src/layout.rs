@@ -36,6 +36,7 @@ fn floating_properties_default_width(screen_width: f32) -> f32 {
 
 /// Draw the whole editor for one frame.
 pub fn show(ui: &mut Ui, app: &mut FireCraft) {
+    panels::agentic_ide::reconcile(app);
     let ctx = ui.ctx().clone();
     app.ctx = ctx.clone();
     app.sync_system_theme();

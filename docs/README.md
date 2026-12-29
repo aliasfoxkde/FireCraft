@@ -5,6 +5,8 @@
 - [Systematic Enhancements Task Ledger — 2026-12-28](tasks/SYSTEMATIC-ENHANCEMENTS-TASKS-2026-12-28.md) — atomic status and exact-SHA evidence receipts.
 - [Whiteboard Extension POC Design — 2026-12-29](planning/WHITEBOARD-POC-IMPLEMENTATION-2026-12-29.md) — minimal integration over canonical tools, document, and history.
 - [Hybrid Editor Extension POC Design — 2026-12-29](planning/HYBRID-EDITOR-POC-IMPLEMENTATION-2026-12-29.md) — one persisted note source across Notepad, Markdown, and supported formatted preview modes.
+- [Agentic IDE Extension POC Design — 2026-12-29](planning/AGENTIC-IDE-POC-IMPLEMENTATION-2026-12-29.md) — local Monaco bundle, browser host bridge, settings, and preview boundary.
+- [Agentic IDE Browser Smoke — 2026-12-29](evidence/AGENTIC-IDE-BROWSER-SMOKE-2026-12-29.md) — local 390×844 iframe interaction and capture limits.
 
 ## Active Core
 - [Creative Extension Library Audit](audits/CREATIVE-EXTENSION-LIBRARY-AUDIT-2026-12-27.md) — source-backed assessment of architecture, current gaps, branch divergence and release priorities.

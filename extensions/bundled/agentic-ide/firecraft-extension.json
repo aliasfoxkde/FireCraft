@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "core.agentic-ide",
+  "version": "0.1.0",
+  "api_major": 1,
+  "name": "Agentic IDE",
+  "author": "FireCraft Core",
+  "description": "Browser-only Monaco editor with local language styling, completion, autosave and isolated preview.",
+  "bundled": true,
+  "default_enabled": false,
+  "targets": ["wasm"],
+  "capabilities": []
+}

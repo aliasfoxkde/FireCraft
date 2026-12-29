@@ -54,7 +54,11 @@ The Whiteboard extension reuses the standalone app's existing `Tool`, canvas poi
 
 ## Hybrid Editor POC design
 
-The Hybrid Editor adds one shared note source across Notepad, Markdown and the existing supported formatted preview. It is a bundled, disabled-by-default extension and writes its versioned state into the existing workspace extension-settings map. The 15-minute default and configurable flush still need stronger shutdown protection before acceptance; exact scope and gaps are in the [Hybrid Editor POC design](HYBRID-EDITOR-POC-IMPLEMENTATION-2026-12-29.md).
+The Hybrid Editor adds one shared note source across Notepad, Markdown and the existing supported formatted preview. It is a bundled, disabled-by-default extension and writes its versioned state into the existing workspace extension-settings map. It flushes on orderly shutdown; abrupt browser/PWA lifecycle acceptance remains open. See the [Hybrid Editor POC design](HYBRID-EDITOR-POC-IMPLEMENTATION-2026-12-29.md).
+
+## Agentic IDE POC design
+
+The IDE is a browser-only extension because Monaco requires a DOM host. It loads a pinned local build in a same-origin iframe, uses an explicit sandboxed preview for authored code, and leaves FireCraft documents/history alone. Native launch reports the browser-only limit. The web dependency and preview boundary are in the [Agentic IDE POC design](AGENTIC-IDE-POC-IMPLEMENTATION-2026-12-29.md).
 
 ## Non-negotiable invariants
 

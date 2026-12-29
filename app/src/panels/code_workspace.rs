@@ -270,6 +270,8 @@ pub struct CodeWorkspaceState {
     pub diagram_studio: super::diagram_studio::DiagramStudioState,
     /// Transient window state owned by the bundled Whiteboard extension.
     pub whiteboard: super::whiteboard::WhiteboardState,
+    /// Transient state for the browser-hosted Monaco IDE overlay.
+    pub agentic_ide_open: bool,
     /// State owned by the CS6-inspired Extension Manager (.mxp / .mxi).
     pub ext_manager: super::extension_manager::ExtensionManagerState,
 }
@@ -516,6 +518,18 @@ planned: false,
                     planned: false,
                 },
                 ExtensionEntry {
+                    id: "core.agentic-ide".to_string(),
+                    name: "Agentic IDE".to_string(),
+                    version: "0.1.0".to_string(),
+                    author: "FireCraft Core".to_string(),
+                    category: ExtensionCategory::Integration,
+                    description: "Browser-only Monaco editor with local code styling, completion, autosave and isolated preview.".to_string(),
+                    enabled: false,
+                    run_count: 0,
+                    manifest_only: false,
+                    planned: false,
+                },
+                ExtensionEntry {
                     id: "planned.intuitive-3d-viewer".to_string(),
                     name: "Intuitive 3D Viewer".to_string(),
                     version: "0.1.0".to_string(),
@@ -622,6 +636,7 @@ planned: false,
             debug_input: String::new(),
             diagram_studio: super::diagram_studio::DiagramStudioState::default(),
             whiteboard: super::whiteboard::WhiteboardState::default(),
+            agentic_ide_open: false,
             ext_manager: super::extension_manager::ExtensionManagerState::default(),
             debug_lines: vec![TerminalLine {
                 text: format!(
@@ -1057,6 +1072,7 @@ pub fn run_extension(app: &mut FireCraft, ext_idx: usize) {
             app.code_workspace.hybrid_editor.open = true;
             app.status = "Opened Hybrid Editor".to_string();
         }
+        "core.agentic-ide" => super::agentic_ide::open(app),
         _ => {
             if ext.manifest_only {
                 app.status = format!(
@@ -1947,6 +1963,38 @@ mod tests {
         let mut default = HybridEditorState::default();
         default.restore_value(&serde_json::json!({"schema": 99, "content": "ignored"}));
         assert_ne!(default.content, "ignored");
+    }
+
+    #[test]
+    fn agentic_ide_is_wasm_only_opt_in_and_reconciles_revocation() {
+        let manifest =
+            include_str!("../../../extensions/bundled/agentic-ide/firecraft-extension.json");
+        let parsed = ::extensions::Manifest::parse_json(manifest)
+            .expect("bundled Agentic IDE manifest should parse");
+        assert_eq!(parsed.id, "core.agentic-ide");
+        assert!(!parsed.default_enabled);
+        assert_eq!(parsed.targets, vec![::extensions::Target::Wasm]);
+        assert!(parsed.capabilities.is_empty());
+
+        let mut app = FireCraft::new(None);
+        let object_count = app.doc().total_objects_on_page();
+        let index = app
+            .code_workspace
+            .extensions
+            .iter()
+            .position(|extension| extension.id == parsed.id)
+            .expect("Agentic IDE should be registered");
+        run_extension(&mut app, index);
+        assert!(!app.code_workspace.agentic_ide_open);
+        assert_eq!(app.code_workspace.extensions[index].run_count, 0);
+
+        app.code_workspace.set_extension_enabled(&parsed.id, true);
+        run_extension(&mut app, index);
+        assert!(app.code_workspace.agentic_ide_open);
+        app.code_workspace.set_extension_enabled(&parsed.id, false);
+        crate::panels::agentic_ide::reconcile(&mut app);
+        assert!(!app.code_workspace.agentic_ide_open);
+        assert_eq!(app.doc().total_objects_on_page(), object_count);
     }
 
     #[test]

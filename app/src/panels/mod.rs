@@ -25,6 +25,7 @@ use bodies::{
 };
 pub use bodies::{intelligence_panel, start_panel};
 pub use brush_studio::brush_studio_window;
+pub mod agentic_ide;
 pub mod code_workspace;
 mod color;
 mod color_mixer;

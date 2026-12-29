@@ -3462,6 +3462,11 @@ fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             app.code_workspace.hybrid_editor.open = editor_open;
         }
     }
+    if app.code_workspace.extension_enabled("core.agentic-ide")
+        && nav.row(ui, p, true, "Open Agentic IDE", "")
+    {
+        crate::panels::agentic_ide::open(app);
+    }
     let mut main_tb = app.show_main_toolbar;
     if nav.check_row(ui, p, &mut main_tb, "Main Toolbar", "") {
         app.show_main_toolbar = main_tb;
