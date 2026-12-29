@@ -26,6 +26,7 @@ pub enum PresentationOverride {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Destination {
     Tools,
+    Properties,
     Panel(PanelId),
     More,
 }
@@ -36,6 +37,7 @@ struct State {
     more_panel: PanelId,
     menu_open: bool,
     tool_chooser_open: bool,
+    gestures_enabled: bool,
 }
 impl Default for State {
     fn default() -> Self {
@@ -45,6 +47,7 @@ impl Default for State {
             more_panel: PanelId::Align,
             menu_open: false,
             tool_chooser_open: false,
+            gestures_enabled: true,
         }
     }
 }
@@ -89,14 +92,17 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) -> bool {
     app.tick_animation(&ctx, ui.input(|i| i.time));
     let state_id = ui.make_persistent_id("responsive_editor_state");
     let mode_id = ui.make_persistent_id("responsive_editor_override");
+    let gestures_id = ui.make_persistent_id("responsive_gestures_enabled");
     let mut state = ctx.data_mut(|data| {
         let mut state = data.get_temp::<State>(state_id).unwrap_or_default();
         state.mode = data
             .get_persisted(mode_id)
             .unwrap_or(PresentationOverride::Auto);
+        state.gestures_enabled = data.get_persisted(gestures_id).unwrap_or(true);
         state
     });
     let stored_mode = state.mode;
+    let stored_gestures = state.gestures_enabled;
     let touch = ctx.input(|i| i.has_touch_screen());
     let (responsive, class, orientation) = resolve(viewport.size(), touch, state.mode);
     if !responsive {
@@ -158,6 +164,9 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) -> bool {
     ctx.data_mut(|data| data.insert_temp(state_id, state));
     if state.mode != stored_mode {
         ctx.data_mut(|data| data.insert_persisted(mode_id, state.mode));
+    }
+    if state.gestures_enabled != stored_gestures {
+        ctx.data_mut(|data| data.insert_persisted(gestures_id, state.gestures_enabled));
     }
     true
 }
@@ -256,21 +265,28 @@ fn nav(ui: &mut egui::Ui, app: &mut FireCraft, state: &mut State) {
                 let width = ui.available_width() / 5.0;
                 for (label, destination) in [
                     ("Tools", Destination::Tools),
+                    ("Properties", Destination::Properties),
                     ("Layers", Destination::Panel(PanelId::Layers)),
                     ("Pages", Destination::Panel(PanelId::Pages)),
-                    ("States", Destination::Panel(PanelId::States)),
                     ("More", Destination::More),
                 ] {
                     let selected = state.destination == destination;
-                    if ui
-                        .add_sized(
-                            [width, 50.0],
-                            egui::Button::new(RichText::new(label).size(12.0))
-                                .selected(selected)
-                                .frame(false),
-                        )
-                        .clicked()
-                    {
+                    let response = ui.add_sized(
+                        [width, 50.0],
+                        egui::Button::new(RichText::new(label).size(12.0))
+                            .selected(selected)
+                            .frame(false)
+                            .sense(Sense::click_and_drag()),
+                    );
+                    let open_properties = destination == Destination::Tools
+                        && response.dragged()
+                        && should_open_properties_on_swipe(
+                            state.gestures_enabled,
+                            response.drag_delta(),
+                        );
+                    if open_properties {
+                        state.destination = Destination::Properties;
+                    } else if response.clicked() {
                         state.destination = if selected && destination != Destination::Tools {
                             Destination::Tools
                         } else {
@@ -385,6 +401,7 @@ fn panel_overlay(
                     ui.set_max_height(height - 16.0);
                     ui.horizontal(|ui| {
                         ui.heading(match state.destination {
+                            Destination::Properties => "Properties",
                             Destination::Panel(id) => id.title(),
                             Destination::More => "More",
                             Destination::Tools => "Tools",
@@ -399,28 +416,36 @@ fn panel_overlay(
                         });
                     });
                     ui.separator();
-                    if state.destination == Destination::More {
-                        egui::ComboBox::from_id_salt("responsive_more_panels")
-                            .selected_text(state.more_panel.title())
-                            .show_ui(ui, |ui| {
-                                for id in PanelId::ALL {
-                                    if !matches!(
-                                        id,
-                                        PanelId::Layers | PanelId::Pages | PanelId::States
-                                    ) {
-                                        ui.selectable_value(&mut state.more_panel, id, id.title());
+                    if state.destination == Destination::Properties {
+                        super::chrome::bottom_properties_dock(ui, app);
+                    } else {
+                        if state.destination == Destination::More {
+                            egui::ComboBox::from_id_salt("responsive_more_panels")
+                                .selected_text(state.more_panel.title())
+                                .show_ui(ui, |ui| {
+                                    for id in PanelId::ALL {
+                                        if !matches!(
+                                            id,
+                                            PanelId::Layers | PanelId::Pages | PanelId::States
+                                        ) {
+                                            ui.selectable_value(
+                                                &mut state.more_panel,
+                                                id,
+                                                id.title(),
+                                            );
+                                        }
                                     }
-                                }
-                            });
+                                });
+                        }
+                        let panel = match state.destination {
+                            Destination::Panel(id) => id,
+                            Destination::More => state.more_panel,
+                            Destination::Properties | Destination::Tools => PanelId::Layers,
+                        };
+                        egui::ScrollArea::vertical()
+                            .auto_shrink([false, false])
+                            .show(ui, |ui| panels::render_panel_by_id(ui, app, panel));
                     }
-                    let panel = match state.destination {
-                        Destination::Panel(id) => id,
-                        Destination::More => state.more_panel,
-                        Destination::Tools => PanelId::Layers,
-                    };
-                    egui::ScrollArea::vertical()
-                        .auto_shrink([false, false])
-                        .show(ui, |ui| panels::render_panel_by_id(ui, app, panel));
                 });
         });
 }
@@ -458,6 +483,8 @@ fn menu(ui: &mut egui::Ui, app: &mut FireCraft, state: &mut State) {
                                     state.menu_open = false;
                                 }
                             }
+                            ui.separator();
+                            ui.checkbox(&mut state.gestures_enabled, "Gesture shortcuts");
                             ui.separator();
                             for (label, action) in [
                                 ("New document", 0),
@@ -551,6 +578,10 @@ fn icon_label(icon: icons::Icon) -> &'static str {
     }
 }
 
+fn should_open_properties_on_swipe(enabled: bool, delta: Vec2) -> bool {
+    enabled && delta.y <= -64.0 && delta.y.abs() > delta.x.abs()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -588,5 +619,22 @@ mod tests {
             )
             .0
         );
+    }
+
+    #[test]
+    fn upward_tools_navigation_swipe_opens_properties_only_when_enabled_and_vertical() {
+        assert!(should_open_properties_on_swipe(true, Vec2::new(8.0, -72.0)));
+        assert!(!should_open_properties_on_swipe(
+            true,
+            Vec2::new(20.0, -52.0)
+        ));
+        assert!(!should_open_properties_on_swipe(
+            true,
+            Vec2::new(-100.0, -80.0)
+        ));
+        assert!(!should_open_properties_on_swipe(
+            false,
+            Vec2::new(0.0, -90.0)
+        ));
     }
 }
