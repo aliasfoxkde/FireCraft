@@ -296,7 +296,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                 .data(|d| d.get_temp::<egui::Pos2>(tb_pos_id))
                 .unwrap_or(egui::pos2(90.0, 68.0));
             egui::Area::new(egui::Id::unique("main_toolbar_floating_area"))
-                .order(egui::Order::Middle)
+                .order(egui::Order::Foreground)
                 .fixed_pos(default_pos)
                 .constrain(true)
                 .show(ui.ctx(), |ui| {
