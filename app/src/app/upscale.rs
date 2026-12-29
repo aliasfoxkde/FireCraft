@@ -465,7 +465,7 @@ mod tests {
         );
         assert_eq!((nw, nh), (8, 8));
         assert_eq!(out.len(), 8 * 8 * 4);
-        assert!(out.chunks_exact(4).all(|px| px[3] == 255));
+        assert!(out.as_chunks::<4>().0.iter().all(|px| px[3] == 255));
 
         let (px_out, pw, ph) = upscale_and_restore_rgba(
             &src,
