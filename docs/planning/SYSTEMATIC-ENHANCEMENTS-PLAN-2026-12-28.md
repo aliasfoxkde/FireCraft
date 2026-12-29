@@ -60,6 +60,16 @@ The Hybrid Editor adds one shared note source across Notepad, Markdown and the e
 
 The IDE is a browser-only extension because Monaco requires a DOM host. It loads a pinned local build in a same-origin iframe, uses an explicit sandboxed preview for authored code, and leaves FireCraft documents/history alone. Native launch reports the browser-only limit. The web dependency and preview boundary are in the [Agentic IDE POC design](AGENTIC-IDE-POC-IMPLEMENTATION-2026-12-29.md).
 
+## Current-main module-size integration design
+
+The current-main CI gate added a size-budget check after this branch's existing exact-head run. At the merged source, it rejected app, canvas, menus, dialogs, layouts and tests whose changed files crossed their frozen per-file ceilings. The module owners and callers are the standalone `app/src` UI adapters; canonical document/session/history authority remains unchanged.
+
+The accepted seam keeps each caller's observable behavior while putting cohesive responsibilities behind existing module paths: code workspace state/configuration in `panels/code_workspace/state.rs`; pinned palette controls in `panels/tools/footer.rs`; canvas pointer normalization and touch long-press in `canvas/pointer_input.rs` and `canvas/touch_context.rs`; texture tests and semantic adapter tests in workflow-named test modules; setup draft state in `dialogs/setup/drafts.rs`; and Window menu rows in `menus/window.rs`. The existing panel geometry module now owns bounded popover placement, while layout delegates extension-window composition to `panels::show_extension_windows`.
+
+Dependencies are in-process UI and geometry logic. No new runtime adapter, persistence owner, dependency or external service was introduced. Call flow remains layout/menu/panel/canvas -> focused sibling implementation -> the same `FireCraft`, workspace settings, document and session. Acceptance requires full app tests, strict Clippy, formatting, WASM checking, `scripts/module-size.sh`, docs/Aegis checks, and exact-head CI.
+
+Rollback is a single revert of the focused module moves; each moved function keeps its existing behavior and signature unless it is private to the new module. The deletion test is positive: removing each module would put its distinct state, pointer, geometry, panel or test responsibility back into a larger mixed owner and restore a failed current-main CI gate. Rejected approaches were raising the frozen allowlist, deleting behavior/tests, or creating a new crate; each would weaken the gate or add ownership without a reuse boundary.
+
 ## Non-negotiable invariants
 
 - `app/` is the product GUI tree; root crates remain shared domain/engine/codec authorities.

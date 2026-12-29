@@ -9,102 +9,13 @@ use crate::icons;
 use eframe::egui::{
     self, Align2, Color32, FontId, Painter, Pos2, Rect, Sense, Stroke, TextureHandle, Vec2, pos2,
 };
-use std::time::Duration;
 
-#[derive(Clone, Copy)]
-struct TouchContextHold {
-    started_at: f64,
-    start_pos: Pos2,
-    triggered: bool,
-}
-
-fn touch_context_hold(
-    ui: &egui::Ui,
-    pointer_pos: Pos2,
-    multi_touch: bool,
-    allow_start: bool,
-) -> Option<Pos2> {
-    let hold_id = ui.make_persistent_id("canvas_touch_context_hold");
-    let (time, start, ended, down) = ui.input(|input| {
-        let start = input.events.iter().find_map(|event| match event {
-            egui::Event::Touch {
-                phase: egui::TouchPhase::Start,
-                pos,
-                ..
-            } => Some(*pos),
-            _ => None,
-        });
-        let ended = input.events.iter().any(|event| {
-            matches!(
-                event,
-                egui::Event::Touch {
-                    phase: egui::TouchPhase::End | egui::TouchPhase::Cancel,
-                    ..
-                }
-            )
-        });
-        (input.time, start, ended, input.pointer.primary_down())
-    });
-    let mut hold = ui
-        .ctx()
-        .data(|data| data.get_temp::<TouchContextHold>(hold_id));
-    if multi_touch || ended || !down {
-        hold = None;
-    } else if let Some(start_pos) = start.filter(|_| allow_start) {
-        hold = Some(TouchContextHold {
-            started_at: time,
-            start_pos,
-            triggered: false,
-        });
-        ui.ctx().request_repaint_after(Duration::from_millis(560));
-    }
-    let opened = if let Some(mut candidate) = hold {
-        if (pointer_pos - candidate.start_pos).length() > 14.0 {
-            hold = None;
-            None
-        } else if !candidate.triggered && time - candidate.started_at >= 0.55 {
-            candidate.triggered = true;
-            hold = Some(candidate);
-            Some(candidate.start_pos)
-        } else {
-            hold = Some(candidate);
-            None
-        }
-    } else {
-        None
-    };
-    ui.ctx().data_mut(|data| {
-        if let Some(candidate) = hold {
-            data.insert_temp(hold_id, candidate);
-        } else {
-            data.remove::<TouchContextHold>(hold_id);
-        }
-    });
-    opened
-}
-
-/// Shorten `text` with an ellipsis so it fits `max_w` at `font`. Used for slice URL tabs,
-/// which otherwise paint a 400 px bar across the artwork.
-fn elide_to_width(painter: &egui::Painter, text: &str, font: &FontId, max_w: f32) -> String {
-    let width = |s: &str| {
-        painter
-            .layout_no_wrap(s.to_string(), font.clone(), Color32::WHITE)
-            .size()
-            .x
-    };
-    if width(text) <= max_w {
-        return text.to_string();
-    }
-    let mut chars: Vec<char> = text.chars().collect();
-    while !chars.is_empty() {
-        chars.pop();
-        let candidate = format!("{}…", chars.iter().collect::<String>());
-        if width(&candidate) <= max_w {
-            return candidate;
-        }
-    }
-    "…".to_string()
-}
+mod touch_context;
+use touch_context::touch_context_hold;
+mod pointer_input;
+use pointer_input::PointerInput;
+mod text;
+use text::elide_to_width;
 
 pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     let rect = ui.available_rect_before_wrap();
@@ -347,42 +258,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         return;
     }
 
-    let pointer = ui.input(|i| {
-        let multi_touch = i.multi_touch();
-        (
-            i.pointer.primary_pressed(),
-            i.pointer.primary_down(),
-            i.pointer.is_decidedly_dragging(),
-            i.pointer.primary_released(),
-            i.pointer.secondary_clicked(),
-            i.pointer.button_down(egui::PointerButton::Middle),
-            i.pointer.delta(),
-            multi_touch
-                .map(|gesture| gesture.center_pos)
-                .or_else(|| i.pointer.interact_pos())
-                .or_else(|| i.pointer.latest_pos())
-                .unwrap_or(Pos2::ZERO),
-            i.modifiers.alt,
-            i.modifiers.ctrl,
-            i.modifiers.shift,
-            i.key_down(egui::Key::Space),
-            i.smooth_scroll_delta(),
-            i.zoom_delta(),
-            multi_touch.map_or(Vec2::ZERO, |gesture| gesture.translation_delta),
-            multi_touch.is_some(),
-            i.events.iter().any(|event| {
-                matches!(
-                    event,
-                    egui::Event::Touch {
-                        phase: egui::TouchPhase::Start,
-                        ..
-                    }
-                )
-            }),
-            multi_touch.map(|gesture| gesture.center_pos),
-        )
-    });
-    let (
+    let PointerInput {
         pressed,
         down,
         dragged,
@@ -401,7 +277,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         multi_touch_active,
         touch_pointer,
         multi_touch_center,
-    ) = pointer;
+    } = PointerInput::read(ui);
     let pressed = pressed && !multi_touch_active;
     let down = down && !multi_touch_active;
     let released = released && !multi_touch_active;

@@ -60,34 +60,13 @@ use eframe::egui::{
     Vec2, pos2,
 };
 
-pub(super) fn bounded_popover_rect(
-    anchor: egui::Pos2,
-    desired_size: Vec2,
-    viewport: Rect,
-    place_above: bool,
-) -> Rect {
-    let size = Vec2::new(
-        desired_size.x.clamp(1.0, viewport.width().max(1.0)),
-        desired_size.y.clamp(1.0, viewport.height().max(1.0)),
-    );
-    let max_x = (viewport.right() - size.x).max(viewport.left());
-    let max_y = (viewport.bottom() - size.y).max(viewport.top());
-    let x = (anchor.x - size.x * 0.5).clamp(viewport.left(), max_x);
-    let requested_y = if place_above {
-        anchor.y - size.y
-    } else {
-        anchor.y
-    };
-    let y = requested_y.clamp(viewport.top(), max_y);
-    Rect::from_min_size(pos2(x, y), size)
-}
-
 /// A titled, tabbed panel container matching the Fireworks CS6 dock look
 /// (`screenshots/Fireworks_Layout_Design.jpg`). Includes a leading collapse chevron and shared
 /// double-click-to-collapse
 /// behavior. Returns `true` when the header requested a collapse/expand toggle.
 #[allow(clippy::too_many_arguments)]
 pub mod geometry;
+pub(super) use geometry::bounded_popover_rect;
 
 #[allow(clippy::too_many_arguments)] // CS6 panel chrome; splitting would churn every caller
 pub fn panel_collapsible(
@@ -2103,6 +2082,14 @@ fn elide(text: &str, max_width: f32, measure: impl Fn(&str) -> f32) -> String {
         }
     }
     "…".to_owned()
+}
+
+/// Shows extension-owned floating windows after the editor frame has laid out its content.
+pub(crate) fn show_extension_windows(ctx: &egui::Context, app: &mut FireCraft) {
+    diagram_studio::show_window(ctx, app);
+    whiteboard::show_window(ctx, app);
+    show_hybrid_editor_window(ctx, app);
+    simple_sculpt3d::show_window(ctx, app);
 }
 
 #[cfg(test)]

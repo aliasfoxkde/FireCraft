@@ -9,24 +9,8 @@ use eframe::egui::{self, Color32, Key, RichText, Vec2};
 mod image_size;
 pub use image_size::image_size_dialog;
 
-/// Staged dialog state: edits live in egui's temp data until the dialog's OK
-/// commits them, so Cancel (or the close button) leaves the app untouched.
-fn draft_or_init<T: Clone + Send + Sync + 'static>(
-    ctx: &egui::Context,
-    id: egui::Id,
-    live: &T,
-) -> T {
-    ctx.data(|d| d.get_temp::<T>(id))
-        .unwrap_or_else(|| live.clone())
-}
-
-fn store_draft<T: Clone + Send + Sync + 'static>(ctx: &egui::Context, id: egui::Id, draft: &T) {
-    ctx.data_mut(|d| d.insert_temp(id, draft.clone()));
-}
-
-fn clear_draft<T: 'static>(ctx: &egui::Context, id: egui::Id) {
-    ctx.data_mut(|d| d.remove::<T>(id));
-}
+mod drafts;
+use drafts::{clear_draft, draft_or_init, store_draft};
 
 /// The Fireworks CS6 New Document dialog.
 pub fn new_document_dialog(app: &mut FireCraft) {

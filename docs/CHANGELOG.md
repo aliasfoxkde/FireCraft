@@ -2193,6 +2193,7 @@ Current version: **0.4.9**.
 
 ### Fixes
 
+- **persistence**: guard pending browser snapshots (efdd8ab8)
 - **formats**: refuse lossy group and slice conversions (26eff1bb)
 - **site**: improve hero mobile fit and legibility (dad4c0f3)
 - **adapter**: refuse lossy path and text conversions (754987f6)
@@ -2222,6 +2223,8 @@ Current version: **0.4.9**.
 
 ### Documentation
 
+- record browser lifecycle persistence guard (1dc73687)
+- record full workspace and exact-head gates (d4de5e9d)
 - record adapter fidelity guards (092c87e9)
 - record landing page mobile polish (f705264e)
 - record fail-closed adapter fidelity (eb458e55)
@@ -2279,8 +2282,13 @@ Current version: **0.4.9**.
 
 - **app**: match standalone CI formatting (6070efd7)
 
+### Build
+
+- **deps**: bump base64 from 0.22.1 to 0.23.1 in /app (#422) (91da60e2)
+
 ### Chores
 
+- **ci**: speed up gates and track module size (#440) (049d6bbb)
 - **release**: prepare FireCraft v0.4.9 (#414) (bc281e32)
 - **policy**: add issue-closure guard preventing premature closure of user-reported issues (#415) (970f3fc9)
 - **release**: prepare FireCraft v0.4.8 from current main (#401) (c9591c0e)
