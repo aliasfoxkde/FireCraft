@@ -583,22 +583,107 @@ pub fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                 });
         }
         2 => {
-            // Auto Shapes — square CS6 tile grid with centered vector preview icons
+            // Expanded Shapes Panel — search, category filters, compact/large view, and 35 parametric shapes
             ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
+            let search_id = ui.make_persistent_id("shapes_panel_search_q");
+            let cat_id = ui.make_persistent_id("shapes_panel_cat_idx");
+            let compact_id = ui.make_persistent_id("shapes_panel_compact");
+            let mut search_q: String = ui
+                .ctx()
+                .data(|d| d.get_temp::<String>(search_id).unwrap_or_default());
+            let mut cat_idx: usize = ui.ctx().data(|d| d.get_temp::<usize>(cat_id).unwrap_or(0));
+            let mut compact_grid: bool = ui
+                .ctx()
+                .data(|d| d.get_temp::<bool>(compact_id).unwrap_or(false));
+
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+                let search_w = (ui.available_width() - 56.0).max(60.0);
+                ui.add(
+                    egui::TextEdit::singleline(&mut search_q)
+                        .desired_width(search_w)
+                        .hint_text("Search shapes…")
+                        .font(egui::TextStyle::Small),
+                );
+                if ui
+                    .small_button(if compact_grid { "⊞" } else { "⊟" })
+                    .on_hover_text(if compact_grid {
+                        "Switch to standard tile size"
+                    } else {
+                        "Switch to compact tile grid"
+                    })
+                    .clicked()
+                {
+                    compact_grid = !compact_grid;
+                }
+            });
+
+            // Category filter pills
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
+                for (i, cat) in crate::doc::AutoShapeCategory::ALL.iter().enumerate() {
+                    let active = cat_idx == i;
+                    let btn =
+                        egui::Button::new(RichText::new(cat.label()).size(10.0).color(if active {
+                            Color32::WHITE
+                        } else {
+                            p.text_dim
+                        }))
+                        .fill(if active { p.accent } else { p.panel_alt })
+                        .min_size(Vec2::new(0.0, 17.0));
+                    if ui.add(btn).clicked() {
+                        cat_idx = i;
+                    }
+                }
+            });
+
+            let active_cat = crate::doc::AutoShapeCategory::ALL
+                .get(cat_idx)
+                .copied()
+                .unwrap_or(crate::doc::AutoShapeCategory::All);
+            let q_lower = search_q.trim().to_ascii_lowercase();
+            let filtered: Vec<AutoShapeKind> = AutoShapeKind::ALL
+                .iter()
+                .copied()
+                .filter(|kind| {
+                    (active_cat == crate::doc::AutoShapeCategory::All
+                        || kind.category() == active_cat)
+                        && (q_lower.is_empty()
+                            || kind.label().to_ascii_lowercase().contains(&q_lower))
+                })
+                .collect();
+
+            ui.ctx().data_mut(|d| {
+                d.insert_temp(search_id, search_q);
+                d.insert_temp(cat_id, cat_idx);
+                d.insert_temp(compact_id, compact_grid);
+            });
+
             egui::ScrollArea::vertical()
                 .id_salt("auto_shapes_scroll")
                 .auto_shrink([false, false])
                 .max_height(ui.available_height())
                 .show(ui, |ui| {
                     let gap = 4.0;
-                    let min_card_w = 68.0;
+                    let min_card_w = if compact_grid { 54.0 } else { 68.0 };
                     let avail_w = (ui.available_width() - 8.0).max(min_card_w);
                     let cols = ((avail_w + gap) / (min_card_w + gap)).floor().max(2.0) as usize;
-                    let card_w =
-                        ((avail_w - gap * (cols.saturating_sub(1)) as f32) / cols as f32).max(58.0);
-                    let card_h = card_w.clamp(58.0, 82.0);
-                    let icon_sz = (card_h - 24.0).clamp(24.0, 36.0);
-                    for row in AutoShapeKind::ALL.chunks(cols) {
+                    let card_w = ((avail_w - gap * (cols.saturating_sub(1)) as f32) / cols as f32)
+                        .max(if compact_grid { 48.0 } else { 58.0 });
+                    let card_h = if compact_grid {
+                        card_w.clamp(48.0, 62.0)
+                    } else {
+                        card_w.clamp(58.0, 80.0)
+                    };
+                    let icon_sz = (card_h - 22.0).clamp(20.0, 34.0);
+                    if filtered.is_empty() {
+                        ui.label(
+                            RichText::new("No matching shapes.")
+                                .small()
+                                .color(p.text_dim),
+                        );
+                    }
+                    for row in filtered.chunks(cols) {
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing = Vec2::new(gap, gap);
                             for kind in row {
