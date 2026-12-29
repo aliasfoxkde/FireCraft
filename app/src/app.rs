@@ -13,6 +13,25 @@ use crate::theme::{self, Palette, ThemeMode};
 
 use serde::{Deserialize, Serialize};
 
+const TOUCH_ROTATION_SNAP_TOLERANCE_RAD: f32 = 5.0_f32.to_radians();
+
+fn snap_touch_rotation_delta(delta: f32) -> Option<f32> {
+    let angle = delta.rem_euclid(std::f32::consts::TAU);
+    let mut nearest = None;
+    for degrees in [0.0_f32, 45.0, 90.0, 180.0, 270.0] {
+        let target = degrees.to_radians();
+        let wrapped = (angle - target + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
+            - std::f32::consts::PI;
+        let distance = wrapped.abs();
+        if distance <= TOUCH_ROTATION_SNAP_TOLERANCE_RAD
+            && nearest.is_none_or(|(best_distance, _)| distance < best_distance)
+        {
+            nearest = Some((distance, target));
+        }
+    }
+    nearest.map(|(_, target)| target)
+}
+
 use image::GenericImageView;
 
 use eframe::egui::{self, Color32, Context, TextureHandle, Vec2};
@@ -1018,6 +1037,8 @@ pub struct FireCraft {
     pub snap_to_grid: bool,
     pub snap_to_guides: bool,
     pub snap_to_objects: bool,
+    /// On touch-capable devices, snap rotation drags near common angles.
+    pub snap_rotation_angles: bool,
     /// Snap distance in screen pixels (scaled by zoom).
     pub snap_tolerance: f32,
     /// Whether canvas edges and centre are snap targets alongside guides.
@@ -1119,6 +1140,7 @@ pub struct FireCraft {
     pub prefs_draft_snap_grid: bool,
     pub prefs_draft_snap_guides: bool,
     pub prefs_draft_snap_objects: bool,
+    pub prefs_draft_snap_rotation_angles: bool,
     pub prefs_draft_align_canvas: bool,
     pub show_image_preview_dialog: bool,
     pub preview_draft_format: String,
@@ -1409,6 +1431,7 @@ impl FireCraft {
             snap_to_grid: false,
             snap_to_guides: true,
             snap_to_objects: true,
+            snap_rotation_angles: true,
             snap_tolerance: 6.0,
             snap_to_canvas_center: true,
             distort_grid: 1,
@@ -1487,6 +1510,7 @@ impl FireCraft {
             prefs_draft_snap_grid: true,
             prefs_draft_snap_guides: true,
             prefs_draft_snap_objects: true,
+            prefs_draft_snap_rotation_angles: true,
             prefs_draft_align_canvas: false,
             show_image_preview_dialog: false,
             preview_draft_format: "PNG32".to_string(),
@@ -3591,6 +3615,7 @@ impl FireCraft {
         self.snap_to_grid = false;
         self.snap_to_guides = true;
         self.snap_to_objects = true;
+        self.snap_rotation_angles = true;
         self.show_guides = true;
         self.show_slices = true;
         self.infinite_canvas = true;
@@ -6859,6 +6884,14 @@ impl FireCraft {
                             .rem_euclid(std::f32::consts::TAU)
                             - std::f32::consts::PI;
                         target_ang = self.rotate_start_angle + (rel / step).round() * step;
+                    } else if self.snap_rotation_angles
+                        && self.ctx.input(|input| input.has_touch_screen())
+                    {
+                        let rel =
+                            (raw_ang - self.rotate_start_angle).rem_euclid(std::f32::consts::TAU);
+                        if let Some(snapped) = snap_touch_rotation_delta(rel) {
+                            target_ang = self.rotate_start_angle + snapped;
+                        }
                     }
                     let delta = (target_ang - self.rotate_last_angle + std::f32::consts::PI)
                         .rem_euclid(std::f32::consts::TAU)
@@ -7987,6 +8020,7 @@ impl FireCraft {
         self.prefs_draft_snap_grid = self.snap_to_grid;
         self.prefs_draft_snap_guides = self.snap_to_guides;
         self.prefs_draft_snap_objects = self.snap_to_objects;
+        self.prefs_draft_snap_rotation_angles = self.snap_rotation_angles;
         self.prefs_draft_align_canvas = self.align_to_canvas;
         self.prefs_import_json = self.export_preferences_json();
         self.show_preferences_dialog = true;
@@ -8010,6 +8044,7 @@ impl FireCraft {
             "snap_to_grid": self.snap_to_grid,
             "snap_to_guides": self.snap_to_guides,
             "snap_to_objects": self.snap_to_objects,
+            "snap_rotation_angles": self.snap_rotation_angles,
             "snap_to_canvas_center": self.snap_to_canvas_center,
             "snap_tolerance": self.snap_tolerance,
             "align_to_canvas": self.align_to_canvas,
@@ -8068,6 +8103,10 @@ impl FireCraft {
             self.snap_to_objects = v;
             self.prefs_draft_snap_objects = v;
         }
+        if let Some(v) = obj.get("snap_rotation_angles").and_then(|v| v.as_bool()) {
+            self.snap_rotation_angles = v;
+            self.prefs_draft_snap_rotation_angles = v;
+        }
         if let Some(v) = obj.get("snap_to_canvas_center").and_then(|v| v.as_bool()) {
             self.snap_to_canvas_center = v;
         }
@@ -8100,6 +8139,7 @@ impl FireCraft {
         self.snap_to_grid = false;
         self.snap_to_guides = true;
         self.snap_to_objects = true;
+        self.snap_rotation_angles = true;
         self.snap_to_canvas_center = true;
         self.snap_tolerance = 6.0;
         self.align_to_canvas = false;
@@ -8111,6 +8151,7 @@ impl FireCraft {
         self.prefs_draft_snap_grid = self.snap_to_grid;
         self.prefs_draft_snap_guides = self.snap_to_guides;
         self.prefs_draft_snap_objects = self.snap_to_objects;
+        self.prefs_draft_snap_rotation_angles = self.snap_rotation_angles;
         self.prefs_draft_align_canvas = self.align_to_canvas;
         self.prefs_import_json = self.export_preferences_json();
         self.status = "Preferences reset to defaults".to_string();

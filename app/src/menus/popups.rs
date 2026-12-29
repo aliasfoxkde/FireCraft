@@ -62,6 +62,10 @@ pub(super) fn render_menu_popups(ui: &mut Ui, app: &mut FireCraft) {
                 ui.checkbox(&mut app.snap_to_guides, "Snap to Guides");
                 ui.checkbox(&mut app.snap_to_objects, "Snap to Objects");
                 ui.checkbox(
+                    &mut app.snap_rotation_angles,
+                    "Snap touch rotation to common angles",
+                );
+                ui.checkbox(
                     &mut app.snap_to_canvas_center,
                     "Snap to Canvas Edges & Center",
                 );

@@ -60,6 +60,10 @@ fn default_manifest_verification_required() -> bool {
     true
 }
 
+fn default_snap_rotation_angles() -> bool {
+    true
+}
+
 #[derive(Serialize, Deserialize, Clone)]
 struct PersistedCommunityExtension {
     id: String,
@@ -88,6 +92,8 @@ struct WorkspaceSnapshot {
     show_guides: bool,
     snap_to_grid: bool,
     snap_to_objects: bool,
+    #[serde(default = "default_snap_rotation_angles")]
+    snap_rotation_angles: bool,
     infinite_canvas: bool,
     #[serde(default)]
     ai_base_url: String,
@@ -204,6 +210,7 @@ fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
     app.show_guides = snap.show_guides;
     app.snap_to_grid = snap.snap_to_grid;
     app.snap_to_objects = snap.snap_to_objects;
+    app.snap_rotation_angles = snap.snap_rotation_angles;
     app.infinite_canvas = snap.infinite_canvas;
     app.ai_base_url = snap.ai_base_url.clone();
     app.ai_model = snap.ai_model.clone();
@@ -319,6 +326,7 @@ fn build_workspace_snapshot(
         show_guides: app.show_guides,
         snap_to_grid: app.snap_to_grid,
         snap_to_objects: app.snap_to_objects,
+        snap_rotation_angles: app.snap_rotation_angles,
         infinite_canvas: app.infinite_canvas,
         ai_base_url: app.ai_base_url.clone(),
         ai_model: app.ai_model.clone(),
@@ -1117,6 +1125,7 @@ mod tests {
         obj.remove("extensions_global_enabled");
         obj.remove("ext_allow_community_manifests");
         obj.remove("ext_require_manifest_verify");
+        obj.remove("snap_rotation_angles");
         let v0_json = serde_json::to_string(&val).expect("serialize v0");
 
         let mut restored = FireCraft::new(None);
@@ -1127,6 +1136,7 @@ mod tests {
         assert!(restored.code_workspace.extensions_global_enabled);
         assert!(restored.code_workspace.ext_allow_community_manifests);
         assert!(restored.code_workspace.ext_require_manifest_verify);
+        assert!(restored.snap_rotation_angles);
     }
 
     #[test]

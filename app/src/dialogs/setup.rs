@@ -1442,6 +1442,10 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                         "Smart Guides (Snap to Objects)",
                     );
                     ui.checkbox(
+                        &mut app.prefs_draft_snap_rotation_angles,
+                        "Snap touch rotation near 0°, 45°, 90°, 180°, 270°",
+                    );
+                    ui.checkbox(
                         &mut app.snap_to_canvas_center,
                         "Snap to Canvas Center & Edges",
                     );
@@ -1459,12 +1463,14 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                             app.prefs_draft_snap_grid = true;
                             app.prefs_draft_snap_guides = true;
                             app.prefs_draft_snap_objects = true;
+                            app.prefs_draft_snap_rotation_angles = true;
                             app.snap_to_canvas_center = true;
                         }
                         if ui.button("Disable All Snapping").clicked() {
                             app.prefs_draft_snap_grid = false;
                             app.prefs_draft_snap_guides = false;
                             app.prefs_draft_snap_objects = false;
+                            app.prefs_draft_snap_rotation_angles = false;
                             app.snap_to_canvas_center = false;
                         }
                     });
@@ -1707,6 +1713,7 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                         app.snap_to_grid = app.prefs_draft_snap_grid;
                         app.snap_to_guides = app.prefs_draft_snap_guides;
                         app.snap_to_objects = app.prefs_draft_snap_objects;
+                        app.snap_rotation_angles = app.prefs_draft_snap_rotation_angles;
                         app.align_to_canvas = app.prefs_draft_align_canvas;
                         let _ = app.save_portable_config();
                         app.status = "Preferences saved to FireCraft.config".to_string();

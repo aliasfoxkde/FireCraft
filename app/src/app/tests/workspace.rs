@@ -94,6 +94,7 @@ fn preferences_export_import_round_trip_and_tab_targeting() {
     app.snap_to_grid = true;
     app.snap_to_guides = false;
     app.snap_to_objects = true;
+    app.snap_rotation_angles = false;
     app.snap_to_canvas_center = false;
     app.snap_tolerance = 12.0;
     app.show_rulers = false;
@@ -110,6 +111,7 @@ fn preferences_export_import_round_trip_and_tab_targeting() {
     assert!(fresh.snap_to_grid);
     assert!(!fresh.snap_to_guides);
     assert!(fresh.snap_to_objects);
+    assert!(!fresh.snap_rotation_angles);
     assert!(!fresh.snap_to_canvas_center);
     assert_eq!(fresh.snap_tolerance, 12.0);
     assert!(!fresh.show_rulers);
