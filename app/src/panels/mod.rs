@@ -323,47 +323,53 @@ fn panel_impl(
                     }
                     x += w + 1.0;
                 }
+                ui.ctx().data_mut(|d| {
+                    d.insert_temp(egui::Id::unique(("panel_tabs_end_x", title)), x);
+                });
             }
 
-            // Right-end CS6 panel options menu glyph (≡▾)
-            let opt_r = Rect::from_min_size(
-                pos2(bar.right() - 18.0, bar.top() + 2.0),
-                Vec2::new(16.0, 16.0),
-            );
-            let opt_resp = ui.interact(
-                opt_r,
-                ui.make_persistent_id(("panel-opt-btn", title)),
-                Sense::click(),
-            );
-            opt_resp.widget_info(|| {
-                egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{title} options"))
-            });
-            if opt_resp.hovered() {
-                painter.rect_filled(opt_r, 0.0, palette.well);
-            }
-            let gx = opt_r.left() + 3.0;
-            for row in 0..3 {
-                let y = opt_r.top() + 5.0 + row as f32 * 2.5;
-                painter.line_segment(
-                    [pos2(gx, y), pos2(gx + 6.5, y)],
-                    Stroke::new(1.0, palette.text_dim),
+            // Right-end CS6 panel options menu glyph (≡▾) — skipped for the bottom
+            // "Properties" dock, which mounts its own interactive `⧉` + `≡` menu bar.
+            if title != "Properties" {
+                let opt_r = Rect::from_min_size(
+                    pos2(bar.right() - 18.0, bar.top() + 2.0),
+                    Vec2::new(16.0, 16.0),
                 );
-            }
-            painter.add(egui::Shape::convex_polygon(
-                vec![
-                    pos2(opt_r.right() - 5.5, opt_r.top() + 7.0),
-                    pos2(opt_r.right() - 2.0, opt_r.top() + 7.0),
-                    pos2(opt_r.right() - 3.75, opt_r.top() + 10.0),
-                ],
-                palette.text_dim,
-                Stroke::NONE,
-            ));
-            if opt_resp
-                .on_hover_text("Panel Options — Click to cycle panel tab")
-                .clicked()
-                && !tabs.is_empty()
-            {
-                *tab_index = (*tab_index + 1) % tabs.len();
+                let opt_resp = ui.interact(
+                    opt_r,
+                    ui.make_persistent_id(("panel-opt-btn", title)),
+                    Sense::click(),
+                );
+                opt_resp.widget_info(|| {
+                    egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{title} options"))
+                });
+                if opt_resp.hovered() {
+                    painter.rect_filled(opt_r, 0.0, palette.well);
+                }
+                let gx = opt_r.left() + 3.0;
+                for row in 0..3 {
+                    let y = opt_r.top() + 5.0 + row as f32 * 2.5;
+                    painter.line_segment(
+                        [pos2(gx, y), pos2(gx + 6.5, y)],
+                        Stroke::new(1.0, palette.text_dim),
+                    );
+                }
+                painter.add(egui::Shape::convex_polygon(
+                    vec![
+                        pos2(opt_r.right() - 5.5, opt_r.top() + 7.0),
+                        pos2(opt_r.right() - 2.0, opt_r.top() + 7.0),
+                        pos2(opt_r.right() - 3.75, opt_r.top() + 10.0),
+                    ],
+                    palette.text_dim,
+                    Stroke::NONE,
+                ));
+                if opt_resp
+                    .on_hover_text("Panel Options — Click to cycle panel tab")
+                    .clicked()
+                    && !tabs.is_empty()
+                {
+                    *tab_index = (*tab_index + 1) % tabs.len();
+                }
             }
 
             if let Some(bar_resp) = bar_resp
