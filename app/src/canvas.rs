@@ -1070,7 +1070,47 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                         } else {
                             (app.brush_size * zoom).max(1.0)
                         };
-                        painter.add(egui::Shape::line(pts, Stroke::new(stroke_w, preview_color)));
+                        // Smooth midpoint-quadratic preview matching the committed freehand curve.
+                        let smooth_pts: Vec<Pos2> = if drag.path.len() >= 3 {
+                            let mut out = Vec::with_capacity(drag.path.len() * 4);
+                            let mut prev_mid = drag.path[0];
+                            out.push(to_screen(origin, zoom, prev_mid));
+                            for i in 1..(drag.path.len() - 1) {
+                                let p1 = drag.path[i];
+                                let p2 = drag.path[i + 1];
+                                let next_mid = (p1 + p2) * 0.5;
+                                for q in crate::app::FireCraft::quad_bezier_points(
+                                    prev_mid, p1, next_mid, 3.0,
+                                )
+                                .into_iter()
+                                .skip(1)
+                                {
+                                    out.push(to_screen(origin, zoom, q));
+                                }
+                                prev_mid = next_mid;
+                            }
+                            if let Some(last) = drag.path.last() {
+                                out.push(to_screen(origin, zoom, *last));
+                            }
+                            out
+                        } else {
+                            pts
+                        };
+                        clip.add(egui::Shape::line(
+                            smooth_pts,
+                            Stroke::new(stroke_w, preview_color),
+                        ));
+                        // Live circular cursor ring at active brush tip during drag.
+                        if let Some(cur) = drag.path.last() {
+                            let c = to_screen(origin, zoom, *cur);
+                            let r = (app.brush_size * 0.5 * zoom).max(2.0);
+                            clip.circle_stroke(
+                                c,
+                                r + 0.8,
+                                Stroke::new(1.2, Color32::from_rgba_unmultiplied(15, 23, 42, 180)),
+                            );
+                            clip.circle_stroke(c, r, Stroke::new(1.0, Color32::WHITE));
+                        }
                     }
                 }
             }
@@ -1085,11 +1125,23 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         }
     }
 
-    // Live hover footprint ring for Freeform, Reshape Area, and Path Scrubber tools.
+    // Live hover footprint ring for Brush, Pencil, Eraser, retouch, Freeform, Reshape Area, and Path Scrubber tools.
     if app.drag.is_none()
         && matches!(
             app.tool,
-            Tool::Freeform | Tool::ReshapeArea | Tool::PathScrubberAdd | Tool::PathScrubberSub
+            Tool::Brush
+                | Tool::Pencil
+                | Tool::Eraser
+                | Tool::Blur
+                | Tool::Sharpen
+                | Tool::Dodge
+                | Tool::Burn
+                | Tool::Smudge
+                | Tool::Stamp
+                | Tool::Freeform
+                | Tool::ReshapeArea
+                | Tool::PathScrubberAdd
+                | Tool::PathScrubberSub
         )
         && let Some(dp) = app.cursor_doc_pos
     {
@@ -1097,16 +1149,35 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         let doc_r = match app.tool {
             Tool::Freeform => (app.brush_size * 1.6).max(16.0),
             Tool::ReshapeArea => (app.brush_size * 2.5).max(24.0),
-            _ => (app.brush_size * 0.5).max(8.0),
+            Tool::PathScrubberAdd | Tool::PathScrubberSub => (app.brush_size * 0.5).max(8.0),
+            _ => app.brush_size * 0.5,
         };
         let clip = painter.with_clip_rect(content_rect);
-        let r = (doc_r * zoom).max(4.0);
-        clip.circle_stroke(
-            c,
-            r + 0.8,
-            Stroke::new(1.4, Color32::from_rgba_unmultiplied(15, 23, 42, 180)),
-        );
-        clip.circle_stroke(c, r, Stroke::new(1.0, app.palette.selection));
+        let r = (doc_r * zoom).max(2.5);
+        let is_square =
+            app.tool == Tool::Eraser && app.eraser_shape == crate::app::BrushShape::Square;
+        if is_square {
+            let sr = Rect::from_center_size(c, Vec2::splat(r * 2.0));
+            clip.rect_stroke(
+                sr.expand(0.8),
+                0.0,
+                Stroke::new(1.4, Color32::from_rgba_unmultiplied(15, 23, 42, 180)),
+                egui::StrokeKind::Middle,
+            );
+            clip.rect_stroke(
+                sr,
+                0.0,
+                Stroke::new(1.0, Color32::WHITE),
+                egui::StrokeKind::Middle,
+            );
+        } else {
+            clip.circle_stroke(
+                c,
+                r + 0.8,
+                Stroke::new(1.4, Color32::from_rgba_unmultiplied(15, 23, 42, 180)),
+            );
+            clip.circle_stroke(c, r, Stroke::new(1.0, app.palette.selection));
+        }
     }
 
     // Live Eyedropper color loupe & Paint Bucket target indicator when hovering canvas.
