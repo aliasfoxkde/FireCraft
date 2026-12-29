@@ -34,6 +34,8 @@ This plan is the cross-workstream index. Existing specialized plans and ledgers 
 
 The first source-backed canonical mutation-path inventory is in [the standalone app audit](../audits/APP-CANONICAL-MUTATION-PATH-AUDIT-2026-12-28.md). It confirms that the release app has one live session/history authority but that the repository still has a separate root document/engine tree. G2 stays open until a fidelity map and safe convergence gates close that gap.
 
+G1 orphan-count reconciliation: the “15 orphan files” statement was not present in tracked source or any maintained checker; it existed only in the initial SE-002 wording. No code was removed. Strict all-target Clippy and the full app suite provide current compile/test evidence at `0aa84cd920531379de4290faaa0e6f1808d87d9b`.
+
 ## G1 persistence slice design and implementation
 
 The native workspace snapshot writer previously called `std::fs::write` on the live file, which truncates it before the new JSON is fully written. The same helper was used by migration rollback; migration backups were also written directly. The implementation now replaces the writer behind the existing `write_stored_to` seam with a same-directory, uniquely named temporary file, `create_new`, `write_all`, `sync_all`, atomic rename and best-effort cleanup. Unix temp files use mode `0600`; no new dependency or caller-facing API was added. The backup path uses the same writer.
