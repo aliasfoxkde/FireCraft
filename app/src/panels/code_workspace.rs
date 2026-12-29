@@ -231,6 +231,11 @@ pub struct ExtensionEntry {
     pub planned: bool,
 }
 
+/// Maximum serialized value accepted for one extension's inert settings.
+pub const MAX_EXTENSION_SETTING_BYTES: usize = 64 * 1024;
+/// Maximum size accepted for an exported/imported extension configuration.
+pub const MAX_EXTENSION_CONFIG_BYTES: usize = 4 * 1024 * 1024;
+
 /// All state for Notebook, Markdown Editor, Terminal, and Extensions.
 #[derive(Clone, Debug)]
 pub struct CodeWorkspaceState {
@@ -731,6 +736,14 @@ impl CodeWorkspaceState {
         {
             return Err(format!("Extension `{id}` is not installed"));
         }
+        let encoded = serde_json::to_vec(&value)
+            .map_err(|err| format!("Could not encode extension settings: {err}"))?;
+        if encoded.len() > MAX_EXTENSION_SETTING_BYTES {
+            return Err(format!(
+                "Extension settings exceed the {} byte limit",
+                MAX_EXTENSION_SETTING_BYTES
+            ));
+        }
         self.extension_settings.insert(id.to_owned(), value);
         Ok(())
     }
@@ -756,8 +769,32 @@ impl CodeWorkspaceState {
 
     /// Imports an exported extension settings JSON bundle and updates matching extensions.
     pub fn import_extensions_config_json(&mut self, json: &str) -> Result<String, String> {
+        if json.len() > MAX_EXTENSION_CONFIG_BYTES {
+            return Err(format!(
+                "Extension configuration exceeds the {} byte limit",
+                MAX_EXTENSION_CONFIG_BYTES
+            ));
+        }
         let value: serde_json::Value =
             serde_json::from_str(json).map_err(|e| format!("Invalid JSON: {e}"))?;
+        if let Some(settings) = value.get("settings").and_then(|v| v.as_object()) {
+            for (id, setting) in settings {
+                if self
+                    .extensions
+                    .iter()
+                    .any(|ext| ext.id == *id && !ext.planned)
+                {
+                    let encoded = serde_json::to_vec(setting)
+                        .map_err(|err| format!("Could not encode extension settings: {err}"))?;
+                    if encoded.len() > MAX_EXTENSION_SETTING_BYTES {
+                        return Err(format!(
+                            "Settings for `{id}` exceed the {} byte limit",
+                            MAX_EXTENSION_SETTING_BYTES
+                        ));
+                    }
+                }
+            }
+        }
         if let Some(global) = value
             .get("extensions_global_enabled")
             .and_then(|v| v.as_bool())
@@ -2507,6 +2544,34 @@ mod tests {
         assert!(
             ws.set_extension_setting("core.asset-manager", serde_json::json!({"enabled": true}))
                 .is_err()
+        );
+    }
+
+    #[test]
+    fn extension_settings_enforce_size_limits_without_partial_config_import() {
+        let mut ws = CodeWorkspaceState::default();
+        ws.set_extension_setting("core.notebook", serde_json::json!({"value": "kept"}))
+            .expect("small settings are accepted");
+        let oversized = "x".repeat(MAX_EXTENSION_SETTING_BYTES);
+        assert!(
+            ws.set_extension_setting("core.notebook", serde_json::json!(oversized))
+                .is_err()
+        );
+        assert_eq!(
+            ws.extension_settings.get("core.notebook"),
+            Some(&serde_json::json!({"value": "kept"}))
+        );
+
+        let import = format!(
+            "{{\"extensions_global_enabled\":false,\"enabled_ids\":[\"core.notebook\"],\"settings\":{{\"core.notebook\":\"{}\"}}}}",
+            "x".repeat(MAX_EXTENSION_SETTING_BYTES)
+        );
+        assert!(ws.import_extensions_config_json(&import).is_err());
+        assert!(ws.extensions_global_enabled);
+        assert!(!ws.extension_enabled("core.notebook"));
+        assert_eq!(
+            ws.extension_settings.get("core.notebook"),
+            Some(&serde_json::json!({"value": "kept"}))
         );
     }
 
