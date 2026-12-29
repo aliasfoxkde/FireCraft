@@ -64,12 +64,25 @@ mod webgolden;
 
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: cargo run -p xtask -- <ci [--full]|ci-no-fmt|aegis [--bless|--report]|coverage [--bless|--measure]|layers|wasm|corpus [--report]|corpus-gen|library-gen|hero-gen|styles-gen|scripts|floor|golden [--bless]|svg-golden [--bless]|svg-roundtrip [--measure]|web-golden [--bless|--measure]|perf [--bless|--measure]|dist --web|--native|--source|--sbom|--manifest|--verify-manifest|--provenance|--verify-provenance|fuzz|fuzz-quick|panic-hunt|reachability [--bless|--list]|climb [--append [rung]|--check]|panel-snapshot [--bless]|parity|scorecard|changelog [--check|--cut <version>]|stamps|stamp <version>>";
+const USAGE: &str = "usage: cargo run -p xtask -- <ci [--full]|ci-no-fmt [--skip-wasm]|fmt [--check]|aegis [--bless|--report]|coverage [--bless|--measure]|layers|wasm|corpus [--report]|corpus-gen|library-gen|hero-gen|styles-gen|scripts|floor|golden [--bless]|svg-golden [--bless]|svg-roundtrip [--measure]|web-golden [--bless|--measure]|perf [--bless|--measure]|dist --web|--native|--source|--sbom|--manifest|--verify-manifest|--provenance|--verify-provenance|fuzz|fuzz-quick|panic-hunt|reachability [--bless|--list]|climb [--append [rung]|--check]|panel-snapshot [--bless]|parity|scorecard|changelog [--check|--cut <version>]|stamps|stamp <version>>";
 
 fn main() -> ExitCode {
     match std::env::args().nth(1).as_deref() {
-        Some("ci") => run_ci(std::env::args().nth(2).as_deref(), false),
-        Some("ci-no-fmt") => run_ci(std::env::args().nth(2).as_deref(), true),
+        Some("ci") => run_ci(std::env::args().nth(2).as_deref(), false, false),
+        Some("ci-no-fmt") => {
+            let args: Vec<String> = std::env::args().skip(2).collect();
+            run_ci(
+                args.iter()
+                    .find(|arg| arg.as_str() == "--full" || arg.as_str() == "full")
+                    .map(String::as_str),
+                true,
+                args.iter().any(|arg| arg == "--skip-wasm"),
+            )
+        }
+        Some("fmt") => finish(
+            "fmt",
+            format_rust(std::env::args().nth(2).as_deref() == Some("--check")),
+        ),
         Some("aegis") => match std::env::args().nth(2).as_deref() {
             Some("--bless") => finish("aegis --bless", aegis::bless()),
             Some("--report") => finish("aegis --report", aegis::report()),
@@ -286,9 +299,31 @@ fn audit_graph(label: &str, args: &[&str]) -> Result<(), String> {
     Ok(())
 }
 
-fn run_ci(full: Option<&str>, skip_fmt: bool) -> ExitCode {
-    // Build the step list. fmt is conditionally included so that `ci-no-fmt`
-    // (used by the CI fmt-gate job) stays independent from the gate job.
+fn format_rust(check: bool) -> Result<(), String> {
+    let suffix = if check { Some("--check") } else { None };
+    let mut root = vec!["fmt", "--all"];
+    if let Some(suffix) = suffix {
+        root.extend(["--", suffix]);
+    }
+    util::cargo(&root)
+        .and_then(|()| {
+            let mut web = vec!["fmt", "--manifest-path", "web/Cargo.toml"];
+            if let Some(suffix) = suffix {
+                web.extend(["--", suffix]);
+            }
+            util::cargo(&web)
+        })
+        .and_then(|()| {
+            let mut app = vec!["fmt", "--manifest-path", "app/Cargo.toml"];
+            if let Some(suffix) = suffix {
+                app.extend(["--", suffix]);
+            }
+            util::cargo(&app)
+        })
+}
+
+fn run_ci(full: Option<&str>, skip_fmt: bool, skip_wasm: bool) -> ExitCode {
+    // The standalone fmt job checks these trees, so `ci-no-fmt` can omit this step.
     let mut steps: Vec<Gate> = vec![
         ("aegis", || {
             // Fast (~10 s): catches PII / credential regressions before fmt.
@@ -301,16 +336,7 @@ fn run_ci(full: Option<&str>, skip_fmt: bool) -> ExitCode {
         // burn a full gate before anyone saw why (issue #146).
         ("toolchain", stamp::toolchain),
         ("coverage", coverage::run),
-        ("fmt", || {
-            util::cargo(&["fmt", "--all", "--", "--check"]).and_then(|()| {
-                // `web` and `app` are workspace-excluded — `--all` never
-                // sees them, so each is checked here explicitly.
-                util::cargo(&["fmt", "--manifest-path", "web/Cargo.toml", "--", "--check"])
-                    .and_then(|()| {
-                        util::cargo(&["fmt", "--manifest-path", "app/Cargo.toml", "--", "--check"])
-                    })
-            })
-        }),
+        ("fmt", || format_rust(true)),
         ("clippy", || {
             util::cargo(&[
                 "clippy",
@@ -417,17 +443,29 @@ fn run_ci(full: Option<&str>, skip_fmt: bool) -> ExitCode {
             steps.remove(position);
         }
     }
+    if skip_wasm {
+        if let Some(position) = steps.iter().position(|(name, _)| *name == "wasm") {
+            steps.remove(position);
+        }
+    }
     if full == Some("--full") || full == Some("full") {
         steps.insert(steps.len() - 2, ("fuzz-full", fuzz::full));
     }
     for (name, step) in steps {
+        let started = std::time::Instant::now();
         eprintln!("[xtask] {name} ...");
         if let Err(err) = step() {
-            eprintln!("[xtask] {name} FAILED");
+            eprintln!(
+                "[xtask] {name} FAILED after {:.1}s",
+                started.elapsed().as_secs_f64()
+            );
             eprintln!("{err}");
             return ExitCode::FAILURE;
         }
-        eprintln!("[xtask] {name} ok");
+        eprintln!(
+            "[xtask] {name} ok ({:.1}s)",
+            started.elapsed().as_secs_f64()
+        );
     }
     eprintln!("[xtask] ci: all gates green");
     ExitCode::SUCCESS
