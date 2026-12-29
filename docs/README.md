@@ -4,6 +4,7 @@
 - [Systematic Enhancements Plan — 2026-12-28](planning/SYSTEMATIC-ENHANCEMENTS-PLAN-2026-12-28.md) — branch-isolated execution order and cross-workstream acceptance gates for mobile, extensions, Diagram Studio and release certification.
 - [Systematic Enhancements Task Ledger — 2026-12-28](tasks/SYSTEMATIC-ENHANCEMENTS-TASKS-2026-12-28.md) — atomic status and exact-SHA evidence receipts.
 - [Whiteboard Extension POC Design — 2026-12-29](planning/WHITEBOARD-POC-IMPLEMENTATION-2026-12-29.md) — minimal integration over canonical tools, document, and history.
+- [Hybrid Editor Extension POC Design — 2026-12-29](planning/HYBRID-EDITOR-POC-IMPLEMENTATION-2026-12-29.md) — one persisted note source across Notepad, Markdown, and supported formatted preview modes.
 
 ## Active Core
 - [Creative Extension Library Audit](audits/CREATIVE-EXTENSION-LIBRARY-AUDIT-2026-12-27.md) — source-backed assessment of architecture, current gaps, branch divergence and release priorities.

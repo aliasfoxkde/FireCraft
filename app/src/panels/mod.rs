@@ -37,7 +37,8 @@ mod tools;
 pub mod whiteboard;
 pub use code_workspace::{
     CodeSplitPane, CodeWorkspaceState, code_split_pane, debug_terminal_panel,
-    extensions_manager_panel, extensions_marketplace_window, notebook_bottom_panel, terminal_panel,
+    extensions_manager_panel, extensions_marketplace_window, notebook_bottom_panel,
+    show_hybrid_editor_window, terminal_panel,
 };
 pub use color::*;
 use color_mixer::color_mixer_panel;

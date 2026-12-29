@@ -276,6 +276,7 @@ fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
             .code_workspace
             .set_extension_setting(id, setting.clone());
     }
+    crate::panels::code_workspace::restore_hybrid_editor_settings(&mut app.code_workspace);
     app.last_workspace_sig = workspace_sig(app);
 
     if snap.documents.is_empty() {

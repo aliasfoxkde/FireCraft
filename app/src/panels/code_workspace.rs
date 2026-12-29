@@ -7,6 +7,10 @@
 mod marketplace;
 pub use marketplace::extensions_marketplace_window;
 
+mod hybrid_editor;
+pub use hybrid_editor::restore_from_workspace_settings as restore_hybrid_editor_settings;
+pub use hybrid_editor::show_window as show_hybrid_editor_window;
+
 #[path = "code_workspace/notebook_terminal_ext.rs"]
 mod notebook_terminal_ext;
 pub use notebook_terminal_ext::{extensions_manager_panel, notebook_bottom_panel, terminal_panel};
@@ -70,6 +74,83 @@ pub struct MarkdownState {
     pub monospace: bool,
     pub font_size: f32,
     pub view_mode: MarkdownViewMode,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum HybridEditorMode {
+    #[default]
+    Notepad,
+    Markdown,
+    RichText,
+}
+
+#[derive(Clone, Debug)]
+pub struct HybridEditorState {
+    pub open: bool,
+    pub title: String,
+    /// Shared source for Notepad and Markdown. Rich Text renders the supported
+    /// formatting subset from this same source, avoiding parallel documents.
+    pub content: String,
+    pub mode: HybridEditorMode,
+    pub autosave_minutes: u16,
+    pub last_saved_content: String,
+    pub dirty_since: Option<f64>,
+}
+
+impl Default for HybridEditorState {
+    fn default() -> Self {
+        let content = "# A clear place to think\n\nUse Notepad for quick notes, Markdown for structured writing, or Rich Text to preview the supported formatting.\n".to_string();
+        Self {
+            open: false,
+            title: "Untitled Note".to_string(),
+            last_saved_content: content.clone(),
+            content,
+            mode: HybridEditorMode::Notepad,
+            autosave_minutes: 15,
+            dirty_since: None,
+        }
+    }
+}
+
+impl HybridEditorState {
+    pub fn stored_value(&self) -> serde_json::Value {
+        serde_json::json!({
+            "schema": 1,
+            "title": self.title,
+            "content": self.content,
+            "mode": match self.mode {
+                HybridEditorMode::Notepad => "notepad",
+                HybridEditorMode::Markdown => "markdown",
+                HybridEditorMode::RichText => "rich_text",
+            },
+            "autosave_minutes": self.autosave_minutes.clamp(1, 60),
+        })
+    }
+
+    pub fn restore_value(&mut self, value: &serde_json::Value) {
+        if value.get("schema").and_then(serde_json::Value::as_u64) != Some(1) {
+            return;
+        }
+        if let Some(title) = value.get("title").and_then(serde_json::Value::as_str) {
+            self.title = title.chars().take(160).collect();
+        }
+        if let Some(content) = value.get("content").and_then(serde_json::Value::as_str) {
+            self.content = content.chars().take(1_000_000).collect();
+            self.last_saved_content.clone_from(&self.content);
+        }
+        self.mode = match value.get("mode").and_then(serde_json::Value::as_str) {
+            Some("markdown") => HybridEditorMode::Markdown,
+            Some("rich_text") => HybridEditorMode::RichText,
+            _ => HybridEditorMode::Notepad,
+        };
+        if let Some(minutes) = value
+            .get("autosave_minutes")
+            .and_then(serde_json::Value::as_u64)
+        {
+            self.autosave_minutes = (minutes as u16).clamp(1, 60);
+        }
+        self.dirty_since = None;
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -158,6 +239,7 @@ pub struct CodeWorkspaceState {
     pub active_notebook: usize,
     pub next_cell_id: u64,
     pub markdown: MarkdownState,
+    pub hybrid_editor: HybridEditorState,
     pub terminal: TerminalState,
     pub extensions: Vec<ExtensionEntry>,
     /// Inert JSON settings keyed by installed extension ID. Values are data
@@ -240,6 +322,7 @@ impl Default for CodeWorkspaceState {
                 font_size: 12.5,
                 view_mode: MarkdownViewMode::Split,
             },
+            hybrid_editor: HybridEditorState::default(),
             terminal: TerminalState {
                 input: String::new(),
                 history: Vec::new(),
@@ -420,6 +503,18 @@ planned: false,
                     planned: false,
                 },
                 ExtensionEntry {
+                    id: "core.hybrid-editor".to_string(),
+                    name: "Hybrid Notepad & Editor".to_string(),
+                    version: "0.1.0".to_string(),
+                    author: "FireCraft Core".to_string(),
+                    category: ExtensionCategory::Creative,
+                    description: "A shared note workspace with Notepad, Markdown and formatted preview modes.".to_string(),
+                    enabled: false,
+                    run_count: 0,
+                    manifest_only: false,
+                    planned: false,
+                },
+                ExtensionEntry {
                     id: "planned.intuitive-3d-viewer".to_string(),
                     name: "Intuitive 3D Viewer".to_string(),
                     version: "0.1.0".to_string(),
@@ -554,6 +649,7 @@ impl CodeWorkspaceState {
         if !enabled {
             self.diagram_studio.open = false;
             self.whiteboard.open = false;
+            self.hybrid_editor.open = false;
         }
     }
 
@@ -570,6 +666,9 @@ impl CodeWorkspaceState {
         }
         if id == "core.whiteboard" && !enabled {
             self.whiteboard.open = false;
+        }
+        if id == "core.hybrid-editor" && !enabled {
+            self.hybrid_editor.open = false;
         }
     }
 
@@ -952,6 +1051,10 @@ pub fn run_extension(app: &mut FireCraft, ext_idx: usize) {
         "core.whiteboard" => {
             app.code_workspace.whiteboard.open = true;
             app.status = "Opened Whiteboard".to_string();
+        }
+        "core.hybrid-editor" => {
+            app.code_workspace.hybrid_editor.open = true;
+            app.status = "Opened Hybrid Editor".to_string();
         }
         _ => {
             if ext.manifest_only {
@@ -1808,6 +1911,41 @@ mod tests {
         crate::panels::code_workspace::run_extension(&mut app, index);
         assert!(!app.code_workspace.whiteboard.open);
         assert_eq!(app.code_workspace.extensions[index].run_count, 1);
+    }
+
+    #[test]
+    fn hybrid_editor_is_bundled_disabled_and_restores_only_versioned_data() {
+        let manifest =
+            include_str!("../../../extensions/bundled/hybrid-editor/firecraft-extension.json");
+        let parsed = ::extensions::Manifest::parse_json(manifest)
+            .expect("bundled Hybrid Editor manifest should parse");
+        assert_eq!(parsed.id, "core.hybrid-editor");
+        assert!(!parsed.default_enabled);
+
+        let mut app = FireCraft::new(None);
+        assert!(!app.code_workspace.extension_enabled(&parsed.id));
+        app.code_workspace.set_extension_enabled(&parsed.id, true);
+        app.code_workspace.hybrid_editor.open = true;
+        let stored = serde_json::json!({
+            "schema": 1,
+            "title": "Restored",
+            "content": "## Shared source",
+            "mode": "rich_text",
+            "autosave_minutes": 20
+        });
+        app.code_workspace
+            .set_extension_setting(&parsed.id, stored.clone())
+            .expect("installed editor settings should be accepted");
+        restore_hybrid_editor_settings(&mut app.code_workspace);
+        assert_eq!(app.code_workspace.hybrid_editor.title, "Restored");
+        assert_eq!(app.code_workspace.hybrid_editor.content, "## Shared source");
+        assert_eq!(app.code_workspace.hybrid_editor.autosave_minutes, 20);
+        app.code_workspace.set_extension_enabled(&parsed.id, false);
+        assert!(!app.code_workspace.hybrid_editor.open);
+
+        let mut default = HybridEditorState::default();
+        default.restore_value(&serde_json::json!({"schema": 99, "content": "ignored"}));
+        assert_ne!(default.content, "ignored");
     }
 
     #[test]

@@ -845,7 +845,8 @@ fn ai_tools_section(
     let show_notebook = app.code_workspace.extension_enabled("core.notebook");
     let show_diagram = app.code_workspace.extension_enabled("core.diagram-studio");
     let show_whiteboard = app.code_workspace.extension_enabled("core.whiteboard");
-    let show_code_section = show_notebook || show_diagram || show_whiteboard;
+    let show_hybrid_editor = app.code_workspace.extension_enabled("core.hybrid-editor");
+    let show_code_section = show_notebook || show_diagram || show_whiteboard || show_hybrid_editor;
     let band_h = if compact { 14.0 } else { 15.0 };
 
     if show_code_section {
@@ -959,6 +960,27 @@ fn ai_tools_section(
                         "Opened Whiteboard".to_string()
                     } else {
                         "Closed Whiteboard".to_string()
+                    };
+                }
+            }
+            if show_hybrid_editor {
+                let editor_open = app.code_workspace.hybrid_editor.open;
+                let (editor_resp, _) = draw_rail_btn(
+                    ui,
+                    icons::Icon::CodeEdit,
+                    editor_open,
+                    false,
+                    "Hybrid Editor — Notepad, Markdown and formatted preview in one note",
+                );
+                editor_resp.widget_info(|| {
+                    egui::WidgetInfo::labeled(egui::Role::Button, true, "Hybrid Editor")
+                });
+                if editor_resp.clicked() {
+                    app.code_workspace.hybrid_editor.open = !editor_open;
+                    app.status = if app.code_workspace.hybrid_editor.open {
+                        "Opened Hybrid Editor".to_string()
+                    } else {
+                        "Closed Hybrid Editor".to_string()
                     };
                 }
             }

@@ -9,6 +9,7 @@ mod clipboard;
 mod component_catalog;
 mod dialogs;
 mod effects;
+mod hybrid_editor;
 mod menus;
 mod panels;
 mod responsive_mobile;

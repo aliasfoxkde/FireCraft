@@ -173,6 +173,12 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) -> bool {
                                     app.code_workspace.whiteboard.open = true;
                                     state.menu_open = false;
                                 }
+                                if app.code_workspace.extension_enabled("core.hybrid-editor")
+                                    && ui.button("Hybrid Editor").clicked()
+                                {
+                                    app.code_workspace.hybrid_editor.open = true;
+                                    state.menu_open = false;
+                                }
                             });
                         });
                 });

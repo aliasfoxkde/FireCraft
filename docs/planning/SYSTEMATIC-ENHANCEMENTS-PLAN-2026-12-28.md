@@ -52,6 +52,10 @@ The standalone app's workspace snapshot remains the owner for global extension p
 
 The Whiteboard extension reuses the standalone app's existing `Tool`, canvas pointer flow, `DocumentSession` undo/redo and document serializers. Its stable bundled manifest ID is `core.whiteboard`, disabled by default. The optional window is a presentation adapter with drawing/text tool shortcuts and note colors; it introduces no private board object list, second history, or persistence format. See the [Whiteboard POC design](WHITEBOARD-POC-IMPLEMENTATION-2026-12-29.md). The capability broker remains open under SE-007.
 
+## Hybrid Editor POC design
+
+The Hybrid Editor adds one shared note source across Notepad, Markdown and the existing supported formatted preview. It is a bundled, disabled-by-default extension and writes its versioned state into the existing workspace extension-settings map. The 15-minute default and configurable flush still need stronger shutdown protection before acceptance; exact scope and gaps are in the [Hybrid Editor POC design](HYBRID-EDITOR-POC-IMPLEMENTATION-2026-12-29.md).
+
 ## Non-negotiable invariants
 
 - `app/` is the product GUI tree; root crates remain shared domain/engine/codec authorities.

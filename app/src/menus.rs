@@ -3456,6 +3456,12 @@ fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             app.code_workspace.whiteboard.open = whiteboard_open;
         }
     }
+    if app.code_workspace.extension_enabled("core.hybrid-editor") {
+        let mut editor_open = app.code_workspace.hybrid_editor.open;
+        if nav.check_row(ui, p, &mut editor_open, "Hybrid Editor", "") {
+            app.code_workspace.hybrid_editor.open = editor_open;
+        }
+    }
     let mut main_tb = app.show_main_toolbar;
     if nav.check_row(ui, p, &mut main_tb, "Main Toolbar", "") {
         app.show_main_toolbar = main_tb;
