@@ -40,6 +40,10 @@ Failure behavior: a failed temp write or rename returns an error and leaves the 
 
 Rejected approaches: truncate-and-rewrite (the current failure mode) can destroy the last valid snapshot; deleting/replacing the destination before writing creates a gap; adding a temp-file dependency is unnecessary for one same-directory replace operation.
 
+## G4 extension preference slice
+
+The standalone app's workspace snapshot remains the owner for global extension policy and enablement. A deterministic per-extension JSON settings map now lives beside those preferences, with backward-compatible empty defaults. Settings are filtered to installed, non-planned IDs on config import and workspace restore. They remain inert values and do not authorize or execute extensions. [ADR-0140](../decisions/0140-extension-settings-live-in-workspace-preferences.md) records why these user preferences stay in the current workspace store while the two-tree app convergence remains open. A settings UI/schema contract and capability broker are still required before the Whiteboard, Hybrid Editor, IDE or community-widget lifecycle gates can close.
+
 ## Non-negotiable invariants
 
 - `app/` is the product GUI tree; root crates remain shared domain/engine/codec authorities.
