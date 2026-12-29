@@ -32,6 +32,7 @@ mod color_tools;
 mod common_library;
 pub mod diagram_studio;
 pub mod extension_manager;
+pub mod img2svg;
 mod properties;
 mod tools;
 pub use code_workspace::{
@@ -43,6 +44,7 @@ use color_mixer::color_mixer_panel;
 use color_tools::cs6_color_button;
 use common_library::common_library_panel;
 pub use extension_manager::extension_manager_window;
+pub use img2svg::img2svg_vectorizer_window;
 pub use properties::*;
 pub use tools::*;
 

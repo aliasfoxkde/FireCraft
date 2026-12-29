@@ -393,16 +393,56 @@ pub(super) fn main_toolbar(ui: &mut Ui, app: &mut FireCraft, is_floating: bool) 
         if canvas::tool_button(ui, icons::Icon::FlipV, false, "Flip Vertical").clicked() {
             app.flip_vertical();
         }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
-            ui.visuals_mut().button_frame = false;
-            ui.menu_button(egui::RichText::new("≡").small().color(p.text_dim), |ui| {
-                ui.set_min_width(180.0);
+        let draw_dock_and_menu = |ui: &mut egui::Ui, app: &mut FireCraft| {
+            let draw_menu = |ui: &mut egui::Ui, app: &mut FireCraft| {
+                ui.menu_button(egui::RichText::new("≡").small().color(p.text_dim), |ui| {
+                    ui.set_min_width(180.0);
+                    if ui
+                        .button(if is_floating {
+                            "Dock Main Toolbar"
+                        } else {
+                            "Pop Out Main Toolbar"
+                        })
+                        .clicked()
+                    {
+                        ui.ctx().data_mut(|d| {
+                            d.insert_temp(tb_float_id, !is_floating);
+                            if !is_floating {
+                                d.insert_temp(tb_pos_id, egui::pos2(48.0, 62.0));
+                            }
+                        });
+                        ui.close();
+                    }
+                    ui.separator();
+                    ui.checkbox(&mut app.show_rulers, "Show Rulers");
+                    ui.checkbox(&mut app.show_grid, "Show Grid");
+                    ui.checkbox(&mut app.show_guides, "Show Guides");
+                    ui.separator();
+                    if ui.button("Hide Main Toolbar").clicked() {
+                        app.show_main_toolbar = false;
+                        ui.close();
+                    }
+                })
+                .response
+                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                .on_hover_text("Main Toolbar Options");
+            };
+            let draw_dock = |ui: &mut egui::Ui| {
                 if ui
-                    .button(if is_floating {
-                        "Dock Main Toolbar"
+                    .add(
+                        egui::Button::new(
+                            egui::RichText::new(if is_floating { "Dock" } else { "⧉" })
+                                .small()
+                                .color(p.text_dim),
+                        )
+                        .min_size(Vec2::new(if is_floating { 36.0 } else { 20.0 }, 18.0))
+                        .frame(false),
+                    )
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                    .on_hover_text(if is_floating {
+                        "Dock Main Toolbar back to top"
                     } else {
-                        "Pop Out Main Toolbar"
+                        "Pop out Main Toolbar into a movable floating bar"
                     })
                     .clicked()
                 {
@@ -412,46 +452,25 @@ pub(super) fn main_toolbar(ui: &mut Ui, app: &mut FireCraft, is_floating: bool) 
                             d.insert_temp(tb_pos_id, egui::pos2(48.0, 62.0));
                         }
                     });
-                    ui.close();
                 }
-                ui.separator();
-                ui.checkbox(&mut app.show_rulers, "Show Rulers");
-                ui.checkbox(&mut app.show_grid, "Show Grid");
-                ui.checkbox(&mut app.show_guides, "Show Guides");
-                ui.separator();
-                if ui.button("Hide Main Toolbar").clicked() {
-                    app.show_main_toolbar = false;
-                    ui.close();
-                }
-            })
-            .response
-            .on_hover_cursor(egui::CursorIcon::PointingHand)
-            .on_hover_text("Main Toolbar Options");
-            if ui
-                .add(
-                    egui::Button::new(
-                        egui::RichText::new(if is_floating { "Dock" } else { "⧉" })
-                            .small()
-                            .color(p.text_dim),
-                    )
-                    .min_size(Vec2::new(if is_floating { 36.0 } else { 20.0 }, 18.0))
-                    .frame(false),
-                )
-                .on_hover_cursor(egui::CursorIcon::PointingHand)
-                .on_hover_text(if is_floating {
-                    "Dock Main Toolbar back to top"
-                } else {
-                    "Pop out Main Toolbar into a movable floating bar"
-                })
-                .clicked()
-            {
-                ui.ctx().data_mut(|d| {
-                    d.insert_temp(tb_float_id, !is_floating);
-                    if !is_floating {
-                        d.insert_temp(tb_pos_id, egui::pos2(48.0, 62.0));
-                    }
+            };
+            if is_floating {
+                // In a floating auto-sized Area, Laying out left-to-right extends the
+                // toolbar width naturally so "Dock" and "≡" never overlap FlipV.
+                toolbar_sep(ui, sep_color);
+                ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
+                ui.visuals_mut().button_frame = false;
+                draw_dock(ui);
+                draw_menu(ui, app);
+            } else {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
+                    ui.visuals_mut().button_frame = false;
+                    draw_menu(ui, app);
+                    draw_dock(ui);
                 });
             }
-        });
+        };
+        draw_dock_and_menu(ui, app);
     });
 }

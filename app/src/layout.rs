@@ -145,6 +145,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         panels::extension_manager_window(app);
         panels::animation_studio_window(app);
         panels::brush_studio_window(app);
+        panels::img2svg_vectorizer_window(app);
         dialogs::pwa_install_dialog(app);
         dialogs::keyboard_shortcuts_dialog(app);
         dialogs::html_setup_dialog(app);
@@ -926,6 +927,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     panels::extension_manager_window(app);
     panels::animation_studio_window(app);
     panels::brush_studio_window(app);
+    panels::img2svg_vectorizer_window(app);
     dialogs::pwa_install_dialog(app);
     let eye_id = egui::Id::unique("firecraft_activate_eyedropper");
     if app
