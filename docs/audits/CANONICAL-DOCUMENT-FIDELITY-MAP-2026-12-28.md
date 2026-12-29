@@ -38,13 +38,13 @@ The matrix below records the adapter's current object mapping. “Geometry prese
 | `Text` | `Text` with a single run | `Text` | Text, first-run font, size, bold, italic and fill map. Differently styled runs are now refused with `UnsupportedFeature`; same-style runs combine. Additional paragraph/run fields are still reduced. |
 | `Gradient` | `Path` with gradient paint | `Path` | Gradient stops, opacity and handle data have dedicated mapping. The source `Gradient` shape kind is not retained; unsupported native fill kinds are refused or degraded as described by the gradient adapter. |
 | `Bitmap` | `Image` plus tile-bank entries | `Bitmap` | Pixel bytes and tested tile edges survive. Some root image metadata has no app counterpart. |
-| `Slice` | `Slice` | `Slice` | Bounds, link, alt text and hotspot shape map. Target, export format and web behaviors are not currently transferred. |
+| `Slice` | `Slice` | `Slice` | Bounds, link, alt text and hotspot shape map. Conversion refuses polygon contours and populated root-only fields (including export overrides, behaviors, table text and custom data) with `UnsupportedFeature`; target and format remain app-only. |
 | `SymbolInstance` | `SymbolInstance` | `SymbolInstance` | Translation and scale map. Stored instance size is not in the root object and currently falls back to the app's default size. |
-| `Group` | `Group` with child IDs | `Group` | Child order and common metadata map. Mask linkage and stack-mode fields have no app representation. |
+| `Group` | `Group` with child IDs | `Group` | Child order and common metadata map. Conversion refuses non-default group type, mask visibility/linkage and stack mode because those fields have no app representation. |
 
 Root `ObjectData` is exhaustive over `Path`, `Text`, `Group`, `Image`, `Slice` and `SymbolInstance`. The app side has 11 `Shape` variants, all now listed above. The polygon adapter previously replaced a polygon/star with its four-point bounding rectangle. A new round-trip test caught this; the adapter now writes the app's generated vertices as a closed path. Semantic polygon edit parameters remain lossy and are explicitly recorded above.
 
-This table is a field-level adapter inventory, not live-session convergence evidence. Root pattern fills currently return `UnsupportedFeature` for conversion paths that cannot preserve them. Multiple root path contours and differently styled text runs now also fail closed. Every named lossy field still needs a preservation, refusal or owner-approved migration decision before replacing either live session.
+This table is a field-level adapter inventory, not live-session convergence evidence. Root pattern fills currently return `UnsupportedFeature` for conversion paths that cannot preserve them. Multiple root path contours, differently styled text runs, polygon slice contours, extended slice data and non-default group-specific state now also fail closed. Every named lossy field still needs a preservation, refusal or owner-approved migration decision before replacing either live session.
 
 ## Session and mutation boundary
 
