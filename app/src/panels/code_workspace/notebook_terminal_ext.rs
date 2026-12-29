@@ -426,8 +426,11 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
             // which clips/overlaps cards in egui 0.38).
             let avail_w = ui.available_width().max(320.0);
             let gap = 8.0_f32;
-            let card_min_h = if avail_w >= 820.0 {
-                (ui.available_height() - 10.0).clamp(88.0, 128.0)
+            let width_bucket = (avail_w / 32.0).round() as i32;
+            let measured_h_id = egui::Id::unique(("ext_cards_measured_h", width_bucket));
+            let card_min_h: f32 = if avail_w >= 820.0 {
+                ui.ctx()
+                    .data(|d| d.get_temp::<f32>(measured_h_id).unwrap_or(0.0))
             } else {
                 0.0
             };
@@ -436,11 +439,11 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                     .fill(p.panel_alt)
                     .stroke(Stroke::new(1.0, p.stroke.gamma_multiply(0.75)))
                     .corner_radius(4.0)
-                    .inner_margin(egui::Margin::same(8))
+                    .inner_margin(egui::Margin::symmetric(8, 5))
                     .show(ui, |ui| {
                         ui.set_min_width(ui.available_width());
                         if card_min_h > 0.0 {
-                            ui.set_min_height(card_min_h - 16.0);
+                            ui.set_min_height((card_min_h - 10.0).max(0.0));
                         }
                         ui.label(
                             RichText::new("Global Controls")
@@ -514,11 +517,11 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                     .fill(p.panel_alt)
                     .stroke(Stroke::new(1.0, p.stroke.gamma_multiply(0.75)))
                     .corner_radius(4.0)
-                    .inner_margin(egui::Margin::same(8))
+                    .inner_margin(egui::Margin::symmetric(8, 5))
                     .show(ui, |ui| {
                         ui.set_min_width(ui.available_width());
                         if card_min_h > 0.0 {
-                            ui.set_min_height(card_min_h - 16.0);
+                            ui.set_min_height((card_min_h - 10.0).max(0.0));
                         }
                         ui.label(
                             RichText::new("Import / Export & Security")
@@ -563,11 +566,11 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                     .fill(p.panel_alt)
                     .stroke(Stroke::new(1.0, p.stroke.gamma_multiply(0.75)))
                     .corner_radius(4.0)
-                    .inner_margin(egui::Margin::same(8))
+                    .inner_margin(egui::Margin::symmetric(8, 5))
                     .show(ui, |ui| {
                         ui.set_min_width(ui.available_width());
                         if card_min_h > 0.0 {
-                            ui.set_min_height(card_min_h - 16.0);
+                            ui.set_min_height((card_min_h - 10.0).max(0.0));
                         }
                         ui.label(
                             RichText::new("Docs & How It Works")
@@ -619,11 +622,21 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
             };
 
             if avail_w >= 820.0 {
+                let mut tallest = 0.0_f32;
                 ui.columns(3, |cols| {
                     draw_global_card(&mut cols[0], app);
                     draw_security_card(&mut cols[1], app);
                     draw_docs_card(&mut cols[2], app);
+                    tallest = cols
+                        .iter()
+                        .map(|c| c.min_rect().height())
+                        .fold(0.0_f32, f32::max);
                 });
+                if tallest > 0.0 && (tallest - card_min_h).abs() > 1.0 {
+                    ui.ctx()
+                        .data_mut(|d| d.insert_temp(measured_h_id, tallest));
+                    ui.ctx().request_repaint();
+                }
             } else if avail_w >= 540.0 {
                 ui.columns(2, |cols| {
                     draw_global_card(&mut cols[0], app);

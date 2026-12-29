@@ -8,14 +8,20 @@ pub(super) fn glyph(icon: Icon) -> Option<&'static str> {
         Icon::New => "\u{E236}",
         Icon::Open | Icon::Folder => "\u{E256}",
         Icon::Save => "\u{E248}",
-        Icon::Import => "\u{E20C}",
-        Icon::Export => "\u{E4C0}",
+        // Custom CS6 vector icons in draw_legacy for crisp dark-theme Main Toolbar parity.
+        Icon::Import | Icon::Export => return None,
         // No printer glyph in the bundled subset: fall through to draw_legacy.
         Icon::Print => return None,
         Icon::Cut => "\u{EAE0}",
         Icon::Copy => "\u{E1CA}",
         Icon::Paste => "\u{E196}",
-        Icon::Duplicate | Icon::Group => "\u{E466}",
+        Icon::Duplicate => "\u{E466}",
+        Icon::Group
+        | Icon::Ungroup
+        | Icon::Mask
+        | Icon::Unmask
+        | Icon::AttachTextToPath
+        | Icon::AlignMenu => return None,
         Icon::Undo => "\u{E038}",
         Icon::Redo => "\u{E036}",
         Icon::Select => "\u{E1DC}",
@@ -52,12 +58,15 @@ pub(super) fn glyph(icon: Icon) -> Option<&'static str> {
         Icon::Blur => "\u{E210}",
         Icon::Sharpen | Icon::Dodge => "\u{E472}",
         Icon::Burn => "\u{E18C}",
-        Icon::BringFront | Icon::BringForward => "\u{E066}",
-        Icon::SendBackward | Icon::SendBack => "\u{E05C}",
-        Icon::RotateCCW => "\u{E038}",
-        Icon::RotateCW => "\u{E036}",
-        Icon::FlipH => "\u{ED6A}",
-        Icon::FlipV => "\u{ED6C}",
+        // Custom CS6 vector icons in draw_legacy for distinct z-order and transform clarity.
+        Icon::BringFront
+        | Icon::BringForward
+        | Icon::SendBackward
+        | Icon::SendBack
+        | Icon::RotateCCW
+        | Icon::RotateCW
+        | Icon::FlipH
+        | Icon::FlipV => return None,
         Icon::Eye => "\u{E220}",
         Icon::EyeOff => "\u{E224}",
         Icon::Lock => "\u{E2FA}",

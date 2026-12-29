@@ -221,178 +221,197 @@ fn filter_color_picker_ui(
             .corner_radius(4.0)
             .inner_margin(egui::Margin::same(8))
             .show(ui, |ui| {
-                const PICKER_W: f32 = 204.0;
-                ui.set_width(PICKER_W);
-                ui.spacing_mut().item_spacing = Vec2::new(4.0, 6.0);
+                const FIELD_H: f32 = 122.0;
+                const BAR_W: f32 = 15.0;
                 let mut hsva = egui::ecolor::Hsva::from(*color);
 
-                // 1) Saturation / Value gradient square
-                let (sv_rect, sv_resp) =
-                    ui.allocate_exact_size(Vec2::new(PICKER_W, 114.0), Sense::click_and_drag());
-                if (sv_resp.clicked() || sv_resp.dragged())
-                    && let Some(pos) = sv_resp.interact_pointer_pos()
-                {
-                    hsva.s = ((pos.x - sv_rect.left()) / sv_rect.width()).clamp(0.0, 1.0);
-                    hsva.v = (1.0 - (pos.y - sv_rect.top()) / sv_rect.height()).clamp(0.0, 1.0);
-                    *color = Color32::from(hsva);
-                    changed = true;
-                }
-                let hue_rgb = Color32::from(egui::ecolor::Hsva::new(hsva.h, 1.0, 1.0, 1.0));
-                {
-                    let mut mesh = egui::Mesh::default();
-                    let base = mesh.vertices.len() as u32;
-                    mesh.colored_vertex(sv_rect.left_top(), Color32::WHITE);
-                    mesh.colored_vertex(sv_rect.right_top(), hue_rgb);
-                    mesh.colored_vertex(sv_rect.left_bottom(), Color32::BLACK);
-                    mesh.colored_vertex(sv_rect.right_bottom(), Color32::BLACK);
-                    mesh.add_triangle(base, base + 1, base + 2);
-                    mesh.add_triangle(base + 1, base + 3, base + 2);
-                    ui.painter().add(mesh);
-                    ui.painter().rect_stroke(
-                        sv_rect,
-                        2.0,
-                        Stroke::new(1.0, p.stroke),
-                        egui::StrokeKind::Inside,
-                    );
-                    let marker = egui::pos2(
-                        sv_rect.left() + hsva.s * sv_rect.width(),
-                        sv_rect.top() + (1.0 - hsva.v) * sv_rect.height(),
-                    );
-                    ui.painter()
-                        .circle_stroke(marker, 5.5, Stroke::new(1.5, Color32::WHITE));
-                    ui.painter()
-                        .circle_stroke(marker, 4.0, Stroke::new(1.0, Color32::BLACK));
-                }
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing = Vec2::new(7.0, 0.0);
 
-                // 2) Horizontal Hue spectrum strip
-                let (h_rect, h_resp) =
-                    ui.allocate_exact_size(Vec2::new(PICKER_W, 12.0), Sense::click_and_drag());
-                if (h_resp.clicked() || h_resp.dragged())
-                    && let Some(pos) = h_resp.interact_pointer_pos()
-                {
-                    hsva.h = ((pos.x - h_rect.left()) / h_rect.width()).clamp(0.0, 1.0);
-                    *color = Color32::from(hsva);
-                    changed = true;
-                }
-                {
-                    let stops = [
-                        (0.0_f32, Color32::from_rgb(255, 0, 0)),
-                        (1.0 / 6.0, Color32::from_rgb(255, 255, 0)),
-                        (2.0 / 6.0, Color32::from_rgb(0, 255, 0)),
-                        (3.0 / 6.0, Color32::from_rgb(0, 255, 255)),
-                        (4.0 / 6.0, Color32::from_rgb(0, 0, 255)),
-                        (5.0 / 6.0, Color32::from_rgb(255, 0, 255)),
-                        (1.0, Color32::from_rgb(255, 0, 0)),
-                    ];
-                    let mut mesh = egui::Mesh::default();
-                    for i in 0..stops.len() - 1 {
-                        let (t0, c0) = stops[i];
-                        let (t1, c1) = stops[i + 1];
-                        let x0 = h_rect.left() + t0 * h_rect.width();
-                        let x1 = h_rect.left() + t1 * h_rect.width();
+                    // 1) Saturation / Value square with large live-color thumb
+                    let (sv_rect, sv_resp) =
+                        ui.allocate_exact_size(Vec2::splat(FIELD_H), Sense::click_and_drag());
+                    if (sv_resp.clicked() || sv_resp.dragged())
+                        && let Some(pos) = sv_resp.interact_pointer_pos()
+                    {
+                        hsva.s = ((pos.x - sv_rect.left()) / sv_rect.width()).clamp(0.0, 1.0);
+                        hsva.v = (1.0 - (pos.y - sv_rect.top()) / sv_rect.height()).clamp(0.0, 1.0);
+                        *color = Color32::from(hsva);
+                        changed = true;
+                    }
+                    let hue_rgb = Color32::from(egui::ecolor::Hsva::new(hsva.h, 1.0, 1.0, 1.0));
+                    {
+                        let mut mesh = egui::Mesh::default();
+                        let base = mesh.vertices.len() as u32;
+                        mesh.colored_vertex(sv_rect.left_top(), Color32::WHITE);
+                        mesh.colored_vertex(sv_rect.right_top(), hue_rgb);
+                        mesh.colored_vertex(sv_rect.left_bottom(), Color32::BLACK);
+                        mesh.colored_vertex(sv_rect.right_bottom(), Color32::BLACK);
+                        mesh.add_triangle(base, base + 1, base + 2);
+                        mesh.add_triangle(base + 1, base + 3, base + 2);
+                        ui.painter().add(mesh);
+                        ui.painter().rect_stroke(
+                            sv_rect,
+                            2.0,
+                            Stroke::new(1.0, p.stroke),
+                            egui::StrokeKind::Inside,
+                        );
+                        let marker = egui::pos2(
+                            sv_rect.left() + hsva.s * sv_rect.width(),
+                            sv_rect.top() + (1.0 - hsva.v) * sv_rect.height(),
+                        );
+                        let opaque_cur = Color32::from_rgb(color.r(), color.g(), color.b());
+                        ui.painter().circle_filled(marker, 7.0, opaque_cur);
+                        ui.painter()
+                            .circle_stroke(marker, 7.5, Stroke::new(1.5, Color32::WHITE));
+                    }
+
+                    // 2) Vertical Hue spectrum strip
+                    let (h_rect, h_resp) =
+                        ui.allocate_exact_size(Vec2::new(BAR_W, FIELD_H), Sense::click_and_drag());
+                    if (h_resp.clicked() || h_resp.dragged())
+                        && let Some(pos) = h_resp.interact_pointer_pos()
+                    {
+                        hsva.h = (1.0 - (pos.y - h_rect.top()) / h_rect.height()).clamp(0.0, 1.0);
+                        *color = Color32::from(hsva);
+                        changed = true;
+                    }
+                    {
+                        let stops = [
+                            (0.0_f32, Color32::from_rgb(255, 0, 0)),
+                            (1.0 / 6.0, Color32::from_rgb(255, 0, 255)),
+                            (2.0 / 6.0, Color32::from_rgb(0, 0, 255)),
+                            (3.0 / 6.0, Color32::from_rgb(0, 255, 255)),
+                            (4.0 / 6.0, Color32::from_rgb(0, 255, 0)),
+                            (5.0 / 6.0, Color32::from_rgb(255, 255, 0)),
+                            (1.0, Color32::from_rgb(255, 0, 0)),
+                        ];
+                        let mut mesh = egui::Mesh::default();
+                        for i in 0..stops.len() - 1 {
+                            let (t0, c0) = stops[i];
+                            let (t1, c1) = stops[i + 1];
+                            let y0 = h_rect.top() + t0 * h_rect.height();
+                            let y1 = h_rect.top() + t1 * h_rect.height();
+                            let b = mesh.vertices.len() as u32;
+                            mesh.colored_vertex(egui::pos2(h_rect.left(), y0), c0);
+                            mesh.colored_vertex(egui::pos2(h_rect.right(), y0), c0);
+                            mesh.colored_vertex(egui::pos2(h_rect.left(), y1), c1);
+                            mesh.colored_vertex(egui::pos2(h_rect.right(), y1), c1);
+                            mesh.add_triangle(b, b + 1, b + 2);
+                            mesh.add_triangle(b + 1, b + 3, b + 2);
+                        }
+                        ui.painter().add(mesh);
+                        ui.painter().rect_stroke(
+                            h_rect,
+                            2.0,
+                            Stroke::new(1.0, p.stroke),
+                            egui::StrokeKind::Inside,
+                        );
+                        let hy = h_rect.top() + (1.0 - hsva.h) * h_rect.height();
+                        let tri = vec![
+                            egui::pos2(h_rect.right() - 5.0, hy),
+                            egui::pos2(h_rect.right() + 4.0, hy - 4.5),
+                            egui::pos2(h_rect.right() + 4.0, hy + 4.5),
+                        ];
+                        ui.painter().add(egui::Shape::convex_polygon(
+                            tri,
+                            p.accent,
+                            Stroke::new(1.0, Color32::WHITE),
+                        ));
+                    }
+
+                    // 3) Vertical Opacity (Alpha) checkerboard strip
+                    let (a_rect, a_resp) =
+                        ui.allocate_exact_size(Vec2::new(BAR_W, FIELD_H), Sense::click_and_drag());
+                    if (a_resp.clicked() || a_resp.dragged())
+                        && let Some(pos) = a_resp.interact_pointer_pos()
+                    {
+                        let na = (1.0 - (pos.y - a_rect.top()) / a_rect.height()).clamp(0.0, 1.0);
+                        *color = Color32::from_rgba_unmultiplied(
+                            color.r(),
+                            color.g(),
+                            color.b(),
+                            (na * 255.0).round() as u8,
+                        );
+                        changed = true;
+                    }
+                    {
+                        paint_checkerboard(ui.painter(), a_rect, 4.0);
+                        let top_c =
+                            Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 255);
+                        let bot_c =
+                            Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 0);
+                        let mut mesh = egui::Mesh::default();
                         let b = mesh.vertices.len() as u32;
-                        mesh.colored_vertex(egui::pos2(x0, h_rect.top()), c0);
-                        mesh.colored_vertex(egui::pos2(x1, h_rect.top()), c1);
-                        mesh.colored_vertex(egui::pos2(x0, h_rect.bottom()), c0);
-                        mesh.colored_vertex(egui::pos2(x1, h_rect.bottom()), c1);
+                        mesh.colored_vertex(a_rect.left_top(), top_c);
+                        mesh.colored_vertex(a_rect.right_top(), top_c);
+                        mesh.colored_vertex(a_rect.left_bottom(), bot_c);
+                        mesh.colored_vertex(a_rect.right_bottom(), bot_c);
                         mesh.add_triangle(b, b + 1, b + 2);
                         mesh.add_triangle(b + 1, b + 3, b + 2);
+                        ui.painter().add(mesh);
+                        ui.painter().rect_stroke(
+                            a_rect,
+                            2.0,
+                            Stroke::new(1.0, p.stroke),
+                            egui::StrokeKind::Inside,
+                        );
+                        let ay = a_rect.top() + (1.0 - color.a() as f32 / 255.0) * a_rect.height();
+                        let tri = vec![
+                            egui::pos2(a_rect.right() - 5.0, ay),
+                            egui::pos2(a_rect.right() + 4.0, ay - 4.5),
+                            egui::pos2(a_rect.right() + 4.0, ay + 4.5),
+                        ];
+                        ui.painter().add(egui::Shape::convex_polygon(
+                            tri,
+                            p.accent,
+                            Stroke::new(1.0, Color32::WHITE),
+                        ));
                     }
-                    ui.painter().add(mesh);
-                    ui.painter().rect_stroke(
-                        h_rect,
-                        2.0,
-                        Stroke::new(1.0, p.stroke),
-                        egui::StrokeKind::Inside,
-                    );
-                    let hx = h_rect.left() + hsva.h * h_rect.width();
-                    let thumb = Rect::from_center_size(
-                        egui::pos2(hx, h_rect.center().y),
-                        Vec2::new(4.0, h_rect.height() + 4.0),
-                    );
-                    ui.painter().rect_filled(thumb, 1.5, Color32::WHITE);
-                    ui.painter().rect_stroke(
-                        thumb,
-                        1.5,
-                        Stroke::new(1.0, Color32::BLACK),
-                        egui::StrokeKind::Outside,
-                    );
-                }
 
-                // 3) Horizontal Opacity (Alpha) strip
-                let (a_rect, a_resp) =
-                    ui.allocate_exact_size(Vec2::new(PICKER_W, 12.0), Sense::click_and_drag());
-                if (a_resp.clicked() || a_resp.dragged())
-                    && let Some(pos) = a_resp.interact_pointer_pos()
-                {
-                    let na = ((pos.x - a_rect.left()) / a_rect.width()).clamp(0.0, 1.0);
-                    *color = Color32::from_rgba_unmultiplied(
-                        color.r(),
-                        color.g(),
-                        color.b(),
-                        (na * 255.0).round() as u8,
-                    );
-                    changed = true;
-                }
-                {
-                    paint_checkerboard(ui.painter(), a_rect, 4.0);
-                    let left_c =
-                        Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 0);
-                    let right_c =
-                        Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 255);
-                    let mut mesh = egui::Mesh::default();
-                    let b = mesh.vertices.len() as u32;
-                    mesh.colored_vertex(a_rect.left_top(), left_c);
-                    mesh.colored_vertex(a_rect.right_top(), right_c);
-                    mesh.colored_vertex(a_rect.left_bottom(), left_c);
-                    mesh.colored_vertex(a_rect.right_bottom(), right_c);
-                    mesh.add_triangle(b, b + 1, b + 2);
-                    mesh.add_triangle(b + 1, b + 3, b + 2);
-                    ui.painter().add(mesh);
-                    ui.painter().rect_stroke(
-                        a_rect,
-                        2.0,
-                        Stroke::new(1.0, p.stroke),
-                        egui::StrokeKind::Inside,
-                    );
-                    let ax = a_rect.left() + (color.a() as f32 / 255.0) * a_rect.width();
-                    let thumb = Rect::from_center_size(
-                        egui::pos2(ax, a_rect.center().y),
-                        Vec2::new(4.0, a_rect.height() + 4.0),
-                    );
-                    ui.painter().rect_filled(thumb, 1.5, Color32::WHITE);
-                    ui.painter().rect_stroke(
-                        thumb,
-                        1.5,
-                        Stroke::new(1.0, Color32::BLACK),
-                        egui::StrokeKind::Outside,
-                    );
-                }
-
-                // 4) Compact R / G / B / A numeric inputs
-                let mut r = color.r();
-                let mut g = color.g();
-                let mut b = color.b();
-                let mut a = color.a();
-                let mut rgba_changed = false;
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
-                    for (lbl, val) in [("R", &mut r), ("G", &mut g), ("B", &mut b), ("A", &mut a)] {
-                        ui.label(RichText::new(lbl).small().color(p.text_dim));
-                        rgba_changed |= ui
-                            .add(
-                                egui::DragValue::new(val)
-                                    .range(0..=255)
-                                    .speed(1.0)
-                                    .clamp_existing_to_range(true),
-                            )
-                            .changed();
-                    }
+                    // 4) Stacked dark pill R / G / B / A / U8 controls
+                    ui.vertical(|ui| {
+                        ui.spacing_mut().item_spacing = Vec2::new(0.0, 4.0);
+                        let mut r = color.r();
+                        let mut g = color.g();
+                        let mut b = color.b();
+                        let mut a = color.a();
+                        let mut rgba_changed = false;
+                        for (lbl, val) in
+                            [("R", &mut r), ("G", &mut g), ("B", &mut b), ("A", &mut a)]
+                        {
+                            ui.horizontal(|ui| {
+                                ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
+                                ui.add_sized(
+                                    [12.0, 20.0],
+                                    egui::Label::new(
+                                        RichText::new(lbl).small().monospace().color(p.text_dim),
+                                    ),
+                                );
+                                rgba_changed |= ui
+                                    .add_sized(
+                                        [42.0, 20.0],
+                                        egui::DragValue::new(val)
+                                            .range(0..=255)
+                                            .speed(1.0)
+                                            .clamp_existing_to_range(true),
+                                    )
+                                    .changed();
+                            });
+                        }
+                        if rgba_changed {
+                            *color = Color32::from_rgba_unmultiplied(r, g, b, a);
+                            changed = true;
+                        }
+                        ui.add_sized(
+                            [57.0, 20.0],
+                            egui::Button::new(RichText::new("U8").small().color(p.text_dim))
+                                .fill(p.panel_alt)
+                                .stroke(Stroke::new(1.0, p.stroke)),
+                        )
+                        .on_hover_text("8-bit per channel RGBA (0–255)");
+                    });
                 });
-                if rgba_changed {
-                    *color = Color32::from_rgba_unmultiplied(r, g, b, a);
-                    changed = true;
-                }
             });
     }
     ui.ctx().data_mut(|d| d.insert_temp(open_id, expanded));
@@ -1376,28 +1395,136 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 }
                             }
 
-                            if ui
-                                .add(
-                                    egui::Button::new(RichText::new("⊘").small())
-                                        .selected(is_none)
-                                        .min_size(Vec2::new(20.0, 18.0)),
-                                )
-                                .on_hover_text("No Fill")
-                                .clicked()
-                            {
+                            ui.add_space(6.0);
+                            // Crisp custom-painted CS6 Fill Type segmented buttons: None / Solid / Gradient / Pattern
+                            let draw_fill_type_btn =
+                                |ui: &mut Ui, selected: bool, kind: u8, tip: &str| {
+                                    let (r, resp) = ui
+                                        .allocate_exact_size(Vec2::new(22.0, 20.0), Sense::click());
+                                    #[cfg(test)]
+                                    ui.ctx().data_mut(|d| {
+                                        d.insert_temp(
+                                            egui::Id::unique(("prop_fill_type_btn_rect", kind)),
+                                            r,
+                                        );
+                                    });
+                                    resp.widget_info(|| {
+                                        egui::WidgetInfo::selected(
+                                            egui::Role::Button,
+                                            true,
+                                            selected,
+                                            tip,
+                                        )
+                                    });
+                                    if ui.is_rect_visible(r) {
+                                        let painter = ui.painter();
+                                        let bg = if selected {
+                                            p.accent.gamma_multiply(0.28)
+                                        } else if resp.hovered() {
+                                            p.well
+                                        } else {
+                                            p.panel_alt
+                                        };
+                                        let border = if selected || resp.hovered() {
+                                            p.accent
+                                        } else {
+                                            p.stroke
+                                        };
+                                        painter.rect_filled(r, 2.0, bg);
+                                        painter.rect_stroke(
+                                            r,
+                                            2.0,
+                                            Stroke::new(1.0, border),
+                                            egui::StrokeKind::Inside,
+                                        );
+                                        let box_r = r.shrink(4.5);
+                                        match kind {
+                                            0 => {
+                                                // No Fill: crisp white/light box with red diagonal slash
+                                                painter.rect_stroke(
+                                                    box_r,
+                                                    0.5,
+                                                    Stroke::new(1.0, p.text_dim),
+                                                    egui::StrokeKind::Inside,
+                                                );
+                                                painter.line_segment(
+                                                    [box_r.left_bottom(), box_r.right_top()],
+                                                    Stroke::new(1.6, Color32::from_rgb(225, 72, 72)),
+                                                );
+                                            }
+                                            1 => {
+                                                // Solid Fill: clean filled square
+                                                painter.rect_filled(
+                                                    box_r,
+                                                    0.5,
+                                                    if selected { Color32::WHITE } else { p.text },
+                                                );
+                                            }
+                                            2 => {
+                                                // Gradient Fill: smooth 5-band left-to-right tonal ramp
+                                                let bands = 5;
+                                                let bw = box_r.width() / bands as f32;
+                                                for b in 0..bands {
+                                                    let t = b as f32 / (bands - 1) as f32;
+                                                    let alpha = 0.18 + t * 0.82;
+                                                    let br = Rect::from_min_size(
+                                                        egui::pos2(
+                                                            box_r.left() + b as f32 * bw,
+                                                            box_r.top(),
+                                                        ),
+                                                        Vec2::new(bw + 0.5, box_r.height()),
+                                                    );
+                                                    painter.rect_filled(
+                                                        br,
+                                                        0.0,
+                                                        p.text.gamma_multiply(alpha),
+                                                    );
+                                                }
+                                                painter.rect_stroke(
+                                                    box_r,
+                                                    0.5,
+                                                    Stroke::new(1.0, p.text_dim),
+                                                    egui::StrokeKind::Inside,
+                                                );
+                                            }
+                                            _ => {
+                                                // Pattern / Texture Fill: crisp 3x3 checkerboard
+                                                let cell = box_r.width() / 3.0;
+                                                for row in 0..3 {
+                                                    for col in 0..3 {
+                                                        let c = if (row + col) % 2 == 0 {
+                                                            p.text
+                                                        } else {
+                                                            p.text.gamma_multiply(0.20)
+                                                        };
+                                                        let cr = Rect::from_min_size(
+                                                            egui::pos2(
+                                                                box_r.left() + col as f32 * cell,
+                                                                box_r.top() + row as f32 * cell,
+                                                            ),
+                                                            Vec2::splat(cell),
+                                                        );
+                                                        painter.rect_filled(cr, 0.0, c);
+                                                    }
+                                                }
+                                                painter.rect_stroke(
+                                                    box_r,
+                                                    0.5,
+                                                    Stroke::new(1.0, p.text_dim),
+                                                    egui::StrokeKind::Inside,
+                                                );
+                                            }
+                                        }
+                                    }
+                                    resp.on_hover_text(tip)
+                                };
+
+                            if draw_fill_type_btn(ui, is_none, 0, "No Fill").clicked() {
                                 app.set_selected_fill(None);
                                 app.set_selected_gradient(None);
                                 ui.ctx().data_mut(|d| d.insert_temp(grad_pop_id, false));
                             }
-                            if ui
-                                .add(
-                                    egui::Button::new(RichText::new("■").small())
-                                        .selected(is_solid)
-                                        .min_size(Vec2::new(20.0, 18.0)),
-                                )
-                                .on_hover_text("Solid Fill")
-                                .clicked()
-                            {
+                            if draw_fill_type_btn(ui, is_solid, 1, "Solid Fill").clicked() {
                                 app.set_selected_gradient(None);
                                 ui.ctx().data_mut(|d| d.insert_temp(grad_pop_id, false));
                                 if obj.fill.is_none() {
@@ -1411,13 +1538,12 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     );
                                 }
                             }
-                            let grad_btn = ui
-                                .add(
-                                    egui::Button::new(RichText::new("▤").small())
-                                        .selected(is_grad)
-                                        .min_size(Vec2::new(20.0, 18.0)),
-                                )
-                                .on_hover_text("Gradient Fill (click again or use swatch to edit)");
+                            let grad_btn = draw_fill_type_btn(
+                                ui,
+                                is_grad,
+                                2,
+                                "Gradient Fill (click again or use swatch to edit)",
+                            );
                             if grad_btn.clicked() {
                                 if obj.gradient.is_none() {
                                     let start = obj.fill.unwrap_or(app.fill);
@@ -1438,14 +1564,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     });
                                 }
                             }
-                            if ui
-                                .add(
-                                    egui::Button::new(RichText::new("▦").small())
-                                        .selected(is_tex)
-                                        .min_size(Vec2::new(20.0, 18.0)),
-                                )
-                                .on_hover_text("Texture / Pattern Fill")
-                                .clicked()
+                            if draw_fill_type_btn(ui, is_tex, 3, "Texture / Pattern Fill").clicked()
                             {
                                 if obj.fill.is_none() {
                                     app.set_selected_fill(Some(app.fill));
@@ -1619,15 +1738,18 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         // Row 3: Edge (Hard / Anti-Alias / Feather) + Feather Radius
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
-                            ui.add_sized(
-                                [50.0, 18.0],
-                                egui::Label::new(RichText::new("Edge:").small().color(p.text_dim)),
+                            ui.allocate_ui_with_layout(
+                                Vec2::new(48.0, 18.0),
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    ui.label(RichText::new("Edge:").small().color(p.text_dim));
+                                },
                             );
                             let mut cur_edge = obj.fill_edge;
                             let mut cur_feather = obj.fill_feather;
                             let mut edge_changed = false;
                             egui::ComboBox::from_id_salt("prop_fill_edge")
-                                .width(84.0)
+                                .width(92.0)
                                 .selected_text(cur_edge.label())
                                 .show_ui(ui, |ui| {
                                     for edge in crate::doc::FillEdge::ALL {
@@ -1665,22 +1787,23 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             }
                         });
 
-                        // Row 4: Texture dropdown + Intensity % + Transparent knockout
+                        // Row 4: Texture dropdown + Intensity % (aligned with Edge row above)
                         let mut active_tex = obj.fill_texture;
+                        let mut cur_tex = obj.fill_texture;
+                        let mut cur_amt = obj.fill_texture_amount;
+                        let mut cur_trans = obj.fill_texture_transparent;
+                        let mut tex_changed = false;
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
-                            ui.add_sized(
-                                [50.0, 18.0],
-                                egui::Label::new(
-                                    RichText::new("Texture:").small().color(p.text_dim),
-                                ),
+                            ui.allocate_ui_with_layout(
+                                Vec2::new(48.0, 18.0),
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    ui.label(RichText::new("Texture:").small().color(p.text_dim));
+                                },
                             );
-                            let mut cur_tex = obj.fill_texture;
-                            let mut cur_amt = obj.fill_texture_amount;
-                            let mut cur_trans = obj.fill_texture_transparent;
-                            let mut tex_changed = false;
                             egui::ComboBox::from_id_salt("prop_fill_texture")
-                                .width(84.0)
+                                .width(92.0)
                                 .height(360.0)
                                 .selected_text(cur_tex.label())
                                 .show_ui(ui, |ui| {
@@ -1732,12 +1855,17 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             if amt_resp.changed() {
                                 tex_changed = true;
                             }
+                        });
+                        // Row 4b: Full "Transparent" checkbox aligned directly beneath the Texture dropdown (CS6 layout)
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+                            ui.add_space(52.0);
                             if ui
                                 .add_enabled(
                                     cur_tex != crate::doc::FillTexture::None,
                                     egui::Checkbox::new(
                                         &mut cur_trans,
-                                        RichText::new("Transp.").small(),
+                                        RichText::new("Transparent").small(),
                                     ),
                                 )
                                 .on_hover_text("Transparent texture alpha knockout")
@@ -1745,11 +1873,11 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             {
                                 tex_changed = true;
                             }
-                            if tex_changed {
-                                active_tex = cur_tex;
-                                app.set_selected_fill_texture(cur_tex, cur_amt, cur_trans);
-                            }
                         });
+                        if tex_changed {
+                            active_tex = cur_tex;
+                            app.set_selected_fill_texture(cur_tex, cur_amt, cur_trans);
+                        }
 
                         // Row 5: Texture Coordinate Space (Object bbox vs Global canvas), Scale & Angle
                         if active_tex != crate::doc::FillTexture::None {
@@ -1907,27 +2035,110 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 });
                         });
 
-                        // Row 2: Stroke Position [Inside] [Center] [Outside] + Stroke Edge softness
+                        // Row 2: Custom-painted CS6 Stroke Position [Inside] [Center] [Outside] + Stroke Edge softness
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
-                            for (pos, glyph, tip) in [
-                                (crate::doc::StrokePosition::Inside, "▣", "Stroke Inside Path"),
-                                (crate::doc::StrokePosition::Center, "◫", "Stroke Centered on Path"),
-                                (crate::doc::StrokePosition::Outside, "▢", "Stroke Outside Path"),
+                            for (pos, mode, tip) in [
+                                (crate::doc::StrokePosition::Inside, 0u8, "Stroke Inside Path"),
+                                (
+                                    crate::doc::StrokePosition::Center,
+                                    1u8,
+                                    "Stroke Centered on Path",
+                                ),
+                                (
+                                    crate::doc::StrokePosition::Outside,
+                                    2u8,
+                                    "Stroke Outside Path",
+                                ),
                             ] {
-                                if ui
-                                    .add(
-                                        egui::Button::new(RichText::new(glyph).small())
-                                            .selected(obj.stroke_position == pos)
-                                            .min_size(Vec2::new(22.0, 18.0)),
+                                let selected = obj.stroke_position == pos;
+                                let (r, resp) =
+                                    ui.allocate_exact_size(Vec2::new(22.0, 20.0), Sense::click());
+                                #[cfg(test)]
+                                ui.ctx().data_mut(|d| {
+                                    d.insert_temp(
+                                        egui::Id::unique(("prop_stroke_pos_btn_rect", mode)),
+                                        r,
+                                    );
+                                });
+                                resp.widget_info(|| {
+                                    egui::WidgetInfo::selected(
+                                        egui::Role::Button,
+                                        true,
+                                        selected,
+                                        tip,
                                     )
-                                    .on_hover_text(tip)
-                                    .clicked()
-                                {
+                                });
+                                if ui.is_rect_visible(r) {
+                                    let painter = ui.painter();
+                                    let bg = if selected {
+                                        p.accent.gamma_multiply(0.28)
+                                    } else if resp.hovered() {
+                                        p.well
+                                    } else {
+                                        p.panel_alt
+                                    };
+                                    let border = if selected || resp.hovered() {
+                                        p.accent
+                                    } else {
+                                        p.stroke
+                                    };
+                                    painter.rect_filled(r, 2.0, bg);
+                                    painter.rect_stroke(
+                                        r,
+                                        2.0,
+                                        Stroke::new(1.0, border),
+                                        egui::StrokeKind::Inside,
+                                    );
+                                    let path_r = r.shrink(5.5);
+                                    let fg = if selected { Color32::WHITE } else { p.text };
+                                    match mode {
+                                        0 => {
+                                            // Inside: thick stroke inside path box
+                                            painter.rect_stroke(
+                                                path_r,
+                                                0.0,
+                                                Stroke::new(2.2, fg),
+                                                egui::StrokeKind::Inside,
+                                            );
+                                            painter.rect_stroke(
+                                                path_r,
+                                                0.0,
+                                                Stroke::new(0.9, p.text_dim),
+                                                egui::StrokeKind::Outside,
+                                            );
+                                        }
+                                        1 => {
+                                            // Center: thick stroke straddling path box
+                                            painter.rect_stroke(
+                                                path_r,
+                                                0.0,
+                                                Stroke::new(2.2, fg),
+                                                egui::StrokeKind::Middle,
+                                            );
+                                        }
+                                        _ => {
+                                            // Outside: thick stroke outside inner path box
+                                            painter.rect_stroke(
+                                                path_r.shrink(1.0),
+                                                0.0,
+                                                Stroke::new(2.2, fg),
+                                                egui::StrokeKind::Outside,
+                                            );
+                                            painter.rect_stroke(
+                                                path_r.shrink(1.0),
+                                                0.0,
+                                                Stroke::new(0.9, p.text_dim),
+                                                egui::StrokeKind::Inside,
+                                            );
+                                        }
+                                    }
+                                }
+                                if resp.on_hover_text(tip).clicked() {
                                     app.set_selected_stroke_position(pos);
                                 }
                             }
-                            ui.add_space(4.0);
+                            ui.add_space(6.0);
                             ui.label(RichText::new("Edge:").small().color(p.text_dim));
                             let mut s_edge = obj.stroke_edge;
                             let se_resp = ui
@@ -2124,6 +2335,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 | crate::doc::AutoShapeKind::LShape
                                 | crate::doc::AutoShapeKind::Crescent
                                 | crate::doc::AutoShapeKind::Heart
+                                | crate::doc::AutoShapeKind::Fire
                                 | crate::doc::AutoShapeKind::Cube
                                 | crate::doc::AutoShapeKind::Cylinder
                                 | crate::doc::AutoShapeKind::Frame
@@ -3391,9 +3603,9 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                     ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
                     // Row 1: PATH — 5 Combine Path vector icon buttons + Combine menu
                     ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
+                        ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
                         ui.add_sized(
-                            [38.0, 20.0],
+                            [42.0, 20.0],
                             egui::Label::new(
                                 RichText::new("PATH")
                                     .size(9.5)
@@ -3460,9 +3672,9 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
 
                     // Row 2: STYLE — dropdown ("No Style" + active library styles) + Save/Clear Style
                     ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
+                        ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
                         ui.add_sized(
-                            [38.0, 20.0],
+                            [42.0, 20.0],
                             egui::Label::new(
                                 RichText::new("STYLE")
                                     .size(9.5)
@@ -3478,7 +3690,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 crate::doc::StylePreset::library_styles(app.style_library)
                             };
                         egui::ComboBox::from_id_salt("prop_quick_style")
-                            .width(106.0)
+                            .width(124.0)
                             .selected_text(style_text)
                             .show_ui(ui, |ui| {
                                 if ui
@@ -3519,11 +3731,11 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         }
                     });
 
-                    // Row 3: ALIGN — Quick Transform & Canvas Align bar
+                    // Row 3: ALIGN — Quick Transform & Canvas Align bar with crisp vector icons
                     ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
+                        ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
                         ui.add_sized(
-                            [38.0, 20.0],
+                            [42.0, 20.0],
                             egui::Label::new(
                                 RichText::new("ALIGN")
                                     .size(9.5)
@@ -3531,53 +3743,61 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     .color(p.text_dim),
                             ),
                         );
-                        if ui
-                            .add(
-                                egui::Button::new(RichText::new("⇄").small())
-                                    .min_size(Vec2::new(22.0, 18.0)),
-                            )
-                            .on_hover_text("Flip Horizontal")
-                            .clicked()
+                        let draw_col5_btn = |ui: &mut Ui, tip: &str, paint_fn: &dyn Fn(&egui::Painter, Rect)| {
+                            let (btn_r, resp) =
+                                ui.allocate_exact_size(Vec2::new(22.0, 20.0), Sense::click());
+                            if ui.is_rect_visible(btn_r) {
+                                let bg = if resp.hovered() { p.well } else { p.panel_alt };
+                                ui.painter().rect_filled(btn_r, 2.0, bg);
+                                ui.painter().rect_stroke(
+                                    btn_r,
+                                    2.0,
+                                    Stroke::new(
+                                        1.0,
+                                        if resp.hovered() { p.accent } else { p.stroke },
+                                    ),
+                                    egui::StrokeKind::Inside,
+                                );
+                                paint_fn(ui.painter(), btn_r.shrink(2.0));
+                            }
+                            resp.on_hover_text(tip)
+                        };
+                        if draw_col5_btn(ui, "Flip Horizontal", &|painter, r| {
+                            icons::draw(painter, r, icons::Icon::FlipH, p.text, 1.1);
+                        })
+                        .clicked()
                         {
                             app.flip_horizontal();
                         }
-                        if ui
-                            .add(
-                                egui::Button::new(RichText::new("⇅").small())
-                                    .min_size(Vec2::new(22.0, 18.0)),
-                            )
-                            .on_hover_text("Flip Vertical")
-                            .clicked()
+                        if draw_col5_btn(ui, "Flip Vertical", &|painter, r| {
+                            icons::draw(painter, r, icons::Icon::FlipV, p.text, 1.1);
+                        })
+                        .clicked()
                         {
                             app.flip_vertical();
                         }
-                        if ui
-                            .add(
-                                egui::Button::new(RichText::new("↻").small())
-                                    .min_size(Vec2::new(22.0, 18.0)),
-                            )
-                            .on_hover_text("Rotate 90° CW")
-                            .clicked()
+                        if draw_col5_btn(ui, "Rotate 90° CW", &|painter, r| {
+                            icons::draw(painter, r, icons::Icon::RotateCW, p.text, 1.1);
+                        })
+                        .clicked()
                         {
                             app.rotate_90();
                         }
-                        if ui
-                            .add(
-                                egui::Button::new(RichText::new("◫").small())
-                                    .min_size(Vec2::new(22.0, 18.0)),
-                            )
-                            .on_hover_text("Align Horizontal Center to Canvas")
-                            .clicked()
+                        if draw_col5_btn(
+                            ui,
+                            "Align Horizontal Center to Canvas",
+                            &|painter, r| {
+                                icons::draw_align(painter, r, icons::AlignIcon::AlignCenterH, p.text);
+                            },
+                        )
+                        .clicked()
                         {
                             app.align_selected_to_canvas("center_x");
                         }
-                        if ui
-                            .add(
-                                egui::Button::new(RichText::new("⊟").small())
-                                    .min_size(Vec2::new(22.0, 18.0)),
-                            )
-                            .on_hover_text("Align Vertical Center to Canvas")
-                            .clicked()
+                        if draw_col5_btn(ui, "Align Vertical Center to Canvas", &|painter, r| {
+                            icons::draw_align(painter, r, icons::AlignIcon::AlignCenterV, p.text);
+                        })
+                        .clicked()
                         {
                             app.align_selected_to_canvas("center_y");
                         }
@@ -3604,8 +3824,14 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                 });
                 ui.separator();
                 ui.vertical(|ui| {
+                    ui.spacing_mut().item_spacing = Vec2::new(6.0, 3.0);
+                    let label_w = 48.0;
+                    let combo_w = (ui.available_width() - label_w - 12.0).clamp(160.0, 360.0);
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new("Canvas:").small().color(p.text_dim));
+                        ui.add_sized(
+                            [label_w, 18.0],
+                            egui::Label::new(RichText::new("Canvas:").small().color(p.text_dim)),
+                        );
                         let mut bg_c = app.doc().page().bg_color;
                         let mut opaque_bg = !app.doc().page().transparent_bg;
                         if cs6_color_button(
@@ -3631,9 +3857,12 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         }
                     });
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new("Export:").small().color(p.text_dim));
+                        ui.add_sized(
+                            [label_w, 18.0],
+                            egui::Label::new(RichText::new("Export:").small().color(p.text_dim)),
+                        );
                         egui::ComboBox::from_id_salt("inspector_export_format_combo")
-                            .width((ui.available_width() * 0.55).clamp(160.0, 460.0))
+                            .width(combo_w)
                             .selected_text(app.doc().optimize.format.as_str())
                             .show_ui(ui, |ui| {
                                 for fmt in [
@@ -3647,19 +3876,12 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     }
                                 }
                             });
-                        ui.label(
-                            RichText::new(format!(
-                                "{:.0}×{:.0} px @ {} dpi",
-                                app.doc().page().width,
-                                app.doc().page().height,
-                                app.doc().dpi
-                            ))
-                            .small()
-                            .color(p.text_dim),
-                        );
                     });
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new("State:").small().color(p.text_dim));
+                        ui.add_sized(
+                            [label_w, 18.0],
+                            egui::Label::new(RichText::new("State:").small().color(p.text_dim)),
+                        );
                         let state_count = app.doc().page().states.len().max(1);
                         let cur_state = app.doc().page().current_state.min(state_count - 1);
                         let cur_state_name = app
@@ -3670,7 +3892,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             .map(|s| s.name.clone())
                             .unwrap_or_else(|| format!("State {}", cur_state + 1));
                         egui::ComboBox::from_id_salt("inspector_state_combo")
-                            .width((ui.available_width() * 0.55).clamp(160.0, 460.0))
+                            .width(combo_w)
                             .selected_text(cur_state_name)
                             .show_ui(ui, |ui| {
                                 for si in 0..state_count {
@@ -3692,6 +3914,25 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     ui.close();
                                 }
                             });
+                    });
+                    ui.horizontal(|ui| {
+                        ui.add_space(label_w + 6.0);
+                        let pg_count = app.doc().pages.len();
+                        let layer_count = app.doc().page().layers.len();
+                        ui.label(
+                            RichText::new(format!(
+                                "{:.0}×{:.0} px @ {} dpi  ·  {} {}  ·  {} {}",
+                                app.doc().page().width,
+                                app.doc().page().height,
+                                app.doc().dpi,
+                                pg_count,
+                                if pg_count == 1 { "page" } else { "pages" },
+                                layer_count,
+                                if layer_count == 1 { "layer" } else { "layers" }
+                            ))
+                            .small()
+                            .color(p.text_dim),
+                        );
                     });
                 });
                 ui.separator();
@@ -5847,23 +6088,71 @@ mod tests {
         let ctx = egui::Context::default();
         crate::icons::install_phosphor_font(&ctx);
 
-        // Toggle Gradient fill via CS6 fill-mode bar (▤)
-        click_text(&ctx, &mut app, "▤");
+        let click_rect = |ctx: &egui::Context, app: &mut FireCraft, id: egui::Id| {
+            let _ = frame(ctx, app, Vec::new());
+            let rect = ctx
+                .data(|d| d.get_temp::<Rect>(id))
+                .unwrap_or_else(|| panic!("missing recorded button rect for {id:?}"));
+            let pos = rect.center();
+            frame(ctx, app, vec![Event::PointerMoved(pos)]);
+            frame(
+                ctx,
+                app,
+                vec![Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: true,
+                    modifiers: Modifiers::NONE,
+                }],
+            );
+            frame(
+                ctx,
+                app,
+                vec![
+                    Event::PointerMoved(pos),
+                    Event::PointerButton {
+                        pos,
+                        button: egui::PointerButton::Primary,
+                        pressed: false,
+                        modifiers: Modifiers::NONE,
+                    },
+                ],
+            );
+        };
+
+        // Toggle Gradient fill via CS6 fill-mode bar
+        click_rect(
+            &ctx,
+            &mut app,
+            egui::Id::unique(("prop_fill_type_btn_rect", 2u8)),
+        );
         assert!(app.selected_object().unwrap().gradient.is_some());
 
-        // Toggle Texture fill via CS6 fill-mode bar (▦)
-        click_text(&ctx, &mut app, "▦");
+        // Toggle Texture fill via CS6 fill-mode bar
+        click_rect(
+            &ctx,
+            &mut app,
+            egui::Id::unique(("prop_fill_type_btn_rect", 3u8)),
+        );
         let after_tex = app.selected_object().unwrap();
         assert_eq!(after_tex.fill_texture, crate::doc::FillTexture::Grain);
         assert!(after_tex.fill_texture_amount > 0.0);
 
-        // Toggle Stroke Position Inside (▣) and Outside (▢)
-        click_text(&ctx, &mut app, "▣");
+        // Toggle Stroke Position Inside and Outside
+        click_rect(
+            &ctx,
+            &mut app,
+            egui::Id::unique(("prop_stroke_pos_btn_rect", 0u8)),
+        );
         assert_eq!(
             app.selected_object().unwrap().stroke_position,
             crate::doc::StrokePosition::Inside
         );
-        click_text(&ctx, &mut app, "▢");
+        click_rect(
+            &ctx,
+            &mut app,
+            egui::Id::unique(("prop_stroke_pos_btn_rect", 2u8)),
+        );
         assert_eq!(
             app.selected_object().unwrap().stroke_position,
             crate::doc::StrokePosition::Outside

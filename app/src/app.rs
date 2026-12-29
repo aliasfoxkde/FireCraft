@@ -896,6 +896,7 @@ pub enum EyedropperTarget {
     SelectedFill,
     SelectedStroke,
     CanvasBg,
+    GradientStop,
     LiveEffectColor { effect_idx: usize, secondary: bool },
 }
 
@@ -998,6 +999,8 @@ pub struct FireCraft {
     pub last_persist: f64,
     /// Workspace hash written during the last snapshot.
     pub last_workspace_sig: u64,
+    /// Document session revision signature written during the last snapshot.
+    pub last_saved_doc_sig: u64,
     /// Last `firecraft:dirty` flag value pushed to the browser.
     pub last_dirty_flag: bool,
     pub dragging_panel: Option<PanelId>,
@@ -1392,7 +1395,7 @@ impl FireCraft {
             show_bottom_inspector: true,
             bottom_collapsed: false,
             bottom_floating: false,
-            bottom_height: 104.0,
+            bottom_height: 134.0,
             #[cfg(test)]
             properties_collapse_rect: None,
             #[cfg(test)]
@@ -1409,6 +1412,7 @@ impl FireCraft {
             next_panel_group_id: 100,
             last_persist: 0.0,
             last_workspace_sig: 0,
+            last_saved_doc_sig: 0,
             last_dirty_flag: false,
             dragging_panel: None,
             dragging_group: None,
@@ -1680,11 +1684,16 @@ impl FireCraft {
         vec![
             PanelGroup {
                 id: 1,
-                tabs: vec![PanelId::Optimize, PanelId::History, PanelId::Align],
+                tabs: vec![
+                    PanelId::Optimize,
+                    PanelId::History,
+                    PanelId::Align,
+                    PanelId::Path,
+                ],
                 active_tab: 0,
                 zone: DockZone::RightOuter,
                 collapsed: false,
-                body_height: 182.0,
+                body_height: 202.0,
                 floating_pos: egui::pos2(740.0, 62.0),
                 floating_width: 286.0,
                 stack_parent: None,
@@ -1695,12 +1704,12 @@ impl FireCraft {
                     PanelId::Layers,
                     PanelId::Pages,
                     PanelId::States,
-                    PanelId::Behaviors,
+                    PanelId::Styles,
                 ],
                 active_tab: 0,
                 zone: DockZone::RightOuter,
                 collapsed: false,
-                body_height: 220.0,
+                body_height: 210.0,
                 floating_pos: egui::pos2(740.0, 270.0),
                 floating_width: 286.0,
                 stack_parent: None,
@@ -1711,7 +1720,7 @@ impl FireCraft {
                     PanelId::ColorPalette,
                     PanelId::ColorMixer,
                     PanelId::Swatches,
-                    PanelId::Styles,
+                    PanelId::CssProperties,
                 ],
                 active_tab: 0,
                 zone: DockZone::RightOuter,
@@ -1726,17 +1735,14 @@ impl FireCraft {
                 id: 4,
                 tabs: vec![
                     PanelId::AutoShapes,
-                    PanelId::AutoShapeProps,
                     PanelId::ImageEditing,
+                    PanelId::Behaviors,
                     PanelId::Info,
-                    PanelId::SpecialChars,
-                    PanelId::Path,
                 ],
                 active_tab: 0,
                 zone: DockZone::RightOuter,
                 collapsed: false,
-                // Tallest tab wins (Path panel rows) so no tab clips.
-                body_height: 316.0,
+                body_height: 256.0,
                 floating_pos: egui::pos2(740.0, 600.0),
                 floating_width: 286.0,
                 stack_parent: None,
@@ -1744,15 +1750,15 @@ impl FireCraft {
             PanelGroup {
                 id: 5,
                 tabs: vec![
+                    PanelId::SpecialChars,
                     PanelId::DocumentLibrary,
-                    PanelId::CommonLibrary,
-                    PanelId::CssProperties,
                     PanelId::Url,
+                    PanelId::AutoShapeProps,
                 ],
                 active_tab: 0,
                 zone: DockZone::RightOuter,
                 collapsed: false,
-                body_height: 240.0,
+                body_height: 212.0,
                 floating_pos: egui::pos2(740.0, 720.0),
                 floating_width: 286.0,
                 stack_parent: None,
@@ -3637,7 +3643,7 @@ impl FireCraft {
         self.snap_rotation_angles = true;
         self.show_guides = true;
         self.show_slices = true;
-        self.infinite_canvas = true;
+        self.infinite_canvas = false;
         self.onion_skin = false;
         self.api_config = crate::api_server::ApiAccessConfig::default();
         self.memory_entries.clear();
@@ -5083,6 +5089,29 @@ impl FireCraft {
                                 "Set Canvas Background to {} (selection preserved)",
                                 colors::hex_of(picked)
                             );
+                        }
+                        EyedropperTarget::GradientStop => {
+                            if let Some(mut g) =
+                                self.selected_object().and_then(|o| o.gradient.clone())
+                            {
+                                g.normalize_stops();
+                                let idx = self
+                                    .selected_gradient_stop
+                                    .min(g.stops.len().saturating_sub(1));
+                                if let Some(stop) = g.stops.get_mut(idx) {
+                                    let [pr, pg, pb, _] = picked.to_srgba_unmultiplied();
+                                    stop.color =
+                                        Color32::from_rgba_unmultiplied(pr, pg, pb, stop.color.a());
+                                    g.normalize_stops();
+                                    self.push_undo("Sample Gradient Stop Color");
+                                    self.set_selected_gradient(Some(g));
+                                    self.status = format!(
+                                        "Sampled Gradient Stop {} color {}",
+                                        idx + 1,
+                                        colors::hex_of(picked)
+                                    );
+                                }
+                            }
                         }
                         EyedropperTarget::LiveEffectColor {
                             effect_idx,

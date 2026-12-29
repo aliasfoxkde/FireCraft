@@ -106,7 +106,7 @@ pub fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                 _ => Vec2::new(38.0, 26.0),
             };
             let row_h = (thumb_sz.y + 8.0).max(26.0);
-            let list_h = (ui.available_height() - 34.0).max(40.0);
+            let list_h = (ui.available_height() - 28.0).max(40.0);
             egui::Frame::new()
                 .fill(p.well)
                 .stroke(Stroke::new(1.0, p.stroke))
@@ -133,9 +133,12 @@ pub fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                     .fill(row_fill)
                                     .inner_margin(egui::Margin::symmetric(5, 3))
                                     .show(ui, |ui| {
+                                        let max_row_w = ui.available_width().max(120.0);
+                                        ui.set_max_width(max_row_w);
                                         ui.set_min_height(row_h - 6.0);
                                         ui.horizontal(|ui| {
-                                            ui.spacing_mut().item_spacing = Vec2::new(8.0, 0.0);
+                                            ui.set_max_width(max_row_w);
+                                            ui.spacing_mut().item_spacing = Vec2::new(6.0, 0.0);
                                             let (thumb, _) =
                                                 ui.allocate_exact_size(thumb_sz, Sense::hover());
                                             paint_page_thumbnail(
@@ -267,7 +270,7 @@ pub fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
             let numbering = ui
                 .ctx()
                 .data(|d| d.get_temp::<bool>(states_numbering_id()).unwrap_or(true));
-            let list_h = (ui.available_height() - 96.0).max(40.0);
+            let list_h = (ui.available_height() - 74.0).max(40.0);
             egui::Frame::new()
                 .fill(p.well)
                 .stroke(Stroke::new(1.0, p.stroke))
@@ -440,7 +443,11 @@ pub fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
             });
             ui.add_space(2.0);
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Frames:").small().color(p.text_dim));
+                ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+                ui.add_sized(
+                    [44.0, 18.0],
+                    egui::Label::new(RichText::new("Frames:").small().color(p.text_dim)),
+                );
                 ui.add(egui::DragValue::new(&mut app.tween_frames).range(2..=60));
                 egui::ComboBox::from_id_salt("tween_easing_combo")
                     .width(92.0)
@@ -455,15 +462,22 @@ pub fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                             }
                         }
                     });
-                if ui.small_button("Create Motion Tween").clicked() {
-                    app.tween_selected_keyframes();
-                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.small_button("Create Motion Tween").clicked() {
+                        app.tween_selected_keyframes();
+                    }
+                });
             });
+            ui.add_space(2.0);
             ui.horizontal(|ui| {
-                ui.label(RichText::new("FPS:").small().color(p.text_dim));
+                ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+                ui.add_sized(
+                    [44.0, 18.0],
+                    egui::Label::new(RichText::new("FPS:").small().color(p.text_dim)),
+                );
                 ui.add(egui::DragValue::new(&mut app.anim_fps).range(1..=60));
                 egui::ComboBox::from_id_salt("anim_loop_combo")
-                    .width(94.0)
+                    .width(92.0)
                     .selected_text(app.anim_loop_mode.label())
                     .show_ui(ui, |ui| {
                         for lm in crate::doc::AnimationLoopMode::ALL {
@@ -475,13 +489,15 @@ pub fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                             }
                         }
                     });
-                if ui.small_button("Export GIF").clicked() {
-                    app.export_file_as_extension("gif");
-                }
-                #[cfg(not(target_arch = "wasm32"))]
-                if ui.small_button("Export MP4").clicked() {
-                    app.export_file_as_extension("mp4");
-                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    #[cfg(not(target_arch = "wasm32"))]
+                    if ui.small_button("MP4").clicked() {
+                        app.export_file_as_extension("mp4");
+                    }
+                    if ui.small_button("Export GIF").clicked() {
+                        app.export_file_as_extension("gif");
+                    }
+                });
             });
         }
         _ => {
@@ -614,7 +630,7 @@ pub fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                 .show(ui, |ui| {
                     egui::ScrollArea::vertical()
                         .id_salt("layers_tab_scroll")
-                        .max_height((ui.available_height() - 42.0).max(110.0))
+                        .max_height((ui.available_height() - 30.0).max(110.0))
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
                             for (li, layer) in layers.iter().enumerate().rev() {

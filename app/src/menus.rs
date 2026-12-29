@@ -1427,7 +1427,33 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
 
         if !compact_header {
             ui.separator();
-            if crate::canvas::tool_button(
+            let menu_icon_btn =
+                |ui: &mut Ui, icon: crate::icons::Icon, active: bool, tip: &str| {
+                    let size = Vec2::splat(20.0);
+                    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+                    if ui.is_rect_visible(rect) {
+                        let painter = ui.painter();
+                        if active {
+                            painter.rect_filled(rect, 2.0, ui.visuals().widgets.active.bg_fill);
+                            painter.rect_stroke(
+                                rect,
+                                2.0,
+                                Stroke::new(1.0, ui.visuals().selection.stroke.color),
+                                egui::StrokeKind::Middle,
+                            );
+                        } else if response.hovered() {
+                            painter.rect_filled(rect, 2.0, ui.visuals().widgets.hovered.bg_fill);
+                        }
+                        let color = if active {
+                            Color32::WHITE
+                        } else {
+                            ui.visuals().text_color()
+                        };
+                        crate::icons::draw(painter, rect.shrink(1.0), icon, color, 1.1);
+                    }
+                    response.on_hover_text(tip)
+                };
+            if menu_icon_btn(
                 ui,
                 crate::icons::Icon::Swap,
                 false,
@@ -1438,7 +1464,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                 ui.ctx()
                     .data_mut(|d| d.insert_temp(egui::Id::unique("app_bridge_popup"), true));
             }
-            if crate::canvas::tool_button(
+            if menu_icon_btn(
                 ui,
                 crate::icons::Icon::Hand,
                 app.tool == Tool::Hand,
@@ -1448,7 +1474,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
             {
                 app.set_tool(Tool::Hand);
             }
-            if crate::canvas::tool_button(
+            if menu_icon_btn(
                 ui,
                 crate::icons::Icon::Zoom,
                 app.tool == Tool::Zoom,
@@ -1460,9 +1486,11 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
             }
 
             egui::ComboBox::from_id_salt("header_zoom_combo")
-                .width(68.0)
+                .width(56.0)
                 .height(520.0)
-                .selected_text(format!("{:.0}%", app.doc().zoom * 100.0))
+                .selected_text(
+                    egui::RichText::new(format!("{:.0}%", app.doc().zoom * 100.0)).small(),
+                )
                 .show_ui(ui, |ui| {
                     ui.label(
                         egui::RichText::new("Zoom Level")
@@ -1489,8 +1517,11 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
             let fs_btn = ui
                 .add_sized(
                     [22.0, 20.0],
-                    egui::Button::new(if app.window_fullscreen { "⤢" } else { "⛶" })
-                        .corner_radius(0.0),
+                    egui::Button::new(
+                        egui::RichText::new(if app.window_fullscreen { "⤢" } else { "⛶" })
+                            .color(p.text_dim),
+                    )
+                    .frame(false),
                 )
                 .on_hover_cursor(egui::CursorIcon::PointingHand)
                 .on_hover_text("Toggle Application Full Screen (F11)");
@@ -1966,10 +1997,11 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                 });
 
             let cur_ver = crate::product_copy::display_version();
+            let mut pending_version_nav: Option<(String, String)> = None;
             egui::ComboBox::from_id_salt("web_version_selector")
-                .width(108.0)
+                .width(72.0)
                 .height(360.0)
-                .selected_text(format!("Version: v{cur_ver}"))
+                .selected_text("Version")
                 .show_ui(ui, |ui| {
                     ui.set_min_width(235.0);
                     ui.label(
@@ -1985,8 +2017,11 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                             .strong()
                             .color(p.text_dim),
                     );
-                    if ui.button("Latest main (GitHub Pages) ↗").clicked() {
-                        app.open_external_url("https://aliasfoxkde.github.io/FireCraft/app/");
+                    if ui.button("Latest main (GitHub Pages)").clicked() {
+                        pending_version_nav = Some((
+                            "latest".to_string(),
+                            "https://aliasfoxkde.github.io/FireCraft/app/".to_string(),
+                        ));
                         ui.close();
                     }
                     if ui.button("Latest main (Cloudflare Pages) ↗").clicked() {
@@ -2002,14 +2037,12 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                     );
                     for (tag, note) in RELEASE_COMPARE_LINKS {
                         if ui.button(format!("{tag} — {note}")).clicked() {
-                            let version_url = format!(
-                                "https://aliasfoxkde.github.io/FireCraft/app/versions/{tag}/"
-                            );
-                            #[cfg(target_arch = "wasm32")]
-                            crate::navigate_browser_url(&version_url);
-                            #[cfg(not(target_arch = "wasm32"))]
-                            app.open_external_url(&version_url);
-                            app.status = format!("Switching to FireCraft {tag}…");
+                            pending_version_nav = Some((
+                                tag.to_string(),
+                                format!(
+                                    "https://aliasfoxkde.github.io/FireCraft/app/versions/{tag}/"
+                                ),
+                            ));
                             ui.close();
                         }
                     }
@@ -2024,6 +2057,13 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                         ui.close();
                     }
                 });
+            if let Some((tag, version_url)) = pending_version_nav {
+                app.status = format!("Switching to FireCraft {tag}…");
+                #[cfg(target_arch = "wasm32")]
+                crate::navigate_browser_url(&version_url);
+                #[cfg(not(target_arch = "wasm32"))]
+                app.open_external_url(&version_url);
+            }
 
             egui::ComboBox::from_id_salt("demos_examples_menu")
                 .width(78.0)
@@ -3158,6 +3198,8 @@ fn commands_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.show_bottom_inspector = true;
         app.bottom_collapsed = false;
         app.bottom_tab = 2;
+        app.code_workspace.marketplace_open = true;
+        app.code_workspace.marketplace_minimized = false;
     }
     // The user's real saved commands, runnable from the menu.
     for name in app.saved_commands.clone() {
@@ -3590,6 +3632,8 @@ fn help_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.show_bottom_inspector = true;
         app.bottom_collapsed = false;
         app.bottom_tab = 2;
+        app.code_workspace.marketplace_open = true;
+        app.code_workspace.marketplace_minimized = false;
     }
     if nav.row(ui, p, true, "About FireCraft…", "") {
         app.show_about_dialog = true;

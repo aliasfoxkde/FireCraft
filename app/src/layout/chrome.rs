@@ -33,10 +33,12 @@ pub(super) fn compact_tab_label(name: &str, max_chars: usize) -> String {
 
 pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
+    let max_strip_w = ui.available_width().max(120.0);
     egui::Frame::new()
         .fill(p.panel_alt)
         .inner_margin(egui::Margin::symmetric(4, 2))
         .show(ui, |ui| {
+            ui.set_max_width((max_strip_w - 8.0).max(112.0));
             // Row 1: Unified sculpted CS6 Document Tabs (middle-click or embedded '×' closes the tab)
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
@@ -392,36 +394,18 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                     menu.response
                         .on_hover_text(format!("{hidden_count} hidden tab(s) — click to switch"));
                 }
-                ui.add_space(4.0);
+                ui.add_space(2.0);
                 if ui
                     .add(
-                        egui::Button::new(RichText::new("+").small().color(p.text))
-                            .min_size(Vec2::new(22.0, 20.0))
-                            .fill(p.well)
-                            .stroke(egui::Stroke::new(1.0, p.stroke)),
+                        egui::Button::new(RichText::new("+").small().color(p.text_dim))
+                            .min_size(Vec2::new(20.0, 20.0))
+                            .frame(false),
                     )
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
                     .on_hover_text("New Document Tab (1920×1080 @ 144 ppi)")
                     .clicked()
                 {
                     app.new_document_tab(constants::DEFAULT_WIDTH, constants::DEFAULT_HEIGHT);
-                }
-                if !app.sessions.is_empty()
-                    && !app.floating_doc_tabs.contains(&app.active_session)
-                    && ui
-                        .add(
-                            egui::Button::new(RichText::new("⧉").small().color(p.text))
-                                .min_size(Vec2::new(22.0, 20.0))
-                                .fill(p.well)
-                                .stroke(egui::Stroke::new(1.0, p.stroke)),
-                        )
-                        .on_hover_text(if ui.ctx().embed_viewports() {
-                            "Open active canvas in a movable window in this workspace"
-                        } else {
-                            "Float active canvas in a movable / multi-monitor OS window"
-                        })
-                        .clicked()
-                {
-                    float_idx = Some(app.active_session);
                 }
                 if !app.floating_doc_tabs.is_empty()
                     && ui
@@ -432,8 +416,10 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                     app.floating_doc_tabs.clear();
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
+                    ui.visuals_mut().button_frame = false;
                     ui.menu_button(
-                        RichText::new("≡").strong().color(p.text),
+                        RichText::new("≡").small().color(p.text_dim),
                         |ui| {
                             if ui.button("New Document Tab").clicked() {
                                 app.new_document_tab(
@@ -516,7 +502,26 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                         },
                     )
                     .response
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
                     .on_hover_text("Document Tabs Menu");
+                    if !app.sessions.is_empty()
+                        && !app.floating_doc_tabs.contains(&app.active_session)
+                        && ui
+                            .add(
+                                egui::Button::new(RichText::new("⧉").small().color(p.text_dim))
+                                    .min_size(Vec2::new(20.0, 18.0))
+                                    .frame(false),
+                            )
+                            .on_hover_cursor(egui::CursorIcon::PointingHand)
+                            .on_hover_text(if ui.ctx().embed_viewports() {
+                                "Open active canvas in a movable window in this workspace"
+                            } else {
+                                "Float active canvas in a movable / multi-monitor OS window"
+                            })
+                            .clicked()
+                    {
+                        float_idx = Some(app.active_session);
+                    }
                 });
                 if let Some((drag_i, _drag_r, ptr)) = dragging_tab {
                     for &(other_i, other_r, _) in &tab_rects {
@@ -667,6 +672,14 @@ fn extensions_panel(ui: &mut Ui, app: &mut FireCraft) {
     panels::extensions_manager_panel(ui, app);
 }
 
+fn recommended_bottom_tab_height(tab: usize) -> f32 {
+    match tab {
+        2 => 152.0,     // Extensions: header + 3 equal-height compact cards
+        3..=6 => 210.0, // Intelligence / Notebook / Terminal / Debug
+        _ => 134.0,     // Properties / Symbol Properties
+    }
+}
+
 pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
     // Core Fireworks CS6 bottom dock tabs are always visible; Intelligence, Notebook,
     // Terminal, and Debug appear only when their corresponding extension is enabled.
@@ -690,9 +703,16 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
     let active_tab = tab_ids[visible_tab];
     let palette = app.palette;
     let collapsed = app.bottom_collapsed;
+    let viewport_h = ui.ctx().content_rect().height().max(480.0);
+    let min_bottom_h = (viewport_h * 0.11).clamp(88.0, 128.0);
+    let max_bottom_h = (viewport_h * 0.38).clamp(220.0, 420.0);
+    let fit_pending_id = egui::Id::unique("bottom_dock_fit_pending");
+    let mut fit_pending = ui
+        .ctx()
+        .data(|d| d.get_temp::<bool>(fit_pending_id).unwrap_or(false));
 
     if !collapsed && !app.bottom_floating {
-        // Slim resize grip owned by the app so the height survives content re-measurement.
+        // Slim resize grip owned by the app so manual drags survive content re-measurement.
         let (grip, grip_resp) = ui.allocate_exact_size(
             Vec2::new(ui.available_width(), 4.0),
             Sense::click_and_drag(),
@@ -705,17 +725,19 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
             );
         }
         if grip_resp.double_clicked() {
-            app.bottom_height = 104.0;
+            fit_pending = true;
         }
         if grip_resp.dragged() {
             let dy = ui.ctx().input(|i| i.pointer.delta().y);
-            app.bottom_height = (app.bottom_height - dy).clamp(92.0, 340.0);
+            app.bottom_height = (app.bottom_height - dy).clamp(min_bottom_h, max_bottom_h);
+            fit_pending = false;
             ui.ctx().request_repaint();
         }
-        grip_resp.on_hover_text("Drag to resize · double-click to reset height");
+        grip_resp.on_hover_text("Drag to resize · double-click to auto-fit content");
     }
 
     let tab_before_body = app.bottom_tab;
+    let mut measured_body_h = 0.0_f32;
     let (toggle, collapse_rect) = panels::panel_collapsible(
         ui,
         "Properties",
@@ -729,24 +751,134 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
             // resizable floating egui::Window never enters a frame-over-frame growth loop.
             Some((ui.available_height() - 48.0).clamp(64.0, 380.0))
         } else {
-            Some((app.bottom_height - 42.0).clamp(58.0, 300.0))
+            Some((app.bottom_height - 40.0).clamp(58.0, (max_bottom_h - 40.0).max(64.0)))
         },
         collapsed,
-        |ui| match active_tab {
-            1 => panels::symbol_properties_panel(ui, app),
-            2 => extensions_panel(ui, app),
-            3 => panels::intelligence_panel(ui, app),
-            4 => panels::notebook_bottom_panel(ui, app),
-            5 => panels::terminal_panel(ui, app),
-            6 => panels::debug_terminal_panel(ui, app),
-            _ => panels::properties_panel(ui, app),
+        |ui| {
+            let body_start_y = ui.cursor().top();
+            match active_tab {
+                1 => panels::symbol_properties_panel(ui, app),
+                2 => extensions_panel(ui, app),
+                3 => panels::intelligence_panel(ui, app),
+                4 => panels::notebook_bottom_panel(ui, app),
+                5 => panels::terminal_panel(ui, app),
+                6 => panels::debug_terminal_panel(ui, app),
+                _ => panels::properties_panel(ui, app),
+            }
+            measured_body_h = (ui.min_rect().bottom() - body_start_y).max(0.0);
         },
     );
-    // Pop-out / Dock button on the right edge of the Properties tab bar
+    // Only auto-fit when explicitly requested (tab switch or double-click reset) and
+    // never mid-drag, so selecting/drawing objects never shifts the canvas vertically.
+    if fit_pending
+        && !collapsed
+        && !app.bottom_floating
+        && app.drag.is_none()
+        && measured_body_h > 0.0
+    {
+        let desired = (measured_body_h + 44.0).clamp(min_bottom_h, max_bottom_h);
+        if (desired - app.bottom_height).abs() > 2.0 {
+            app.bottom_height = desired;
+            ui.ctx().request_repaint();
+        }
+        fit_pending = false;
+    }
+    if app.bottom_tab == tab_before_body {
+        let next_tab = tab_ids[visible_tab.min(tab_ids.len() - 1)];
+        if next_tab != tab_before_body {
+            fit_pending = true;
+        }
+    } else {
+        fit_pending = true;
+    }
+    ui.ctx()
+        .data_mut(|d| d.insert_temp(fit_pending_id, fit_pending));
+    // Bottom tab-bar controls: flat "+" to add/open tabs + right-aligned flat "⧉" & "≡"
     if collapse_rect.is_positive() {
+        let p = app.palette;
         let btn_w = if app.bottom_floating { 42.0 } else { 20.0 };
         let menu_w = 20.0;
         let btn_h = 18.0;
+
+        // Flat "+" button placed directly after the last rendered tab using its measured end X.
+        let tabs_right_exact = ui
+            .ctx()
+            .data(|d| d.get_temp::<f32>(egui::Id::unique(("panel_tabs_end_x", "Properties"))))
+            .map(|end_x| end_x + 4.0)
+            .unwrap_or_else(|| {
+                collapse_rect.right()
+                    + 6.0
+                    + tab_labels
+                        .iter()
+                        .map(|l| (l.len() as f32 * 5.6) + 12.0)
+                        .sum::<f32>()
+            });
+        let add_r = egui::Rect::from_min_size(
+            egui::pos2(
+                tabs_right_exact.min(ui.max_rect().right() - btn_w - menu_w - 28.0),
+                collapse_rect.center().y - btn_h * 0.5,
+            ),
+            Vec2::new(20.0, btn_h),
+        );
+        let mut add_ui = ui.new_child(egui::UiBuilder::new().max_rect(add_r));
+        add_ui.visuals_mut().button_frame = false;
+        add_ui.visuals_mut().widgets.inactive.weak_bg_fill = egui::Color32::TRANSPARENT;
+        add_ui
+            .menu_button(RichText::new("+").small().color(p.text_dim), |ui| {
+                ui.set_min_width(196.0);
+                ui.label(
+                    RichText::new("ADD BOTTOM TAB / EXTENSIONS")
+                        .size(9.5)
+                        .strong()
+                        .color(p.text_dim),
+                );
+                ui.separator();
+                for (tab_id, ext_id, title) in [
+                    (5usize, "core.terminal", "Terminal"),
+                    (4usize, "core.notebook", "Notebook"),
+                    (3usize, "core.intelligence", "Intelligence"),
+                    (6usize, "core.debug", "Debug"),
+                ] {
+                    let is_enabled = app
+                        .code_workspace
+                        .extensions
+                        .iter()
+                        .any(|e| e.id == ext_id && e.enabled);
+                    let lbl = if is_enabled {
+                        format!("✓ {title} (Focus)")
+                    } else {
+                        format!("+ Add {title} Tab")
+                    };
+                    if ui.button(lbl).clicked() {
+                        app.code_workspace.extensions_global_enabled = true;
+                        if let Some(ext) = app
+                            .code_workspace
+                            .extensions
+                            .iter_mut()
+                            .find(|e| e.id == ext_id)
+                        {
+                            ext.enabled = true;
+                        }
+                        app.bottom_tab = tab_id;
+                        app.bottom_collapsed = false;
+                        ui.close();
+                    }
+                }
+                ui.separator();
+                if ui.button("Open Extensions Marketplace…").clicked() {
+                    app.code_workspace.marketplace_open = true;
+                    app.code_workspace.marketplace_minimized = false;
+                    ui.close();
+                }
+                if ui.button("Open Extension Manager…").clicked() {
+                    app.code_workspace.ext_manager.open = true;
+                    ui.close();
+                }
+            })
+            .response
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .on_hover_text("Add custom tab or install extensions");
+
         let menu_r = egui::Rect::from_min_size(
             egui::pos2(
                 (ui.max_rect().right() - menu_w - 4.0).max(collapse_rect.right() + 6.0),
@@ -761,7 +893,6 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
             ),
             Vec2::new(btn_w, btn_h),
         );
-        let p = app.palette;
         let mut pop_ui = ui.new_child(egui::UiBuilder::new().max_rect(btn_r));
         let label = if app.bottom_floating { "Dock" } else { "⧉" };
         let tip = if app.bottom_floating {
@@ -785,8 +916,10 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
             }
         }
         let mut menu_ui = ui.new_child(egui::UiBuilder::new().max_rect(menu_r));
+        menu_ui.visuals_mut().button_frame = false;
+        menu_ui.visuals_mut().widgets.inactive.weak_bg_fill = egui::Color32::TRANSPARENT;
         menu_ui
-            .menu_button(RichText::new("≡").color(p.text_dim), |ui| {
+            .menu_button(RichText::new("≡").small().color(p.text_dim), |ui| {
                 ui.set_min_width(190.0);
                 if app.bottom_tab == 2 {
                     if ui.button("Open Extensions Marketplace…").clicked() {
@@ -849,7 +982,13 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
         app.bottom_collapsed = !app.bottom_collapsed;
     }
     if app.bottom_tab == tab_before_body {
-        app.bottom_tab = tab_ids[visible_tab.min(tab_ids.len() - 1)];
+        let next_tab = tab_ids[visible_tab.min(tab_ids.len() - 1)];
+        if next_tab != tab_before_body {
+            app.bottom_tab = next_tab;
+            app.bottom_height = recommended_bottom_tab_height(next_tab);
+        }
+    } else {
+        app.bottom_height = recommended_bottom_tab_height(app.bottom_tab);
     }
 
     // Right-click context menu for ALL bottom dock tabs (Properties, Symbol Properties,

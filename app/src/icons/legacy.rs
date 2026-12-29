@@ -244,46 +244,118 @@ pub(super) fn draw_legacy(painter: &Painter, rect: Rect, icon: Icon, color: Colo
             }
         }
         Icon::Import => {
-            painter.line_segment(
-                [pos2(cx, cy - u * 0.8), pos2(cx, cy + u * 0.45)],
-                stroke_of(accent_blue, 1.5),
-            );
-            painter.line_segment(
-                [pos2(cx - u * 0.38, cy + u * 0.08), pos2(cx, cy + u * 0.52)],
-                stroke_of(accent_blue, 1.5),
-            );
-            painter.line_segment(
-                [pos2(cx + u * 0.38, cy + u * 0.08), pos2(cx, cy + u * 0.52)],
-                stroke_of(accent_blue, 1.5),
-            );
-            painter.line_segment(
-                [
-                    pos2(cx - u * 0.75, cy + u * 0.8),
-                    pos2(cx + u * 0.75, cy + u * 0.8),
+            // CS6 Import: folded document on right + solid arrow pointing into its left edge.
+            let left = cx - u * 0.25;
+            let right = cx + u * 0.80;
+            let top = cy - u * 0.82;
+            let bot = cy + u * 0.82;
+            let fold = u * 0.36;
+            let page_pts = vec![
+                pos2(left, top),
+                pos2(right - fold, top),
+                pos2(right, top + fold),
+                pos2(right, bot),
+                pos2(left, bot),
+            ];
+            painter.add(egui::Shape::convex_polygon(
+                page_pts.clone(),
+                color.gamma_multiply(0.14),
+                Stroke::NONE,
+            ));
+            // Open left side slightly where the arrow enters for crisp legibility.
+            painter.add(egui::Shape::line(
+                vec![
+                    pos2(left, cy - u * 0.34),
+                    pos2(left, top),
+                    pos2(right - fold, top),
+                    pos2(right, top + fold),
+                    pos2(right, bot),
+                    pos2(left, bot),
+                    pos2(left, cy + u * 0.34),
                 ],
-                st,
+                stroke_of(color.gamma_multiply(0.88), 1.2),
+            ));
+            // Folded corner dog-ear
+            painter.add(egui::Shape::line(
+                vec![
+                    pos2(right - fold, top),
+                    pos2(right - fold, top + fold),
+                    pos2(right, top + fold),
+                ],
+                stroke_of(color.gamma_multiply(0.72), 1.0),
+            ));
+            // Crisp solid right-pointing arrow entering page from left
+            let tip_x = cx + u * 0.32;
+            let shaft_x = cx - u * 0.88;
+            painter.line_segment(
+                [pos2(shaft_x, cy), pos2(tip_x - u * 0.22, cy)],
+                stroke_of(color, 1.8),
             );
+            painter.add(egui::Shape::convex_polygon(
+                vec![
+                    pos2(tip_x, cy),
+                    pos2(tip_x - u * 0.42, cy - u * 0.34),
+                    pos2(tip_x - u * 0.42, cy + u * 0.34),
+                ],
+                color,
+                Stroke::NONE,
+            ));
         }
         Icon::Export => {
-            painter.line_segment(
-                [pos2(cx, cy + u * 0.45), pos2(cx, cy - u * 0.58)],
-                stroke_of(accent, 1.5),
-            );
-            painter.line_segment(
-                [pos2(cx - u * 0.38, cy - u * 0.18), pos2(cx, cy - u * 0.62)],
-                stroke_of(accent, 1.5),
-            );
-            painter.line_segment(
-                [pos2(cx + u * 0.38, cy - u * 0.18), pos2(cx, cy - u * 0.62)],
-                stroke_of(accent, 1.5),
-            );
-            painter.line_segment(
-                [
-                    pos2(cx - u * 0.75, cy + u * 0.8),
-                    pos2(cx + u * 0.75, cy + u * 0.8),
+            // CS6 Export: folded document on left + solid arrow exiting out its right edge.
+            let left = cx - u * 0.80;
+            let right = cx + u * 0.25;
+            let top = cy - u * 0.82;
+            let bot = cy + u * 0.82;
+            let fold = u * 0.36;
+            let page_pts = vec![
+                pos2(left, top),
+                pos2(right - fold, top),
+                pos2(right, top + fold),
+                pos2(right, bot),
+                pos2(left, bot),
+            ];
+            painter.add(egui::Shape::convex_polygon(
+                page_pts,
+                color.gamma_multiply(0.14),
+                Stroke::NONE,
+            ));
+            painter.add(egui::Shape::line(
+                vec![
+                    pos2(right, cy - u * 0.34),
+                    pos2(right, top + fold),
+                    pos2(right - fold, top),
+                    pos2(left, top),
+                    pos2(left, bot),
+                    pos2(right, bot),
+                    pos2(right, cy + u * 0.34),
                 ],
-                st,
+                stroke_of(color.gamma_multiply(0.88), 1.2),
+            ));
+            painter.add(egui::Shape::line(
+                vec![
+                    pos2(right - fold, top),
+                    pos2(right - fold, top + fold),
+                    pos2(right, top + fold),
+                ],
+                stroke_of(color.gamma_multiply(0.72), 1.0),
+            ));
+            // Crisp solid right-pointing arrow exiting page to right
+            let tip_x = cx + u * 0.90;
+            let shaft_x = cx - u * 0.22;
+            painter.line_segment(
+                [pos2(shaft_x, cy), pos2(tip_x - u * 0.22, cy)],
+                stroke_of(color, 1.8),
             );
+            painter.add(egui::Shape::convex_polygon(
+                vec![
+                    pos2(tip_x, cy),
+                    pos2(tip_x - u * 0.42, cy - u * 0.34),
+                    pos2(tip_x - u * 0.42, cy + u * 0.34),
+                ],
+                color,
+                Stroke::NONE,
+            ));
         }
         Icon::Cut => {
             // Scissors blades + finger rings
@@ -1106,151 +1178,357 @@ pub(super) fn draw_legacy(painter: &Painter, rect: Rect, icon: Icon, color: Colo
             painter.rect_stroke(b.shrink(3.5), 0.0, st, egui::StrokeKind::Middle);
         }
         Icon::Group => {
+            // CS6 Group: bounding box with 4 corner selection handles around grouped inner blocks.
+            let frame = Rect::from_center_size(pos2(cx, cy), Vec2::new(s * 0.78, s * 0.70));
+            painter.rect_stroke(
+                frame,
+                0.0,
+                stroke_of(color.gamma_multiply(0.45), 1.0),
+                egui::StrokeKind::Middle,
+            );
+            // 3 compact inner blocks representing grouped objects
             let b1 = Rect::from_min_size(
-                pos2(cx - u * 0.75, cy - u * 0.75),
-                Vec2::new(u * 0.85, u * 0.85),
+                pos2(frame.left() + u * 0.22, frame.top() + u * 0.22),
+                Vec2::new(u * 0.44, u * 0.36),
             );
             let b2 = Rect::from_min_size(
-                pos2(cx - u * 0.05, cy - u * 0.05),
-                Vec2::new(u * 0.85, u * 0.85),
+                pos2(frame.right() - u * 0.66, frame.top() + u * 0.42),
+                Vec2::new(u * 0.44, u * 0.36),
             );
-            painter.rect_stroke(b1, 0.0, st, egui::StrokeKind::Middle);
-            painter.rect_filled(b2, 0.0, color.gamma_multiply(0.35));
-            painter.rect_stroke(b2, 0.0, st, egui::StrokeKind::Middle);
+            let b3 = Rect::from_min_size(
+                pos2(frame.left() + u * 0.34, frame.bottom() - u * 0.54),
+                Vec2::new(u * 0.48, u * 0.34),
+            );
+            for b in [b1, b2, b3] {
+                painter.rect_filled(b, 0.5, color.gamma_multiply(0.32));
+                painter.rect_stroke(
+                    b,
+                    0.5,
+                    stroke_of(color.gamma_multiply(0.85), 1.0),
+                    egui::StrokeKind::Middle,
+                );
+            }
             for pt in [
-                r.left_top(),
-                r.right_top(),
-                r.left_bottom(),
-                r.right_bottom(),
+                frame.left_top(),
+                frame.right_top(),
+                frame.left_bottom(),
+                frame.right_bottom(),
             ] {
-                painter.rect_filled(Rect::from_center_size(pt, Vec2::splat(2.4)), 0.0, color);
+                painter.rect_filled(Rect::from_center_size(pt, Vec2::splat(2.8)), 0.0, color);
             }
         }
-        Icon::BringFront => {
-            let back = Rect::from_min_size(
-                pos2(cx - u * 0.75, cy - u * 0.75),
-                Vec2::new(u * 0.9, u * 0.9),
-            );
-            let front = Rect::from_min_size(
-                pos2(cx - u * 0.1, cy - u * 0.1),
-                Vec2::new(u * 0.9, u * 0.9),
-            );
-            painter.rect_stroke(back, 0.0, st, egui::StrokeKind::Middle);
-            painter.rect_filled(front, 0.0, accent_blue);
+        Icon::Ungroup => {
+            // CS6 Ungroup: 3 separated loose blocks with no group bounding box.
+            let blocks = [
+                Rect::from_min_size(
+                    pos2(cx - u * 0.80, cy - u * 0.66),
+                    Vec2::new(u * 0.56, u * 0.48),
+                ),
+                Rect::from_min_size(
+                    pos2(cx + u * 0.16, cy - u * 0.22),
+                    Vec2::new(u * 0.62, u * 0.50),
+                ),
+                Rect::from_min_size(
+                    pos2(cx - u * 0.46, cy + u * 0.24),
+                    Vec2::new(u * 0.48, u * 0.44),
+                ),
+            ];
+            for b in blocks {
+                painter.rect_filled(b, 0.5, color.gamma_multiply(0.30));
+                painter.rect_stroke(
+                    b,
+                    0.5,
+                    stroke_of(color.gamma_multiply(0.88), 1.05),
+                    egui::StrokeKind::Middle,
+                );
+            }
         }
-        Icon::BringForward => {
-            let back = Rect::from_min_size(
-                pos2(cx - u * 0.75, cy - u * 0.75),
-                Vec2::new(u * 0.85, u * 0.85),
+        Icon::Mask => {
+            // CS6 Mask: square overlapping a circle with shaded mask intersection.
+            let sq = Rect::from_min_size(pos2(cx - u * 0.78, cy - u * 0.78), Vec2::splat(u * 0.92));
+            let circ_c = pos2(cx + u * 0.24, cy + u * 0.24);
+            let circ_r = u * 0.54;
+            painter.circle_filled(circ_c, circ_r, color.gamma_multiply(0.22));
+            painter.circle_stroke(circ_c, circ_r, stroke_of(color.gamma_multiply(0.75), 1.15));
+            painter.rect_filled(sq, 0.5, color.gamma_multiply(0.42));
+            painter.rect_stroke(sq, 0.5, stroke_of(color, 1.15), egui::StrokeKind::Middle);
+            // Bright overlap indicator at the intersection quadrant
+            let inter = Rect::from_min_max(
+                pos2(circ_c.x - circ_r * 0.72, circ_c.y - circ_r * 0.72),
+                sq.right_bottom(),
             );
-            let front = Rect::from_min_size(
-                pos2(cx - u * 0.1, cy - u * 0.1),
-                Vec2::new(u * 0.85, u * 0.85),
-            );
-            painter.rect_stroke(back, 0.0, st, egui::StrokeKind::Middle);
-            painter.rect_filled(front, 0.0, accent_blue.gamma_multiply(0.45));
-            painter.rect_stroke(front, 0.0, st, egui::StrokeKind::Middle);
+            painter.rect_filled(inter, 1.0, color.gamma_multiply(0.85));
         }
-        Icon::SendBackward => {
-            let back = Rect::from_min_size(
-                pos2(cx - u * 0.75, cy - u * 0.75),
-                Vec2::new(u * 0.85, u * 0.85),
+        Icon::Unmask => {
+            // CS6 Unmask: square + circle cleanly separated without mask fill.
+            let sq = Rect::from_min_size(pos2(cx - u * 0.78, cy - u * 0.78), Vec2::splat(u * 0.88));
+            let circ_c = pos2(cx + u * 0.26, cy + u * 0.26);
+            let circ_r = u * 0.52;
+            painter.rect_filled(sq, 0.5, color.gamma_multiply(0.22));
+            painter.rect_stroke(
+                sq,
+                0.5,
+                stroke_of(color.gamma_multiply(0.85), 1.1),
+                egui::StrokeKind::Middle,
             );
-            let front = Rect::from_min_size(
-                pos2(cx - u * 0.1, cy - u * 0.1),
-                Vec2::new(u * 0.85, u * 0.85),
-            );
-            painter.rect_filled(back, 0.0, accent.gamma_multiply(0.45));
-            painter.rect_stroke(back, 0.0, st, egui::StrokeKind::Middle);
-            painter.rect_stroke(front, 0.0, st, egui::StrokeKind::Middle);
+            painter.circle_filled(circ_c, circ_r, color.gamma_multiply(0.10));
+            painter.circle_stroke(circ_c, circ_r, stroke_of(color, 1.2));
         }
-        Icon::SendBack => {
-            let back = Rect::from_min_size(
-                pos2(cx - u * 0.75, cy - u * 0.75),
-                Vec2::new(u * 0.9, u * 0.9),
+        Icon::AttachTextToPath => {
+            // CS6 Text-to-Path / Attach: stacked subtle text lines + crisp curved upward arrow.
+            let dim = stroke_of(color.gamma_multiply(0.45), 1.15);
+            for (i, len) in [0.58_f32, 0.72, 0.48].iter().enumerate() {
+                let y = cy - u * 0.52 + i as f32 * u * 0.44;
+                painter.line_segment(
+                    [pos2(cx - u * 0.82, y), pos2(cx - u * 0.82 + u * *len, y)],
+                    dim,
+                );
+            }
+            // Curved arrow arcing up-right from bottom-center
+            let arc = arc_points(
+                pos2(cx + u * 0.36, cy + u * 0.52),
+                u * 0.88,
+                std::f32::consts::PI,
+                std::f32::consts::PI * 1.48,
+                12,
             );
-            let front = Rect::from_min_size(
-                pos2(cx - u * 0.1, cy - u * 0.1),
-                Vec2::new(u * 0.9, u * 0.9),
-            );
-            painter.rect_filled(back, 0.0, accent);
-            painter.rect_stroke(front, 0.0, st, egui::StrokeKind::Middle);
-        }
-        Icon::RotateCCW => {
-            painter.add(egui::Shape::line(
-                arc_points(pos2(cx, cy + u * 0.1), u * 0.62, 0.0, 4.4, 12),
-                st,
-            ));
+            painter.add(egui::Shape::line(arc, stroke_of(color, 1.45)));
+            let tip = pos2(cx + u * 0.76, cy - u * 0.42);
             painter.add(egui::Shape::convex_polygon(
                 vec![
-                    pos2(cx - u * 0.65, cy - u * 0.1),
-                    pos2(cx - u * 0.25, cy - u * 0.35),
-                    pos2(cx - u * 0.25, cy + u * 0.15),
+                    tip,
+                    pos2(tip.x - u * 0.44, tip.y - u * 0.18),
+                    pos2(tip.x - u * 0.34, tip.y + u * 0.30),
+                ],
+                color,
+                Stroke::NONE,
+            ));
+        }
+        Icon::AlignMenu => {
+            // CS6 Align dropdown icon: crisp vertical left axis + 2 horizontal bars (short, long).
+            let ax = cx - u * 0.74;
+            painter.line_segment(
+                [pos2(ax, cy - u * 0.76), pos2(ax, cy + u * 0.76)],
+                stroke_of(color, 1.4),
+            );
+            let top_bar = Rect::from_min_size(
+                pos2(ax + u * 0.24, cy - u * 0.56),
+                Vec2::new(u * 0.82, u * 0.42),
+            );
+            let bot_bar = Rect::from_min_size(
+                pos2(ax + u * 0.24, cy + u * 0.12),
+                Vec2::new(u * 1.24, u * 0.42),
+            );
+            painter.rect_filled(top_bar, 0.5, color.gamma_multiply(0.32));
+            painter.rect_stroke(
+                top_bar,
+                0.5,
+                stroke_of(color, 1.15),
+                egui::StrokeKind::Middle,
+            );
+            painter.rect_filled(bot_bar, 0.5, color.gamma_multiply(0.75));
+            painter.rect_stroke(
+                bot_bar,
+                0.5,
+                stroke_of(color, 1.15),
+                egui::StrokeKind::Middle,
+            );
+        }
+        Icon::BringFront => {
+            // CS6 Bring to Front: 3 diagonal stacked squares — front square bright/solid, 2 behind dim.
+            let sz = Vec2::splat(u * 0.86);
+            let back = Rect::from_min_size(pos2(cx - u * 0.80, cy - u * 0.80), sz);
+            let mid = Rect::from_min_size(pos2(cx - u * 0.42, cy - u * 0.42), sz);
+            let front = Rect::from_min_size(pos2(cx - u * 0.04, cy - u * 0.04), sz);
+            for sq in [back, mid] {
+                painter.rect_filled(sq, 0.5, color.gamma_multiply(0.18));
+                painter.rect_stroke(
+                    sq,
+                    0.5,
+                    stroke_of(color.gamma_multiply(0.65), 1.05),
+                    egui::StrokeKind::Middle,
+                );
+            }
+            painter.rect_filled(front, 0.5, color.gamma_multiply(0.85));
+            painter.rect_stroke(front, 0.5, stroke_of(color, 1.2), egui::StrokeKind::Middle);
+        }
+        Icon::BringForward => {
+            // CS6 Bring Forward: 2 overlapping squares — front square bright/solid, back square dim.
+            let sz = Vec2::splat(u * 0.96);
+            let back = Rect::from_min_size(pos2(cx - u * 0.72, cy - u * 0.72), sz);
+            let front = Rect::from_min_size(pos2(cx - u * 0.20, cy - u * 0.20), sz);
+            painter.rect_filled(back, 0.5, color.gamma_multiply(0.18));
+            painter.rect_stroke(
+                back,
+                0.5,
+                stroke_of(color.gamma_multiply(0.65), 1.05),
+                egui::StrokeKind::Middle,
+            );
+            painter.rect_filled(front, 0.5, color.gamma_multiply(0.85));
+            painter.rect_stroke(front, 0.5, stroke_of(color, 1.2), egui::StrokeKind::Middle);
+        }
+        Icon::SendBackward => {
+            // CS6 Send Backward: 2 overlapping squares — back square bright/solid, front square outlined.
+            let sz = Vec2::splat(u * 0.96);
+            let back = Rect::from_min_size(pos2(cx - u * 0.72, cy - u * 0.72), sz);
+            let front = Rect::from_min_size(pos2(cx - u * 0.20, cy - u * 0.20), sz);
+            painter.rect_filled(back, 0.5, color.gamma_multiply(0.85));
+            painter.rect_stroke(back, 0.5, stroke_of(color, 1.2), egui::StrokeKind::Middle);
+            painter.rect_filled(front, 0.5, Color32::from_rgb(38, 40, 46));
+            painter.rect_stroke(
+                front,
+                0.5,
+                stroke_of(color.gamma_multiply(0.68), 1.1),
+                egui::StrokeKind::Middle,
+            );
+        }
+        Icon::SendBack => {
+            // CS6 Send to Back: 3 diagonal stacked squares — back square bright/solid, 2 front dim.
+            let sz = Vec2::splat(u * 0.86);
+            let back = Rect::from_min_size(pos2(cx - u * 0.80, cy - u * 0.80), sz);
+            let mid = Rect::from_min_size(pos2(cx - u * 0.42, cy - u * 0.42), sz);
+            let front = Rect::from_min_size(pos2(cx - u * 0.04, cy - u * 0.04), sz);
+            painter.rect_filled(back, 0.5, color.gamma_multiply(0.85));
+            painter.rect_stroke(back, 0.5, stroke_of(color, 1.2), egui::StrokeKind::Middle);
+            for sq in [mid, front] {
+                painter.rect_filled(sq, 0.5, Color32::from_rgb(38, 40, 46));
+                painter.rect_stroke(
+                    sq,
+                    0.5,
+                    stroke_of(color.gamma_multiply(0.65), 1.05),
+                    egui::StrokeKind::Middle,
+                );
+            }
+        }
+        Icon::RotateCCW => {
+            // CS6 Rotate 90° CCW: horizontal top bar rotating CCW into vertical right bar.
+            let horiz = Rect::from_min_size(
+                pos2(cx - u * 0.78, cy - u * 0.76),
+                Vec2::new(u * 1.48, u * 0.54),
+            );
+            let vert = Rect::from_min_size(
+                pos2(cx + u * 0.16, cy - u * 0.16),
+                Vec2::new(u * 0.54, u * 0.96),
+            );
+            painter.rect_filled(vert, 0.5, color.gamma_multiply(0.24));
+            painter.rect_stroke(
+                vert,
+                0.5,
+                stroke_of(color.gamma_multiply(0.70), 1.05),
+                egui::StrokeKind::Middle,
+            );
+            painter.rect_filled(horiz, 0.5, color.gamma_multiply(0.75));
+            painter.rect_stroke(horiz, 0.5, stroke_of(color, 1.15), egui::StrokeKind::Middle);
+            // Curved CCW arrow in bottom-left quadrant
+            let arc = arc_points(
+                pos2(cx - u * 0.10, cy + u * 0.06),
+                u * 0.54,
+                std::f32::consts::FRAC_PI_2,
+                std::f32::consts::PI * 0.98,
+                8,
+            );
+            painter.add(egui::Shape::line(arc, stroke_of(color, 1.35)));
+            painter.add(egui::Shape::convex_polygon(
+                vec![
+                    pos2(cx - u * 0.64, cy - u * 0.04),
+                    pos2(cx - u * 0.88, cy + u * 0.26),
+                    pos2(cx - u * 0.40, cy + u * 0.26),
                 ],
                 color,
                 Stroke::NONE,
             ));
         }
         Icon::RotateCW => {
-            painter.add(egui::Shape::line(
-                arc_points(
-                    pos2(cx, cy + u * 0.1),
-                    u * 0.62,
-                    -1.3,
-                    std::f32::consts::PI,
-                    12,
-                ),
-                st,
-            ));
+            // CS6 Rotate 90° CW: vertical left bar rotating CW into horizontal bottom bar.
+            let vert = Rect::from_min_size(
+                pos2(cx - u * 0.76, cy - u * 0.78),
+                Vec2::new(u * 0.54, u * 1.48),
+            );
+            let horiz = Rect::from_min_size(
+                pos2(cx - u * 0.16, cy + u * 0.16),
+                Vec2::new(u * 0.96, u * 0.54),
+            );
+            painter.rect_filled(horiz, 0.5, color.gamma_multiply(0.24));
+            painter.rect_stroke(
+                horiz,
+                0.5,
+                stroke_of(color.gamma_multiply(0.70), 1.05),
+                egui::StrokeKind::Middle,
+            );
+            painter.rect_filled(vert, 0.5, color.gamma_multiply(0.75));
+            painter.rect_stroke(vert, 0.5, stroke_of(color, 1.15), egui::StrokeKind::Middle);
+            // Curved CW arrow in top-right quadrant
+            let arc = arc_points(
+                pos2(cx + u * 0.06, cy - u * 0.10),
+                u * 0.54,
+                -std::f32::consts::FRAC_PI_2,
+                0.0,
+                8,
+            );
+            painter.add(egui::Shape::line(arc, stroke_of(color, 1.35)));
             painter.add(egui::Shape::convex_polygon(
                 vec![
-                    pos2(cx + u * 0.65, cy - u * 0.1),
-                    pos2(cx + u * 0.25, cy - u * 0.35),
-                    pos2(cx + u * 0.25, cy + u * 0.15),
+                    pos2(cx + u * 0.60, cy + u * 0.04),
+                    pos2(cx + u * 0.36, cy - u * 0.26),
+                    pos2(cx + u * 0.84, cy - u * 0.26),
                 ],
                 color,
                 Stroke::NONE,
             ));
         }
         Icon::FlipH => {
-            painter.line_segment([pos2(cx, cy - u * 0.85), pos2(cx, cy + u * 0.85)], st);
+            // CS6 Flip Horizontal: crisp center axis + left light triangle, right solid bright triangle.
+            painter.line_segment(
+                [pos2(cx, cy - u * 0.84), pos2(cx, cy + u * 0.84)],
+                stroke_of(color.gamma_multiply(0.65), 1.1),
+            );
+            let left_tri = vec![
+                pos2(cx - u * 0.22, cy - u * 0.66),
+                pos2(cx - u * 0.82, cy + u * 0.66),
+                pos2(cx - u * 0.22, cy + u * 0.66),
+            ];
+            let right_tri = vec![
+                pos2(cx + u * 0.22, cy - u * 0.66),
+                pos2(cx + u * 0.82, cy + u * 0.66),
+                pos2(cx + u * 0.22, cy + u * 0.66),
+            ];
             painter.add(egui::Shape::convex_polygon(
-                vec![
-                    pos2(cx - u * 0.2, cy - u * 0.55),
-                    pos2(cx - u * 0.85, cy + u * 0.55),
-                    pos2(cx - u * 0.2, cy + u * 0.55),
-                ],
-                color,
+                left_tri.clone(),
+                color.gamma_multiply(0.22),
                 Stroke::NONE,
             ));
             painter.add(egui::Shape::closed_line(
-                vec![
-                    pos2(cx + u * 0.2, cy - u * 0.55),
-                    pos2(cx + u * 0.85, cy + u * 0.55),
-                    pos2(cx + u * 0.2, cy + u * 0.55),
-                ],
-                st,
+                left_tri,
+                stroke_of(color.gamma_multiply(0.85), 1.1),
             ));
+            painter.add(egui::Shape::convex_polygon(right_tri, color, Stroke::NONE));
         }
         Icon::FlipV => {
-            painter.line_segment([pos2(cx - u * 0.85, cy), pos2(cx + u * 0.85, cy)], st);
+            // CS6 Flip Vertical: crisp center axis + top light triangle, bottom solid bright triangle.
+            painter.line_segment(
+                [pos2(cx - u * 0.84, cy), pos2(cx + u * 0.84, cy)],
+                stroke_of(color.gamma_multiply(0.65), 1.1),
+            );
+            let top_tri = vec![
+                pos2(cx - u * 0.66, cy - u * 0.22),
+                pos2(cx + u * 0.66, cy - u * 0.82),
+                pos2(cx + u * 0.66, cy - u * 0.22),
+            ];
+            let bot_tri = vec![
+                pos2(cx - u * 0.66, cy + u * 0.22),
+                pos2(cx + u * 0.66, cy + u * 0.82),
+                pos2(cx + u * 0.66, cy + u * 0.22),
+            ];
             painter.add(egui::Shape::convex_polygon(
-                vec![
-                    pos2(cx - u * 0.55, cy - u * 0.2),
-                    pos2(cx + u * 0.55, cy - u * 0.85),
-                    pos2(cx + u * 0.55, cy - u * 0.2),
-                ],
-                color,
+                top_tri.clone(),
+                color.gamma_multiply(0.22),
                 Stroke::NONE,
             ));
             painter.add(egui::Shape::closed_line(
-                vec![
-                    pos2(cx - u * 0.55, cy + u * 0.2),
-                    pos2(cx + u * 0.55, cy + u * 0.85),
-                    pos2(cx + u * 0.55, cy + u * 0.2),
-                ],
-                st,
+                top_tri,
+                stroke_of(color.gamma_multiply(0.85), 1.1),
             ));
+            painter.add(egui::Shape::convex_polygon(bot_tri, color, Stroke::NONE));
         }
         Icon::Eye => {
             painter.add(egui::Shape::ellipse_stroke(

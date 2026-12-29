@@ -93,8 +93,8 @@ test("marketing page points to the canonical product, demos, and docs", async ()
   );
   assert.match(html, /aliasfoxkde\/FireCraft\/releases\/latest/);
   assert.match(html, /Open the app/);
-  assert.match(html, /https:\/\/firecraft-web\.pages\.dev\//);
-  assert.match(html, /firecraft-web\.pages\.dev/);
+  assert.match(html, /https:\/\/aliasfoxkde\.github\.io\/FireCraft\/app\//);
+  assert.match(html, /aliasfoxkde\.github\.io\/FireCraft\/app/);
   assert.match(html, /aliasfoxkde\/FireCraft\/wiki/);
   assert.match(html, /extensions\.html/);
   assert.match(
