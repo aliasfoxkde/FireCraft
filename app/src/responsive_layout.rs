@@ -381,31 +381,10 @@ fn panel_overlay(
     orientation: Orientation,
 ) {
     let viewport = ui.ctx().content_rect();
-    let side = orientation == Orientation::Landscape;
-    let width = if side {
-        (viewport.width()
-            * if class == ViewportClass::Tablet {
-                0.42
-            } else {
-                0.40
-            })
-        .clamp(280.0, 520.0)
-    } else {
-        viewport.width()
-    };
-    let height = if side {
-        (viewport.height() * 0.78).clamp(220.0, viewport.height())
-    } else {
-        (viewport.height() * 0.58).clamp(220.0, viewport.height())
-    };
-    let pos = if side {
-        egui::pos2(viewport.right() - width, viewport.bottom() - 54.0 - height)
-    } else {
-        egui::pos2(viewport.left(), viewport.bottom() - 54.0 - height)
-    };
+    let bounds = panel_overlay_bounds(viewport, class, orientation);
     egui::Area::new(ui.make_persistent_id("responsive_panel"))
         .order(egui::Order::Foreground)
-        .fixed_pos(pos)
+        .fixed_pos(bounds.min)
         .show(ui.ctx(), |ui| {
             Frame::new()
                 .fill(app.palette.panel)
@@ -413,8 +392,8 @@ fn panel_overlay(
                 .corner_radius(12.0)
                 .inner_margin(egui::Margin::same(8))
                 .show(ui, |ui| {
-                    ui.set_width(width - 16.0);
-                    ui.set_max_height(height - 16.0);
+                    ui.set_width(bounds.width() - 16.0);
+                    ui.set_max_height(bounds.height() - 16.0);
                     ui.horizontal(|ui| {
                         let leading = ((ui.available_width() - 80.0) * 0.5).max(0.0);
                         ui.add_space(leading);
@@ -486,6 +465,39 @@ fn panel_overlay(
                     }
                 });
         });
+}
+
+fn panel_overlay_bounds(
+    viewport: egui::Rect,
+    class: ViewportClass,
+    orientation: Orientation,
+) -> egui::Rect {
+    let side = orientation == Orientation::Landscape;
+    let width = if side {
+        (viewport.width()
+            * if class == ViewportClass::Tablet {
+                0.42
+            } else {
+                0.40
+            })
+        .clamp(280.0, 520.0)
+    } else {
+        viewport.width()
+    };
+    let height = if side {
+        (viewport.height() * 0.78).clamp(220.0, viewport.height())
+    } else {
+        (viewport.height() * 0.58).clamp(220.0, viewport.height())
+    };
+    let left = if side {
+        viewport.right() - width
+    } else {
+        viewport.left()
+    };
+    egui::Rect::from_min_size(
+        egui::pos2(left, viewport.bottom() - 54.0 - height),
+        Vec2::new(width, height),
+    )
 }
 
 fn menu(ui: &mut egui::Ui, app: &mut FireCraft, state: &mut State) {
@@ -1007,5 +1019,33 @@ mod tests {
         assert!(!should_close_panel_on_swipe(true, Vec2::new(8.0, 52.0)));
         assert!(!should_close_panel_on_swipe(true, Vec2::new(80.0, 72.0)));
         assert!(!should_close_panel_on_swipe(false, Vec2::new(0.0, 90.0)));
+    }
+
+    #[test]
+    fn tablet_panel_bounds_fit_portrait_and_landscape_viewports() {
+        let portrait_viewport =
+            egui::Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(820.0, 1180.0));
+        let portrait = panel_overlay_bounds(
+            portrait_viewport,
+            ViewportClass::Tablet,
+            Orientation::Portrait,
+        );
+        assert_eq!(portrait.left(), 0.0);
+        assert_eq!(portrait.right(), 820.0);
+        assert!((portrait.height() - 684.4).abs() < 0.1);
+        assert!(portrait.top() >= 0.0 && portrait.bottom() <= 1180.0 - 54.0);
+
+        let landscape_viewport =
+            egui::Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(1180.0, 820.0));
+        let landscape = panel_overlay_bounds(
+            landscape_viewport,
+            ViewportClass::Tablet,
+            Orientation::Landscape,
+        );
+        assert!((landscape.width() - 495.6).abs() < 0.1);
+        assert!((landscape.height() - 639.6).abs() < 0.1);
+        assert!(landscape.left() > 0.5 * landscape_viewport.width());
+        assert!(landscape.right() <= landscape_viewport.right());
+        assert!(landscape.top() >= 0.0 && landscape.bottom() <= 820.0 - 54.0);
     }
 }

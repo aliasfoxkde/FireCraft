@@ -142,3 +142,52 @@ fn mobile_panel_dismisses_from_its_accessible_drag_handle() {
     assert_eq!(harness.app.doc().total_objects_on_page(), objects_before);
     assert_eq!(harness.app.session().undo.len(), undo_depth_before);
 }
+
+#[test]
+fn tablet_panel_handle_stays_inside_portrait_and_landscape_viewports() {
+    for (width, height, landscape) in [(820.0, 1180.0, false), (1180.0, 820.0, true)] {
+        let mut harness = Harness::new();
+        let device_id = egui::TouchDeviceId(9);
+        let touch_id = egui::TouchId(9);
+        let offscreen = Pos2::new(-20.0, -20.0);
+        harness.frame_at(
+            width,
+            height,
+            1.0,
+            vec![egui::Event::Touch {
+                device_id,
+                id: touch_id,
+                phase: egui::TouchPhase::Start,
+                pos: offscreen,
+                force: None,
+            }],
+        );
+        harness.frame_at(
+            width,
+            height,
+            1.1,
+            vec![egui::Event::Touch {
+                device_id,
+                id: touch_id,
+                phase: egui::TouchPhase::End,
+                pos: offscreen,
+                force: None,
+            }],
+        );
+        let more = harness
+            .widget_rect("More")
+            .expect("tablet More navigation button should render");
+        harness.click(width, height, more.center());
+        harness.frame(width, height, Vec::new());
+        let handle = harness
+            .widget_rect("Dismiss mobile panel with downward swipe")
+            .expect("tablet panel should expose its dismissal handle");
+        assert!(handle.min.x >= 0.0 && handle.max.x <= width);
+        assert!(handle.min.y >= 0.0 && handle.max.y <= height);
+        if landscape {
+            assert!(handle.center().x > width * 0.5);
+        } else {
+            assert!((handle.center().x - width * 0.5).abs() < 80.0);
+        }
+    }
+}
