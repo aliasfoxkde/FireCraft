@@ -933,9 +933,11 @@ impl Obj {
         // longer scale with the rest of the selection.
         let new_size = (hi - lo).max(Vec2::splat(f32::EPSILON));
         let prev_bounds = self.bounds();
+        let nine_slice = self.nine_slice;
         if let (Shape::Rect { corner_radius, .. }, Some((old_lo, old_hi))) =
             (&self.kind, prev_bounds)
             && *corner_radius > 0.5
+            && nine_slice.is_none()
         {
             let old_size = (old_hi - old_lo).max(Vec2::splat(f32::EPSILON));
             let scale = new_size / old_size;
@@ -978,11 +980,15 @@ impl Obj {
                 corner_radius,
                 ..
             } => {
-                if let Some((old_lo, old_hi)) = prev_bounds {
+                if nine_slice.is_none()
+                    && let Some((old_lo, old_hi)) = prev_bounds
+                {
                     let old_size = (old_hi - old_lo).max(Vec2::splat(f32::EPSILON));
                     let scale = new_size / old_size;
                     *corner_radius =
                         ((*corner_radius).max(0.0) * scale.x).min(new_size.x.min(new_size.y) * 0.5);
+                } else {
+                    *corner_radius = (*corner_radius).min(new_size.x.min(new_size.y) * 0.5);
                 }
                 *min = lo;
                 *max = lo + new_size;
@@ -1012,16 +1018,57 @@ impl Obj {
             } => {
                 if let Some((old_lo, old_hi)) = prev_bounds {
                     let old_size = (old_hi - old_lo).max(Vec2::splat(f32::EPSILON));
-                    let scale = new_size / old_size;
-                    for p in points.iter_mut() {
-                        let norm = (*p - old_lo) / old_size;
-                        *p = lo + norm * new_size;
-                    }
-                    for handle in handles.iter_mut() {
-                        handle.incoming =
-                            Vec2::new(handle.incoming.x * scale.x, handle.incoming.y * scale.y);
-                        handle.outgoing =
-                            Vec2::new(handle.outgoing.x * scale.x, handle.outgoing.y * scale.y);
+                    if let Some([inl, int, inr, inb]) = nine_slice {
+                        let map_axis = |v: f32,
+                                        old_min: f32,
+                                        old_max: f32,
+                                        new_min: f32,
+                                        new_max: f32,
+                                        s_in: f32,
+                                        e_in: f32|
+                         -> (f32, f32) {
+                            let old_span = (old_max - old_min).max(f32::EPSILON);
+                            let new_span = (new_max - new_min).max(f32::EPSILON);
+                            let s = s_in.clamp(0.0, old_span * 0.49).min(new_span * 0.49);
+                            let e = e_in.clamp(0.0, old_span * 0.49).min(new_span * 0.49);
+                            let old_mid_lo = old_min + s;
+                            let old_mid_hi = old_max - e;
+                            let new_mid_lo = new_min + s;
+                            let new_mid_hi = new_max - e;
+                            if v <= old_mid_lo {
+                                (new_min + (v - old_min), 1.0)
+                            } else if v >= old_mid_hi {
+                                (new_max - (old_max - v), 1.0)
+                            } else {
+                                let old_mid = (old_mid_hi - old_mid_lo).max(f32::EPSILON);
+                                let new_mid = (new_mid_hi - new_mid_lo).max(f32::EPSILON);
+                                let t = (v - old_mid_lo) / old_mid;
+                                (new_mid_lo + t * new_mid, new_mid / old_mid)
+                            }
+                        };
+                        for (idx, p) in points.iter_mut().enumerate() {
+                            let (nx, sx) = map_axis(p.x, old_lo.x, old_hi.x, lo.x, hi.x, inl, inr);
+                            let (ny, sy) = map_axis(p.y, old_lo.y, old_hi.y, lo.y, hi.y, int, inb);
+                            *p = Vec2::new(nx, ny);
+                            if let Some(handle) = handles.get_mut(idx) {
+                                handle.incoming =
+                                    Vec2::new(handle.incoming.x * sx, handle.incoming.y * sy);
+                                handle.outgoing =
+                                    Vec2::new(handle.outgoing.x * sx, handle.outgoing.y * sy);
+                            }
+                        }
+                    } else {
+                        let scale = new_size / old_size;
+                        for p in points.iter_mut() {
+                            let norm = (*p - old_lo) / old_size;
+                            *p = lo + norm * new_size;
+                        }
+                        for handle in handles.iter_mut() {
+                            handle.incoming =
+                                Vec2::new(handle.incoming.x * scale.x, handle.incoming.y * scale.y);
+                            handle.outgoing =
+                                Vec2::new(handle.outgoing.x * scale.x, handle.outgoing.y * scale.y);
+                        }
                     }
                     for hole in &mut self.path_holes {
                         for p in hole.iter_mut() {
