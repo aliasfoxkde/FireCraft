@@ -58,3 +58,9 @@ Initial unreachable-source check: `python3 docs/planning/firecraft-finish-handof
 - `cargo run -p xtask -- ci` remains unrun: this host requires workspace-wide validation through the managed queue, and the configured profiles expose no FireCraft `xtask ci` profile. Do not record the full workspace gate as passed; arrange an approved matching queue profile before merge.
 - Checker path note: the supplied script is at `docs/planning/firecraft-finish-handoff/scripts/check_unreachable_sources.py`, so that exact path was run and returned exit 1 as expected. The requested root path `scripts/check_unreachable_sources.py` is not present in the supplied pack. FIN-01a must install and gate the root script (or explicitly resolve this path discrepancy).
 - Current blocker: FIN-01 edits overlap open PR #442 and #444 in `app/src`; wait for those to settle, then re-fetch and diff every unreachable file against live code before any port or deletion. No feature has been deleted and no product behavior or file format has been selected.
+
+### Follow-up status — 2026-12-29
+
+- PR #446 is open. Latest check poll: 1 passed, 4 pending, 6 skipped/cancelled; `gh pr checks --required` reported no required checks configured for this branch. No merge was attempted.
+- FIN-01 is BLOCKED pending PR #442 and #444 because those branches edit live parent files needed to compare and port unreachable copies (`app/edit.rs`, `canvas.rs`, `menus.rs`, `panels/properties.rs`, `app.rs`, `panels/mod.rs`). The open PRs and exact changed paths were checked with `gh pr view`; deleting or porting now would risk overlapping their work.
+- FIN-02 is BLOCKED for the same `app/src/app.rs` overlap. The source finding is not yet confirmed by a test that captures child-process arguments; no fix was made.
