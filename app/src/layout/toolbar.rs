@@ -328,11 +328,8 @@ pub(super) fn main_toolbar(ui: &mut Ui, app: &mut FireCraft, is_floating: bool) 
                 egui::Stroke::NONE,
             ));
         }
-        if align_resp.clicked() {
-            egui::Popup::toggle_id(ui.ctx(), align_popup_id);
-        }
         let align_resp = align_resp.on_hover_text("Quick align & auto-center selected objects");
-        egui::Popup::from_response(&align_resp)
+        egui::Popup::from_toggle_button_response(&align_resp)
             .id(align_popup_id)
             .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
             .show(|ui| {
@@ -454,4 +451,33 @@ pub(super) fn main_toolbar(ui: &mut Ui, app: &mut FireCraft, is_floating: bool) 
             }
         });
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn align_popup_starts_closed_on_initial_render() {
+        let mut app = FireCraft::new(None);
+        let ctx = egui::Context::default();
+        crate::icons::install_phosphor_font(&ctx);
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                Vec2::new(1280.0, 64.0),
+            )),
+            ..Default::default()
+        };
+        for _ in 0..2 {
+            let mut out = ctx.run_ui(input.clone(), |ui| {
+                main_toolbar(ui, &mut app, false);
+            });
+            out.textures_delta.clear();
+        }
+        assert!(
+            !egui::Popup::is_any_open(&ctx),
+            "Main Toolbar Align popup must start closed on initial render"
+        );
+    }
 }
