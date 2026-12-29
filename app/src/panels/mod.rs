@@ -34,6 +34,7 @@ pub mod diagram_studio;
 pub mod extension_manager;
 mod properties;
 mod tools;
+pub mod whiteboard;
 pub use code_workspace::{
     CodeSplitPane, CodeWorkspaceState, code_split_pane, debug_terminal_panel,
     extensions_manager_panel, extensions_marketplace_window, notebook_bottom_panel, terminal_panel,

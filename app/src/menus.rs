@@ -3450,6 +3450,12 @@ fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             app.code_workspace.diagram_studio.open = diagram_open;
         }
     }
+    if app.code_workspace.extension_enabled("core.whiteboard") {
+        let mut whiteboard_open = app.code_workspace.whiteboard.open;
+        if nav.check_row(ui, p, &mut whiteboard_open, "Whiteboard", "") {
+            app.code_workspace.whiteboard.open = whiteboard_open;
+        }
+    }
     let mut main_tb = app.show_main_toolbar;
     if nav.check_row(ui, p, &mut main_tb, "Main Toolbar", "") {
         app.show_main_toolbar = main_tb;

@@ -844,7 +844,8 @@ fn ai_tools_section(
     // ── CODE section (placed directly above AI): Notebook & Markdown Edit ──
     let show_notebook = app.code_workspace.extension_enabled("core.notebook");
     let show_diagram = app.code_workspace.extension_enabled("core.diagram-studio");
-    let show_code_section = show_notebook || show_diagram;
+    let show_whiteboard = app.code_workspace.extension_enabled("core.whiteboard");
+    let show_code_section = show_notebook || show_diagram || show_whiteboard;
     let band_h = if compact { 14.0 } else { 15.0 };
 
     if show_code_section {
@@ -862,11 +863,11 @@ fn ai_tools_section(
         ui.add_space(if compact { 2.0 } else { 3.0 });
         let (code_band, code_band_resp) =
             ui.allocate_exact_size(Vec2::new(ui.available_width(), band_h), Sense::hover());
-        code_band_resp.on_hover_text("Code Workspace — Live Notebook & Markdown Editor");
+        code_band_resp.on_hover_text("Optional code and creative workspaces");
         ui.painter().text(
             pos2(code_band.center().x, code_band.center().y),
             egui::Align2::CENTER_CENTER,
-            if narrow { "CD" } else { "CODE" },
+            if narrow { "WS" } else { "WORKSPACES" },
             egui::FontId::proportional(11.0),
             p.text_dim,
         );
@@ -937,6 +938,27 @@ fn ai_tools_section(
                         "Opened Diagram Studio".to_string()
                     } else {
                         "Closed Diagram Studio".to_string()
+                    };
+                }
+            }
+            if show_whiteboard {
+                let whiteboard_open = app.code_workspace.whiteboard.open;
+                let (whiteboard_resp, _) = draw_rail_btn(
+                    ui,
+                    icons::Icon::Group,
+                    whiteboard_open,
+                    false,
+                    "Whiteboard — canvas-first sketching, notes, shapes, and connectors",
+                );
+                whiteboard_resp.widget_info(|| {
+                    egui::WidgetInfo::labeled(egui::Role::Button, true, "Whiteboard")
+                });
+                if whiteboard_resp.clicked() {
+                    app.code_workspace.whiteboard.open = !whiteboard_open;
+                    app.status = if app.code_workspace.whiteboard.open {
+                        "Opened Whiteboard".to_string()
+                    } else {
+                        "Closed Whiteboard".to_string()
                     };
                 }
             }

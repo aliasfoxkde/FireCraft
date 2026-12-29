@@ -162,6 +162,18 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) -> bool {
                                     app.pending_fit = true;
                                 }
                             });
+                            ui.horizontal(|ui| {
+                                if ui.button("Extensions…").clicked() {
+                                    app.code_workspace.ext_manager.open = true;
+                                    state.menu_open = false;
+                                }
+                                if app.code_workspace.extension_enabled("core.whiteboard")
+                                    && ui.button("Whiteboard").clicked()
+                                {
+                                    app.code_workspace.whiteboard.open = true;
+                                    state.menu_open = false;
+                                }
+                            });
                         });
                 });
         });

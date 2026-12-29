@@ -185,6 +185,8 @@ pub struct CodeWorkspaceState {
     pub debug_lines: Vec<TerminalLine>,
     /// State owned by the optional Diagram Studio extension.
     pub diagram_studio: super::diagram_studio::DiagramStudioState,
+    /// Transient window state owned by the bundled Whiteboard extension.
+    pub whiteboard: super::whiteboard::WhiteboardState,
     /// State owned by the CS6-inspired Extension Manager (.mxp / .mxi).
     pub ext_manager: super::extension_manager::ExtensionManagerState,
 }
@@ -406,6 +408,18 @@ planned: false,
 planned: false,
                 },
                 ExtensionEntry {
+                    id: "core.whiteboard".to_string(),
+                    name: "Whiteboard".to_string(),
+                    version: "0.1.0".to_string(),
+                    author: "FireCraft Core".to_string(),
+                    category: ExtensionCategory::Creative,
+                    description: "A compact canvas-first toolbar for sketching, notes, shapes, and connectors.".to_string(),
+                    enabled: false,
+                    run_count: 0,
+                    manifest_only: false,
+                    planned: false,
+                },
+                ExtensionEntry {
                     id: "planned.intuitive-3d-viewer".to_string(),
                     name: "Intuitive 3D Viewer".to_string(),
                     version: "0.1.0".to_string(),
@@ -511,6 +525,7 @@ planned: false,
             marketplace_selected_id: None,
             debug_input: String::new(),
             diagram_studio: super::diagram_studio::DiagramStudioState::default(),
+            whiteboard: super::whiteboard::WhiteboardState::default(),
             ext_manager: super::extension_manager::ExtensionManagerState::default(),
             debug_lines: vec![TerminalLine {
                 text: format!(
@@ -538,6 +553,7 @@ impl CodeWorkspaceState {
         self.extensions_global_enabled = enabled;
         if !enabled {
             self.diagram_studio.open = false;
+            self.whiteboard.open = false;
         }
     }
 
@@ -551,6 +567,9 @@ impl CodeWorkspaceState {
         }
         if id == "core.diagram-studio" && !enabled {
             self.diagram_studio.open = false;
+        }
+        if id == "core.whiteboard" && !enabled {
+            self.whiteboard.open = false;
         }
     }
 
@@ -757,7 +776,7 @@ pub fn run_extension(app: &mut FireCraft, ext_idx: usize) {
         );
         return;
     }
-    if !ext.enabled {
+    if !app.code_workspace.extension_enabled(&ext.id) {
         app.status = format!("Enable '{}' before running it", ext.name);
         return;
     }
@@ -929,6 +948,10 @@ pub fn run_extension(app: &mut FireCraft, ext_idx: usize) {
         "core.diagram-studio" => {
             app.code_workspace.diagram_studio.open = true;
             app.status = "Opened Diagram Studio".to_string();
+        }
+        "core.whiteboard" => {
+            app.code_workspace.whiteboard.open = true;
+            app.status = "Opened Whiteboard".to_string();
         }
         _ => {
             if ext.manifest_only {
@@ -1751,6 +1774,40 @@ mod tests {
         assert!(!parsed.default_enabled);
         let app = FireCraft::new(None);
         assert!(!app.code_workspace.extension_enabled("core.diagram-studio"));
+    }
+
+    #[test]
+    fn whiteboard_is_bundled_disabled_and_closes_when_revoked() {
+        let manifest =
+            include_str!("../../../extensions/bundled/whiteboard/firecraft-extension.json");
+        let parsed = ::extensions::Manifest::parse_json(manifest)
+            .expect("bundled Whiteboard manifest must satisfy the schema");
+        assert_eq!(parsed.id, "core.whiteboard");
+        assert!(parsed.bundled);
+        assert!(!parsed.default_enabled);
+
+        let mut app = FireCraft::new(None);
+        let index = app
+            .code_workspace
+            .extensions
+            .iter()
+            .position(|extension| extension.id == parsed.id)
+            .expect("Whiteboard should be registered in Extension Manager");
+        assert!(!app.code_workspace.extension_enabled(&parsed.id));
+        crate::panels::code_workspace::run_extension(&mut app, index);
+        assert!(!app.code_workspace.whiteboard.open);
+        assert_eq!(app.code_workspace.extensions[index].run_count, 0);
+
+        app.code_workspace.set_extension_enabled(&parsed.id, true);
+        assert!(app.code_workspace.extension_enabled(&parsed.id));
+        crate::panels::code_workspace::run_extension(&mut app, index);
+        assert!(app.code_workspace.whiteboard.open);
+        app.code_workspace.set_extensions_global_enabled(false);
+        assert!(!app.code_workspace.extension_enabled(&parsed.id));
+        assert!(!app.code_workspace.whiteboard.open);
+        crate::panels::code_workspace::run_extension(&mut app, index);
+        assert!(!app.code_workspace.whiteboard.open);
+        assert_eq!(app.code_workspace.extensions[index].run_count, 1);
     }
 
     #[test]
