@@ -1785,6 +1785,96 @@ fn adapter_rejects_oversized_polygon_before_vertex_expansion() {
 }
 
 #[test]
+fn adapter_refuses_group_mask_state_the_app_cannot_represent() {
+    let mut doc = Document::new(200.0, 200.0);
+    doc.page_mut().layers[0].objects.push(Obj::new(
+        Shape::Group {
+            children: vec![Obj::new(
+                Shape::Rect {
+                    min: Vec2::new(0.0, 0.0),
+                    max: Vec2::new(20.0, 20.0),
+                    corner_radius: 0.0,
+                    filled: true,
+                },
+                Some(Color32::WHITE),
+                None,
+            )],
+        },
+        None,
+        None,
+    ));
+    let mut core = fw_adapter::to_core_document(&doc).expect("adapter conversion");
+    let id = core.pages[0].layers.layers[0].cells[0].elements[0];
+    let Some(::doc::ObjectData::Group(group)) = core.registry.get_mut(id) else {
+        panic!("group should map to a core group");
+    };
+    group.mask_hidden = true;
+    let error = fw_adapter::from_core_document(&core, Path::new("masked-group.fw.png"))
+        .expect_err("unrepresentable mask state must not be discarded");
+    assert!(matches!(
+        error,
+        fw_adapter::ConversionError::UnsupportedFeature { feature, .. }
+            if feature == "group mask state"
+    ));
+}
+
+#[test]
+fn adapter_refuses_polygon_slice_contours_the_app_cannot_represent() {
+    let mut doc = Document::new(200.0, 100.0);
+    doc.page_mut().layers[0].objects.push(Obj::new(
+        Shape::Slice {
+            min: Vec2::new(10.0, 10.0),
+            max: Vec2::new(60.0, 40.0),
+            url: String::new(),
+            alt: String::new(),
+            target: String::new(),
+            format: "PNG32".to_string(),
+            is_hotspot: true,
+            hotspot_shape: crate::doc::HotspotShape::Polygon,
+            behaviors: Vec::new(),
+        },
+        None,
+        None,
+    ));
+    let mut core = fw_adapter::to_core_document(&doc).expect("adapter conversion");
+    let id = core.pages[0].layers.layers[0].cells[0].elements[0];
+    let Some(::doc::ObjectData::Slice(slice)) = core.registry.get_mut(id) else {
+        panic!("slice should map to a core slice");
+    };
+    slice.contours.push(::doc::model::Contour {
+        closed: true,
+        point_count: 3,
+        points: vec![
+            ::doc::model::PathPoint {
+                anchor: ::geom::Point::new(10.0, 10.0),
+                primary: None,
+                secondary: None,
+                is_curve: false,
+            },
+            ::doc::model::PathPoint {
+                anchor: ::geom::Point::new(30.0, 10.0),
+                primary: None,
+                secondary: None,
+                is_curve: false,
+            },
+            ::doc::model::PathPoint {
+                anchor: ::geom::Point::new(20.0, 30.0),
+                primary: None,
+                secondary: None,
+                is_curve: false,
+            },
+        ],
+    });
+    let error = fw_adapter::from_core_document(&core, Path::new("polygon-slice.fw.png"))
+        .expect_err("polygon hotspot geometry must not be discarded");
+    assert!(matches!(
+        error,
+        fw_adapter::ConversionError::UnsupportedFeature { feature, .. }
+            if feature == "polygon slice contours"
+    ));
+}
+
+#[test]
 fn adapter_round_trip_slice_family() {
     let mut doc = Document::new(200.0, 100.0);
     doc.page_mut().layers[0].objects.push(Obj::new(

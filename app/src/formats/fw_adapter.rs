@@ -423,7 +423,7 @@ fn convert_object_by_id(
         ObjectData::Text(t) => convert_text(t),
         ObjectData::Group(g) => convert_group(core, g, depth + 1),
         ObjectData::Image(img) => Ok(convert_image(core, img)),
-        ObjectData::Slice(s) => Ok(convert_slice(s)),
+        ObjectData::Slice(s) => convert_slice(s),
         ObjectData::SymbolInstance(sym) => Ok(convert_symbol_instance(sym)),
     }
 }
@@ -765,6 +765,13 @@ fn convert_group(
     g: &GroupObject,
     depth: usize,
 ) -> Result<Obj, ConversionError> {
+    if g.group_type != 0 || g.mask_hidden || g.mask_linked == Some(false) || g.stack_mode.is_some()
+    {
+        return Err(ConversionError::UnsupportedFeature {
+            feature: "group mask state".to_string(),
+            object_kind: Some("Group".to_string()),
+        });
+    }
     let mut children = Vec::with_capacity(g.children.len());
     for &cid in &g.children {
         children.push(convert_object_by_id(core, cid, depth)?);
@@ -867,7 +874,32 @@ fn convert_image(core: &doc::Document, img: &ImageObject) -> Obj {
     obj
 }
 
-fn convert_slice(s: &SliceObject) -> Obj {
+fn convert_slice(s: &SliceObject) -> Result<Obj, ConversionError> {
+    let name_matches_internal = s
+        .internal_name
+        .as_ref()
+        .is_none_or(|internal| s.name.as_ref().is_some_and(|name| name == internal));
+    if !s.contours.is_empty() {
+        return Err(ConversionError::UnsupportedFeature {
+            feature: "polygon slice contours".to_string(),
+            object_kind: Some("Slice".to_string()),
+        });
+    }
+    if !name_matches_internal
+        || s.label.is_some()
+        || s.td_text.is_some()
+        || s.symbol_number.is_some()
+        || s.background.is_some()
+        || !s.behaviors.is_empty()
+        || !s.custom_data.is_empty()
+        || s.export.is_some()
+        || s.fill_raw != 0
+    {
+        return Err(ConversionError::UnsupportedFeature {
+            feature: "extended slice data".to_string(),
+            object_kind: Some("Slice".to_string()),
+        });
+    }
     let mut obj = Obj::new(
         Shape::Slice {
             min: Vec2::new(s.frame.x0 as f32, s.frame.y0 as f32),
@@ -890,7 +922,7 @@ fn convert_slice(s: &SliceObject) -> Obj {
     if let Some(name) = &s.name {
         obj.name = name.clone();
     }
-    obj
+    Ok(obj)
 }
 
 fn convert_symbol_instance(sym: &SymbolInstanceObject) -> Obj {
