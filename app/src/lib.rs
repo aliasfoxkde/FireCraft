@@ -599,7 +599,10 @@ pub(crate) fn print_browser_html(html: &str) -> Result<(), String> {
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn navigate_browser_url(url: &str) {
     if let Some(window) = web_sys::window() {
-        let _ = window.location().set_href(url);
+        let loc = window.location();
+        if loc.assign(url).is_err() {
+            let _ = loc.set_href(url);
+        }
     }
 }
 

@@ -20,9 +20,14 @@ use egui::Pos2;
 pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
     let before_opt = app.doc().optimize.clone();
+    let panel_w = ui.available_width().max(160.0);
+    ui.set_max_width(panel_w);
+    let label_w = 50.0;
+    let ctrl_w = (panel_w - label_w - 12.0).max(110.0);
     Grid::new("optimize_grid")
         .num_columns(2)
-        .spacing([8.0, 4.0])
+        .spacing([6.0, 2.0])
+        .min_col_width(label_w)
         .show(ui, |ui| {
             ui.label(RichText::new("Preset:").small().color(p.text_dim));
             let active_preset = match (
@@ -41,7 +46,7 @@ pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
                 _ => "Custom",
             };
             egui::ComboBox::from_id_salt("opt_preset")
-                .width(145.0)
+                .width(ctrl_w)
                 .selected_text(active_preset)
                 .show_ui(ui, |ui| {
                     for preset in [
@@ -113,7 +118,7 @@ pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
 
             ui.label(RichText::new("Format:").small().color(p.text_dim));
             egui::ComboBox::from_id_salt("opt_format")
-                .width(145.0)
+                .width(ctrl_w)
                 .selected_text(&app.doc().optimize.format)
                 .show_ui(ui, |ui| {
                     for fmt in [
@@ -142,7 +147,7 @@ pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
 
             ui.label(RichText::new("Palette:").small().color(p.text_dim));
             egui::ComboBox::from_id_salt("opt_palette")
-                .width(145.0)
+                .width(ctrl_w)
                 .selected_text(&app.doc().optimize.palette)
                 .show_ui(ui, |ui| {
                     for pal in ["Adaptive", "WebAdaptive", "Web 216", "Exact", "Grayscale"] {
@@ -158,6 +163,7 @@ pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
 
             ui.label(RichText::new("Quality:").small().color(p.text_dim));
             let mut q = app.doc().optimize.quality as f32;
+            ui.spacing_mut().slider_width = (ctrl_w - 52.0).max(60.0);
             if ui
                 .add(egui::Slider::new(&mut q, 1.0..=100.0).suffix("%"))
                 .changed()
@@ -168,6 +174,7 @@ pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
 
             ui.label(RichText::new("Dither:").small().color(p.text_dim));
             let mut d = app.doc().optimize.dither as f32;
+            ui.spacing_mut().slider_width = (ctrl_w - 52.0).max(60.0);
             if ui
                 .add(egui::Slider::new(&mut d, 0.0..=100.0).suffix("%"))
                 .changed()
@@ -590,8 +597,8 @@ pub(super) fn history_panel(ui: &mut Ui, app: &mut FireCraft) {
         (0..filtered_rows.len()).collect()
     };
 
-    let footer_h = 34.0;
-    let well_h = (ui.available_height() - footer_h).max(60.0);
+    let footer_h = 24.0;
+    let well_h = (ui.available_height() - footer_h - 4.0).max(60.0);
 
     egui::Frame::new()
         .fill(p.well)

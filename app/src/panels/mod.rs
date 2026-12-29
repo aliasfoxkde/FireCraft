@@ -628,7 +628,7 @@ pub fn auto_shape_props_panel(ui: &mut Ui, app: &mut FireCraft) {
     ui.add_space(4.0);
 
     // ── Scrollable Body: Geometry + Appearance + Effects ────────────────────
-    let footer_h = 30.0;
+    let footer_h = 24.0;
     let body_h = (ui.available_height() - footer_h - 4.0).max(56.0);
     egui::ScrollArea::vertical()
         .id_salt("auto_shape_props_scroll")
@@ -1043,8 +1043,8 @@ pub fn url_panel(ui: &mut Ui, app: &mut FireCraft) {
     let mut deferred_open: Option<String> = None;
 
     // Row 3: Recessed full-width URL list well (properly reserving footer height so buttons NEVER clip!)
-    let footer_h = 34.0;
-    let list_h = (ui.available_height() - footer_h - 8.0).max(52.0);
+    let footer_h = 24.0;
+    let list_h = (ui.available_height() - footer_h - 4.0).max(52.0);
     egui::Frame::new()
         .fill(p.well)
         .stroke(Stroke::new(1.0, p.stroke))

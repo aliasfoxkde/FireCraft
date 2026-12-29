@@ -1646,7 +1646,7 @@ impl FireCraft {
                 active_tab: 0,
                 zone: DockZone::RightOuter,
                 collapsed: false,
-                body_height: 188.0,
+                body_height: 202.0,
                 floating_pos: egui::pos2(740.0, 62.0),
                 floating_width: 286.0,
                 stack_parent: None,

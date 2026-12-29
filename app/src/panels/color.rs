@@ -269,8 +269,8 @@ fn gradient_slider_row(
             Vec2::new(12.0, 18.0),
             egui::Label::new(RichText::new(label).small().strong().color(p.text_dim)),
         );
-        let val_w = 34.0;
-        let track_w = (ui.available_width() - val_w - 4.0).clamp(48.0, 58.0);
+        let val_w = 38.0;
+        let track_w = (ui.available_width() - val_w - 6.0).max(48.0);
         let (track_outer, resp) =
             ui.allocate_exact_size(Vec2::new(track_w, 18.0), Sense::click_and_drag());
         let bar = Rect::from_center_size(track_outer.center(), Vec2::new(track_w, 10.0));

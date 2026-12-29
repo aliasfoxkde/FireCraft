@@ -791,8 +791,8 @@ fn doc_library_panel_body(ui: &mut Ui, app: &mut FireCraft) {
         .cloned()
         .collect();
 
-    let footer_h = 34.0;
-    let well_h = (ui.available_height() - footer_h - 6.0).max(56.0);
+    let footer_h = 24.0;
+    let well_h = (ui.available_height() - footer_h - 4.0).max(56.0);
     let row_h = if show_thumbs { 38.0 } else { 24.0 };
 
     egui::Frame::new()
@@ -1423,6 +1423,24 @@ fn css_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                 ui.checkbox(&mut wrap_lines, "Wrap Lines");
                 ui.checkbox(&mut minified, "Minify Output");
                 ui.separator();
+                if ui.button("Open in IDE Editor").clicked() {
+                    let ext = if show_html { "html" } else { "css" };
+                    let content = if show_html {
+                        generated_html.clone()
+                    } else if minified {
+                        minify_css_text(&draft)
+                    } else {
+                        draft.clone()
+                    };
+                    app.code_workspace.markdown.title = format!("selection.{ext}");
+                    app.code_workspace.markdown.content = content;
+                    app.code_workspace.markdown.monospace = true;
+                    app.code_workspace.markdown.view_mode =
+                        crate::panels::code_workspace::MarkdownViewMode::Edit;
+                    app.code_workspace.split_pane = crate::panels::CodeSplitPane::Markdown;
+                    app.status = format!("Opened selection.{ext} in IDE editor");
+                    ui.close();
+                }
                 if ui.button("Copy Minified CSS").clicked() {
                     app.ctx.copy_text(minify_css_text(&draft));
                     app.status = "Minified CSS copied to clipboard".to_string();
@@ -1437,6 +1455,27 @@ fn css_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                     ui.close();
                 }
             });
+            if ui
+                .small_button("IDE ↗")
+                .on_hover_text("Open CSS/HTML in the built-in IDE code editor")
+                .clicked()
+            {
+                let ext = if show_html { "html" } else { "css" };
+                let content = if show_html {
+                    generated_html.clone()
+                } else if minified {
+                    minify_css_text(&draft)
+                } else {
+                    draft.clone()
+                };
+                app.code_workspace.markdown.title = format!("selection.{ext}");
+                app.code_workspace.markdown.content = content;
+                app.code_workspace.markdown.monospace = true;
+                app.code_workspace.markdown.view_mode =
+                    crate::panels::code_workspace::MarkdownViewMode::Edit;
+                app.code_workspace.split_pane = crate::panels::CodeSplitPane::Markdown;
+                app.status = format!("Opened selection.{ext} in IDE editor");
+            }
         });
     });
 
@@ -1460,8 +1499,8 @@ fn css_panel_body(ui: &mut Ui, app: &mut FireCraft) {
         .filter(|l| l.contains(':') && !l.trim_start().starts_with("/*"))
         .count();
 
-    let footer_h = 34.0;
-    let well_h = (ui.available_height() - footer_h - 6.0).max(68.0);
+    let footer_h = 24.0;
+    let well_h = (ui.available_height() - footer_h - 4.0).max(68.0);
     let mut reset_draft = false;
 
     egui::Frame::new()
@@ -1535,6 +1574,23 @@ fn css_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                         let html_snapshot = generated_html.clone();
                         let single_sel = selected.len() == 1;
                         te.context_menu(|ui| {
+                            if ui.button("Open in IDE Editor").clicked() {
+                                let ext = if show_html { "html" } else { "css" };
+                                app.code_workspace.markdown.title = format!("selection.{ext}");
+                                app.code_workspace.markdown.content = if show_html {
+                                    html_snapshot.clone()
+                                } else {
+                                    css_snapshot.clone()
+                                };
+                                app.code_workspace.markdown.monospace = true;
+                                app.code_workspace.markdown.view_mode =
+                                    crate::panels::code_workspace::MarkdownViewMode::Edit;
+                                app.code_workspace.split_pane =
+                                    crate::panels::CodeSplitPane::Markdown;
+                                app.status = format!("Opened selection.{ext} in IDE editor");
+                                ui.close();
+                            }
+                            ui.separator();
                             if ui.button("Copy CSS").clicked() {
                                 app.ctx.copy_text(css_snapshot.clone());
                                 app.status = "CSS properties copied to clipboard".to_string();
