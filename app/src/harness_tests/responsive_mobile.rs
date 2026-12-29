@@ -1,4 +1,6 @@
 use super::*;
+use crate::doc::{Obj, Shape};
+use egui::Color32;
 
 #[test]
 fn right_edge_touch_swipe_opens_mobile_more_panel() {
@@ -141,6 +143,192 @@ fn mobile_panel_dismisses_from_its_accessible_drag_handle() {
     );
     assert_eq!(harness.app.doc().total_objects_on_page(), objects_before);
     assert_eq!(harness.app.session().undo.len(), undo_depth_before);
+}
+
+#[test]
+fn mobile_canvas_long_press_opens_context_menu_and_runs_undo() {
+    let mut harness = Harness::new();
+    let device_id = egui::TouchDeviceId(10);
+    let touch_id = egui::TouchId(10);
+    let point = Pos2::new(195.0, 410.0);
+    harness.app.push_undo("Seed touch context menu history");
+    harness.app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(10.0, 10.0),
+            max: Vec2::new(100.0, 100.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::WHITE),
+        None,
+    ));
+    let objects_before = harness.app.doc().total_objects_on_page();
+    let undo_depth_before = harness.app.session().undo.len();
+
+    harness.frame_at(
+        390.0,
+        844.0,
+        2.0,
+        vec![
+            egui::Event::PointerMoved(point),
+            egui::Event::PointerButton {
+                pos: point,
+                button: egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: egui::Modifiers::NONE,
+            },
+            egui::Event::Touch {
+                device_id,
+                id: touch_id,
+                phase: egui::TouchPhase::Start,
+                pos: point,
+                force: None,
+            },
+        ],
+    );
+    harness.frame_at(
+        390.0,
+        844.0,
+        2.7,
+        vec![
+            egui::Event::PointerMoved(point),
+            egui::Event::Touch {
+                device_id,
+                id: touch_id,
+                phase: egui::TouchPhase::Move,
+                pos: point,
+                force: None,
+            },
+        ],
+    );
+
+    assert!(
+        harness.app.context_menu_pos.is_some(),
+        "stationary mobile touch hold should open the shared canvas context menu"
+    );
+    harness.frame_at(
+        390.0,
+        844.0,
+        2.75,
+        vec![
+            egui::Event::Touch {
+                device_id,
+                id: touch_id,
+                phase: egui::TouchPhase::End,
+                pos: point,
+                force: None,
+            },
+            egui::Event::PointerButton {
+                pos: point,
+                button: egui::PointerButton::Primary,
+                pressed: false,
+                modifiers: egui::Modifiers::NONE,
+            },
+        ],
+    );
+    assert!(
+        harness.app.context_menu_pos.is_some(),
+        "releasing the long press should leave the context menu open"
+    );
+    assert_eq!(harness.app.doc().total_objects_on_page(), objects_before);
+    assert_eq!(harness.app.session().undo.len(), undo_depth_before);
+    let menu_rect = harness
+        .widget_rect("Undo")
+        .expect("long-press context menu should expose Undo");
+    let undo_pos = Pos2::new(menu_rect.center().x, menu_rect.center().y);
+    harness.frame_at(390.0, 844.0, 2.8, vec![egui::Event::PointerMoved(undo_pos)]);
+    harness.frame_at(
+        390.0,
+        844.0,
+        2.9,
+        vec![egui::Event::PointerButton {
+            pos: undo_pos,
+            button: egui::PointerButton::Primary,
+            pressed: true,
+            modifiers: egui::Modifiers::NONE,
+        }],
+    );
+    harness.frame_at(
+        390.0,
+        844.0,
+        3.0,
+        vec![egui::Event::PointerButton {
+            pos: undo_pos,
+            button: egui::PointerButton::Primary,
+            pressed: false,
+            modifiers: egui::Modifiers::NONE,
+        }],
+    );
+    assert_eq!(
+        harness.app.doc().total_objects_on_page(),
+        objects_before - 1
+    );
+
+    let second_touch = egui::TouchId(11);
+    harness.frame_at(
+        390.0,
+        844.0,
+        3.1,
+        vec![
+            egui::Event::PointerMoved(point),
+            egui::Event::PointerButton {
+                pos: point,
+                button: egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: egui::Modifiers::NONE,
+            },
+            egui::Event::Touch {
+                device_id,
+                id: second_touch,
+                phase: egui::TouchPhase::Start,
+                pos: point,
+                force: None,
+            },
+        ],
+    );
+    harness.frame_at(
+        390.0,
+        844.0,
+        3.8,
+        vec![
+            egui::Event::PointerMoved(point),
+            egui::Event::Touch {
+                device_id,
+                id: second_touch,
+                phase: egui::TouchPhase::Move,
+                pos: point,
+                force: None,
+            },
+        ],
+    );
+    let redo_rect = harness
+        .widget_rect("Redo")
+        .expect("long-press context menu should expose Redo");
+    let redo_pos = Pos2::new(redo_rect.center().x, redo_rect.center().y);
+    harness.frame_at(390.0, 844.0, 3.9, vec![egui::Event::PointerMoved(redo_pos)]);
+    harness.frame_at(
+        390.0,
+        844.0,
+        4.0,
+        vec![egui::Event::PointerButton {
+            pos: redo_pos,
+            button: egui::PointerButton::Primary,
+            pressed: true,
+            modifiers: egui::Modifiers::NONE,
+        }],
+    );
+    harness.frame_at(
+        390.0,
+        844.0,
+        4.1,
+        vec![egui::Event::PointerButton {
+            pos: redo_pos,
+            button: egui::PointerButton::Primary,
+            pressed: false,
+            modifiers: egui::Modifiers::NONE,
+        }],
+    );
+    assert_eq!(harness.app.doc().total_objects_on_page(), objects_before);
 }
 
 #[test]
