@@ -928,6 +928,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     panels::brush_studio_window(app);
     dialogs::pwa_install_dialog(app);
     let eye_id = egui::Id::unique("firecraft_activate_eyedropper");
+    let auto_eye_id = egui::Id::unique("firecraft_auto_eyedropper_target");
     if app
         .ctx
         .data(|d| d.get_temp::<bool>(eye_id).unwrap_or(false))
@@ -936,7 +937,10 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
             d.remove_temp::<String>(egui::Id::unique("firecraft_activate_eyedropper_target"))
         });
         app.ctx.data_mut(|d| d.remove::<bool>(eye_id));
-        let prev_tool = app.tool;
+        let prev_tool = app
+            .pending_eyedropper
+            .map(|(_, prev)| prev)
+            .unwrap_or(app.tool);
         app.set_tool(crate::app::Tool::Picker);
         match target_widget_id
             .as_deref()
@@ -944,12 +948,26 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         {
             Some(target) => {
                 app.pending_eyedropper = Some((target, prev_tool));
-                app.status = "Eyedropper: click the canvas to sample this color".to_string();
+                app.status =
+                    "Eyedropper: click anywhere on the canvas to sample this color".to_string();
             }
             None => {
                 app.status =
                     "Eyedropper (I): click anywhere on the canvas to sample a color".to_string();
             }
+        }
+    } else if let Some(auto_widget_id) = app.ctx.data_mut(|d| d.remove_temp::<String>(auto_eye_id))
+        && let Some(target) = eyedropper_target_from_widget_id(&auto_widget_id)
+    {
+        // Auto-eyedropper while a color picker is open and the pointer is over the canvas:
+        // preserve the user's real active tool so releasing/closing restores it cleanly.
+        let prev_tool = app
+            .pending_eyedropper
+            .map(|(_, prev)| prev)
+            .unwrap_or(app.tool);
+        app.pending_eyedropper = Some((target, prev_tool));
+        if app.tool != crate::app::Tool::Picker {
+            app.set_tool(crate::app::Tool::Picker);
         }
     }
     dialogs::keyboard_shortcuts_dialog(app);
@@ -1836,8 +1854,11 @@ fn eyedropper_target_from_widget_id(widget_id: &str) -> Option<crate::app::Eyedr
         | "prop_obj_fill_swatch"
         | "prop_picker_fill"
         | "prop_bucket_fill"
-        | "multi_sel_fill" => Some(EyedropperTarget::SelectedFill),
+        | "multi_sel_fill"
+        | "tools_fill_swatch" => Some(EyedropperTarget::SelectedFill),
+        "tools_stroke_swatch" => Some(EyedropperTarget::SelectedStroke),
         "prop_canvas_bg_swatch" => Some(EyedropperTarget::CanvasBg),
+        "pop_grad_stop_col" => Some(EyedropperTarget::GradientStop),
         _ => None,
     }
 }
