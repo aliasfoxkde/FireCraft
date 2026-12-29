@@ -6,7 +6,7 @@ Read first: [findings](../audits/FINISH-PROGRAM-FINDINGS-2026-12-29.md), [histor
 
 | ID | Status | Task | Done when |
 |---|---|---|---|
-| FIN-00 | TODO | Fetch; list open PRs, branches, worktrees and who owns which files | Written in the handoff; no overlap with another agent |
+| FIN-00 | DONE (`3a6e0ff`, inventory in handoff session log) | Fetch; list open PRs, branches, worktrees and who owns which files | Written in the handoff; no overlap with another agent |
 | FIN-01 | TODO | Resolve unreachable files. For each, diff against the live code, port any missing behavior with a test, then delete the copy. Do **not** just add `mod` lines | `check_unreachable_sources.py` exits 0; clippy and tests pass |
 | FIN-01a | TODO | Run that script in CI | CI fails on a new unreachable file |
 | FIN-02 | TODO | Stop passing AI key and body as process arguments (HTTP client, or `curl --config -` on stdin) | Test shows neither appears in arguments; errors never echo the key |
