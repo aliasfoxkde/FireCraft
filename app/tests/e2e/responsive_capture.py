@@ -30,11 +30,13 @@ def main() -> int:
     parser.add_argument("--url", required=True)
     parser.add_argument("--out", type=Path, default=Path("docs/audits/responsive-mobile-tablet-2026-12-27/evidence"))
     parser.add_argument("--sha", default="unknown-dirty-worktree")
+    parser.add_argument("--harness-sha", default="unknown-dirty-worktree")
     parser.add_argument("--seconds", type=float, default=4.0)
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     receipt = {
         "source_sha": args.sha,
+        "harness_sha": args.harness_sha,
         "browser_capture": "Playwright Chromium headless; emulation only, not a physical device",
         "run_seconds": args.seconds,
         "viewports": {},
@@ -67,6 +69,8 @@ def main() -> int:
             state = page.locator("html").get_attribute("data-firecraft-state")
             if state != "ready":
                 failures.append(f"{name}: app state is {state!r}")
+            baseline = args.out / f"{name}-baseline.png"
+            page.screenshot(path=str(baseline), full_page=True)
             page.evaluate(
                 """() => {
                     window.__rmtFrames = [];
@@ -81,6 +85,10 @@ def main() -> int:
                     requestAnimationFrame(sample);
                     window.__rmtInput = [];
                     window.__rmtScroll = [];
+                    window.__rmtTouch = { start: 0, move: 0, end: 0 };
+                    document.addEventListener('touchstart', () => window.__rmtTouch.start++, {capture: true});
+                    document.addEventListener('touchmove', () => window.__rmtTouch.move++, {capture: true});
+                    document.addEventListener('touchend', () => window.__rmtTouch.end++, {capture: true});
                     document.addEventListener('pointerdown', () => {
                         const mark = performance.now();
                         requestAnimationFrame(() => window.__rmtInput.push(performance.now() - mark));
@@ -91,11 +99,40 @@ def main() -> int:
                     }, {capture: true, passive: true});
                 }"""
             )
-            page.mouse.click(width * 0.52, height * 0.48)
+            touch_context = name != "desktop"
+            if touch_context:
+                page.touchscreen.tap(width * 0.52, height * 0.48)
+            else:
+                page.mouse.click(width * 0.52, height * 0.48)
+            interactions = {"touch_context": touch_context, "touchscreen_tap": touch_context}
             if width < 900:
-                page.mouse.click(width * 0.7, height - 27)
+                if touch_context:
+                    page.touchscreen.tap(22, 24)
+                    menu_capture = args.out / f"{name}-menu.png"
+                    page.screenshot(path=str(menu_capture), full_page=True)
+                    page.touchscreen.tap(22, 24)
+                    interactions["hamburger_menu_tapped"] = True
+                    page.touchscreen.tap(width * 0.7, height - 27)
+                    page.touchscreen.tap(width * 0.1, height - 27)
+                    cdp = context.new_cdp_session(page)
+                    x = width * 0.1
+                    cdp.send("Input.dispatchTouchEvent", {
+                        "type": "touchStart",
+                        "touchPoints": [{"x": x, "y": height - 27, "id": 1, "radiusX": 1, "radiusY": 1, "force": 1}],
+                    })
+                    cdp.send("Input.dispatchTouchEvent", {
+                        "type": "touchMove",
+                        "touchPoints": [{"x": x, "y": height - 105, "id": 1, "radiusX": 1, "radiusY": 1, "force": 1}],
+                    })
+                    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+                    cdp.detach()
+                    interactions["tools_properties_swipe_dispatched"] = True
+                else:
+                    page.mouse.click(width * 0.7, height - 27)
                 page.mouse.move(width * 0.55, height - 82)
                 page.mouse.wheel(100, 0)
+                interactions["panel_destination_tap"] = True
+                interactions["tool_shelf_scroll"] = True
             time.sleep(args.seconds)
             metrics = page.evaluate(
                 """() => {
@@ -107,6 +144,7 @@ def main() -> int:
                         frame_ms_p50: pct(0.50), frame_ms_p95: pct(0.95), frame_ms_p99: pct(0.99),
                         input_to_next_raf_ms: window.__rmtInput,
                         scroll_to_next_raf_ms: window.__rmtScroll,
+                        touch_events: window.__rmtTouch,
                         viewport: { width: innerWidth, height: innerHeight, dpr: devicePixelRatio },
                         canvas_css: canvas ? { width: canvas.clientWidth, height: canvas.clientHeight } : null,
                         memory: performance.memory ? { used_js_bytes: performance.memory.usedJSHeapSize } : null,
@@ -124,7 +162,10 @@ def main() -> int:
                 "ready_ms": round(ready_ms, 2),
                 "metrics": metrics,
                 "page_errors": errors,
+                "interactions": interactions,
                 "screenshot": str(screenshot),
+                "baseline_screenshot": str(baseline),
+                "menu_screenshot": str(args.out / f"{name}-menu.png") if width < 900 else None,
             }
             if errors:
                 failures.extend(f"{name}: {error}" for error in errors)
