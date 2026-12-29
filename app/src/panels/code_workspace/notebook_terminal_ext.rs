@@ -636,6 +636,7 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
 
             if avail_w >= 820.0 {
                 let mut tallest_content = 0.0_f32;
+                ui.spacing_mut().item_spacing.x = gap;
                 ui.columns(3, |cols| {
                     let h0 = draw_global_card(&mut cols[0], app);
                     let h1 = draw_security_card(&mut cols[1], app);
