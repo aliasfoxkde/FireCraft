@@ -32,6 +32,8 @@ This plan is the cross-workstream index. Existing specialized plans and ledgers 
 | G7 — Diagram Studio | G2, G4 | Complete semantic persistence before broad editing; then pages/layers/ports, layouts/rules, subprocesses, interchange, data and SDK phases in the scoped ledger’s order. | DIA-020 onward acceptance with format-specific fixtures; no VBA/SVG/community code execution. |
 | G8 — release certification | G3–G7 | Fuzzing, performance, accessibility, native/WASM parity, supply chain and documentation review. | Exact-SHA CI and platform receipts; claims match demonstrated support; no unresolved P0 data-loss/security defects. |
 
+The first source-backed canonical mutation-path inventory is in [the standalone app audit](../audits/APP-CANONICAL-MUTATION-PATH-AUDIT-2026-12-28.md). It confirms that the release app has one live session/history authority but that the repository still has a separate root document/engine tree. G2 stays open until a fidelity map and safe convergence gates close that gap.
+
 ## G1 persistence slice design and implementation
 
 The native workspace snapshot writer previously called `std::fs::write` on the live file, which truncates it before the new JSON is fully written. The same helper was used by migration rollback; migration backups were also written directly. The implementation now replaces the writer behind the existing `write_stored_to` seam with a same-directory, uniquely named temporary file, `create_new`, `write_all`, `sync_all`, atomic rename and best-effort cleanup. Unix temp files use mode `0600`; no new dependency or caller-facing API was added. The backup path uses the same writer.
