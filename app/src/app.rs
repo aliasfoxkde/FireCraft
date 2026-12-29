@@ -32,6 +32,25 @@ fn snap_touch_rotation_delta(delta: f32) -> Option<f32> {
     nearest.map(|(_, target)| target)
 }
 
+fn orient_default_document_dimensions(
+    width: f32,
+    height: f32,
+    viewport: Vec2,
+    touch: bool,
+) -> (f32, f32) {
+    let default_landscape = (width - constants::DEFAULT_WIDTH).abs() < 0.5
+        && (height - constants::DEFAULT_HEIGHT).abs() < 0.5;
+    let default_portrait = (width - constants::DEFAULT_HEIGHT).abs() < 0.5
+        && (height - constants::DEFAULT_WIDTH).abs() < 0.5;
+    if !touch || !(default_landscape || default_portrait) {
+        return (width, height);
+    }
+    match (viewport.x < viewport.y, width > height) {
+        (true, true) | (false, false) => (height, width),
+        _ => (width, height),
+    }
+}
+
 use image::GenericImageView;
 
 use eframe::egui::{self, Color32, Context, TextureHandle, Vec2};
@@ -7773,6 +7792,14 @@ impl FireCraft {
             self.status = format!("New Document pre-sized to clipboard ({:.0}×{:.0} px)", w, h);
         } else {
             self.clipboard_prefill = None;
+            let (width, height) = orient_default_document_dimensions(
+                self.new_doc_width,
+                self.new_doc_height,
+                self.ctx.content_rect().size(),
+                self.ctx.input(|input| input.has_touch_screen()),
+            );
+            self.new_doc_width = width;
+            self.new_doc_height = height;
         }
         self.show_new_dialog = true;
     }

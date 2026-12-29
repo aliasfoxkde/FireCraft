@@ -1,6 +1,41 @@
 use super::*;
 
 #[test]
+fn new_document_default_orientation_follows_touch_viewport_without_rewriting_custom_size() {
+    assert_eq!(
+        orient_default_document_dimensions(
+            constants::DEFAULT_WIDTH,
+            constants::DEFAULT_HEIGHT,
+            Vec2::new(390.0, 844.0),
+            true,
+        ),
+        (constants::DEFAULT_HEIGHT, constants::DEFAULT_WIDTH)
+    );
+    assert_eq!(
+        orient_default_document_dimensions(
+            constants::DEFAULT_HEIGHT,
+            constants::DEFAULT_WIDTH,
+            Vec2::new(844.0, 390.0),
+            true,
+        ),
+        (constants::DEFAULT_WIDTH, constants::DEFAULT_HEIGHT)
+    );
+    assert_eq!(
+        orient_default_document_dimensions(640.0, 480.0, Vec2::new(390.0, 844.0), true),
+        (640.0, 480.0)
+    );
+    assert_eq!(
+        orient_default_document_dimensions(
+            constants::DEFAULT_WIDTH,
+            constants::DEFAULT_HEIGHT,
+            Vec2::new(390.0, 844.0),
+            false,
+        ),
+        (constants::DEFAULT_WIDTH, constants::DEFAULT_HEIGHT)
+    );
+}
+
+#[test]
 fn initial_status_does_not_claim_complete_feature_parity() {
     let app = FireCraft::new(None);
     let wasm_shell = include_str!("../../../index.html");

@@ -136,6 +136,20 @@ def main() -> int:
                     page.wait_for_timeout(100)
                     menu_scroll_capture = args.out / f"{name}-menu-scroll.png"
                     page.screenshot(path=str(menu_scroll_capture), full_page=True)
+                    cdp = context.new_cdp_session(page)
+                    cdp.send("Input.dispatchTouchEvent", {
+                        "type": "touchStart",
+                        "touchPoints": [{"x": menu_x, "y": height * 0.42, "id": 3, "radiusX": 1, "radiusY": 1, "force": 1}],
+                    })
+                    cdp.send("Input.dispatchTouchEvent", {
+                        "type": "touchMove",
+                        "touchPoints": [{"x": menu_x, "y": height * 0.08, "id": 3, "radiusX": 1, "radiusY": 1, "force": 1}],
+                    })
+                    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+                    cdp.detach()
+                    page.wait_for_timeout(100)
+                    menu_bottom_capture = args.out / f"{name}-menu-bottom.png"
+                    page.screenshot(path=str(menu_bottom_capture), full_page=True)
                     page.touchscreen.tap(22, 24)
                     page.wait_for_timeout(100)
                     interactions["hamburger_menu_tapped"] = True
@@ -196,6 +210,7 @@ def main() -> int:
                 "menu_screenshot": str(args.out / f"{name}-menu.png") if width < 900 else None,
                 "notifications_screenshot": str(args.out / f"{name}-notifications.png") if name == "phone-portrait" else None,
                 "menu_scroll_screenshot": str(args.out / f"{name}-menu-scroll.png") if width < 900 else None,
+                "menu_bottom_screenshot": str(args.out / f"{name}-menu-bottom.png") if width < 900 else None,
             }
             if errors:
                 failures.extend(f"{name}: {error}" for error in errors)
