@@ -133,9 +133,12 @@ pub fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                     .fill(row_fill)
                                     .inner_margin(egui::Margin::symmetric(5, 3))
                                     .show(ui, |ui| {
+                                        let max_row_w = ui.available_width().max(120.0);
+                                        ui.set_max_width(max_row_w);
                                         ui.set_min_height(row_h - 6.0);
                                         ui.horizontal(|ui| {
-                                            ui.spacing_mut().item_spacing = Vec2::new(8.0, 0.0);
+                                            ui.set_max_width(max_row_w);
+                                            ui.spacing_mut().item_spacing = Vec2::new(6.0, 0.0);
                                             let (thumb, _) =
                                                 ui.allocate_exact_size(thumb_sz, Sense::hover());
                                             paint_page_thumbnail(
@@ -614,7 +617,7 @@ pub fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                 .show(ui, |ui| {
                     egui::ScrollArea::vertical()
                         .id_salt("layers_tab_scroll")
-                        .max_height((ui.available_height() - 42.0).max(110.0))
+                        .max_height((ui.available_height() - 30.0).max(110.0))
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
                             for (li, layer) in layers.iter().enumerate().rev() {

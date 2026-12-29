@@ -1637,11 +1637,16 @@ impl FireCraft {
         vec![
             PanelGroup {
                 id: 1,
-                tabs: vec![PanelId::Optimize, PanelId::History, PanelId::Align],
+                tabs: vec![
+                    PanelId::Optimize,
+                    PanelId::History,
+                    PanelId::Align,
+                    PanelId::Path,
+                ],
                 active_tab: 0,
                 zone: DockZone::RightOuter,
                 collapsed: false,
-                body_height: 182.0,
+                body_height: 188.0,
                 floating_pos: egui::pos2(740.0, 62.0),
                 floating_width: 286.0,
                 stack_parent: None,
@@ -1652,12 +1657,12 @@ impl FireCraft {
                     PanelId::Layers,
                     PanelId::Pages,
                     PanelId::States,
-                    PanelId::Behaviors,
+                    PanelId::Styles,
                 ],
                 active_tab: 0,
                 zone: DockZone::RightOuter,
                 collapsed: false,
-                body_height: 220.0,
+                body_height: 210.0,
                 floating_pos: egui::pos2(740.0, 270.0),
                 floating_width: 286.0,
                 stack_parent: None,
@@ -1668,7 +1673,7 @@ impl FireCraft {
                     PanelId::ColorPalette,
                     PanelId::ColorMixer,
                     PanelId::Swatches,
-                    PanelId::Styles,
+                    PanelId::CssProperties,
                 ],
                 active_tab: 0,
                 zone: DockZone::RightOuter,
@@ -1683,17 +1688,14 @@ impl FireCraft {
                 id: 4,
                 tabs: vec![
                     PanelId::AutoShapes,
-                    PanelId::AutoShapeProps,
                     PanelId::ImageEditing,
+                    PanelId::Behaviors,
                     PanelId::Info,
-                    PanelId::SpecialChars,
-                    PanelId::Path,
                 ],
                 active_tab: 0,
                 zone: DockZone::RightOuter,
                 collapsed: false,
-                // Tallest tab wins (Path panel rows) so no tab clips.
-                body_height: 316.0,
+                body_height: 256.0,
                 floating_pos: egui::pos2(740.0, 600.0),
                 floating_width: 286.0,
                 stack_parent: None,
@@ -1701,15 +1703,15 @@ impl FireCraft {
             PanelGroup {
                 id: 5,
                 tabs: vec![
+                    PanelId::SpecialChars,
                     PanelId::DocumentLibrary,
-                    PanelId::CommonLibrary,
-                    PanelId::CssProperties,
                     PanelId::Url,
+                    PanelId::AutoShapeProps,
                 ],
                 active_tab: 0,
                 zone: DockZone::RightOuter,
                 collapsed: false,
-                body_height: 240.0,
+                body_height: 212.0,
                 floating_pos: egui::pos2(740.0, 720.0),
                 floating_width: 286.0,
                 stack_parent: None,
@@ -3593,7 +3595,7 @@ impl FireCraft {
         self.snap_to_objects = true;
         self.show_guides = true;
         self.show_slices = true;
-        self.infinite_canvas = true;
+        self.infinite_canvas = false;
         self.onion_skin = false;
         self.api_config = crate::api_server::ApiAccessConfig::default();
         self.memory_entries.clear();
@@ -7300,10 +7302,24 @@ impl FireCraft {
                 };
             }
             DragKind::Create => {
-                let lo = drag.start.min(doc_pos);
-                let hi = drag.start.max(doc_pos);
+                let mut lo = drag.start.min(doc_pos);
+                let mut hi = drag.start.max(doc_pos);
                 if hi.x - lo.x < 2.0 && hi.y - lo.y < 2.0 {
-                    return;
+                    if matches!(
+                        self.tool,
+                        Tool::Rectangle
+                            | Tool::RoundedRect
+                            | Tool::Ellipse
+                            | Tool::Polygon
+                            | Tool::Star
+                    ) {
+                        const CLICK_HALF: f32 = 60.0;
+                        let half = Vec2::splat(CLICK_HALF);
+                        lo = drag.start - half;
+                        hi = drag.start + half;
+                    } else {
+                        return;
+                    }
                 }
                 self.push_undo("Draw");
                 let kind = match self.tool {
