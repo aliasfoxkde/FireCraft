@@ -117,7 +117,7 @@ def main() -> int:
                         page.wait_for_timeout(100)
                         notifications_capture = args.out / f"{name}-notifications.png"
                         page.screenshot(path=str(notifications_capture), full_page=True)
-                        page.keyboard.press("Escape")
+                        page.touchscreen.tap(width - 40, 74)
                         page.wait_for_timeout(100)
                         page.touchscreen.tap(22, 24)
                         page.wait_for_timeout(100)
