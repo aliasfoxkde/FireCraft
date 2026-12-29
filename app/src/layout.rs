@@ -1900,7 +1900,10 @@ mod eyedropper_target_tests {
 
     #[test]
     fn unsupported_widget_ids_fall_back_to_a_plain_pick() {
-        assert_eq!(eyedropper_target_from_widget_id("pop_grad_stop_col"), None);
+        assert_eq!(
+            eyedropper_target_from_widget_id("pop_grad_stop_col"),
+            Some(EyedropperTarget::GradientStop)
+        );
         assert_eq!(eyedropper_target_from_widget_id("opt_matte_swatch"), None);
         assert_eq!(
             eyedropper_target_from_widget_id("effect:not_a_number"),
