@@ -2225,6 +2225,7 @@ Current version: **0.4.9**.
 
 ### Documentation
 
+- record lifecycle and current-main evidence (f7c7508a)
 - refresh generated changelog (fbb7a1bb)
 - **ci**: record post-change gate timings (#441) (aeee8345)
 - refresh generated changelog (e44e8556)
