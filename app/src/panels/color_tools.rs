@@ -18,35 +18,51 @@ fn with_unmultiplied_alpha(color: Color32, base_rgb: [u8; 3], a: u8) -> Color32 
     Color32::from_rgba_unmultiplied(rgb[0], rgb[1], rgb[2], a)
 }
 
-pub(super) fn cs6_color_button(
-    ui: &mut Ui,
-    id_salt: &str,
+/// Paint a refined Fireworks CS6 framed color swatch with a 1px outer border,
+/// 1px inner recessed gutter (so dark and bright colors always separate cleanly
+/// from the frame), transparent checkerboard / red-slash None state, and a
+/// crisp bottom-right dropdown caret (`▾`).
+pub(super) fn paint_cs6_swatch(
+    painter: &egui::Painter,
+    rect: Rect,
+    color: Color32,
+    is_none: bool,
+    hovered: bool,
     p: crate::theme::Palette,
-    color: &mut Color32,
-    has_color: Option<&mut bool>,
-) -> bool {
-    let is_none = has_color.as_ref().is_some_and(|h| !**h);
-    let (well_r, well_resp) = ui.allocate_exact_size(Vec2::new(26.0, 18.0), Sense::click());
-    well_resp.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{id_salt} color"))
-    });
-    let painter = ui.painter();
+) {
+    let radius = 2.0;
+    let gutter_bg = if p.is_dark() {
+        Color32::from_rgb(24, 26, 30)
+    } else {
+        Color32::from_gray(244)
+    };
+    let outer_border = if hovered {
+        p.accent
+    } else if p.is_dark() {
+        Color32::from_gray(88)
+    } else {
+        Color32::from_gray(145)
+    };
+    // Outer frame + recessed inner gutter
+    painter.rect_filled(rect, radius, gutter_bg);
+
+    let well = rect.shrink(2.0);
     if is_none || color.a() < 255 {
-        // Checkerboard background
-        for cy in 0..3 {
-            for cx in 0..4 {
+        let cols = 4usize;
+        let rows = 3usize;
+        let cw = well.width() / cols as f32;
+        let ch = well.height() / rows as f32;
+        for cy in 0..rows {
+            for cx in 0..cols {
                 let c = if (cx + cy) % 2 == 0 {
-                    Color32::from_gray(230)
+                    Color32::from_gray(228)
                 } else {
-                    Color32::from_gray(180)
+                    Color32::from_gray(176)
                 };
                 painter.rect_filled(
                     Rect::from_min_size(
-                        pos2(
-                            well_r.left() + cx as f32 * 6.5,
-                            well_r.top() + cy as f32 * 6.0,
-                        ),
-                        Vec2::new(6.5, 6.0),
+                        pos2(well.left() + cx as f32 * cw, well.top() + cy as f32 * ch),
+                        Vec2::new(cw, ch),
                     ),
                     0.0,
                     c,
@@ -55,84 +71,85 @@ pub(super) fn cs6_color_button(
         }
     }
     if is_none {
-        painter.rect_filled(well_r.shrink(1.0), 0.0, Color32::from_white_alpha(200));
+        painter.rect_filled(well, 0.5, Color32::from_rgb(248, 248, 248));
         painter.line_segment(
             [
-                pos2(well_r.left() + 2.0, well_r.bottom() - 2.0),
-                pos2(well_r.right() - 2.0, well_r.top() + 2.0),
+                pos2(well.left() + 1.0, well.bottom() - 1.0),
+                pos2(well.right() - 1.0, well.top() + 1.0),
             ],
-            Stroke::new(1.5, Color32::from_rgb(200, 36, 36)),
+            Stroke::new(1.6, Color32::from_rgb(220, 38, 38)),
         );
     } else {
-        painter.rect_filled(well_r.shrink(1.0), 0.0, *color);
+        painter.rect_filled(well, 0.5, color);
     }
-    // Fireworks CS6 beveled swatch frame: subtle top-left inner recess + outer border
-    let inner = well_r.shrink(1.5);
-    let recess_col = Color32::from_rgba_unmultiplied(0, 0, 0, 75);
+
+    // Subtle inner top-left recess shadow inside the color well for depth
+    let recess_col = Color32::from_rgba_unmultiplied(0, 0, 0, 48);
     painter.line_segment(
-        [inner.left_top(), inner.right_top()],
+        [well.left_top(), well.right_top()],
         Stroke::new(1.0, recess_col),
     );
     painter.line_segment(
-        [inner.left_top(), inner.left_bottom()],
+        [well.left_top(), well.left_bottom()],
         Stroke::new(1.0, recess_col),
     );
-    let border_hi = if well_resp.hovered() {
-        p.accent
-    } else if p.is_dark() {
-        Color32::from_gray(95)
-    } else {
-        Color32::from_gray(245)
-    };
-    let border_lo = if well_resp.hovered() {
-        p.accent
-    } else if p.is_dark() {
-        Color32::from_gray(24)
-    } else {
-        Color32::from_gray(120)
-    };
-    painter.line_segment(
-        [well_r.left_top(), well_r.right_top()],
-        Stroke::new(1.0, border_hi),
+
+    // Crisp outer border
+    painter.rect_stroke(
+        rect,
+        radius,
+        Stroke::new(1.0, outer_border),
+        egui::StrokeKind::Inside,
     );
-    painter.line_segment(
-        [well_r.left_top(), well_r.left_bottom()],
-        Stroke::new(1.0, border_hi),
-    );
-    painter.line_segment(
-        [well_r.left_bottom(), well_r.right_bottom()],
-        Stroke::new(1.0, border_lo),
-    );
-    painter.line_segment(
-        [well_r.right_top(), well_r.right_bottom()],
-        Stroke::new(1.0, border_lo),
-    );
-    // Fireworks CS6 bottom-right downward dropdown arrow (▾) on a subtle corner chip
-    let br = well_r.right_bottom();
-    let chip = Rect::from_min_max(pos2(br.x - 8.5, br.y - 6.5), pos2(br.x - 1.0, br.y - 1.0));
+
+    // Crisp bottom-right dropdown caret (▾) on a subtle corner chip
+    let br = rect.right_bottom();
+    let chip = Rect::from_min_max(pos2(br.x - 8.0, br.y - 6.0), pos2(br.x - 1.0, br.y - 1.0));
     painter.rect_filled(
         chip,
-        0.0,
+        1.0,
         if p.is_dark() {
-            Color32::from_rgba_unmultiplied(28, 30, 34, 215)
+            Color32::from_rgba_unmultiplied(24, 26, 30, 225)
         } else {
-            Color32::from_rgba_unmultiplied(245, 245, 245, 230)
+            Color32::from_rgba_unmultiplied(246, 246, 246, 235)
         },
     );
     let ac = chip.center();
     painter.add(egui::Shape::convex_polygon(
         vec![
-            pos2(ac.x - 2.6, ac.y - 1.1),
-            pos2(ac.x + 2.6, ac.y - 1.1),
-            pos2(ac.x, ac.y + 1.8),
+            pos2(ac.x - 2.4, ac.y - 1.0),
+            pos2(ac.x + 2.4, ac.y - 1.0),
+            pos2(ac.x, ac.y + 1.6),
         ],
         if p.is_dark() {
-            Color32::from_gray(230)
+            Color32::from_gray(225)
         } else {
-            Color32::from_gray(25)
+            Color32::from_gray(30)
         },
         Stroke::NONE,
     ));
+}
+
+pub(super) fn cs6_color_button(
+    ui: &mut Ui,
+    id_salt: &str,
+    p: crate::theme::Palette,
+    color: &mut Color32,
+    has_color: Option<&mut bool>,
+) -> bool {
+    let is_none = has_color.as_ref().is_some_and(|h| !**h);
+    let (well_r, well_resp) = ui.allocate_exact_size(Vec2::new(24.0, 20.0), Sense::click());
+    well_resp.widget_info(|| {
+        egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{id_salt} color"))
+    });
+    paint_cs6_swatch(
+        ui.painter(),
+        well_r,
+        *color,
+        is_none,
+        well_resp.hovered(),
+        p,
+    );
 
     let open_id = ui.make_persistent_id((id_salt, "open"));
     let wheel_id = ui.make_persistent_id((id_salt, "wheel"));
@@ -154,10 +171,12 @@ pub(super) fn cs6_color_button(
             data.insert_temp(rgb_id, [r, g, b]);
         });
     }
-    if well_resp
-        .on_hover_text("Click to open CS6 Color Swatch & Transparency Picker")
-        .clicked()
-    {
+    let tip = if is_none {
+        "None — Click to pick color".to_string()
+    } else {
+        format!("{} — Click to pick color", colors::hex_of(*color))
+    };
+    if well_resp.on_hover_text(tip).clicked() {
         is_open = !is_open;
         just_opened = is_open;
         if is_open {

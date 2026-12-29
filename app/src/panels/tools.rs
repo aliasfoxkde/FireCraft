@@ -1267,49 +1267,25 @@ fn cs6_color_controls_in_rail(ui: &mut Ui, app: &mut FireCraft, p: crate::theme:
     let draw_swatch_row =
         |ui: &mut Ui, icon: icons::Icon, color: Color32, tip: &str| -> egui::Response {
             ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
+                ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
                 let (ic_r, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
                 icons::draw(ui.painter(), ic_r, icon, p.text_dim, 1.0);
-                let sw_w = (ui.available_width() - 2.0).clamp(20.0, 32.0);
-                let (sw_r, resp) = ui.allocate_exact_size(Vec2::new(sw_w, 16.0), Sense::click());
-                let painter = ui.painter();
-                painter.rect_filled(sw_r, 0.0, p.well);
-                let inner = sw_r.shrink(1.5);
-                if color.a() == 0 {
-                    // Transparent / None: white box with diagonal red slash (CS6 style).
-                    painter.rect_filled(inner, 0.0, Color32::WHITE);
-                    painter.line_segment(
-                        [inner.left_bottom(), inner.right_top()],
-                        Stroke::new(1.8, Color32::from_rgb(220, 38, 38)),
-                    );
-                } else {
-                    painter.rect_filled(inner, 0.0, color);
-                }
-                painter.rect_stroke(
+                let sw_w = (ui.available_width() - 2.0).clamp(22.0, 28.0);
+                let (sw_r, resp) = ui.allocate_exact_size(Vec2::new(sw_w, 18.0), Sense::click());
+                super::color_tools::paint_cs6_swatch(
+                    ui.painter(),
                     sw_r,
-                    0.0,
-                    Stroke::new(
-                        1.0,
-                        if resp.hovered() {
-                            p.selection
-                        } else {
-                            p.text_dim
-                        },
-                    ),
-                    egui::StrokeKind::Inside,
+                    color,
+                    color.a() == 0,
+                    resp.hovered(),
+                    p,
                 );
-                // Small dropdown triangle in bottom-right corner
-                let tri = pos2(sw_r.right() - 5.5, sw_r.bottom() - 1.5);
-                painter.add(egui::Shape::convex_polygon(
-                    vec![
-                        tri,
-                        pos2(tri.x + 4.0, tri.y),
-                        pos2(tri.x + 4.0, tri.y - 4.0),
-                    ],
-                    p.text_dim,
-                    Stroke::NONE,
-                ));
-                resp.on_hover_text(tip)
+                let full_tip = if color.a() == 0 {
+                    format!("{tip} (None)")
+                } else {
+                    format!("{tip} ({})", crate::colors::hex_of(color))
+                };
+                resp.on_hover_text(full_tip)
             })
             .inner
         };
@@ -1361,27 +1337,76 @@ fn cs6_color_controls_in_rail(ui: &mut Ui, app: &mut FireCraft, p: crate::theme:
         }
     });
 
-    ui.add_space(3.0);
-    // CS6 3-button quick row: Default Colors | No Fill | Swap Fill & Stroke
+    ui.add_space(4.0);
+    // CS6 3-button quick row: Default B&W | No Color (red slash box) | Swap Fill & Stroke
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
-        let btn_w = ((ui.available_width() - 4.0) / 3.0).clamp(14.0, 18.0);
-        for (icon, tip, action) in [
-            (icons::Icon::SquareHalf, "Default Colors (D)", 1u8),
-            (icons::Icon::DropSlash, "No Fill on Selection", 2u8),
-            (icons::Icon::Swap, "Swap Fill & Stroke (X)", 0u8),
+        let btn_w = ((ui.available_width() - 4.0) / 3.0).clamp(15.0, 18.0);
+        for (kind, tip, action) in [
+            (0u8, "Default Colors — Black Stroke / White Fill (D)", 1u8),
+            (1u8, "No Color — Clear Fill on Selection", 2u8),
+            (2u8, "Swap Fill & Stroke Colors (X)", 0u8),
         ] {
             let (rect, resp) = ui.allocate_exact_size(Vec2::new(btn_w, 16.0), Sense::click());
+            let painter = ui.painter();
             if resp.hovered() {
-                ui.painter().rect_filled(rect, 0.0, p.well);
-                ui.painter().rect_stroke(
+                painter.rect_filled(rect, 2.0, p.well);
+                painter.rect_stroke(
                     rect,
-                    0.0,
+                    2.0,
                     Stroke::new(1.0, p.accent),
                     egui::StrokeKind::Inside,
                 );
             }
-            icons::draw(ui.painter(), rect, icon, p.text_dim, 1.0);
+            let c = rect.center();
+            match kind {
+                0 => {
+                    // Authentic CS6 overlapping black/white mini-squares
+                    let back = Rect::from_min_size(pos2(c.x - 1.0, c.y - 1.0), Vec2::splat(7.0));
+                    let front = Rect::from_min_size(pos2(c.x - 5.5, c.y - 5.5), Vec2::splat(7.0));
+                    painter.rect_filled(back, 0.5, Color32::WHITE);
+                    painter.rect_stroke(
+                        back,
+                        0.5,
+                        Stroke::new(1.0, Color32::from_gray(80)),
+                        egui::StrokeKind::Inside,
+                    );
+                    painter.rect_filled(front, 0.5, Color32::from_gray(18));
+                    painter.rect_stroke(
+                        front,
+                        0.5,
+                        Stroke::new(1.0, Color32::from_gray(165)),
+                        egui::StrokeKind::Inside,
+                    );
+                }
+                1 => {
+                    // Authentic CS6 white mini-box with crisp diagonal red slash
+                    let box_r = Rect::from_center_size(c, Vec2::splat(10.0));
+                    painter.rect_filled(box_r, 1.0, Color32::from_rgb(245, 245, 245));
+                    painter.line_segment(
+                        [
+                            pos2(box_r.left() + 1.5, box_r.bottom() - 1.5),
+                            pos2(box_r.right() - 1.5, box_r.top() + 1.5),
+                        ],
+                        Stroke::new(1.6, Color32::from_rgb(220, 38, 38)),
+                    );
+                    painter.rect_stroke(
+                        box_r,
+                        1.0,
+                        Stroke::new(1.0, Color32::from_gray(95)),
+                        egui::StrokeKind::Inside,
+                    );
+                }
+                _ => {
+                    icons::draw(
+                        painter,
+                        rect.shrink(1.0),
+                        icons::Icon::Swap,
+                        p.text_dim,
+                        1.1,
+                    );
+                }
+            }
             if resp.on_hover_text(tip).clicked() {
                 apply_color_view_action(app, action);
             }
