@@ -2169,7 +2169,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 .corner_radius(3.0)
                                 .inner_margin(egui::Margin::symmetric(6, 4))
                                 .show(ui, |ui| {
-                                    ui.spacing_mut().item_spacing = Vec2::new(4.0, 3.0);
+                                    ui.spacing_mut().item_spacing = Vec2::new(5.0, 3.0);
                                     ui.horizontal(|ui| {
                                         ui.label(
                                             RichText::new(format!("◆ {}", smart.kind.label()))
@@ -2177,7 +2177,20 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                                 .strong()
                                                 .color(p.accent),
                                         );
-                                        ui.add_space(6.0);
+                                        ui.add_space(4.0);
+                                        if ui
+                                            .small_button("Reset")
+                                            .on_hover_text("Reset shape parameters to defaults")
+                                            .clicked()
+                                        {
+                                            let def = crate::doc::SmartShapeParams::default_for(
+                                                smart.kind,
+                                                smart.center,
+                                            );
+                                            smart.param1 = def.param1;
+                                            smart.param2 = def.param2;
+                                            changed = true;
+                                        }
                                         if ui
                                             .small_button("Convert to Path")
                                             .on_hover_text(
@@ -2189,176 +2202,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                         }
                                     });
                                     ui.horizontal_wrapped(|ui| {
-                                        match smart.kind {
-                                crate::doc::AutoShapeKind::RoundedRect
-                                | crate::doc::AutoShapeKind::BeveledRect
-                                | crate::doc::AutoShapeKind::ChamferRect => {
-                                    let max_r = smart.half_size.x.min(smart.half_size.y).max(1.0);
-                                    ui.label(RichText::new("Corner:").small().color(p.text_dim));
-                                    if ui.small_button("−").clicked() {
-                                        smart.param1 = (smart.param1 - 4.0).clamp(0.0, max_r);
-                                        changed = true;
-                                    }
-                                    changed |= ui
-                                        .add(
-                                            egui::Slider::new(&mut smart.param1, 0.0..=max_r)
-                                                .suffix(" px"),
-                                        )
-                                        .changed();
-                                    if ui.small_button("+").clicked() {
-                                        smart.param1 = (smart.param1 + 4.0).clamp(0.0, max_r);
-                                        changed = true;
-                                    }
-                                    if ui.small_button("Sharp").clicked() {
-                                        smart.param1 = 0.0;
-                                        changed = true;
-                                    }
-                                    if ui.small_button("Pill").clicked() {
-                                        smart.param1 = max_r;
-                                        changed = true;
-                                    }
-                                }
-                                crate::doc::AutoShapeKind::ArrowLine
-                                | crate::doc::AutoShapeKind::MeasureTool => {
-                                    ui.label(RichText::new("Size:").small().color(p.text_dim));
-                                    changed |= ui
-                                        .add(
-                                            egui::Slider::new(&mut smart.param1, 4.0..=48.0)
-                                                .suffix(" px"),
-                                        )
-                                        .changed();
-                                }
-                                crate::doc::AutoShapeKind::ConnectorLine => {
-                                    ui.label(RichText::new("Bend:").small().color(p.text_dim));
-                                    changed |= ui
-                                        .add(egui::Slider::new(&mut smart.param1, 0.1..=0.9))
-                                        .changed();
-                                }
-                                crate::doc::AutoShapeKind::Star
-                                | crate::doc::AutoShapeKind::Polygon
-                                | crate::doc::AutoShapeKind::Gear => {
-                                    let mut sides = smart.param2.round().clamp(3.0, 100.0) as u32;
-                                    let is_star = smart.param1 < 0.99;
-                                    if ui.selectable_label(!is_star, "Polygon").clicked() {
-                                        smart.param1 = 1.0;
-                                        changed = true;
-                                    }
-                                    if ui.selectable_label(is_star, "Star").clicked() {
-                                        smart.param1 = 0.48;
-                                        changed = true;
-                                    }
-                                    ui.label(RichText::new("Sides:").small().color(p.text_dim));
-                                    if ui.small_button("−").on_hover_text("Remove side/point").clicked()
-                                        && sides > 3
-                                    {
-                                        sides -= 1;
-                                        smart.param2 = sides as f32;
-                                        changed = true;
-                                    }
-                                    if ui
-                                        .add(egui::DragValue::new(&mut sides).range(3..=100))
-                                        .changed()
-                                    {
-                                        smart.param2 = sides as f32;
-                                        changed = true;
-                                    }
-                                    if ui.small_button("+").on_hover_text("Add side/point").clicked()
-                                        && sides < 100
-                                    {
-                                        sides += 1;
-                                        smart.param2 = sides as f32;
-                                        changed = true;
-                                    }
-                                    ui.label(RichText::new("Inner:").small().color(p.text_dim));
-                                    let mut inner_pct = (smart.param1 * 100.0).clamp(10.0, 100.0);
-                                    if ui
-                                        .add(
-                                            egui::Slider::new(&mut inner_pct, 10.0..=100.0)
-                                                .suffix("%"),
-                                        )
-                                        .changed()
-                                    {
-                                        smart.param1 = (inner_pct / 100.0).clamp(0.10, 1.0);
-                                        changed = true;
-                                    }
-                                }
-                                crate::doc::AutoShapeKind::Pie => {
-                                    ui.label(RichText::new("Sweep:").small().color(p.text_dim));
-                                    changed |= ui
-                                        .add(
-                                            egui::Slider::new(&mut smart.param1, 15.0..=350.0)
-                                                .suffix("°"),
-                                        )
-                                        .changed();
-                                    for deg in [90.0_f32, 180.0, 270.0] {
-                                        if ui.small_button(format!("{deg:.0}°")).clicked() {
-                                            smart.param1 = deg;
-                                            changed = true;
-                                        }
-                                    }
-                                    ui.label(RichText::new("Start:").small().color(p.text_dim));
-                                    changed |= ui
-                                        .add(
-                                            egui::Slider::new(&mut smart.param2, -180.0..=180.0)
-                                                .suffix("°"),
-                                        )
-                                        .changed();
-                                }
-                                crate::doc::AutoShapeKind::Donut => {
-                                    ui.label(RichText::new("Hole:").small().color(p.text_dim));
-                                    changed |= ui
-                                        .add(egui::Slider::new(&mut smart.param1, 0.15..=0.88))
-                                        .changed();
-                                    for (lbl, v) in [("Thin", 0.78), ("Med", 0.55), ("Thick", 0.30)] {
-                                        if ui.small_button(lbl).clicked() {
-                                            smart.param1 = v;
-                                            changed = true;
-                                        }
-                                    }
-                                }
-                                crate::doc::AutoShapeKind::Spiral => {
-                                    ui.label(RichText::new("Turns:").small().color(p.text_dim));
-                                    if ui.small_button("−").clicked() {
-                                        smart.param1 = (smart.param1 - 0.5).clamp(1.0, 12.0);
-                                        changed = true;
-                                    }
-                                    changed |= ui
-                                        .add(egui::Slider::new(&mut smart.param1, 1.0..=12.0))
-                                        .changed();
-                                    if ui.small_button("+").clicked() {
-                                        smart.param1 = (smart.param1 + 0.5).clamp(1.0, 12.0);
-                                        changed = true;
-                                    }
-                                }
-                                crate::doc::AutoShapeKind::Arrow
-                                | crate::doc::AutoShapeKind::Cross
-                                | crate::doc::AutoShapeKind::LShape
-                                | crate::doc::AutoShapeKind::Crescent
-                                | crate::doc::AutoShapeKind::Heart
-                                | crate::doc::AutoShapeKind::Fire
-                                | crate::doc::AutoShapeKind::Cube
-                                | crate::doc::AutoShapeKind::Cylinder
-                                | crate::doc::AutoShapeKind::Frame
-                                | crate::doc::AutoShapeKind::Pinwheel
-                                | crate::doc::AutoShapeKind::Wave
-                                | crate::doc::AutoShapeKind::Thinking
-                                | crate::doc::AutoShapeKind::Clock
-                                | crate::doc::AutoShapeKind::Ruler => {
-                                    ui.label(RichText::new("Ratio:").small().color(p.text_dim));
-                                    changed |= ui
-                                        .add(egui::Slider::new(&mut smart.param1, 0.15..=0.85))
-                                        .changed();
-                                }
-                                crate::doc::AutoShapeKind::Callout => {
-                                    ui.label(RichText::new("Tail:").small().color(p.text_dim));
-                                    changed |= ui
-                                        .add(
-                                            egui::Slider::new(&mut smart.param1, -55.0..=55.0)
-                                                .suffix(" px"),
-                                        )
-                                        .changed();
-                                }
-                            }
+                                        changed |= smart_shape_controls_ui(ui, &mut smart, p);
                                     });
                                 });
                             if do_convert {
@@ -5984,6 +5828,400 @@ pub fn brush_studio_window(app: &mut FireCraft) {
     if !open {
         app.show_brush_studio = false;
     }
+}
+
+/// Clean, unit-formatted parametric controls for every `AutoShapeKind`.
+pub(super) fn smart_shape_controls_ui(
+    ui: &mut Ui,
+    smart: &mut crate::doc::SmartShapeParams,
+    p: crate::theme::Palette,
+) -> bool {
+    use crate::doc::AutoShapeKind;
+    let mut changed = false;
+    match smart.kind {
+        AutoShapeKind::RoundedRect
+        | AutoShapeKind::BeveledRect
+        | AutoShapeKind::ChamferRect
+        | AutoShapeKind::Capsule => {
+            let max_r = smart.half_size.x.min(smart.half_size.y).max(1.0);
+            ui.label(RichText::new("Corner:").small().color(p.text_dim));
+            if ui.small_button("−").clicked() {
+                smart.param1 = (smart.param1 - 4.0).clamp(0.0, max_r);
+                changed = true;
+            }
+            changed |= ui
+                .add(
+                    egui::Slider::new(&mut smart.param1, 0.0..=max_r)
+                        .fixed_decimals(0)
+                        .suffix(" px"),
+                )
+                .changed();
+            if ui.small_button("+").clicked() {
+                smart.param1 = (smart.param1 + 4.0).clamp(0.0, max_r);
+                changed = true;
+            }
+            if ui.small_button("Sharp").clicked() {
+                smart.param1 = 0.0;
+                changed = true;
+            }
+            if ui.small_button("Pill").clicked() {
+                smart.param1 = max_r;
+                changed = true;
+            }
+        }
+        AutoShapeKind::ArrowLine | AutoShapeKind::MeasureTool => {
+            ui.label(RichText::new("Size:").small().color(p.text_dim));
+            changed |= ui
+                .add(
+                    egui::Slider::new(&mut smart.param1, 4.0..=48.0)
+                        .fixed_decimals(0)
+                        .suffix(" px"),
+                )
+                .changed();
+        }
+        AutoShapeKind::ConnectorLine => {
+            ui.label(RichText::new("Bend:").small().color(p.text_dim));
+            let mut pct = (smart.param1 * 100.0).clamp(10.0, 90.0);
+            if ui
+                .add(
+                    egui::Slider::new(&mut pct, 10.0..=90.0)
+                        .fixed_decimals(0)
+                        .suffix("%"),
+                )
+                .changed()
+            {
+                smart.param1 = (pct / 100.0).clamp(0.1, 0.9);
+                changed = true;
+            }
+        }
+        AutoShapeKind::Gear => {
+            let mut teeth = smart.param2.round().clamp(5.0, 24.0) as u32;
+            ui.label(RichText::new("Teeth:").small().color(p.text_dim));
+            if ui.small_button("−").clicked() && teeth > 5 {
+                teeth -= 1;
+                smart.param2 = teeth as f32;
+                changed = true;
+            }
+            if ui
+                .add(egui::DragValue::new(&mut teeth).range(5..=24))
+                .changed()
+            {
+                smart.param2 = teeth as f32;
+                changed = true;
+            }
+            if ui.small_button("+").clicked() && teeth < 24 {
+                teeth += 1;
+                smart.param2 = teeth as f32;
+                changed = true;
+            }
+            ui.label(RichText::new("Depth:").small().color(p.text_dim));
+            let mut depth_pct = ((1.0 - smart.param1) * 100.0).clamp(10.0, 45.0);
+            if ui
+                .add(
+                    egui::Slider::new(&mut depth_pct, 10.0..=45.0)
+                        .fixed_decimals(0)
+                        .suffix("%"),
+                )
+                .changed()
+            {
+                smart.param1 = (1.0 - depth_pct / 100.0).clamp(0.55, 0.90);
+                changed = true;
+            }
+        }
+        AutoShapeKind::Star | AutoShapeKind::Polygon | AutoShapeKind::Burst => {
+            let mut sides = smart.param2.round().clamp(3.0, 100.0) as u32;
+            let is_star = smart.param1 < 0.99;
+            if ui.selectable_label(!is_star, "Polygon").clicked() {
+                smart.param1 = 1.0;
+                changed = true;
+            }
+            if ui.selectable_label(is_star, "Star").clicked() {
+                smart.param1 = 0.48;
+                changed = true;
+            }
+            ui.label(RichText::new("Sides:").small().color(p.text_dim));
+            if ui.small_button("−").clicked() && sides > 3 {
+                sides -= 1;
+                smart.param2 = sides as f32;
+                changed = true;
+            }
+            if ui
+                .add(egui::DragValue::new(&mut sides).range(3..=100))
+                .changed()
+            {
+                smart.param2 = sides as f32;
+                changed = true;
+            }
+            if ui.small_button("+").clicked() && sides < 100 {
+                sides += 1;
+                smart.param2 = sides as f32;
+                changed = true;
+            }
+            ui.label(RichText::new("Inner:").small().color(p.text_dim));
+            let mut inner_pct = (smart.param1 * 100.0).clamp(10.0, 100.0);
+            if ui
+                .add(
+                    egui::Slider::new(&mut inner_pct, 10.0..=100.0)
+                        .fixed_decimals(0)
+                        .suffix("%"),
+                )
+                .changed()
+            {
+                smart.param1 = (inner_pct / 100.0).clamp(0.10, 1.0);
+                changed = true;
+            }
+        }
+        AutoShapeKind::Pie => {
+            ui.label(RichText::new("Sweep:").small().color(p.text_dim));
+            changed |= ui
+                .add(
+                    egui::Slider::new(&mut smart.param1, 5.0..=360.0)
+                        .fixed_decimals(0)
+                        .suffix("°"),
+                )
+                .changed();
+            for deg in [90.0_f32, 180.0, 270.0, 360.0] {
+                if ui.small_button(format!("{deg:.0}°")).clicked() {
+                    smart.param1 = deg;
+                    changed = true;
+                }
+            }
+            ui.label(RichText::new("Start:").small().color(p.text_dim));
+            changed |= ui
+                .add(
+                    egui::Slider::new(&mut smart.param2, -180.0..=180.0)
+                        .fixed_decimals(0)
+                        .suffix("°"),
+                )
+                .changed();
+        }
+        AutoShapeKind::Donut => {
+            ui.label(RichText::new("Hole:").small().color(p.text_dim));
+            let mut pct = (smart.param1 * 100.0).clamp(12.0, 88.0);
+            if ui
+                .add(
+                    egui::Slider::new(&mut pct, 12.0..=88.0)
+                        .fixed_decimals(0)
+                        .suffix("%"),
+                )
+                .changed()
+            {
+                smart.param1 = (pct / 100.0).clamp(0.12, 0.88);
+                changed = true;
+            }
+            for (lbl, v) in [("Thin", 0.78), ("Med", 0.55), ("Thick", 0.30)] {
+                if ui.small_button(lbl).clicked() {
+                    smart.param1 = v;
+                    changed = true;
+                }
+            }
+        }
+        AutoShapeKind::Spiral => {
+            ui.label(RichText::new("Turns:").small().color(p.text_dim));
+            if ui.small_button("−").clicked() {
+                smart.param1 = (smart.param1 - 0.5).clamp(1.0, 8.0);
+                changed = true;
+            }
+            changed |= ui
+                .add(egui::Slider::new(&mut smart.param1, 1.0..=8.0).fixed_decimals(1))
+                .changed();
+            if ui.small_button("+").clicked() {
+                smart.param1 = (smart.param1 + 0.5).clamp(1.0, 8.0);
+                changed = true;
+            }
+        }
+        AutoShapeKind::Wave => {
+            let mut cycles = smart.param1.round().clamp(1.0, 6.0) as u32;
+            ui.label(RichText::new("Cycles:").small().color(p.text_dim));
+            if ui
+                .add(egui::DragValue::new(&mut cycles).range(1..=6))
+                .changed()
+            {
+                smart.param1 = cycles as f32;
+                changed = true;
+            }
+            ui.label(RichText::new("Amp:").small().color(p.text_dim));
+            let mut amp = (smart.param2 * 100.0).clamp(20.0, 100.0);
+            if ui
+                .add(
+                    egui::Slider::new(&mut amp, 20.0..=100.0)
+                        .fixed_decimals(0)
+                        .suffix("%"),
+                )
+                .changed()
+            {
+                smart.param2 = (amp / 100.0).clamp(0.2, 1.0);
+                changed = true;
+            }
+        }
+        AutoShapeKind::Ruler => {
+            let mut ticks = smart.param1.round().clamp(4.0, 24.0) as u32;
+            ui.label(RichText::new("Ticks:").small().color(p.text_dim));
+            if ui
+                .add(egui::DragValue::new(&mut ticks).range(4..=24))
+                .changed()
+            {
+                smart.param1 = ticks as f32;
+                changed = true;
+            }
+            ui.label(RichText::new("Depth:").small().color(p.text_dim));
+            let mut depth = (smart.param2 * 100.0).clamp(20.0, 85.0);
+            if ui
+                .add(
+                    egui::Slider::new(&mut depth, 20.0..=85.0)
+                        .fixed_decimals(0)
+                        .suffix("%"),
+                )
+                .changed()
+            {
+                smart.param2 = (depth / 100.0).clamp(0.2, 0.85);
+                changed = true;
+            }
+        }
+        AutoShapeKind::Clock => {
+            let mut hour = smart.param1.round().clamp(1.0, 12.0) as u32;
+            let mut min = smart.param2.round().clamp(0.0, 59.0) as u32;
+            ui.label(RichText::new("Hour:").small().color(p.text_dim));
+            if ui
+                .add(egui::DragValue::new(&mut hour).range(1..=12))
+                .changed()
+            {
+                smart.param1 = hour as f32;
+                changed = true;
+            }
+            ui.label(RichText::new("Min:").small().color(p.text_dim));
+            if ui
+                .add(egui::DragValue::new(&mut min).range(0..=59))
+                .changed()
+            {
+                smart.param2 = min as f32;
+                changed = true;
+            }
+        }
+        AutoShapeKind::Pinwheel => {
+            let mut blades = smart.param2.round().clamp(3.0, 12.0) as u32;
+            ui.label(RichText::new("Blades:").small().color(p.text_dim));
+            if ui
+                .add(egui::DragValue::new(&mut blades).range(3..=12))
+                .changed()
+            {
+                smart.param2 = blades as f32;
+                changed = true;
+            }
+            ui.label(RichText::new("Sweep:").small().color(p.text_dim));
+            let mut pct = (smart.param1 * 100.0).clamp(20.0, 85.0);
+            if ui
+                .add(
+                    egui::Slider::new(&mut pct, 20.0..=85.0)
+                        .fixed_decimals(0)
+                        .suffix("%"),
+                )
+                .changed()
+            {
+                smart.param1 = (pct / 100.0).clamp(0.2, 0.85);
+                changed = true;
+            }
+        }
+        AutoShapeKind::Thinking => {
+            let mut puffs = smart.param2.round().clamp(6.0, 16.0) as u32;
+            ui.label(RichText::new("Puffs:").small().color(p.text_dim));
+            if ui
+                .add(egui::DragValue::new(&mut puffs).range(6..=16))
+                .changed()
+            {
+                smart.param2 = puffs as f32;
+                changed = true;
+            }
+            ui.label(RichText::new("Fluff:").small().color(p.text_dim));
+            let mut pct = (smart.param1 * 100.0).clamp(6.0, 32.0);
+            if ui
+                .add(
+                    egui::Slider::new(&mut pct, 6.0..=32.0)
+                        .fixed_decimals(0)
+                        .suffix("%"),
+                )
+                .changed()
+            {
+                smart.param1 = (pct / 100.0).clamp(0.06, 0.32);
+                changed = true;
+            }
+        }
+        AutoShapeKind::Fire => {
+            ui.label(RichText::new("Sway:").small().color(p.text_dim));
+            let mut pct = (smart.param1 * 100.0).clamp(-40.0, 40.0);
+            if ui
+                .add(
+                    egui::Slider::new(&mut pct, -40.0..=40.0)
+                        .fixed_decimals(0)
+                        .suffix("%"),
+                )
+                .changed()
+            {
+                smart.param1 = (pct / 100.0).clamp(-0.4, 0.4);
+                changed = true;
+            }
+        }
+        AutoShapeKind::Callout | AutoShapeKind::SpeechOval => {
+            ui.label(RichText::new("Tail X:").small().color(p.text_dim));
+            changed |= ui
+                .add(
+                    egui::Slider::new(&mut smart.param1, -80.0..=80.0)
+                        .fixed_decimals(0)
+                        .suffix(" px"),
+                )
+                .changed();
+            ui.label(RichText::new("Y:").small().color(p.text_dim));
+            changed |= ui
+                .add(
+                    egui::Slider::new(&mut smart.param2, -80.0..=90.0)
+                        .fixed_decimals(0)
+                        .suffix(" px"),
+                )
+                .changed();
+        }
+        AutoShapeKind::Arrow
+        | AutoShapeKind::Cross
+        | AutoShapeKind::LShape
+        | AutoShapeKind::Crescent
+        | AutoShapeKind::Heart
+        | AutoShapeKind::Cube
+        | AutoShapeKind::Cylinder
+        | AutoShapeKind::Frame
+        | AutoShapeKind::Diamond
+        | AutoShapeKind::Trapezoid
+        | AutoShapeKind::Shield
+        | AutoShapeKind::Ribbon
+        | AutoShapeKind::Lightning => {
+            let (lbl, lo, hi) = match smart.kind {
+                AutoShapeKind::Arrow => ("Head:", 15.0, 75.0),
+                AutoShapeKind::Cross | AutoShapeKind::LShape => ("Arm:", 15.0, 78.0),
+                AutoShapeKind::Crescent => ("Arc:", 18.0, 78.0),
+                AutoShapeKind::Heart => ("Cleft:", 20.0, 85.0),
+                AutoShapeKind::Cube => ("Depth:", 15.0, 45.0),
+                AutoShapeKind::Cylinder => ("Cap:", 12.0, 35.0),
+                AutoShapeKind::Frame => ("Border:", 12.0, 45.0),
+                AutoShapeKind::Diamond => ("Waist:", 20.0, 80.0),
+                AutoShapeKind::Trapezoid => ("Taper:", 0.0, 75.0),
+                AutoShapeKind::Shield => ("Curve:", 20.0, 75.0),
+                AutoShapeKind::Ribbon => ("Notch:", 8.0, 45.0),
+                _ => ("Width:", 20.0, 75.0),
+            };
+            ui.label(RichText::new(lbl).small().color(p.text_dim));
+            let mut pct = (smart.param1 * 100.0).clamp(lo, hi);
+            if ui
+                .add(
+                    egui::Slider::new(&mut pct, lo..=hi)
+                        .fixed_decimals(0)
+                        .suffix("%"),
+                )
+                .changed()
+            {
+                smart.param1 = (pct / 100.0).clamp(lo / 100.0, hi / 100.0);
+                changed = true;
+            }
+        }
+    }
+    changed
 }
 
 #[cfg(test)]

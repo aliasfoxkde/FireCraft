@@ -748,5 +748,93 @@ pub fn draw_auto_shape_preview(
                 painter.line_segment([pos2(tx, b.top()), pos2(tx, b.top() + 4.5)], st);
             }
         }
+        AutoShapeKind::Diamond => {
+            let b = rect.shrink(2.0);
+            let pts = vec![
+                pos2(c.x, b.top()),
+                pos2(b.right(), c.y),
+                pos2(c.x, b.bottom()),
+                pos2(b.left(), c.y),
+            ];
+            painter.add(egui::Shape::closed_line(pts, st));
+        }
+        AutoShapeKind::Trapezoid => {
+            let b = rect.shrink2(Vec2::new(1.5, 3.0));
+            let inset = b.width() * 0.22;
+            let pts = vec![
+                pos2(b.left() + inset, b.top()),
+                pos2(b.right() - inset, b.top()),
+                b.right_bottom(),
+                b.left_bottom(),
+            ];
+            painter.add(egui::Shape::closed_line(pts, st));
+        }
+        AutoShapeKind::Capsule => {
+            let b = rect.shrink2(Vec2::new(1.5, 5.0));
+            let cr = b.height() * 0.5;
+            painter.rect_filled(b, cr, fill_soft);
+            painter.rect_stroke(b, cr, st, egui::StrokeKind::Middle);
+        }
+        AutoShapeKind::Shield => {
+            let b = rect.shrink(2.0);
+            let pts = vec![
+                b.left_top(),
+                b.right_top(),
+                pos2(b.right(), c.y + 1.0),
+                pos2(c.x, b.bottom()),
+                pos2(b.left(), c.y + 1.0),
+            ];
+            painter.add(egui::Shape::closed_line(pts, st));
+        }
+        AutoShapeKind::Ribbon => {
+            let b = rect.shrink2(Vec2::new(1.5, 5.0));
+            let n = b.width() * 0.2;
+            let pts = vec![
+                b.left_top(),
+                b.right_top(),
+                pos2(b.right() - n, c.y),
+                b.right_bottom(),
+                b.left_bottom(),
+                pos2(b.left() + n, c.y),
+            ];
+            painter.add(egui::Shape::closed_line(pts, st));
+        }
+        AutoShapeKind::Burst => {
+            let pts: Vec<egui::Pos2> = (0..24)
+                .map(|i| {
+                    let a = (i as f32 / 24.0) * std::f32::consts::TAU;
+                    let rr = if i % 2 == 0 { r } else { r * 0.78 };
+                    pos2(c.x + a.cos() * rr, c.y + a.sin() * rr)
+                })
+                .collect();
+            painter.add(egui::Shape::closed_line(pts, st));
+        }
+        AutoShapeKind::Lightning => {
+            let b = rect.shrink(2.0);
+            let pts = vec![
+                pos2(c.x + 2.0, b.top()),
+                pos2(b.left() + 2.0, c.y + 1.0),
+                pos2(c.x, c.y + 1.0),
+                pos2(c.x - 2.0, b.bottom()),
+                pos2(b.right() - 2.0, c.y - 1.0),
+                pos2(c.x, c.y - 1.0),
+            ];
+            painter.add(egui::Shape::closed_line(pts, st));
+        }
+        AutoShapeKind::SpeechOval => {
+            let b = rect.shrink2(Vec2::new(1.5, 3.0));
+            painter.add(egui::Shape::ellipse_stroke(
+                pos2(c.x, c.y - 1.5),
+                Vec2::new(b.width() * 0.45, b.height() * 0.36),
+                st,
+            ));
+            painter.line_segment(
+                [
+                    pos2(c.x - 3.0, b.bottom() - 4.0),
+                    pos2(c.x - 6.0, b.bottom()),
+                ],
+                st,
+            );
+        }
     }
 }

@@ -583,21 +583,40 @@ pub fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                 });
         }
         2 => {
-            // Shapes panel — search, Import/Export, drag-and-drop in & out, custom shapes + built-in Auto Shapes.
+            // Expanded Shapes Panel — search, category filters, compact/large view,
+            // Import/Export, drag-and-drop in & out, custom shapes + 35 built-in Auto Shapes.
             ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
             let panel_rect = ui.available_rect_before_wrap();
             app.shapes_panel_rect = Some(panel_rect);
 
-            // Top toolbar: Filter, + Add Selected, Import, Export
+            let cat_id = ui.make_persistent_id("shapes_panel_cat_idx");
+            let compact_id = ui.make_persistent_id("shapes_panel_compact");
+            let mut cat_idx: usize = ui.ctx().data(|d| d.get_temp::<usize>(cat_id).unwrap_or(0));
+            let mut compact_grid: bool = ui
+                .ctx()
+                .data(|d| d.get_temp::<bool>(compact_id).unwrap_or(false));
+
+            // Top toolbar: Filter, Compact toggle, + Add Selected, Import, Export
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
-                let search_w = (ui.available_width() - 142.0).max(52.0);
+                let search_w = (ui.available_width() - 166.0).max(48.0);
                 ui.add(
                     egui::TextEdit::singleline(&mut app.shapes_search)
                         .desired_width(search_w)
-                        .hint_text("Filter…")
+                        .hint_text("Search shapes…")
                         .font(egui::TextStyle::Small),
                 );
+                if ui
+                    .small_button(if compact_grid { "⊞" } else { "⊟" })
+                    .on_hover_text(if compact_grid {
+                        "Switch to standard tile size"
+                    } else {
+                        "Switch to compact tile grid"
+                    })
+                    .clicked()
+                {
+                    compact_grid = !compact_grid;
+                }
                 let has_sel = app.selected_object().is_some();
                 if ui
                     .add_enabled(has_sel, egui::Button::new(RichText::new("+ Add").small()))
@@ -634,6 +653,34 @@ pub fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                         Err(err) => app.status = err,
                     }
                 }
+            });
+
+            // Category filter pills
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
+                for (i, cat) in crate::doc::AutoShapeCategory::ALL.iter().enumerate() {
+                    let active = cat_idx == i;
+                    let btn =
+                        egui::Button::new(RichText::new(cat.label()).size(10.0).color(if active {
+                            Color32::WHITE
+                        } else {
+                            p.text_dim
+                        }))
+                        .fill(if active { p.accent } else { p.panel_alt })
+                        .min_size(Vec2::new(0.0, 17.0));
+                    if ui.add(btn).clicked() {
+                        cat_idx = i;
+                    }
+                }
+            });
+
+            let active_cat = crate::doc::AutoShapeCategory::ALL
+                .get(cat_idx)
+                .copied()
+                .unwrap_or(crate::doc::AutoShapeCategory::All);
+            ui.ctx().data_mut(|d| {
+                d.insert_temp(cat_id, cat_idx);
+                d.insert_temp(compact_id, compact_grid);
             });
 
             // Visual drop-zone indicator when dragging an object from the canvas over this panel
@@ -678,13 +725,17 @@ pub fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                 .max_height(ui.available_height())
                 .show(ui, |ui| {
                     let gap = 4.0;
-                    let min_card_w = 68.0;
+                    let min_card_w = if compact_grid { 54.0 } else { 68.0 };
                     let avail_w = (ui.available_width() - 8.0).max(min_card_w);
                     let cols = ((avail_w + gap) / (min_card_w + gap)).floor().max(2.0) as usize;
-                    let card_w =
-                        ((avail_w - gap * (cols.saturating_sub(1)) as f32) / cols as f32).max(58.0);
-                    let card_h = card_w.clamp(58.0, 82.0);
-                    let icon_sz = (card_h - 24.0).clamp(24.0, 36.0);
+                    let card_w = ((avail_w - gap * (cols.saturating_sub(1)) as f32) / cols as f32)
+                        .max(if compact_grid { 48.0 } else { 58.0 });
+                    let card_h = if compact_grid {
+                        card_w.clamp(48.0, 62.0)
+                    } else {
+                        card_w.clamp(58.0, 80.0)
+                    };
+                    let icon_sz = (card_h - 22.0).clamp(20.0, 34.0);
 
                     // 1. User / Imported Custom Shapes section
                     let filtered_custom: Vec<(usize, String)> = app
@@ -793,15 +844,24 @@ pub fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                         ui.separator();
                     }
 
-                    // 2. Built-in Auto Shapes grid
+                    // 2. Built-in Auto Shapes grid (filtered by category + search)
                     let filtered_builtin: Vec<AutoShapeKind> = AutoShapeKind::ALL
                         .iter()
                         .copied()
                         .filter(|kind| {
-                            filter.is_empty()
-                                || kind.label().to_ascii_lowercase().contains(&filter)
+                            (active_cat == crate::doc::AutoShapeCategory::All
+                                || kind.category() == active_cat)
+                                && (filter.is_empty()
+                                    || kind.label().to_ascii_lowercase().contains(&filter))
                         })
                         .collect();
+                    if filtered_builtin.is_empty() && filtered_custom.is_empty() {
+                        ui.label(
+                            RichText::new("No matching shapes.")
+                                .small()
+                                .color(p.text_dim),
+                        );
+                    }
                     for row in filtered_builtin.chunks(cols) {
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing = Vec2::new(gap, gap);
