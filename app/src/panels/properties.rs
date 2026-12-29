@@ -2859,15 +2859,25 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             });
                             app.doc_mut().dirty = true;
                         }
-                        if ui
-                            .small_button("Trace to Vector (img2svg)")
-                            .on_hover_text("Convert this raster bitmap into editable vector paths")
-                            .clicked()
-                        {
-                            app.trace_selected_bitmap_to_vector(
-                                crate::app::vectorize::TraceOptions::default(),
-                            );
-                        }
+                        ui.horizontal(|ui| {
+                            if ui
+                                .small_button("img2svg Studio…")
+                                .on_hover_text(
+                                    "Open the interactive img2svg Raster-to-Vector vectorizer window",
+                                )
+                                .clicked()
+                            {
+                                app.show_img2svg_studio = true;
+                            }
+                            if ui
+                                .small_button("Quick Trace")
+                                .on_hover_text("Immediately trace this bitmap with current img2svg settings")
+                                .clicked()
+                            {
+                                let opts = app.img2svg_options;
+                                app.trace_selected_bitmap_to_vector(opts);
+                            }
+                        });
                     }
                     if app.tool == Tool::Distort {
                         ui.horizontal(|ui| {
@@ -3866,8 +3876,20 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             .selected_text(app.doc().optimize.format.as_str())
                             .show_ui(ui, |ui| {
                                 for fmt in [
-                                    "PNG 32", "PNG 24", "PNG 8", "JPEG", "GIF", "WebP", "SVG",
+                                    "PNG 32",
+                                    "PNG 24",
+                                    "PNG 8",
+                                    "JPEG",
+                                    "GIF",
+                                    "Animated GIF",
+                                    "WebP Lossless",
+                                    "WebP Lossy",
                                     "AVIF",
+                                    "HEIC",
+                                    "SVG Vector",
+                                    "ICO",
+                                    "TIFF",
+                                    "BMP",
                                 ] {
                                     let active = app.doc().optimize.format == fmt;
                                     if ui.selectable_label(active, fmt).clicked() {

@@ -676,8 +676,8 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, has_sel, "Convert to Path", "Ctrl+Shift+P") {
         crate::commands::CommandRegistry::run(app, "object.convertToPath");
     }
-    if nav.row(ui, p, has_sel, "Trace Bitmap to Vector (img2svg)", "") {
-        app.trace_selected_bitmap_to_vector(crate::app::vectorize::TraceOptions::default());
+    if nav.row(ui, p, true, "img2svg — Trace Bitmap to Vector…", "") {
+        app.show_img2svg_studio = true;
     }
     nav.submenu(ui, p, app.frames as u64, "Alter Path", |ui, nav| {
         if nav.row(ui, p, has_sel, "Simplify Path", "") {
@@ -1200,6 +1200,10 @@ fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     let mut upscaler = app.show_image_upscaler;
     if nav.check_row(ui, p, &mut upscaler, "Image Upscaler & Detail Restore…", "") {
         app.show_image_upscaler = upscaler;
+    }
+    let mut img2svg_studio = app.show_img2svg_studio;
+    if nav.check_row(ui, p, &mut img2svg_studio, "img2svg Vectorizer…", "") {
+        app.show_img2svg_studio = img2svg_studio;
     }
     let mut intel = app.show_bottom_inspector && !app.bottom_collapsed && app.bottom_tab == 3;
     if nav.check_row(ui, p, &mut intel, "Intelligence", "") {
