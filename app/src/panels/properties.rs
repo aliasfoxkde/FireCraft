@@ -3609,15 +3609,102 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
         None => {
             // Document-level Properties Inspector when nothing is selected (exact CS6 layout from screenshot)
             ui.horizontal(|ui| {
-                let (doc_thumb, _) = ui.allocate_exact_size(Vec2::new(30.0, 38.0), Sense::hover());
-                ui.painter()
-                    .rect_filled(doc_thumb, 0.0, app.doc().page().bg_color);
-                ui.painter().rect_stroke(
-                    doc_thumb,
-                    0.0,
-                    Stroke::new(1.0, p.stroke),
-                    egui::StrokeKind::Middle,
+                let page = app.doc().page();
+                let pw = page.width.max(1.0);
+                let ph = page.height.max(1.0);
+                let (slot, slot_resp) =
+                    ui.allocate_exact_size(Vec2::new(48.0, 38.0), Sense::hover());
+                let painter = ui.painter();
+                // Subtle dark/light mat behind the aspect-matched page preview
+                painter.rect_filled(slot, 2.0, p.well);
+                painter.rect_stroke(
+                    slot,
+                    2.0,
+                    Stroke::new(1.0, p.stroke.gamma_multiply(0.65)),
+                    egui::StrokeKind::Inside,
                 );
+                let inner = slot.shrink(3.0);
+                let scale = (inner.width() / pw).min(inner.height() / ph);
+                let thumb_size = Vec2::new((pw * scale).max(6.0), (ph * scale).max(6.0));
+                let doc_thumb = Rect::from_center_size(slot.center(), thumb_size);
+
+                if page.transparent_bg {
+                    let cols = (doc_thumb.width() / 4.0).ceil().max(2.0) as usize;
+                    let rows = (doc_thumb.height() / 4.0).ceil().max(2.0) as usize;
+                    let cw = doc_thumb.width() / cols as f32;
+                    let ch = doc_thumb.height() / rows as f32;
+                    for ry in 0..rows {
+                        for rx in 0..cols {
+                            let c = if (rx + ry) % 2 == 0 {
+                                Color32::from_gray(232)
+                            } else {
+                                Color32::from_gray(186)
+                            };
+                            painter.rect_filled(
+                                Rect::from_min_size(
+                                    pos2(
+                                        doc_thumb.left() + rx as f32 * cw,
+                                        doc_thumb.top() + ry as f32 * ch,
+                                    ),
+                                    Vec2::new(cw, ch),
+                                ),
+                                0.0,
+                                c,
+                            );
+                        }
+                    }
+                } else {
+                    painter.rect_filled(doc_thumb, 0.5, page.bg_color);
+                }
+                // Miniature live preview of visible canvas objects scaled into doc_thumb
+                let clip_painter = painter.with_clip_rect(doc_thumb);
+                for layer in &page.layers {
+                    if !layer.visible {
+                        continue;
+                    }
+                    for obj in &layer.objects {
+                        if !obj.visible {
+                            continue;
+                        }
+                        if let Some((lo, hi)) = obj.bounds() {
+                            let r = Rect::from_min_max(
+                                pos2(
+                                    doc_thumb.left() + lo.x * scale,
+                                    doc_thumb.top() + lo.y * scale,
+                                ),
+                                pos2(
+                                    doc_thumb.left() + hi.x * scale,
+                                    doc_thumb.top() + hi.y * scale,
+                                ),
+                            );
+                            if let Some(fill) = obj.fill {
+                                clip_painter.rect_filled(r, 0.0, fill);
+                            }
+                            if let Some(stroke) = obj.stroke {
+                                clip_painter.rect_stroke(
+                                    r,
+                                    0.0,
+                                    Stroke::new(0.8, stroke),
+                                    egui::StrokeKind::Inside,
+                                );
+                            }
+                        }
+                    }
+                }
+                painter.rect_stroke(
+                    doc_thumb,
+                    0.5,
+                    Stroke::new(1.0, p.stroke),
+                    egui::StrokeKind::Inside,
+                );
+                let orientation = if (pw - ph).abs() <= 1.0 {
+                    "Square"
+                } else if pw > ph {
+                    "Landscape"
+                } else {
+                    "Portrait"
+                };
+                slot_resp.on_hover_text(format!("{orientation} Canvas · {:.0} × {:.0} px", pw, ph));
                 ui.vertical(|ui| {
                     ui.label(RichText::new("Document").small().strong().color(p.accent));
                     ui.label(RichText::new(&app.doc().name).small().color(p.text_dim));
