@@ -402,6 +402,18 @@ planned: false,
 planned: false,
                 },
                 ExtensionEntry {
+                    id: "core.image-upscaler".to_string(),
+                    name: "Image Upscaler & Detail Restore".to_string(),
+                    version: "1.0.0".to_string(),
+                    author: "FireCraft Core".to_string(),
+                    category: ExtensionCategory::Export,
+                    description: "Deterministic 1×–4× image upscaling (Lanczos-3, Catmull-Rom, Bilinear, Pixel Art) with edge-preserving denoise, detail sharpening, clarity, halo defringe, and auto-levels (AI super-resolution ready).".to_string(),
+                    enabled: false,
+                    run_count: 0,
+                    manifest_only: false,
+                    planned: false,
+                },
+                ExtensionEntry {
                     id: "planned.intuitive-3d-viewer".to_string(),
                     name: "Intuitive 3D Viewer".to_string(),
                     version: "0.1.0".to_string(),
@@ -896,6 +908,10 @@ pub fn run_extension(app: &mut FireCraft, ext_idx: usize) {
         "core.diagram-studio" => {
             app.code_workspace.diagram_studio.open = true;
             app.status = "Opened Diagram Studio".to_string();
+        }
+        "core.image-upscaler" => {
+            app.show_image_upscaler = true;
+            app.status = "Opened Image Upscaler & Detail Restore Studio".to_string();
         }
         _ => {
             if ext.manifest_only {

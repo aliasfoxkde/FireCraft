@@ -70,13 +70,19 @@ pub fn popup_outside_click_closes(
     }
 }
 
-/// Shared modal window builder: keeps every popup centered, consistently sized,
-/// and immune to layout-jump across content mode changes.
-pub(crate) fn modal_window<'a>(title: &'a str, width: f32) -> egui::Window<'a> {
+/// Shared modal window builder: centers on first open, stays movable by
+/// dragging the title bar, and keeps a consistent width.
+pub(crate) fn modal_window<'a>(
+    ctx: &egui::Context,
+    title: &'a str,
+    width: f32,
+) -> egui::Window<'a> {
     egui::Window::new(title)
         .collapsible(false)
         .resizable(false)
-        .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
+        .movable(true)
+        .pivot(Align2::CENTER_CENTER)
+        .default_pos(ctx.content_rect().center())
         .fixed_size(Vec2::new(width, 0.0))
         .default_width(width)
 }

@@ -24,6 +24,7 @@ mod ai_chat;
 mod arrange;
 mod edit;
 mod files;
+pub mod upscale;
 pub mod vectorize;
 #[cfg(test)]
 pub(crate) use files::FileService;
@@ -34,6 +35,16 @@ pub use object::symbol_union_bounds;
 pub use files::FileIntent;
 #[cfg(test)]
 pub use files::FileOutcome;
+
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub struct BridgeTransferItem {
+    pub id: u64,
+    pub target_app: String,
+    pub kind: String,
+    pub name: String,
+    pub payload: String,
+    pub bytes: usize,
+}
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct CustomShapeItem {
@@ -1176,6 +1187,16 @@ pub struct FireCraft {
     pub show_pwa_install_dialog: bool,
     pub show_brush_studio: bool,
     pub show_animation_studio: bool,
+    pub show_image_upscaler: bool,
+    pub upscale_options: upscale::UpscaleOptions,
+    pub bridge_target_app: String,
+    pub bridge_items: Vec<BridgeTransferItem>,
+    pub next_bridge_item_id: u64,
+    pub bridge_import_draft: String,
+    pub file_info_author: String,
+    pub file_info_description: String,
+    pub file_info_keywords: String,
+    pub file_info_copyright: String,
     pub show_img2svg_studio: bool,
     pub img2svg_options: crate::app::vectorize::TraceOptions,
     pub img2svg_hide_source: bool,
@@ -1559,6 +1580,16 @@ impl FireCraft {
             show_pwa_install_dialog: false,
             show_brush_studio: false,
             show_animation_studio: false,
+            show_image_upscaler: false,
+            upscale_options: upscale::UpscaleOptions::default(),
+            bridge_target_app: "VectorCraft".to_string(),
+            bridge_items: Vec::new(),
+            next_bridge_item_id: 1,
+            bridge_import_draft: String::new(),
+            file_info_author: String::new(),
+            file_info_description: String::new(),
+            file_info_keywords: String::new(),
+            file_info_copyright: String::new(),
             show_img2svg_studio: false,
             img2svg_options: crate::app::vectorize::TraceOptions::default(),
             img2svg_hide_source: false,
@@ -2646,6 +2677,7 @@ impl FireCraft {
             || self.show_pwa_install_dialog
             || self.show_brush_studio
             || self.show_animation_studio
+            || self.show_image_upscaler
             || self.show_img2svg_studio
             || self.show_quit_confirm
             || self.pending_close_tab.is_some()

@@ -1197,6 +1197,10 @@ fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.check_row(ui, p, &mut anim_studio, "Animation Studio…", "") {
         app.show_animation_studio = anim_studio;
     }
+    let mut upscaler = app.show_image_upscaler;
+    if nav.check_row(ui, p, &mut upscaler, "Image Upscaler & Detail Restore…", "") {
+        app.show_image_upscaler = upscaler;
+    }
     let mut img2svg_studio = app.show_img2svg_studio;
     if nav.check_row(ui, p, &mut img2svg_studio, "img2svg Vectorizer…", "") {
         app.show_img2svg_studio = img2svg_studio;

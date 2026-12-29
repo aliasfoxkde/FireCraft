@@ -34,7 +34,9 @@ pub fn mcp_cli_dialog(app: &mut FireCraft) {
         .default_height(520.0)
         .min_width(540.0)
         .min_height(400.0)
-        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+        .movable(true)
+        .pivot(egui::Align2::CENTER_CENTER)
+        .default_pos(app.ctx.content_rect().center())
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,
