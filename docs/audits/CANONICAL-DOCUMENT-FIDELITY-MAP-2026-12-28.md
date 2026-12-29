@@ -26,7 +26,25 @@ The standalone release app owns `app::doc::Document` in `app::session::DocumentS
 
 ## Object coverage
 
-The adapter maps app text, groups, slices, paths, rectangles/gradients, ellipses, bitmaps and symbol instances through the root registry, but exact fidelity varies by variant. For example, a rectangle is emitted as a path with primitive metadata; text geometry/style are reconstructed from app fields; slice export clears fields the app does not own; object conversion may return `UnsupportedFeature` for root patterns. Every `Shape` variant and every root `ObjectData` variant needs an explicit row in a generated matrix before live migration. The matrix must state one of: lossless, lossy with named field, explicitly refused, or unsupported in both directions.
+The matrix below records the adapter's current object mapping. “Geometry preserved” means the stored contour/placement is retained; it does not imply that the app can still edit the source semantic type. Existing characterization tests exercise these outcomes in `app/src/formats/tests_impl/export_tests.rs`.
+
+| App `Shape` | Root `ObjectData` | Root → app result | Fidelity and loss |
+|---|---|---|---|
+| `Rect` | `Path` with `PrimitiveSource` | `Rect` when primitive metadata is present | Bounds and corner radius are retained. Fill/stroke and common object metadata map. |
+| `Ellipse` | `Path` with four cubic points | `Path` | Cubic approximation is retained; semantic ellipse type and exact radii are not. |
+| `Line` | Open `Path` with two points | `Path` | Endpoints and open contour are retained; semantic line type and complete stroke settings are not. |
+| `Polygon` (including star) | Closed `Path` with the generated polygon vertices | `Path` | Vertex geometry is now retained in order. Semantic side count, inner ratio and edit handles are lost. |
+| `Path` | `Path` with one contour and relative Bézier handles | `Path` from the first root contour | One contour and its handles map. Additional root contours cannot be represented by the app's current `Shape::Path`. |
+| `Text` | `Text` with a single run | `Text` | Text, first-run font, size, bold, italic and fill map. Multiple styled runs and additional paragraph/run fields are reduced. |
+| `Gradient` | `Path` with gradient paint | `Path` | Gradient stops, opacity and handle data have dedicated mapping. The source `Gradient` shape kind is not retained; unsupported native fill kinds are refused or degraded as described by the gradient adapter. |
+| `Bitmap` | `Image` plus tile-bank entries | `Bitmap` | Pixel bytes and tested tile edges survive. Some root image metadata has no app counterpart. |
+| `Slice` | `Slice` | `Slice` | Bounds, link, alt text and hotspot shape map. Target, export format and web behaviors are not currently transferred. |
+| `SymbolInstance` | `SymbolInstance` | `SymbolInstance` | Translation and scale map. Stored instance size is not in the root object and currently falls back to the app's default size. |
+| `Group` | `Group` with child IDs | `Group` | Child order and common metadata map. Mask linkage and stack-mode fields have no app representation. |
+
+Root `ObjectData` is exhaustive over `Path`, `Text`, `Group`, `Image`, `Slice` and `SymbolInstance`. The app side has 11 `Shape` variants, all now listed above. The polygon adapter previously replaced a polygon/star with its four-point bounding rectangle. A new round-trip test caught this; the adapter now writes the app's generated vertices as a closed path. Semantic polygon edit parameters remain lossy and are explicitly recorded above.
+
+This table is a field-level adapter inventory, not live-session convergence evidence. Root pattern fills currently return `UnsupportedFeature` for conversion paths that cannot preserve them. Every named lossy field still needs a preservation, refusal or owner-approved migration decision before replacing either live session.
 
 ## Session and mutation boundary
 

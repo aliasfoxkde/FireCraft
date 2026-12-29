@@ -58,6 +58,8 @@ pub const MAX_DOC_LAYERS: usize = 512;
 pub const MAX_DOC_OBJECTS: usize = 50_000;
 /// Maximum decoded raster pixel count (~256 MiB RGBA8).
 pub const MAX_IMAGE_PIXELS: u64 = 64_000_000;
+/// Maximum polygon side count expanded by the app-to-core adapter.
+pub const MAX_POLYGON_SIDES: u32 = 1_024;
 
 /// Validates document dimensions and structural counts against hostile-input limits.
 pub fn validate_document_bounds(doc: &Document) -> Result<(), String> {
@@ -1560,28 +1562,32 @@ fn insert_core_object(
             animation: None,
             custom_data: std::collections::BTreeMap::new(),
         }),
-        Shape::Polygon { .. } => {
-            let (lo, hi) = obj.bounds().ok_or_else(|| ConversionError::InvalidData {
-                field: "polygon_bounds".to_string(),
-                value: "polygon has no computable bounds".to_string(),
-            })?;
-            let pts = [
-                Vec2::new(lo.x, lo.y),
-                Vec2::new(hi.x, lo.y),
-                Vec2::new(hi.x, hi.y),
-                Vec2::new(lo.x, hi.y),
-            ]
-            .into_iter()
-            .map(|pt| doc::model::PathPoint {
-                anchor: geom::Point::new(f64::from(pt.x), f64::from(pt.y)),
-                primary: None,
-                secondary: None,
-                is_curve: false,
-            })
-            .collect::<Vec<_>>();
+        Shape::Polygon {
+            center,
+            radius,
+            sides,
+            star_inner,
+            angle_rad,
+        } => {
+            if *sides > MAX_POLYGON_SIDES {
+                return Err(ConversionError::InvalidData {
+                    field: "polygon_sides".to_string(),
+                    value: format!("{sides} exceeds the adapter limit {MAX_POLYGON_SIDES}"),
+                });
+            }
+            let vertices = Obj::polygon_vertices(*center, *radius, *sides, *star_inner, *angle_rad);
+            let pts = vertices
+                .iter()
+                .map(|point| doc::model::PathPoint {
+                    anchor: geom::Point::new(f64::from(point.x), f64::from(point.y)),
+                    primary: None,
+                    secondary: None,
+                    is_curve: false,
+                })
+                .collect::<Vec<_>>();
             let mut p = doc::model::PathObject::neutral(vec![doc::model::Contour {
                 closed: true,
-                point_count: 4,
+                point_count: i64::try_from(pts.len()).unwrap_or(i64::MAX),
                 points: pts,
             }]);
             p.paint = Some(doc::model::PaintStyle {

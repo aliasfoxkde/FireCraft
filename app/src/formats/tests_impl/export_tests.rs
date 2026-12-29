@@ -1627,7 +1627,7 @@ fn adapter_round_trip_path_family() {
 }
 
 #[test]
-fn adapter_round_trip_polygon_is_known_lossy() {
+fn adapter_round_trip_polygon_and_star_keep_exact_vertices() {
     let mut doc = Document::new(200.0, 200.0);
     doc.page_mut().layers[0].objects.push(Obj::new(
         Shape::Polygon {
@@ -1640,18 +1640,61 @@ fn adapter_round_trip_polygon_is_known_lossy() {
         Some(Color32::from_rgb(255, 200, 0)),
         None,
     ));
+    doc.page_mut().layers[0].objects.push(Obj::new(
+        Shape::Polygon {
+            center: Vec2::new(120.0, 80.0),
+            radius: 24.0,
+            sides: 5,
+            star_inner: 1.0,
+            angle_rad: -0.2,
+        },
+        Some(Color32::from_rgb(0, 180, 255)),
+        None,
+    ));
     let core = fw_adapter::to_core_document(&doc).expect("conversion should succeed");
     let back = fw_adapter::from_core_document(&core, Path::new("polygon.fw.png"))
         .expect("conversion should succeed");
-    let restored = &back.pages[0].layers[0].objects[0];
-    // KNOWN LOSSY DEFECT: polygon/star params are flattened to a 4-point
-    // bounding-box rectangle. The restored shape is a Path, not a Polygon.
-    // (CM-01: preserve polygon/star parameters or emit exact geometry.)
-    assert!(
-        matches!(restored.kind, Shape::Path { .. }),
-        "polygon is flattened to path geometry, got {:?}",
-        restored.kind
-    );
+    assert_eq!(back.pages[0].layers[0].objects.len(), 2);
+    for (index, (center, radius, sides, star_inner, angle_rad)) in [
+        (Vec2::new(50.0, 50.0), 30.0, 6, 0.5, 0.3),
+        (Vec2::new(120.0, 80.0), 24.0, 5, 1.0, -0.2),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let expected = Obj::polygon_vertices(center, radius, sides, star_inner, angle_rad);
+        let restored = &back.pages[0].layers[0].objects[index];
+        let Shape::Path { points, closed, .. } = &restored.kind else {
+            panic!(
+                "polygon geometry is restored as a path, got {:?}",
+                restored.kind
+            );
+        };
+        assert!(*closed, "polygon and star contours stay closed");
+        assert_eq!(points, &expected, "every vertex and its order survive");
+    }
+}
+
+#[test]
+fn adapter_rejects_oversized_polygon_before_vertex_expansion() {
+    let mut doc = Document::new(200.0, 200.0);
+    doc.page_mut().layers[0].objects.push(Obj::new(
+        Shape::Polygon {
+            center: Vec2::new(50.0, 50.0),
+            radius: 30.0,
+            sides: u32::MAX,
+            star_inner: 1.0,
+            angle_rad: 0.0,
+        },
+        Some(Color32::from_rgb(255, 200, 0)),
+        None,
+    ));
+    let error = fw_adapter::to_core_document(&doc)
+        .expect_err("untrusted side counts must not expand into an unbounded vertex vector");
+    assert!(matches!(
+        error,
+        fw_adapter::ConversionError::InvalidData { field, .. } if field == "polygon_sides"
+    ));
 }
 
 #[test]
