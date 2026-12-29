@@ -36,3 +36,7 @@ At source `f49e908859fa5f8386e695a92d0e0395e4908639`, the app-to-root adapter no
 ## Latest main task-index integration
 
 Main advanced to `3fafbbbf84965d73a289e527178feb78ea06e553`. The merge had one conflict in `docs/TASKS.md`; resolution retained this branch's SE-01 entry and all of main's release, pull-request, branch, shipped-feature and issue rows. Main also added its branch/worktree audit, agent handoff and roadmap updates. The app tree was unchanged by this merge. Docs links passed for 615 Markdown files, `git diff --check` passed and Aegis covered every finding. Integration merge: `d0d35b30d399954cff8d64aa5428f92593bb23c8`. Exact-head CI for this post-merge branch is pending.
+
+## Adapter fail-closed fidelity slice
+
+At `754987f6bbc9a346cb701c178e431b3731c45339`, app import refuses root paths with multiple contours and text objects whose adjacent runs carry different style deltas. This closes two concrete silent-loss cases in the adapter without changing document schemas. Tests were run first and both failed against the old conversion; after the guard, both focused tests passed. The full app suite passed (856 library, 2 ignored; CLI 12; hygiene 5; MCP 10), strict all-target Clippy, WASM check, formatting, docs links, diff check and Aegis pass. This is adapter safety evidence only; it does not close shared live-document/session convergence. Exact-head remote CI remains pending.

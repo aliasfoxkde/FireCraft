@@ -34,8 +34,8 @@ The matrix below records the adapter's current object mapping. “Geometry prese
 | `Ellipse` | `Path` with four cubic points | `Path` | Cubic approximation is retained; semantic ellipse type and exact radii are not. |
 | `Line` | Open `Path` with two points | `Path` | Endpoints and open contour are retained; semantic line type and complete stroke settings are not. |
 | `Polygon` (including star) | Closed `Path` with the generated polygon vertices | `Path` | Vertex geometry is now retained in order. Semantic side count, inner ratio and edit handles are lost. |
-| `Path` | `Path` with one contour and relative Bézier handles | `Path` from the first root contour | One contour and its handles map. Additional root contours cannot be represented by the app's current `Shape::Path`. |
-| `Text` | `Text` with a single run | `Text` | Text, first-run font, size, bold, italic and fill map. Multiple styled runs and additional paragraph/run fields are reduced. |
+| `Path` | `Path` with one contour and relative Bézier handles | `Path` from the single root contour | One contour and its handles map. Multiple root contours are now refused with `UnsupportedFeature` rather than silently dropping contours. |
+| `Text` | `Text` with a single run | `Text` | Text, first-run font, size, bold, italic and fill map. Differently styled runs are now refused with `UnsupportedFeature`; same-style runs combine. Additional paragraph/run fields are still reduced. |
 | `Gradient` | `Path` with gradient paint | `Path` | Gradient stops, opacity and handle data have dedicated mapping. The source `Gradient` shape kind is not retained; unsupported native fill kinds are refused or degraded as described by the gradient adapter. |
 | `Bitmap` | `Image` plus tile-bank entries | `Bitmap` | Pixel bytes and tested tile edges survive. Some root image metadata has no app counterpart. |
 | `Slice` | `Slice` | `Slice` | Bounds, link, alt text and hotspot shape map. Target, export format and web behaviors are not currently transferred. |
@@ -44,7 +44,7 @@ The matrix below records the adapter's current object mapping. “Geometry prese
 
 Root `ObjectData` is exhaustive over `Path`, `Text`, `Group`, `Image`, `Slice` and `SymbolInstance`. The app side has 11 `Shape` variants, all now listed above. The polygon adapter previously replaced a polygon/star with its four-point bounding rectangle. A new round-trip test caught this; the adapter now writes the app's generated vertices as a closed path. Semantic polygon edit parameters remain lossy and are explicitly recorded above.
 
-This table is a field-level adapter inventory, not live-session convergence evidence. Root pattern fills currently return `UnsupportedFeature` for conversion paths that cannot preserve them. Every named lossy field still needs a preservation, refusal or owner-approved migration decision before replacing either live session.
+This table is a field-level adapter inventory, not live-session convergence evidence. Root pattern fills currently return `UnsupportedFeature` for conversion paths that cannot preserve them. Multiple root path contours and differently styled text runs now also fail closed. Every named lossy field still needs a preservation, refusal or owner-approved migration decision before replacing either live session.
 
 ## Session and mutation boundary
 
