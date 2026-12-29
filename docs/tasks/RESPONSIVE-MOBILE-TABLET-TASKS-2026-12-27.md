@@ -49,6 +49,7 @@
 | RMT-040 | 6/7 | P0 | RMT-033, RMT-035 | PLANNED | Add repeatable lifecycle tests for document open/close, tab switch, panel open/close, browser background/resume and GPU/WebGL context loss/recreation where reproducible. Verify unsaved document/session integrity and stable resource release. |
 | RMT-041 | 0/6 | P0 | RMT-032 | IMPLEMENTED / ACCEPTANCE OPEN | Development browser capture harness, workload corpus and receipt schema added; native/device/GPU/lifecycle instrumentation and executed receipts remain. |
 | RMT-042 | 6/7 | P1 | RMT-033, RMT-035, RMT-040 | PLANNED | Validate resource-pressure and sustained-use behavior on available phone/tablet hardware: bounded caches, stable memory after repeated cycles, no idle repaint leak, and thermal/performance drift. Record battery/thermal data only where reliable instrumentation exists; document graceful fallback without reducing source/export quality. |
+| RMT-043 | 6 | P1 | RMT-004, RMT-018 | IMPLEMENTED / ACCEPTANCE OPEN | Touch rotation snaps within 5° of 0°, 45°, 90°, 180° or 270° by default; Snap Settings and saved preferences control it. Desktop mouse rotation remains unchanged. Exact native/WASM behavior passes unit and preference migration tests; browser/PWA touch traces and physical-device review remain. |
 
 ## Execution rules
 
@@ -66,3 +67,4 @@
 | Exact source SHA | Evidence |
 |---|---|
 | `7df184b919c36f6d1b92d9f9b62a64050fb65583` | Added an optional upward Tools-nav gesture to open the existing Properties inspector, a hamburger-menu toggle, and a direct Properties destination. The gesture threshold test passes. Full app suite: 816 library passed/2 ignored, CLI 12, hygiene 5, MCP 10; strict Clippy, WASM check, app formatting and docs links pass. Browser/device interaction and full responsive acceptance remain open. |
+| `06d929ec1e06db4cbecd957185bace85ed1e1a8e` | Mobile touch rotation snaps within 5° of 0°, 45°, 90°, 180° or 270° with an opt-out in Snap Settings. Common-angle, preference round-trip and legacy workspace default tests pass. Full app suite (817 library passed/2 ignored, CLI 12, hygiene 5, MCP 10), strict Clippy, WASM check, formatting and docs links pass. Browser/PWA touch traces and physical-device evidence remain open. |
