@@ -1962,6 +1962,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                 });
 
             let cur_ver = crate::product_copy::display_version();
+            let mut pending_version_nav: Option<(String, String)> = None;
             egui::ComboBox::from_id_salt("web_version_selector")
                 .width(72.0)
                 .height(360.0)
@@ -1981,8 +1982,11 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                             .strong()
                             .color(p.text_dim),
                     );
-                    if ui.button("Latest main (GitHub Pages) ↗").clicked() {
-                        app.open_external_url("https://aliasfoxkde.github.io/FireCraft/app/");
+                    if ui.button("Latest main (GitHub Pages)").clicked() {
+                        pending_version_nav = Some((
+                            "latest".to_string(),
+                            "https://aliasfoxkde.github.io/FireCraft/app/".to_string(),
+                        ));
                         ui.close();
                     }
                     if ui.button("Latest main (Cloudflare Pages) ↗").clicked() {
@@ -1998,14 +2002,12 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                     );
                     for (tag, note) in RELEASE_COMPARE_LINKS {
                         if ui.button(format!("{tag} — {note}")).clicked() {
-                            let version_url = format!(
-                                "https://aliasfoxkde.github.io/FireCraft/app/versions/{tag}/"
-                            );
-                            #[cfg(target_arch = "wasm32")]
-                            crate::navigate_browser_url(&version_url);
-                            #[cfg(not(target_arch = "wasm32"))]
-                            app.open_external_url(&version_url);
-                            app.status = format!("Switching to FireCraft {tag}…");
+                            pending_version_nav = Some((
+                                tag.to_string(),
+                                format!(
+                                    "https://aliasfoxkde.github.io/FireCraft/app/versions/{tag}/"
+                                ),
+                            ));
                             ui.close();
                         }
                     }
@@ -2020,6 +2022,16 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                         ui.close();
                     }
                 });
+            if let Some((tag, version_url)) = pending_version_nav {
+                app.status = format!("Switching to FireCraft {tag}…");
+                #[cfg(target_arch = "wasm32")]
+                {
+                    crate::navigate_browser_url(&version_url);
+                    ui.ctx().open_url(egui::OpenUrl::same_tab(version_url));
+                }
+                #[cfg(not(target_arch = "wasm32"))]
+                app.open_external_url(&version_url);
+            }
 
             egui::ComboBox::from_id_salt("demos_examples_menu")
                 .width(78.0)

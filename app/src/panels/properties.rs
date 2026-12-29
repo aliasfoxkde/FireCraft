@@ -3391,9 +3391,9 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                     ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
                     // Row 1: PATH — 5 Combine Path vector icon buttons + Combine menu
                     ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
+                        ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
                         ui.add_sized(
-                            [38.0, 20.0],
+                            [42.0, 20.0],
                             egui::Label::new(
                                 RichText::new("PATH")
                                     .size(9.5)
@@ -3460,9 +3460,9 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
 
                     // Row 2: STYLE — dropdown ("No Style" + active library styles) + Save/Clear Style
                     ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
+                        ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
                         ui.add_sized(
-                            [38.0, 20.0],
+                            [42.0, 20.0],
                             egui::Label::new(
                                 RichText::new("STYLE")
                                     .size(9.5)
@@ -3478,7 +3478,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 crate::doc::StylePreset::library_styles(app.style_library)
                             };
                         egui::ComboBox::from_id_salt("prop_quick_style")
-                            .width(106.0)
+                            .width(124.0)
                             .selected_text(style_text)
                             .show_ui(ui, |ui| {
                                 if ui
@@ -3521,9 +3521,9 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
 
                     // Row 3: ALIGN — Quick Transform & Canvas Align bar
                     ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
+                        ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
                         ui.add_sized(
-                            [38.0, 20.0],
+                            [42.0, 20.0],
                             egui::Label::new(
                                 RichText::new("ALIGN")
                                     .size(9.5)

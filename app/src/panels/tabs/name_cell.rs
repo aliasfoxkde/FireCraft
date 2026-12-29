@@ -106,7 +106,7 @@ pub fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                 _ => Vec2::new(38.0, 26.0),
             };
             let row_h = (thumb_sz.y + 8.0).max(26.0);
-            let list_h = (ui.available_height() - 34.0).max(40.0);
+            let list_h = (ui.available_height() - 28.0).max(40.0);
             egui::Frame::new()
                 .fill(p.well)
                 .stroke(Stroke::new(1.0, p.stroke))
@@ -270,7 +270,7 @@ pub fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
             let numbering = ui
                 .ctx()
                 .data(|d| d.get_temp::<bool>(states_numbering_id()).unwrap_or(true));
-            let list_h = (ui.available_height() - 96.0).max(40.0);
+            let list_h = (ui.available_height() - 74.0).max(40.0);
             egui::Frame::new()
                 .fill(p.well)
                 .stroke(Stroke::new(1.0, p.stroke))
@@ -443,7 +443,11 @@ pub fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
             });
             ui.add_space(2.0);
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Frames:").small().color(p.text_dim));
+                ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+                ui.add_sized(
+                    [44.0, 18.0],
+                    egui::Label::new(RichText::new("Frames:").small().color(p.text_dim)),
+                );
                 ui.add(egui::DragValue::new(&mut app.tween_frames).range(2..=60));
                 egui::ComboBox::from_id_salt("tween_easing_combo")
                     .width(92.0)
@@ -458,15 +462,22 @@ pub fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                             }
                         }
                     });
-                if ui.small_button("Create Motion Tween").clicked() {
-                    app.tween_selected_keyframes();
-                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.small_button("Create Motion Tween").clicked() {
+                        app.tween_selected_keyframes();
+                    }
+                });
             });
+            ui.add_space(2.0);
             ui.horizontal(|ui| {
-                ui.label(RichText::new("FPS:").small().color(p.text_dim));
+                ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+                ui.add_sized(
+                    [44.0, 18.0],
+                    egui::Label::new(RichText::new("FPS:").small().color(p.text_dim)),
+                );
                 ui.add(egui::DragValue::new(&mut app.anim_fps).range(1..=60));
                 egui::ComboBox::from_id_salt("anim_loop_combo")
-                    .width(94.0)
+                    .width(92.0)
                     .selected_text(app.anim_loop_mode.label())
                     .show_ui(ui, |ui| {
                         for lm in crate::doc::AnimationLoopMode::ALL {
@@ -478,13 +489,15 @@ pub fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                             }
                         }
                     });
-                if ui.small_button("Export GIF").clicked() {
-                    app.export_file_as_extension("gif");
-                }
-                #[cfg(not(target_arch = "wasm32"))]
-                if ui.small_button("Export MP4").clicked() {
-                    app.export_file_as_extension("mp4");
-                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    #[cfg(not(target_arch = "wasm32"))]
+                    if ui.small_button("MP4").clicked() {
+                        app.export_file_as_extension("mp4");
+                    }
+                    if ui.small_button("Export GIF").clicked() {
+                        app.export_file_as_extension("gif");
+                    }
+                });
             });
         }
         _ => {
