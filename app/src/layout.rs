@@ -1974,4 +1974,47 @@ mod properties_width_tests {
         // Very wide viewports cap at the new 1160px ceiling.
         assert_eq!(floating_properties_default_width(2560.0), 1160.0);
     }
+
+    #[test]
+    fn floating_tools_and_main_toolbar_never_overlap_right_dock() {
+        let mut app = crate::app::FireCraft::new(None);
+        app.tools_zone = crate::app::ToolsDockMode::Floating;
+        let ctx = egui::Context::default();
+        crate::icons::install_phosphor_font(&ctx);
+        ctx.data_mut(|d| {
+            d.insert_temp(egui::Id::unique("main_toolbar_floating"), true);
+        });
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::Vec2::new(2560.0, 1440.0),
+            )),
+            ..Default::default()
+        };
+        for _ in 0..3 {
+            let mut out = ctx.run_ui(input.clone(), |ui| {
+                super::show(ui, &mut app);
+            });
+            out.textures_delta.clear();
+        }
+        let min_title_left = app
+            .panel_title_rects
+            .iter()
+            .map(|(_, r)| r.left())
+            .fold(f32::INFINITY, f32::min);
+        let max_title_right = app
+            .panel_title_rects
+            .iter()
+            .map(|(_, r)| r.right())
+            .fold(f32::NEG_INFINITY, f32::max);
+        eprintln!(
+            "panel_title_rects count={} min_left={min_title_left} max_right={max_title_right} width={}",
+            app.panel_title_rects.len(),
+            max_title_right - min_title_left
+        );
+        assert!(
+            min_title_left >= 2560.0 - 540.0 && max_title_right <= 2560.0 + 1.0,
+            "Right dock title rects out of viewport bounds: left={min_title_left}, right={max_title_right}"
+        );
+    }
 }

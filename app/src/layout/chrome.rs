@@ -33,10 +33,12 @@ pub(super) fn compact_tab_label(name: &str, max_chars: usize) -> String {
 
 pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
+    let max_strip_w = ui.available_width().max(120.0);
     egui::Frame::new()
         .fill(p.panel_alt)
         .inner_margin(egui::Margin::symmetric(4, 2))
         .show(ui, |ui| {
+            ui.set_max_width((max_strip_w - 8.0).max(112.0));
             // Row 1: Unified sculpted CS6 Document Tabs (middle-click or embedded '×' closes the tab)
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
@@ -753,11 +755,86 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
             _ => panels::properties_panel(ui, app),
         },
     );
-    // Pop-out / Dock button on the right edge of the Properties tab bar
+    // Bottom tab-bar controls: flat "+" to add/open tabs + right-aligned flat "⧉" & "≡"
     if collapse_rect.is_positive() {
+        let p = app.palette;
         let btn_w = if app.bottom_floating { 42.0 } else { 20.0 };
         let menu_w = 20.0;
         let btn_h = 18.0;
+
+        // Flat "+" button next to the last visible tab for adding custom tabs / extensions
+        let tabs_right_est = collapse_rect.right()
+            + 8.0
+            + tab_labels
+                .iter()
+                .map(|l| (l.len() as f32 * 6.6) + 20.0)
+                .sum::<f32>();
+        let add_r = egui::Rect::from_min_size(
+            egui::pos2(
+                tabs_right_est.min(ui.max_rect().right() - btn_w - menu_w - 28.0),
+                collapse_rect.center().y - btn_h * 0.5,
+            ),
+            Vec2::new(20.0, btn_h),
+        );
+        let mut add_ui = ui.new_child(egui::UiBuilder::new().max_rect(add_r));
+        add_ui.visuals_mut().button_frame = false;
+        add_ui.visuals_mut().widgets.inactive.weak_bg_fill = egui::Color32::TRANSPARENT;
+        add_ui
+            .menu_button(RichText::new("+").small().color(p.text_dim), |ui| {
+                ui.set_min_width(196.0);
+                ui.label(
+                    RichText::new("ADD BOTTOM TAB / EXTENSIONS")
+                        .size(9.5)
+                        .strong()
+                        .color(p.text_dim),
+                );
+                ui.separator();
+                for (tab_id, ext_id, title) in [
+                    (5usize, "core.terminal", "Terminal"),
+                    (4usize, "core.notebook", "Notebook"),
+                    (3usize, "core.intelligence", "Intelligence"),
+                    (6usize, "core.debug", "Debug"),
+                ] {
+                    let is_enabled = app
+                        .code_workspace
+                        .extensions
+                        .iter()
+                        .any(|e| e.id == ext_id && e.enabled);
+                    let lbl = if is_enabled {
+                        format!("✓ {title} (Focus)")
+                    } else {
+                        format!("+ Add {title} Tab")
+                    };
+                    if ui.button(lbl).clicked() {
+                        app.code_workspace.extensions_global_enabled = true;
+                        if let Some(ext) = app
+                            .code_workspace
+                            .extensions
+                            .iter_mut()
+                            .find(|e| e.id == ext_id)
+                        {
+                            ext.enabled = true;
+                        }
+                        app.bottom_tab = tab_id;
+                        app.bottom_collapsed = false;
+                        ui.close();
+                    }
+                }
+                ui.separator();
+                if ui.button("Open Extensions Marketplace…").clicked() {
+                    app.code_workspace.marketplace_open = true;
+                    app.code_workspace.marketplace_minimized = false;
+                    ui.close();
+                }
+                if ui.button("Open Extension Manager…").clicked() {
+                    app.code_workspace.ext_manager.open = true;
+                    ui.close();
+                }
+            })
+            .response
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .on_hover_text("Add custom tab or install extensions");
+
         let menu_r = egui::Rect::from_min_size(
             egui::pos2(
                 (ui.max_rect().right() - menu_w - 4.0).max(collapse_rect.right() + 6.0),
@@ -772,7 +849,6 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
             ),
             Vec2::new(btn_w, btn_h),
         );
-        let p = app.palette;
         let mut pop_ui = ui.new_child(egui::UiBuilder::new().max_rect(btn_r));
         let label = if app.bottom_floating { "Dock" } else { "⧉" };
         let tip = if app.bottom_floating {
@@ -797,6 +873,7 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
         }
         let mut menu_ui = ui.new_child(egui::UiBuilder::new().max_rect(menu_r));
         menu_ui.visuals_mut().button_frame = false;
+        menu_ui.visuals_mut().widgets.inactive.weak_bg_fill = egui::Color32::TRANSPARENT;
         menu_ui
             .menu_button(RichText::new("≡").small().color(p.text_dim), |ui| {
                 ui.set_min_width(190.0);

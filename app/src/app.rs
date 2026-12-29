@@ -7305,24 +7305,10 @@ impl FireCraft {
                 };
             }
             DragKind::Create => {
-                let mut lo = drag.start.min(doc_pos);
-                let mut hi = drag.start.max(doc_pos);
+                let lo = drag.start.min(doc_pos);
+                let hi = drag.start.max(doc_pos);
                 if hi.x - lo.x < 2.0 && hi.y - lo.y < 2.0 {
-                    if matches!(
-                        self.tool,
-                        Tool::Rectangle
-                            | Tool::RoundedRect
-                            | Tool::Ellipse
-                            | Tool::Polygon
-                            | Tool::Star
-                    ) {
-                        const CLICK_HALF: f32 = 60.0;
-                        let half = Vec2::splat(CLICK_HALF);
-                        lo = drag.start - half;
-                        hi = drag.start + half;
-                    } else {
-                        return;
-                    }
+                    return;
                 }
                 self.push_undo("Draw");
                 let kind = match self.tool {
