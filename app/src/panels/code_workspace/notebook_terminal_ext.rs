@@ -427,7 +427,7 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
             let avail_w = ui.available_width().max(320.0);
             let gap = 8.0_f32;
             let card_min_h = if avail_w >= 820.0 {
-                (ui.available_height() - 10.0).clamp(88.0, 128.0)
+                (ui.available_height() - 10.0).clamp(74.0, 88.0)
             } else {
                 0.0
             };
