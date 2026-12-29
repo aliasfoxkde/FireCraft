@@ -1232,9 +1232,6 @@ fn css_syntax_colors_id() -> egui::Id {
 fn css_wrap_lines_id() -> egui::Id {
     egui::Id::unique("css_panel_wrap_lines")
 }
-fn css_mode_html_id() -> egui::Id {
-    egui::Id::unique("css_panel_mode_html")
-}
 fn css_minified_id() -> egui::Id {
     egui::Id::unique("css_panel_minified")
 }
@@ -1473,8 +1470,26 @@ fn css_panel_body(ui: &mut Ui, app: &mut FireCraft) {
     let mut syntax_colors =
         ctx.data(|d| d.get_temp::<bool>(css_syntax_colors_id()).unwrap_or(true));
     let mut wrap_lines = ctx.data(|d| d.get_temp::<bool>(css_wrap_lines_id()).unwrap_or(false));
-    let mut show_html = ctx.data(|d| d.get_temp::<bool>(css_mode_html_id()).unwrap_or(false));
+    // 0 = CSS, 1 = HTML, 2 = SVG
+    let mode_id = egui::Id::unique("css_panel_code_mode_v2");
+    let mut code_mode = ctx.data(|d| d.get_temp::<u8>(mode_id).unwrap_or(0));
     let mut minified = ctx.data(|d| d.get_temp::<bool>(css_minified_id()).unwrap_or(false));
+
+    let svg_viable = selected.iter().any(|o| {
+        !matches!(
+            o.kind,
+            crate::doc::Shape::Bitmap { .. } | crate::doc::Shape::Slice { .. }
+        )
+    });
+    if !svg_viable && code_mode == 2 {
+        code_mode = 0;
+    }
+    let generated_svg = if svg_viable {
+        let owned: Vec<crate::doc::Obj> = selected.iter().map(|o| (*o).clone()).collect();
+        crate::formats::export_selection_svg(&owned, &app.doc().symbols)
+    } else {
+        String::new()
+    };
 
     let generated_css = selected
         .iter()
@@ -1499,7 +1514,7 @@ fn css_panel_body(ui: &mut Ui, app: &mut FireCraft) {
             d.insert_temp(draft_id, draft.clone());
         });
     }
-    let is_modified = !show_html && draft != generated_css;
+    let is_modified = code_mode == 0 && draft != generated_css;
 
     // ── Top Controls Bar ────────────────────────────────────────────────────
     ui.horizontal(|ui| {
@@ -1511,18 +1526,60 @@ fn css_panel_body(ui: &mut Ui, app: &mut FireCraft) {
         };
         ui.label(RichText::new(title).small().strong().color(p.text_dim));
         if ui
-            .selectable_label(!show_html, RichText::new("CSS").small())
+            .selectable_label(code_mode == 0, RichText::new("CSS").small())
             .clicked()
         {
-            show_html = false;
+            code_mode = 0;
         }
         if ui
-            .selectable_label(show_html, RichText::new("HTML").small())
+            .selectable_label(code_mode == 1, RichText::new("HTML").small())
             .clicked()
         {
-            show_html = true;
+            code_mode = 1;
+        }
+        let svg_tip = if svg_viable {
+            "View standalone vector SVG markup for the selection"
+        } else {
+            "SVG code is only available for vector shapes, paths, text, and groups"
+        };
+        if ui
+            .add_enabled(
+                svg_viable,
+                egui::Button::selectable(code_mode == 2, RichText::new("SVG").small()),
+            )
+            .on_hover_text(svg_tip)
+            .on_disabled_hover_text(svg_tip)
+            .clicked()
+        {
+            code_mode = 2;
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let active_ext_and_content = |mode: u8,
+                                          is_min: bool,
+                                          css_draft: &str,
+                                          html_src: &str,
+                                          svg_src: &str|
+             -> (&'static str, String) {
+                match mode {
+                    1 => (
+                        "html",
+                        if is_min {
+                            minify_css_text(html_src)
+                        } else {
+                            html_src.to_owned()
+                        },
+                    ),
+                    2 => ("svg", svg_src.to_owned()),
+                    _ => (
+                        "css",
+                        if is_min {
+                            minify_css_text(css_draft)
+                        } else {
+                            css_draft.to_owned()
+                        },
+                    ),
+                }
+            };
             ui.menu_button(RichText::new("⋮").small(), |ui| {
                 ui.set_min_width(168.0);
                 ui.checkbox(&mut line_numbers, "Line Numbers");
@@ -1531,14 +1588,13 @@ fn css_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                 ui.checkbox(&mut minified, "Minify Output");
                 ui.separator();
                 if ui.button("Open in IDE Editor").clicked() {
-                    let ext = if show_html { "html" } else { "css" };
-                    let content = if show_html {
-                        generated_html.clone()
-                    } else if minified {
-                        minify_css_text(&draft)
-                    } else {
-                        draft.clone()
-                    };
+                    let (ext, content) = active_ext_and_content(
+                        code_mode,
+                        minified,
+                        &draft,
+                        &generated_html,
+                        &generated_svg,
+                    );
                     app.code_workspace.markdown.title = format!("selection.{ext}");
                     app.code_workspace.markdown.content = content;
                     app.code_workspace.markdown.monospace = true;
@@ -1564,17 +1620,16 @@ fn css_panel_body(ui: &mut Ui, app: &mut FireCraft) {
             });
             if ui
                 .small_button("IDE ↗")
-                .on_hover_text("Open CSS/HTML in the built-in IDE code editor")
+                .on_hover_text("Open CSS/HTML/SVG in the built-in IDE code editor")
                 .clicked()
             {
-                let ext = if show_html { "html" } else { "css" };
-                let content = if show_html {
-                    generated_html.clone()
-                } else if minified {
-                    minify_css_text(&draft)
-                } else {
-                    draft.clone()
-                };
+                let (ext, content) = active_ext_and_content(
+                    code_mode,
+                    minified,
+                    &draft,
+                    &generated_html,
+                    &generated_svg,
+                );
                 app.code_workspace.markdown.title = format!("selection.{ext}");
                 app.code_workspace.markdown.content = content;
                 app.code_workspace.markdown.monospace = true;
@@ -1589,16 +1644,22 @@ fn css_panel_body(ui: &mut Ui, app: &mut FireCraft) {
     ui.add_space(4.0);
 
     // ── Middle Full-Width Code Well with Gutter & Syntax Colors ─────────────
-    let display_text = if show_html {
-        if minified {
-            minify_css_text(&generated_html)
-        } else {
-            generated_html.clone()
+    let display_text = match code_mode {
+        1 => {
+            if minified {
+                minify_css_text(&generated_html)
+            } else {
+                generated_html.clone()
+            }
         }
-    } else if minified {
-        minify_css_text(&draft)
-    } else {
-        draft.clone()
+        2 => generated_svg.clone(),
+        _ => {
+            if minified {
+                minify_css_text(&draft)
+            } else {
+                draft.clone()
+            }
+        }
     };
     let line_count = display_text.lines().count().max(1);
     let prop_count = draft
@@ -1650,7 +1711,7 @@ fn css_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                             ui.add_space(5.0);
                         }
 
-                        let mut editable_buf = if show_html || minified {
+                        let mut editable_buf = if code_mode != 0 || minified {
                             display_text.clone()
                         } else {
                             draft.clone()
@@ -1674,21 +1735,22 @@ fn css_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                                 .desired_width(code_w)
                                 .desired_rows(line_count.max(5))
                                 .margin(egui::Margin::symmetric(2, 4))
-                                .interactive(!show_html && !minified)
+                                .interactive(code_mode == 0 && !minified)
                                 .layouter(&mut layouter),
                         );
                         let css_snapshot = draft.clone();
                         let html_snapshot = generated_html.clone();
+                        let svg_snapshot = generated_svg.clone();
                         let single_sel = selected.len() == 1;
                         te.context_menu(|ui| {
                             if ui.button("Open in IDE Editor").clicked() {
-                                let ext = if show_html { "html" } else { "css" };
-                                app.code_workspace.markdown.title = format!("selection.{ext}");
-                                app.code_workspace.markdown.content = if show_html {
-                                    html_snapshot.clone()
-                                } else {
-                                    css_snapshot.clone()
+                                let (ext, content) = match code_mode {
+                                    1 => ("html", html_snapshot.clone()),
+                                    2 => ("svg", svg_snapshot.clone()),
+                                    _ => ("css", css_snapshot.clone()),
                                 };
+                                app.code_workspace.markdown.title = format!("selection.{ext}");
+                                app.code_workspace.markdown.content = content;
                                 app.code_workspace.markdown.monospace = true;
                                 app.code_workspace.markdown.view_mode =
                                     crate::panels::code_workspace::MarkdownViewMode::Edit;
@@ -1713,6 +1775,11 @@ fn css_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                                 app.status = "HTML + CSS snippet copied to clipboard".to_string();
                                 ui.close();
                             }
+                            if svg_viable && ui.button("Copy SVG").clicked() {
+                                app.ctx.copy_text(svg_snapshot.clone());
+                                app.status = "SVG markup copied to clipboard".to_string();
+                                ui.close();
+                            }
                             if single_sel && ui.button("Apply CSS to Object").clicked() {
                                 app.push_undo("Apply CSS Properties");
                                 let mut count = 0usize;
@@ -1734,7 +1801,7 @@ fn css_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                                 ui.close();
                             }
                         });
-                        if !show_html && !minified && te.changed() {
+                        if code_mode == 0 && !minified && te.changed() {
                             draft = editable_buf;
                             ctx.data_mut(|d| d.insert_temp(draft_id, draft.clone()));
                         }
@@ -1763,22 +1830,57 @@ fn css_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                 ctx.data_mut(|d| d.insert_temp(draft_id, draft.clone()));
             }
             if ui
-                .small_button("HTML")
-                .on_hover_text("Copy HTML + CSS")
+                .small_button("⬇")
+                .on_hover_text(match code_mode {
+                    1 => "Download selection.html",
+                    2 => "Download selection.svg",
+                    _ => "Download selection.css",
+                })
                 .clicked()
             {
-                app.ctx.copy_text(generated_html.clone());
-                app.status = "HTML + CSS snippet copied to clipboard".to_string();
+                let (ext, mime) = match code_mode {
+                    1 => ("html", "text/html;charset=utf-8"),
+                    2 => ("svg", "image/svg+xml;charset=utf-8"),
+                    _ => ("css", "text/css;charset=utf-8"),
+                };
+                let filename = format!("selection.{ext}");
+                #[cfg(target_arch = "wasm32")]
+                {
+                    match crate::download_browser_file(&filename, display_text.as_bytes(), mime) {
+                        Ok(()) => app.status = format!("Downloaded {filename}"),
+                        Err(e) => app.status = format!("Download failed: {e}"),
+                    }
+                }
+                #[cfg(not(target_arch = "wasm32"))]
+                {
+                    let _ = mime;
+                    let out_path = std::env::temp_dir().join(&filename);
+                    match std::fs::write(&out_path, display_text.as_bytes()) {
+                        Ok(()) => {
+                            app.status = format!("Saved {filename} to {}", out_path.display())
+                        }
+                        Err(e) => app.status = format!("Save failed: {e}"),
+                    }
+                }
             }
-            if ui.small_button("Copy").on_hover_text("Copy CSS").clicked() {
-                app.ctx.copy_text(if minified {
-                    minify_css_text(&draft)
-                } else {
-                    draft.clone()
-                });
-                app.status = "CSS properties copied to clipboard".to_string();
+            if ui
+                .small_button("Copy")
+                .on_hover_text(match code_mode {
+                    1 => "Copy HTML + CSS",
+                    2 => "Copy SVG markup",
+                    _ => "Copy CSS",
+                })
+                .clicked()
+            {
+                app.ctx.copy_text(display_text.clone());
+                app.status = match code_mode {
+                    1 => "HTML + CSS snippet copied to clipboard".to_string(),
+                    2 => "SVG markup copied to clipboard".to_string(),
+                    _ => "CSS properties copied to clipboard".to_string(),
+                };
             }
             if selected.len() == 1
+                && code_mode == 0
                 && ui
                     .small_button("Apply")
                     .on_hover_text("Apply CSS declarations to selected object")
@@ -1802,7 +1904,7 @@ fn css_panel_body(ui: &mut Ui, app: &mut FireCraft) {
         d.insert_temp(css_line_numbers_id(), line_numbers);
         d.insert_temp(css_syntax_colors_id(), syntax_colors);
         d.insert_temp(css_wrap_lines_id(), wrap_lines);
-        d.insert_temp(css_mode_html_id(), show_html);
+        d.insert_temp(mode_id, code_mode);
         d.insert_temp(css_minified_id(), minified);
     });
 }
