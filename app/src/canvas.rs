@@ -2013,6 +2013,15 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
         ui.set_max_width(268.0);
         ui.spacing_mut().item_spacing = Vec2::new(0.0, 1.0);
         ui.with_layout(egui::Layout::top_down_justified(egui::Align::Min), |ui| {
+            if ctx_menu_row(ui, p, !app.session().undo.is_empty(), "Undo", "Ctrl+Z") {
+                app.undo_action();
+                close_menu = true;
+            }
+            if ctx_menu_row(ui, p, !app.session().redo.is_empty(), "Redo", "Ctrl+Y") {
+                app.redo_action();
+                close_menu = true;
+            }
+            ui.separator();
             if is_tool_zoom {
                 // Exact Fireworks CS6 Zoom / Hand tool context menu
                 if ctx_menu_row(ui, p, true, "Zoom In", "Ctrl+=") {
@@ -2163,15 +2172,6 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                         .strong()
                         .color(p.accent),
                 );
-                ui.separator();
-                if ctx_menu_row(ui, p, !app.session().undo.is_empty(), "Undo", "Ctrl+Z") {
-                    app.undo_action();
-                    close_menu = true;
-                }
-                if ctx_menu_row(ui, p, !app.session().redo.is_empty(), "Redo", "Ctrl+Y") {
-                    app.redo_action();
-                    close_menu = true;
-                }
                 ui.separator();
                 if ctx_menu_row(ui, p, true, "Cut", "Ctrl+X") {
                     app.cut_selected();
@@ -2325,15 +2325,6 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     close_menu = true;
                 }
             } else if has_sel {
-                if ctx_menu_row(ui, p, !app.session().undo.is_empty(), "Undo", "Ctrl+Z") {
-                    app.undo_action();
-                    close_menu = true;
-                }
-                if ctx_menu_row(ui, p, !app.session().redo.is_empty(), "Redo", "Ctrl+Y") {
-                    app.redo_action();
-                    close_menu = true;
-                }
-                ui.separator();
                 if ctx_menu_row(ui, p, true, "Cut", "Ctrl+X") {
                     app.cut_selected();
                     close_menu = true;

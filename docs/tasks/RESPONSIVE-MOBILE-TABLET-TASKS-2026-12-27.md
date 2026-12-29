@@ -28,7 +28,7 @@
 | RMT-019 | 5 | P1 | RMT-018 | PLANNED | Verify tablet stylus, pen, trackpad, mouse and hardware keyboard interaction; keep phone/tablet tool order and naming consistent. |
 | RMT-020 | 6 | P0 | RMT-008..019 | PLANNED | Integrate pinch-to-zoom and two-finger viewport drag without stealing intended one-finger draw/select/transform operations. |
 | RMT-021 | 6 | P1 | RMT-020 | PLANNED | Add touch-specific hit slop/selection tolerance and validate anchors/handles at multiple zoom levels; leave mouse/pen precision unchanged. |
-| RMT-022 | 6 | P1 | RMT-020 | PLANNED | Audit long-press/context menu and blank-canvas Undo/Redo touch access; ship only interactions supported by event traces and safety tests. |
+| RMT-022 | 6 | P1 | RMT-020 | PARTIAL / ACCEPTANCE OPEN | Canvas context menus now expose Undo/Redo on blank canvas as well as object selections, with a harness test that performs both mutations. The compact touch header already exposes Undo/Redo; touch long-press/context-menu event traces and installed-PWA/device validation remain. |
 | RMT-023 | 6 | P0 | RMT-007..018 | IMPLEMENTED / ACCEPTANCE OPEN | `viewport-fit=cover`, dynamic viewport height and safe-area host padding added; installed browser/PWA behavior remains unverified. |
 | RMT-024 | 6 | P1 | RMT-023 | PLANNED | Verify installed-PWA behavior on available physical devices and document unsupported browser/OS limitations precisely. |
 | RMT-025 | 7 | P0 | RMT-007..024 | IMPLEMENTED / ACCEPTANCE OPEN | Classifier and override unit tests added; overlay geometry, navigation, gesture cancellation and native/WASM suite results remain open. |
