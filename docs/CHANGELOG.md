@@ -2193,6 +2193,7 @@ Current version: **0.4.9**.
 
 ### Fixes
 
+- **persistence**: preserve extension policies across workspace reloads (#419) (8d2fc0a6)
 - **ci**: overwrite cached llvm cov binary on cache miss (649a5a48)
 - **persistence**: guard pending browser snapshots (efdd8ab8)
 - **formats**: refuse lossy group and slice conversions (26eff1bb)
@@ -2224,6 +2225,8 @@ Current version: **0.4.9**.
 
 ### Documentation
 
+- refresh generated changelog (fbb7a1bb)
+- **ci**: record post-change gate timings (#441) (aeee8345)
 - refresh generated changelog (e44e8556)
 - record exact-head current-main CI results (f59c0ac8)
 - refresh generated changelog (6f4374c8)
