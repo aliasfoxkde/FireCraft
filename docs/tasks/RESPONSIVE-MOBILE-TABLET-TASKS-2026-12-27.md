@@ -23,7 +23,7 @@
 | RMT-014 | 4 | P0 | RMT-013 | IMPLEMENTED / ACCEPTANCE OPEN | Layers/Pages/States and More route to existing `PanelId` renderers; every panel needs runtime review. |
 | RMT-015 | 4 | P0 | RMT-014 | IMPLEMENTED / ACCEPTANCE OPEN | Phone portrait sheet and landscape bounded overlay added with close and internal scroll; focus/dismiss behavior remains. |
 | RMT-016 | 4 | P0 | RMT-014 | IMPLEMENTED / ACCEPTANCE OPEN | Tablet portrait/landscape overlays adapt to class/orientation without reserving dock width; geometry evidence remains. |
-| RMT-017 | 4 | P1 | RMT-015..016 | PLANNED | Add optional thresholded edge-open and handle/header-scoped dismiss gestures; direct buttons remain available and gesture can be disabled. |
+| RMT-017 | 4 | P1 | RMT-015..016 | PARTIAL / ACCEPTANCE OPEN | Upward drag beginning on the Tools destination opens the existing Properties inspector; a persisted Gesture shortcuts toggle controls it and direct navigation stays available. Right-edge panel opening, handle/header-scoped dismissal, touch-runtime traces and physical-device review remain. |
 | RMT-018 | 5 | P0 | RMT-010, RMT-016 | PLANNED | Verify tablet portrait at 820×1180 and tablet landscape at 1180×820; tune header, tool shelf density, overlay bounds and nav spacing. |
 | RMT-019 | 5 | P1 | RMT-018 | PLANNED | Verify tablet stylus, pen, trackpad, mouse and hardware keyboard interaction; keep phone/tablet tool order and naming consistent. |
 | RMT-020 | 6 | P0 | RMT-008..019 | PLANNED | Integrate pinch-to-zoom and two-finger viewport drag without stealing intended one-finger draw/select/transform operations. |
@@ -60,3 +60,9 @@
 - Do not treat headless/browser emulation as physical-device evidence.
 - Keep tests, screenshot receipts and task statuses tied to the exact source SHA.
 - No release, deployment or merge is authorized by this plan; use the repository's existing gates and release policy.
+
+## Incremental implementation receipt
+
+| Exact source SHA | Evidence |
+|---|---|
+| `7df184b919c36f6d1b92d9f9b62a64050fb65583` | Added an optional upward Tools-nav gesture to open the existing Properties inspector, a hamburger-menu toggle, and a direct Properties destination. The gesture threshold test passes. Full app suite: 816 library passed/2 ignored, CLI 12, hygiene 5, MCP 10; strict Clippy, WASM check, app formatting and docs links pass. Browser/device interaction and full responsive acceptance remain open. |
