@@ -2223,6 +2223,7 @@ Current version: **0.4.9**.
 
 ### Documentation
 
+- record current-main size gate validation (4c3c9557)
 - record browser lifecycle persistence guard (1dc73687)
 - record full workspace and exact-head gates (d4de5e9d)
 - record adapter fidelity guards (092c87e9)
@@ -2277,6 +2278,10 @@ Current version: **0.4.9**.
 - **mobile**: capture notification sheet on touch (1b51a5c3)
 - **mobile**: exercise touch navigation in responsive capture (5eaafc74)
 - **extensions**: verify preference autosave tracking (9aef6522)
+
+### Refactoring
+
+- **app**: split modules for current CI size gate (537e62ea)
 
 ### Style
 
