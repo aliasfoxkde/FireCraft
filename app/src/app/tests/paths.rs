@@ -556,7 +556,7 @@ fn split_selected_path_respects_selected_anchor_nodes() {
 }
 
 #[test]
-fn subselection_anchor_hit_tolerance_stays_constant_in_screen_space_across_zoom() {
+fn subselection_anchor_hit_tolerance_tracks_pointer_type_across_zoom() {
     let mut app = FireCraft::new(None);
     app.doc_mut().page_mut().layers[0].objects.clear();
     let index = app.push_object(Obj::new(
@@ -575,15 +575,27 @@ fn subselection_anchor_hit_tolerance_stays_constant_in_screen_space_across_zoom(
         app.doc_mut().zoom = zoom;
         let first = Vec2::new(10.0, 20.0);
         assert_eq!(
-            app.selected_path_node_at(first + Vec2::new(12.0 / zoom, 0.0)),
+            app.selected_path_node_at_for_pointer(first + Vec2::new(12.0 / zoom, 0.0), false),
             Some(0),
             "12 screen-pixel offset should hit at {:.0}% zoom",
             zoom * 100.0
         );
         assert_eq!(
-            app.selected_path_node_at(first + Vec2::new(15.0 / zoom, 0.0)),
+            app.selected_path_node_at_for_pointer(first + Vec2::new(15.0 / zoom, 0.0), false),
             None,
             "15 screen-pixel offset should miss at {:.0}% zoom",
+            zoom * 100.0
+        );
+        assert_eq!(
+            app.selected_path_node_at_for_pointer(first + Vec2::new(18.0 / zoom, 0.0), true),
+            Some(0),
+            "18 screen-pixel touch offset should hit at {:.0}% zoom",
+            zoom * 100.0
+        );
+        assert_eq!(
+            app.selected_path_node_at_for_pointer(first + Vec2::new(21.0 / zoom, 0.0), true),
+            None,
+            "21 screen-pixel touch offset should miss at {:.0}% zoom",
             zoom * 100.0
         );
     }

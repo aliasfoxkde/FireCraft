@@ -4173,14 +4173,14 @@ impl FireCraft {
         }
     }
 
-    fn selected_path_node_at(&self, pos: Vec2) -> Option<usize> {
+    fn selected_path_node_at_for_pointer(&self, pos: Vec2, touch: bool) -> Option<usize> {
         let obj = self.selected_subselect_object()?;
         let points = match &obj.kind {
             Shape::Path { points, .. } => points.clone(),
             Shape::Line { a, b } => vec![*a, *b],
             _ => return None,
         };
-        let tolerance = 14.0 / self.doc().zoom.max(0.1);
+        let tolerance = (if touch { 20.0 } else { 14.0 }) / self.doc().zoom.max(0.1);
         points
             .iter()
             .enumerate()
@@ -4506,10 +4506,22 @@ impl FireCraft {
     pub fn on_pointer_down(
         &mut self,
         raw_doc_pos: Vec2,
+        screen: Vec2,
+        alt: bool,
+        ctrl: bool,
+        shift: bool,
+    ) {
+        self.on_pointer_down_with_touch(raw_doc_pos, screen, alt, ctrl, shift, false);
+    }
+
+    pub fn on_pointer_down_with_touch(
+        &mut self,
+        raw_doc_pos: Vec2,
         _screen: Vec2,
         alt: bool,
         ctrl: bool,
         shift: bool,
+        touch: bool,
     ) {
         // Freehand samples must retain pointer precision; guide/grid snapping belongs to placed
         // geometry and would make brush and eraser dabs jump to nearby guides.
@@ -4560,7 +4572,8 @@ impl FireCraft {
             }
             Tool::Select | Tool::Subselect | Tool::Scale => {
                 if matches!(self.tool, Tool::Select | Tool::Scale | Tool::Subselect)
-                    && let Some(handle) = canvas::hit_test_gradient_handle(self, raw_doc_pos)
+                    && let Some(handle) =
+                        canvas::hit_test_gradient_handle_for_pointer(self, raw_doc_pos, touch)
                 {
                     self.push_undo("Edit Gradient Direction");
                     let kind = match handle {
@@ -4580,8 +4593,11 @@ impl FireCraft {
                 // Check active path's Bezier handles & anchor nodes BEFORE re-picking another
                 // object so clicking a handle that overlaps a neighbor never steals selection.
                 if self.tool == Tool::Subselect
-                    && let Some((node_idx, incoming)) =
+                    && let Some((node_idx, incoming)) = if touch {
+                        canvas::hit_test_path_control_handle_for_pointer(self, raw_doc_pos, true)
+                    } else {
                         canvas::hit_test_path_control_handle(self, raw_doc_pos)
+                    }
                 {
                     self.selected_path_nodes.clear();
                     self.selected_path_nodes.push(node_idx);
@@ -4596,7 +4612,8 @@ impl FireCraft {
                     return;
                 }
                 if self.tool == Tool::Subselect
-                    && let Some(node_idx) = self.selected_path_node_at(raw_doc_pos)
+                    && let Some(node_idx) =
+                        self.selected_path_node_at_for_pointer(raw_doc_pos, touch)
                 {
                     self.begin_path_node_drag(node_idx, doc_pos, shift);
                     return;
@@ -4622,7 +4639,9 @@ impl FireCraft {
                     } else if self.selected_object().is_none() {
                         let _ = self.ensure_selection_at(raw_doc_pos);
                     }
-                    if let Some(node_idx) = self.selected_path_node_at(raw_doc_pos) {
+                    if let Some(node_idx) =
+                        self.selected_path_node_at_for_pointer(raw_doc_pos, touch)
+                    {
                         self.begin_path_node_drag(node_idx, doc_pos, shift);
                         return;
                     }
@@ -4639,7 +4658,7 @@ impl FireCraft {
                         // selection/move instead of converting the shape and
                         // dragging whichever corner happens to be nearest.
                         let outline = Self::obj_to_polygon_points(&obj);
-                        let tol = 14.0 / self.doc().zoom.max(0.1);
+                        let tol = (if touch { 20.0 } else { 14.0 }) / self.doc().zoom.max(0.1);
                         outline
                             .windows(2)
                             .any(|seg| point_segment_distance(raw_doc_pos, seg[0], seg[1]) <= tol)
@@ -4661,7 +4680,9 @@ impl FireCraft {
                     });
                     return;
                 }
-                if let Some(auto_h) = canvas::hit_test_auto_handle(self, raw_doc_pos) {
+                if let Some(auto_h) =
+                    canvas::hit_test_auto_handle_for_pointer(self, raw_doc_pos, touch)
+                {
                     let kind = match auto_h {
                         0 => {
                             self.push_undo("Adjust Corner Radius");
@@ -4685,7 +4706,7 @@ impl FireCraft {
                     });
                     return;
                 }
-                if canvas::hit_test_rotate_handle(self, raw_doc_pos)
+                if canvas::hit_test_rotate_handle_for_pointer(self, raw_doc_pos, touch)
                     && let Some((lo, hi)) = self.selected_bounds()
                 {
                     let center = (lo + hi) * 0.5;
@@ -4703,7 +4724,9 @@ impl FireCraft {
                     });
                     return;
                 }
-                if let Some(handle_idx) = canvas::hit_test_handle(self, raw_doc_pos) {
+                if let Some(handle_idx) =
+                    canvas::hit_test_handle_for_pointer(self, raw_doc_pos, touch)
+                {
                     let orig = self.selected_bounds();
                     self.push_undo("Resize");
                     self.drag = Some(Drag {

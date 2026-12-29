@@ -297,6 +297,15 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             i.zoom_delta(),
             multi_touch.map_or(Vec2::ZERO, |gesture| gesture.translation_delta),
             multi_touch.is_some(),
+            i.events.iter().any(|event| {
+                matches!(
+                    event,
+                    egui::Event::Touch {
+                        phase: egui::TouchPhase::Start,
+                        ..
+                    }
+                )
+            }),
             multi_touch.map(|gesture| gesture.center_pos),
         )
     });
@@ -317,6 +326,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         egui_zoom_delta,
         multi_touch_delta,
         multi_touch_active,
+        touch_pointer,
         multi_touch_center,
     ) = pointer;
     let pressed = pressed && !multi_touch_active;
@@ -592,7 +602,18 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                         app.polygon_lasso_add_node(doc_pos, shift);
                     }
                 } else {
-                    app.on_pointer_down(doc_pos, pointer_pos.to_vec2(), alt, ctrl, shift);
+                    if touch_pointer {
+                        app.on_pointer_down_with_touch(
+                            doc_pos,
+                            pointer_pos.to_vec2(),
+                            alt,
+                            ctrl,
+                            shift,
+                            true,
+                        );
+                    } else {
+                        app.on_pointer_down(doc_pos, pointer_pos.to_vec2(), alt, ctrl, shift);
+                    }
                 }
             }
             if canvas_resp.double_clicked() {

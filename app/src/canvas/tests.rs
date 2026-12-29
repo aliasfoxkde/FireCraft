@@ -754,6 +754,71 @@ fn selected_object_resize_and_auto_shape_handles_use_zoom_adjusted_tolerance() {
 }
 
 #[test]
+fn touch_resize_handle_hit_slop_scales_with_zoom_without_changing_mouse_precision() {
+    let ellipse = Obj::new(
+        Shape::Ellipse {
+            center: Vec2::new(30.0, 30.0),
+            radius: Vec2::new(20.0, 20.0),
+            filled: true,
+        },
+        None,
+        Some(Color32::BLACK),
+    );
+    let mut app = app_with_objects(vec![ellipse]);
+    app.selected = Some(0);
+    app.doc_mut().zoom = 1.0;
+    let near_corner = Vec2::new(19.0, 10.0);
+    assert_eq!(hit_test_handle(&app, near_corner), None);
+    assert_eq!(
+        hit_test_handle_for_pointer(&app, near_corner, true),
+        Some(0)
+    );
+
+    app.doc_mut().zoom = 2.0;
+    let same_screen_distance = Vec2::new(15.0, 10.0);
+    assert_eq!(hit_test_handle(&app, same_screen_distance), None);
+    assert_eq!(
+        hit_test_handle_for_pointer(&app, same_screen_distance, true),
+        Some(0)
+    );
+}
+
+#[test]
+fn touch_pointer_dispatch_uses_touch_handle_tolerance() {
+    let ellipse = Obj::new(
+        Shape::Ellipse {
+            center: Vec2::new(30.0, 30.0),
+            radius: Vec2::new(20.0, 20.0),
+            filled: true,
+        },
+        None,
+        Some(Color32::BLACK),
+    );
+    let mut mouse_app = app_with_objects(vec![ellipse.clone()]);
+    mouse_app.selected = Some(0);
+    mouse_app.on_pointer_down(Vec2::new(19.0, 10.0), Vec2::ZERO, false, false, false);
+    assert!(!matches!(
+        mouse_app.drag.map(|drag| drag.kind),
+        Some(crate::app::DragKind::Resize(_))
+    ));
+
+    let mut touch_app = app_with_objects(vec![ellipse]);
+    touch_app.selected = Some(0);
+    touch_app.on_pointer_down_with_touch(
+        Vec2::new(19.0, 10.0),
+        Vec2::ZERO,
+        false,
+        false,
+        false,
+        true,
+    );
+    assert!(matches!(
+        touch_app.drag.map(|drag| drag.kind),
+        Some(crate::app::DragKind::Resize(0))
+    ));
+}
+
+#[test]
 fn hit_test_handles_degenerate_and_reversed_geometry_boundaries() {
     let shapes = [
         (
