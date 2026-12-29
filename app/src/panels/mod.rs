@@ -318,7 +318,9 @@ fn panel_impl(
                             palette.text_dim
                         },
                     );
-                    if response.clicked() {
+                    if response.double_clicked() && collapsed.is_some() {
+                        toggle_requested = true;
+                    } else if response.clicked() {
                         *tab_index = i;
                     }
                     x += w + 1.0;

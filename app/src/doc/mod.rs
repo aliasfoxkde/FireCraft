@@ -1265,14 +1265,28 @@ impl Page {
     }
 }
 
-/// Optimize panel settings (CS6 Optimize panel: format, palette, quality, matte, dither).
+fn default_optimize_colors() -> u16 {
+    256
+}
+
+fn default_transparency_mode() -> String {
+    "Alpha Transparency".to_string()
+}
+
+/// Optimize panel settings (CS6 Optimize panel: format, palette, colors, quality, matte, dither, loss).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct OptimizeSettings {
-    pub format: String, // "PNG32", "PNG24", "PNG8", "JPEG", "GIF", "WebP", "SVG", "BMP", "TIFF"
-    pub palette: String, // "Adaptive", "WebAdaptive", "Web 216", "Exact", "Grayscale"
-    pub quality: u8,    // 1..=100
-    pub dither: u8,     // 0..=100
+    pub format: String, // "PNG32", "PNG24", "PNG8", "JPEG", "GIF", "WebP", "AVIF", "HEIC", "SVG", "ICO", "BMP", "TIFF"
+    pub palette: String, // "Adaptive", "WebSnap Adaptive", "Web 216", "Exact", "Macintosh", "Windows", "Grayscale", "Black & White", "Uniform", "Custom"
+    #[serde(default = "default_optimize_colors")]
+    pub colors: u16, // 2..=256
+    pub quality: u8,     // 1..=100
+    pub dither: u8,      // 0..=100
+    #[serde(default)]
+    pub loss: u8, // 0..=100
     pub transparency: bool,
+    #[serde(default = "default_transparency_mode")]
+    pub transparency_mode: String,
     pub matte: Color32,
 }
 
@@ -1281,9 +1295,12 @@ impl Default for OptimizeSettings {
         Self {
             format: constants::EXPORT_DEFAULT_FORMAT.to_string(),
             palette: "Adaptive".to_string(),
+            colors: 256,
             quality: 90,
             dither: 0,
+            loss: 0,
             transparency: true,
+            transparency_mode: default_transparency_mode(),
             matte: Color32::WHITE,
         }
     }
