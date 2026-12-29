@@ -2314,9 +2314,8 @@ mod tests {
 
     #[test]
     fn simple_sculpt3d_is_bundled_disabled_and_launches_only_after_opt_in() {
-        let manifest = include_str!(
-            "../../../extensions/bundled/simple-sculpt3d/firecraft-extension.json"
-        );
+        let manifest =
+            include_str!("../../../extensions/bundled/simple-sculpt3d/firecraft-extension.json");
         let parsed = ::extensions::Manifest::parse_json(manifest)
             .expect("bundled SimpleSculpt3D manifest should parse");
         assert_eq!(parsed.id, super::super::simple_sculpt3d::EXTENSION_ID);

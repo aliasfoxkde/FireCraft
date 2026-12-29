@@ -1034,7 +1034,11 @@ mod tests {
         let mut restored = FireCraft::new(None);
         apply(&mut restored, &snapshot);
 
-        assert!(restored.code_workspace.extension_enabled("core.simple-sculpt3d"));
+        assert!(
+            restored
+                .code_workspace
+                .extension_enabled("core.simple-sculpt3d")
+        );
         assert!(!restored.code_workspace.simple_sculpt3d_open);
     }
 

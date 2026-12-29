@@ -850,13 +850,12 @@ fn ai_tools_section(
     let show_simple_sculpt3d = app
         .code_workspace
         .extension_enabled(super::simple_sculpt3d::EXTENSION_ID);
-    let show_code_section =
-        show_notebook
-            || show_diagram
-            || show_whiteboard
-            || show_hybrid_editor
-            || show_agentic_ide
-            || show_simple_sculpt3d;
+    let show_code_section = show_notebook
+        || show_diagram
+        || show_whiteboard
+        || show_hybrid_editor
+        || show_agentic_ide
+        || show_simple_sculpt3d;
     let band_h = if compact { 14.0 } else { 15.0 };
 
     if show_code_section {
