@@ -2224,6 +2224,8 @@ Current version: **0.4.9**.
 
 ### Documentation
 
+- record exact-head current-main CI results (f59c0ac8)
+- refresh generated changelog (6f4374c8)
 - refresh generated changelog (983f2551)
 - record current-main size gate validation (4c3c9557)
 - record browser lifecycle persistence guard (1dc73687)
