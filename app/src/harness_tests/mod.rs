@@ -11,6 +11,7 @@ mod dialogs;
 mod effects;
 mod menus;
 mod panels;
+mod responsive_mobile;
 mod shell;
 
 fn press(harness: &mut Harness, w: f32, h: f32, key: Key, mods: Modifiers) {
