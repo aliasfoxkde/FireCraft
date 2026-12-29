@@ -2,7 +2,7 @@
 //!
 //! FireCraft keeps the window chrome (panel layout, docks, theme, grid/snap
 //! flags) and the open documents in an automatic snapshot, so a refresh or
-//! restart returns to where the user left off.
+//! restart can return to where the user left off.
 //!
 //! Storage is per-target:
 //! - WASM: `localStorage` key `firecraft:workspace` (survives refresh; the
@@ -13,11 +13,10 @@
 //!   `%APPDATA%\FireCraft\workspace.json` on Windows).
 //!
 //! The snapshot deliberately stores no transient UI state (menus, dialogs,
-//! drags, splash). On WASM, documents larger than [`MAX_DOC_BYTES`] degrade
-//! to a workspace-only snapshot to stay inside localStorage's ~5 MB quota:
-//! a refresh still restores the layout, and the app status line names what
-//! was skipped. Native snapshots are plain files with no quota, so they are
-//! always saved in full.
+//! drags, splash). On WASM, autosave is refused when the snapshot exceeds
+//! [`MAX_DOC_BYTES`], keeping the previous localStorage value intact and
+//! asking the user to export before closing. Native snapshots are plain files
+//! with no quota, so they are always saved in full.
 
 use serde::{Deserialize, Serialize};
 
@@ -27,8 +26,8 @@ use crate::theme::{Palette, ThemeMode};
 
 /// Bump when the snapshot shape changes; older snapshots are discarded.
 pub const SNAPSHOT_VERSION: u32 = 1;
-/// Cap on the JSON size of the documents section before a WASM save degrades
-/// to workspace-only. Keeps us under localStorage's ~5 MB budget with
+/// Cap on the JSON size at which WASM autosave is refused to preserve the
+/// previous snapshot. Keeps us under localStorage's ~5 MB budget with
 /// headroom. Native file storage has no quota and never applies this cap.
 pub const MAX_DOC_BYTES: usize = 4_500_000;
 #[cfg(target_arch = "wasm32")]
@@ -354,9 +353,10 @@ fn build_workspace_snapshot(
 }
 
 /// Serialized workspace JSON (workspace + documents). On WASM, documents are
-/// dropped when they exceed [`MAX_DOC_BYTES`] so the snapshot stays inside
-/// localStorage's budget; that mode returns `documents_skipped = true`.
-/// Native snapshots are files with no quota and are always saved in full.
+/// dropped when they exceed [`MAX_DOC_BYTES`] so the candidate stays inside
+/// localStorage's budget; `documents_skipped` makes the save adapter refuse
+/// that incomplete candidate. Native snapshots are files with no quota and
+/// are always serialized in full.
 fn serialize_snapshot(app: &FireCraft) -> (String, bool) {
     let docs: Vec<Document> = app.sessions.iter().map(|s| s.doc.clone()).collect();
     let (documents, active_doc) = normalized_documents(&docs, app.active_session);
@@ -496,6 +496,19 @@ fn write_stored(json: &str) -> Result<(), String> {
             native_storage_path().ok_or_else(|| "No config directory available".to_string())?;
         write_stored_to(&path, json)
     }
+}
+
+fn write_snapshot_with(
+    json: &str,
+    documents_skipped: bool,
+    write: impl FnOnce(&str) -> Result<(), String>,
+) -> Result<(), String> {
+    if documents_skipped {
+        return Err(format!(
+            "Document data exceeds the browser autosave limit ({MAX_DOC_BYTES} bytes); the previous snapshot was kept. Export the document before closing."
+        ));
+    }
+    write(json)
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -739,18 +752,16 @@ fn restore_from(path: &std::path::Path, app: &mut FireCraft) -> bool {
 /// Save the snapshot to storage. Returns `true` when a snapshot was written.
 pub fn save(app: &mut FireCraft) -> bool {
     let (json, documents_skipped) = serialize_snapshot(app);
-    match write_stored(&json) {
+    match write_snapshot_with(&json, documents_skipped, write_stored) {
         Ok(()) => {
-            if documents_skipped {
-                app.status = format!(
-                    "Workspace auto-saved (documents skipped: {MAX_DOC_BYTES} byte limit reached)"
-                );
-            }
             set_flag_once(app, any_docs_dirty(app));
             true
         }
         Err(err) => {
             app.status = format!("Auto-save failed: {err}");
+            if documents_skipped {
+                set_flag_once(app, true);
+            }
             false
         }
     }
@@ -913,6 +924,20 @@ mod tests {
             "failed replacement must remove its temporary file"
         );
         std::fs::remove_dir_all(path).ok();
+    }
+
+    #[test]
+    fn oversized_browser_snapshot_keeps_previous_storage_value() {
+        let mut wrote = false;
+        let error = write_snapshot_with("workspace-only", true, |_| {
+            wrote = true;
+            Ok(())
+        })
+        .expect_err("oversized document cannot be autosaved without its content");
+
+        assert!(!wrote);
+        assert!(error.contains("previous snapshot was kept"));
+        assert!(error.contains("Export the document before closing"));
     }
 
     #[test]
