@@ -39,12 +39,11 @@ pub(super) fn main_toolbar(ui: &mut Ui, app: &mut FireCraft, is_floating: bool) 
             p.text_dim
         };
         let gx = grip_r.center().x;
-        for row in 0..7 {
-            let gy = grip_r.top() + 2.0 + row as f32 * 3.0;
-            gp.line_segment(
-                [egui::pos2(gx - 2.0, gy), egui::pos2(gx + 2.0, gy)],
-                egui::Stroke::new(1.0, dot_col),
-            );
+        let top_y = grip_r.center().y - 6.0;
+        for row in 0..4 {
+            let gy = top_y + row as f32 * 4.0;
+            gp.circle_filled(egui::pos2(gx - 1.5, gy), 0.9, dot_col);
+            gp.circle_filled(egui::pos2(gx + 1.5, gy), 0.9, dot_col);
         }
         if grip_resp.dragged() {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
@@ -314,5 +313,65 @@ pub(super) fn main_toolbar(ui: &mut Ui, app: &mut FireCraft, is_floating: bool) 
         if canvas::tool_button(ui, icons::Icon::FlipV, false, "Flip Vertical").clicked() {
             app.flip_vertical();
         }
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
+            ui.visuals_mut().button_frame = false;
+            ui.menu_button(egui::RichText::new("≡").small().color(p.text_dim), |ui| {
+                ui.set_min_width(180.0);
+                if ui
+                    .button(if is_floating {
+                        "Dock Main Toolbar"
+                    } else {
+                        "Pop Out Main Toolbar"
+                    })
+                    .clicked()
+                {
+                    ui.ctx().data_mut(|d| {
+                        d.insert_temp(tb_float_id, !is_floating);
+                        if !is_floating {
+                            d.insert_temp(tb_pos_id, egui::pos2(48.0, 62.0));
+                        }
+                    });
+                    ui.close();
+                }
+                ui.separator();
+                ui.checkbox(&mut app.show_rulers, "Show Rulers");
+                ui.checkbox(&mut app.show_grid, "Show Grid");
+                ui.checkbox(&mut app.show_guides, "Show Guides");
+                ui.separator();
+                if ui.button("Hide Main Toolbar").clicked() {
+                    app.show_main_toolbar = false;
+                    ui.close();
+                }
+            })
+            .response
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .on_hover_text("Main Toolbar Options");
+            if ui
+                .add(
+                    egui::Button::new(
+                        egui::RichText::new(if is_floating { "Dock" } else { "⧉" })
+                            .small()
+                            .color(p.text_dim),
+                    )
+                    .min_size(Vec2::new(if is_floating { 36.0 } else { 20.0 }, 18.0))
+                    .frame(false),
+                )
+                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                .on_hover_text(if is_floating {
+                    "Dock Main Toolbar back to top"
+                } else {
+                    "Pop out Main Toolbar into a movable floating bar"
+                })
+                .clicked()
+            {
+                ui.ctx().data_mut(|d| {
+                    d.insert_temp(tb_float_id, !is_floating);
+                    if !is_floating {
+                        d.insert_temp(tb_pos_id, egui::pos2(48.0, 62.0));
+                    }
+                });
+            }
+        });
     });
 }
