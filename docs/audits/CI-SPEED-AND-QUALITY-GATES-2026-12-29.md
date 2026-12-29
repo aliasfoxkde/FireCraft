@@ -2,7 +2,7 @@
 
 ## Evidence
 
-Timing data came from the green GitHub Actions runs for PRs #435–#438 and the latest `main` run. `gh run view --json jobs` supplied job-level start/end times and step names; GitHub's job API supplied individual step timestamps. The `Full gate (xtask ci-no-fmt)` step has no historical timing output for its individual checks, so its elapsed time is reported as one measured block. This change adds elapsed seconds to each xtask CI check for future attribution.
+Timing data came from the green GitHub Actions runs for PRs #435–#438, the latest pre-change `main` run, and the post-change PR #440 run. `gh run view --json jobs` supplied job-level start/end times and step names; GitHub's job API supplied individual step timestamps. Earlier runs did not time checks inside the xtask block; PR #440 includes those timings from the instrumentation added here.
 
 | Revision | Run | Gate job | Full xtask gate | Notable setup/cache work |
 | --- | --- | ---: | ---: | --- |
@@ -11,8 +11,11 @@ Timing data came from the green GitHub Actions runs for PRs #435–#438 and the 
 | PR #437, `b047413` | [52497584072](https://github.com/aliasfoxkde/FireCraft/actions/runs/52497584072) | 46m 34s | 34m 29s | Target cache restore 3m 19s; Trunk install 7m; llvm-cov install 55s |
 | PR #438, `3fafbbb` | [52564373107](https://github.com/aliasfoxkde/FireCraft/actions/runs/52564373107) | skipped | skipped | Documentation-only change; docs check completed in 4m 19s |
 | `main`, `3fafbbb` | [52567573625](https://github.com/aliasfoxkde/FireCraft/actions/runs/52567573625) | skipped | skipped | Documentation-only push; docs check completed in 3m 10s |
+| PR #440, `e25c9bb` | [52579582421](https://github.com/aliasfoxkde/FireCraft/actions/runs/52579582421) | 33m 19s | 27m 33s | Trunk cold install 4m 54s; WASM job 8m 15s including compile and bundle; target cache save 2m 12s |
 
-The gate job duration includes tool installation, cache restoration, and cache upload. Across the three code runs, the longest directly measured setup cost was Trunk installation (5m 37s–7m), followed by target-cache transfer (up to 3m 38s). The serialized xtask gate itself took 30m 37s–35m 38s. Historical logs did not time individual xtask checks, so no claim is made about which inner check dominates.
+The gate job duration includes tool installation, cache restoration, and cache upload. Before the change, PR #435 measured 46m 20s for the gate job and 35m 38s for its xtask step. PR #440 measured 33m 19s and 27m 33s respectively: 13m 01s and 8m 05s lower. The Trunk cache missed on this first run; installation moved into the independent WASM job and ran alongside the gate. Cache and runner differences mean this single-run comparison is directional, not a controlled benchmark.
+
+The new inner timings identify fuzz (8m 34s), coverage (7m 19s), tests (6m 31s), and clippy (2m 29s) as the longest xtask checks in PR #440. Its WASM check ran in the separate 8m 15s job and included the browser bundle build.
 
 ## Changes
 
@@ -25,6 +28,6 @@ The gate job duration includes tool installation, cache restoration, and cache u
 
 ## Expected impact and limits
 
-The Trunk cache removes the measured 5m 37s–7m source-install step on cache hits. The LLVM coverage tool key can also be reused across dependency-lockfile changes. These are expected savings; a post-change hosted-run measurement is needed to establish realized wall-clock improvement. The serialized xtask check block remains intact except for the duplicate WASM pass, so coverage floors, tests, clippy, security, and the independent WASM job remain enabled.
+The first post-change hosted run measured the job-time reduction above, while recording a cold Trunk install of 4m 54s. A cache hit should remove that install from future `wasm32` runs; the install and WASM job are parallel with the gate. The LLVM coverage tool key can also be reused across dependency-lockfile changes. Coverage floors, tests, clippy, security, and the independent WASM compile and bundle checks all passed.
 
 Cache misses, runner queue time, and cache upload time remain variable. The first run with the new cache keys may pay a cold installation or save cost. Build artifacts retain Cargo's fingerprint validation; no check or coverage threshold is skipped.
