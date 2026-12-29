@@ -64,3 +64,24 @@ Initial unreachable-source check: `python3 docs/planning/firecraft-finish-handof
 - PR #446 is open. Latest check poll: 1 passed, 4 pending, 6 skipped/cancelled; `gh pr checks --required` reported no required checks configured for this branch. No merge was attempted.
 - FIN-01 is BLOCKED pending PR #442 and #444 because those branches edit live parent files needed to compare and port unreachable copies (`app/edit.rs`, `canvas.rs`, `menus.rs`, `panels/properties.rs`, `app.rs`, `panels/mod.rs`). The open PRs and exact changed paths were checked with `gh pr view`; deleting or porting now would risk overlapping their work.
 - FIN-02 is BLOCKED for the same `app/src/app.rs` overlap. The source finding is not yet confirmed by a test that captures child-process arguments; no fix was made.
+
+Full checked-out branch/worktree map from the initial inventory (besides this finish-program worktree):
+- `main` — `/nas/Temp/repos/FireCraft` (has pre-existing local edits listed above).
+- Detached: `/nas/Temp/repos/FireCraft/.worktrees/ref-agentic-ide`, `/nas/Temp/worktrees/firecraft-responsive-baseline`, `/nas/Temp/worktrees/firecraft-v0.4.10-baseline-2026-12-28` (the last has a changelog edit).
+- `work/orbit-context-menu-extension-2026-12-26` — `/nas/Temp/worktrees/FireCraft-orbit-context-menu-2026-12-27`.
+- `work/agentic-ide-extension-2026-12-27` — `/nas/Temp/worktrees/firecraft-agentic-ide-extension`.
+- `fix/ci-tooling-review` — `/nas/Temp/worktrees/firecraft-ci-review`.
+- `docs/ci-speed-postrun-evidence` — `/nas/Temp/worktrees/firecraft-ci-tooling`.
+- `work/mobile-experience-2026-12-26` — `/nas/Temp/worktrees/firecraft-mobile-experience`.
+- `work/orbit-context-menu-integration-2026-12-29` — `/nas/Temp/worktrees/firecraft-orbit-context-menu-integration-2026-12-29`.
+- `audit/perf-and-windows-triage-2026-12-29` — `/nas/Temp/worktrees/firecraft-perf-and-windows-triage-2026-12-29`.
+- `work/prepare-firecraft-v0.4.8`, `work/prepare-firecraft-v0.4.8-current`, and `work/prepare-firecraft-v0.4.8-latest` — the three matching `/nas/Temp/worktrees/firecraft-release-0.4.8*` paths.
+- `docs/release-workflow-runbook-2026-12` — `/nas/Temp/worktrees/firecraft-release-runbook`.
+- `work/responsive-mobile-tablet-2026-12-27-followup` — `/nas/Temp/worktrees/firecraft-responsive-mobile-tablet`.
+- `work/simple-sculpt3d-extension-2026-12-27` — `/nas/Temp/worktrees/firecraft-simple-sculpt3d-extension`.
+- `fix/svg-import-fidelity-phase1` — `/nas/Temp/worktrees/firecraft-svg-fidelity`.
+- `work/systematic-enhancements-2026-12-28` — `/nas/Temp/worktrees/firecraft-systematic-enhancements-2026-12-28`.
+- `work/v0.4.10-phase0-2026-12-29` — `/nas/Temp/worktrees/firecraft-v0.4.10-phase0`.
+- `work/v0.4.10-quality-audit-2026-12-28` — `/nas/Temp/worktrees/firecraft-v0.4.10-quality`.
+- `review/v0.4.10-quality-audit-2026-12-28` — `/nas/Temp/worktrees/firecraft-v0.4.10-review`.
+- `work/whiteboard-extension-poc-2026-12-27` — `/nas/Temp/worktrees/firecraft-whiteboard-poc` (has the whiteboard edits listed above).
