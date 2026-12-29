@@ -427,7 +427,7 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
             let avail_w = ui.available_width().max(320.0);
             let gap = 8.0_f32;
             let card_min_h = if avail_w >= 820.0 {
-                (ui.available_height() - 10.0).clamp(88.0, 128.0)
+                (ui.available_height() - 6.0).clamp(64.0, 80.0)
             } else {
                 0.0
             };
@@ -436,11 +436,11 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                     .fill(p.panel_alt)
                     .stroke(Stroke::new(1.0, p.stroke.gamma_multiply(0.75)))
                     .corner_radius(4.0)
-                    .inner_margin(egui::Margin::same(8))
+                    .inner_margin(egui::Margin::symmetric(8, 5))
                     .show(ui, |ui| {
                         ui.set_min_width(ui.available_width());
                         if card_min_h > 0.0 {
-                            ui.set_min_height(card_min_h - 16.0);
+                            ui.set_min_height((card_min_h - 10.0).max(54.0));
                         }
                         ui.label(
                             RichText::new("Global Controls")
@@ -514,11 +514,11 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                     .fill(p.panel_alt)
                     .stroke(Stroke::new(1.0, p.stroke.gamma_multiply(0.75)))
                     .corner_radius(4.0)
-                    .inner_margin(egui::Margin::same(8))
+                    .inner_margin(egui::Margin::symmetric(8, 5))
                     .show(ui, |ui| {
                         ui.set_min_width(ui.available_width());
                         if card_min_h > 0.0 {
-                            ui.set_min_height(card_min_h - 16.0);
+                            ui.set_min_height((card_min_h - 10.0).max(54.0));
                         }
                         ui.label(
                             RichText::new("Import / Export & Security")
@@ -563,11 +563,11 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                     .fill(p.panel_alt)
                     .stroke(Stroke::new(1.0, p.stroke.gamma_multiply(0.75)))
                     .corner_radius(4.0)
-                    .inner_margin(egui::Margin::same(8))
+                    .inner_margin(egui::Margin::symmetric(8, 5))
                     .show(ui, |ui| {
                         ui.set_min_width(ui.available_width());
                         if card_min_h > 0.0 {
-                            ui.set_min_height(card_min_h - 16.0);
+                            ui.set_min_height((card_min_h - 10.0).max(54.0));
                         }
                         ui.label(
                             RichText::new("Docs & How It Works")

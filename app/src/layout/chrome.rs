@@ -392,36 +392,18 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                     menu.response
                         .on_hover_text(format!("{hidden_count} hidden tab(s) — click to switch"));
                 }
-                ui.add_space(4.0);
+                ui.add_space(2.0);
                 if ui
                     .add(
-                        egui::Button::new(RichText::new("+").small().color(p.text))
-                            .min_size(Vec2::new(22.0, 20.0))
-                            .fill(p.well)
-                            .stroke(egui::Stroke::new(1.0, p.stroke)),
+                        egui::Button::new(RichText::new("+").small().color(p.text_dim))
+                            .min_size(Vec2::new(20.0, 20.0))
+                            .frame(false),
                     )
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
                     .on_hover_text("New Document Tab (1920×1080 @ 144 ppi)")
                     .clicked()
                 {
                     app.new_document_tab(constants::DEFAULT_WIDTH, constants::DEFAULT_HEIGHT);
-                }
-                if !app.sessions.is_empty()
-                    && !app.floating_doc_tabs.contains(&app.active_session)
-                    && ui
-                        .add(
-                            egui::Button::new(RichText::new("⧉").small().color(p.text))
-                                .min_size(Vec2::new(22.0, 20.0))
-                                .fill(p.well)
-                                .stroke(egui::Stroke::new(1.0, p.stroke)),
-                        )
-                        .on_hover_text(if ui.ctx().embed_viewports() {
-                            "Open active canvas in a movable window in this workspace"
-                        } else {
-                            "Float active canvas in a movable / multi-monitor OS window"
-                        })
-                        .clicked()
-                {
-                    float_idx = Some(app.active_session);
                 }
                 if !app.floating_doc_tabs.is_empty()
                     && ui
@@ -432,8 +414,10 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                     app.floating_doc_tabs.clear();
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
+                    ui.visuals_mut().button_frame = false;
                     ui.menu_button(
-                        RichText::new("≡").strong().color(p.text),
+                        RichText::new("≡").small().color(p.text_dim),
                         |ui| {
                             if ui.button("New Document Tab").clicked() {
                                 app.new_document_tab(
@@ -516,7 +500,26 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                         },
                     )
                     .response
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
                     .on_hover_text("Document Tabs Menu");
+                    if !app.sessions.is_empty()
+                        && !app.floating_doc_tabs.contains(&app.active_session)
+                        && ui
+                            .add(
+                                egui::Button::new(RichText::new("⧉").small().color(p.text_dim))
+                                    .min_size(Vec2::new(20.0, 18.0))
+                                    .frame(false),
+                            )
+                            .on_hover_cursor(egui::CursorIcon::PointingHand)
+                            .on_hover_text(if ui.ctx().embed_viewports() {
+                                "Open active canvas in a movable window in this workspace"
+                            } else {
+                                "Float active canvas in a movable / multi-monitor OS window"
+                            })
+                            .clicked()
+                    {
+                        float_idx = Some(app.active_session);
+                    }
                 });
                 if let Some((drag_i, _drag_r, ptr)) = dragging_tab {
                     for &(other_i, other_r, _) in &tab_rects {
@@ -667,6 +670,14 @@ fn extensions_panel(ui: &mut Ui, app: &mut FireCraft) {
     panels::extensions_manager_panel(ui, app);
 }
 
+fn recommended_bottom_tab_height(tab: usize) -> f32 {
+    match tab {
+        2 => 152.0,     // Extensions: header + 3 equal-height compact cards
+        3..=6 => 210.0, // Intelligence / Notebook / Terminal / Debug
+        _ => 134.0,     // Properties / Symbol Properties
+    }
+}
+
 pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
     // Core Fireworks CS6 bottom dock tabs are always visible; Intelligence, Notebook,
     // Terminal, and Debug appear only when their corresponding extension is enabled.
@@ -705,7 +716,7 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
             );
         }
         if grip_resp.double_clicked() {
-            app.bottom_height = 104.0;
+            app.bottom_height = recommended_bottom_tab_height(active_tab);
         }
         if grip_resp.dragged() {
             let dy = ui.ctx().input(|i| i.pointer.delta().y);
@@ -785,8 +796,9 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
             }
         }
         let mut menu_ui = ui.new_child(egui::UiBuilder::new().max_rect(menu_r));
+        menu_ui.visuals_mut().button_frame = false;
         menu_ui
-            .menu_button(RichText::new("≡").color(p.text_dim), |ui| {
+            .menu_button(RichText::new("≡").small().color(p.text_dim), |ui| {
                 ui.set_min_width(190.0);
                 if app.bottom_tab == 2 {
                     if ui.button("Open Extensions Marketplace…").clicked() {
@@ -849,7 +861,13 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
         app.bottom_collapsed = !app.bottom_collapsed;
     }
     if app.bottom_tab == tab_before_body {
-        app.bottom_tab = tab_ids[visible_tab.min(tab_ids.len() - 1)];
+        let next_tab = tab_ids[visible_tab.min(tab_ids.len() - 1)];
+        if next_tab != tab_before_body {
+            app.bottom_tab = next_tab;
+            app.bottom_height = recommended_bottom_tab_height(next_tab);
+        }
+    } else {
+        app.bottom_height = recommended_bottom_tab_height(app.bottom_tab);
     }
 
     // Right-click context menu for ALL bottom dock tabs (Properties, Symbol Properties,
