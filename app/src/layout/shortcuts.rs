@@ -231,6 +231,7 @@ pub(super) fn shortcuts_with_deferred_close(
         app.show_pwa_install_dialog = false;
         app.show_brush_studio = false;
         app.show_animation_studio = false;
+        app.show_img2svg_studio = false;
         app.show_quit_confirm = false;
         app.pending_close_tab = None;
         app.pending_close_after_save = None;
