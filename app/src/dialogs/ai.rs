@@ -941,7 +941,7 @@ mod tests {
     fn ai_settings_dialog_does_not_expand_across_viewport_over_repeated_frames() {
         let mut app = FireCraft::new(None);
         app.show_ai_settings = true;
-        app.ai_base_url = "http://localhost:11434/v1".to_string();
+        app.ai_base_url = "https://api.example.invalid/v1".to_string();
         let ctx = app.ctx.clone();
         let raw = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(
