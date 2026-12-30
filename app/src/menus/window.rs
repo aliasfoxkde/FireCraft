@@ -1,8 +1,8 @@
-//! Window and extension visibility commands.
+//! Window menu implementation.
 
 use super::*;
 
-pub(super) fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
+pub fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     let p = app.palette;
     if nav.row(ui, p, true, "Duplicate Window", "") {
         app.duplicate_window();
@@ -20,32 +20,6 @@ pub(super) fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         let mut diagram_open = app.code_workspace.diagram_studio.open;
         if nav.check_row(ui, p, &mut diagram_open, "Diagram Studio", "") {
             app.code_workspace.diagram_studio.open = diagram_open;
-        }
-    }
-    if app.code_workspace.extension_enabled("core.whiteboard") {
-        let mut whiteboard_open = app.code_workspace.whiteboard.open;
-        if nav.check_row(ui, p, &mut whiteboard_open, "Whiteboard", "") {
-            app.code_workspace.whiteboard.open = whiteboard_open;
-        }
-    }
-    if app.code_workspace.extension_enabled("core.hybrid-editor") {
-        let mut editor_open = app.code_workspace.hybrid_editor.open;
-        if nav.check_row(ui, p, &mut editor_open, "Hybrid Editor", "") {
-            app.code_workspace.hybrid_editor.open = editor_open;
-        }
-    }
-    if app.code_workspace.extension_enabled("core.agentic-ide")
-        && nav.row(ui, p, true, "Open Agentic IDE", "")
-    {
-        crate::panels::agentic_ide::open(app);
-    }
-    if app
-        .code_workspace
-        .extension_enabled(crate::panels::simple_sculpt3d::EXTENSION_ID)
-    {
-        let mut sculpt_open = app.code_workspace.simple_sculpt3d_open;
-        if nav.check_row(ui, p, &mut sculpt_open, "SimpleSculpt3D…", "") {
-            app.code_workspace.simple_sculpt3d_open = sculpt_open;
         }
     }
     let mut main_tb = app.show_main_toolbar;
@@ -67,14 +41,6 @@ pub(super) fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     let mut anim_studio = app.show_animation_studio;
     if nav.check_row(ui, p, &mut anim_studio, "Animation Studio…", "") {
         app.show_animation_studio = anim_studio;
-    }
-    let mut upscaler = app.show_image_upscaler;
-    if nav.check_row(ui, p, &mut upscaler, "Image Upscaler & Detail Restore…", "") {
-        app.show_image_upscaler = upscaler;
-    }
-    let mut img2svg_studio = app.show_img2svg_studio;
-    if nav.check_row(ui, p, &mut img2svg_studio, "img2svg Vectorizer…", "") {
-        app.show_img2svg_studio = img2svg_studio;
     }
     let mut intel = app.show_bottom_inspector && !app.bottom_collapsed && app.bottom_tab == 3;
     if nav.check_row(ui, p, &mut intel, "Intelligence", "") {
