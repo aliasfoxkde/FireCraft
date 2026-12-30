@@ -773,8 +773,8 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
     if fit_pending && !collapsed && !app.bottom_floating && app.drag.is_none() {
         let desired = if matches!(active_tab, 3..=6) {
             // Internal-scroll developer panes (Intelligence / Notebook / Terminal / Debug)
-            // use a clean viewport-proportional height instead of greedy ScrollArea height.
-            (viewport_h * 0.24).clamp(176.0, 260.0)
+            // include a small breathing gap below the cards above the status bar.
+            (viewport_h * 0.24 + 10.0).clamp(186.0, 272.0)
         } else if measured_body_h > 0.0 {
             (measured_body_h + 36.0).clamp(min_bottom_h, max_bottom_h)
         } else {
