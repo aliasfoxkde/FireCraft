@@ -480,12 +480,14 @@ pub fn ai_chat_widget(app: &mut FireCraft) {
     if open_mcp {
         app.show_mcp_dialog = true;
     }
-    crate::dialogs::popup_outside_click_closes(
-        &app.ctx,
-        "ai_chat_popup",
-        response.unwrap().response.rect,
-        &mut open,
-    );
+    if !app.show_ai_settings && !app.show_mcp_dialog {
+        crate::dialogs::popup_outside_click_closes(
+            &app.ctx,
+            "ai_chat_popup",
+            response.unwrap().response.rect,
+            &mut open,
+        );
+    }
     app.ai_chat_open = open;
 }
 
@@ -540,7 +542,8 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
         .resizable(false)
         .movable(true)
         .default_width(470.0)
-        .movable(true)
+        .min_width(470.0)
+        .max_width(520.0)
         .pivot(egui::Align2::CENTER_CENTER)
         .default_pos(app.ctx.content_rect().center())
         .show(&app.ctx.clone(), |ui| {
@@ -635,7 +638,7 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
                 ui.add(
                     egui::TextEdit::multiline(&mut app.ai_system_prompt)
                         .desired_rows(3)
-                        .desired_width(f32::INFINITY),
+                        .desired_width(452.0),
                 );
             } else {
             ui.horizontal_wrapped(|ui| {
@@ -666,11 +669,18 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
                         url_draft = endpoint.to_string();
                         style_draft = style;
                         model_draft.clear();
-                        trigger_fetch = true;
+                        app.ctx.data_mut(|d| d.remove::<String>(models_error_id));
+                        let preset_is_local = crate::ai_models::is_local_endpoint(endpoint);
+                        let has_key = !key_draft.trim().is_empty()
+                            || std::env::var("FIRECRAFT_AI_API_KEY")
+                                .map(|k| !k.trim().is_empty())
+                                .unwrap_or(false);
+                        trigger_fetch = preset_is_local || has_key;
                     }
                 }
                 if ui.small_button("Custom").clicked() {
                     style_draft = None;
+                    app.ctx.data_mut(|d| d.remove::<String>(models_error_id));
                 }
             });
             ui.horizontal(|ui| {
@@ -711,7 +721,7 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
                     let ep_resp = ui.add(
                         egui::TextEdit::singleline(&mut url_draft)
                             .hint_text("http://192.168.0.202:8082/v1")
-                            .desired_width(f32::INFINITY),
+                            .desired_width(370.0),
                     );
                     if ep_resp.lost_focus() && !url_draft.trim().is_empty() {
                         let norm = crate::ai_models::normalize_base_url(&url_draft);
@@ -732,7 +742,7 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
                             } else {
                                 "API key or FIRECRAFT_AI_API_KEY env var"
                             })
-                            .desired_width(f32::INFINITY),
+                            .desired_width(370.0),
                     );
                     if key_response.lost_focus()
                         && key_draft.trim().is_empty()
@@ -745,7 +755,7 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
                     ui.add(
                         egui::TextEdit::singleline(&mut model_draft)
                             .hint_text("Auto-detected from /models or type model id")
-                            .desired_width(f32::INFINITY),
+                            .desired_width(370.0),
                     );
                     ui.end_row();
                     ui.label("");
@@ -799,17 +809,20 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
                                 }
                             });
                     });
-                    if let Some(err) =
-                        app.ctx.data(|d| d.get_temp::<String>(models_error_id))
-                    {
-                        ui.label(
-                            RichText::new(err)
-                                .small()
-                                .color(Color32::from_rgb(230, 120, 120)),
-                        );
-                    }
                     ui.end_row();
                 });
+            if let Some(err) =
+                app.ctx.data(|d| d.get_temp::<String>(models_error_id))
+            {
+                ui.add(
+                    egui::Label::new(
+                        RichText::new(err)
+                            .small()
+                            .color(Color32::from_rgb(230, 120, 120)),
+                    )
+                    .wrap(),
+                );
+            }
             if let Some(warning) =
                 crate::ai_models::endpoint_warning(&normalized_url, page_https)
             {
@@ -918,4 +931,47 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
         &mut open,
     );
     app.show_ai_settings = open && !close_now;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ai_settings_dialog_does_not_expand_across_viewport_over_repeated_frames() {
+        let mut app = FireCraft::new(None);
+        app.show_ai_settings = true;
+        app.ai_base_url = "http://localhost:11434/v1".to_string();
+        let ctx = app.ctx.clone();
+        let raw = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::Vec2::new(1600.0, 900.0),
+            )),
+            ..Default::default()
+        };
+        let mut last_width = 0.0_f32;
+        for _ in 0..20 {
+            let mut out = ctx.run_ui(raw.clone(), |_ui| {
+                ai_settings_dialog(&mut app);
+            });
+            out.textures_delta.clear();
+            let mut min_x = f32::INFINITY;
+            let mut max_x = f32::NEG_INFINITY;
+            for clipped in &out.shapes {
+                let r = clipped.shape.visual_bounding_rect();
+                if r.is_positive() {
+                    min_x = min_x.min(r.min.x);
+                    max_x = max_x.max(r.max.x);
+                }
+            }
+            if max_x > min_x {
+                last_width = max_x - min_x;
+            }
+        }
+        assert!(
+            last_width > 0.0 && last_width <= 540.0,
+            "AI Settings dialog width expanded to {last_width}px (expected <= 540px)"
+        );
+    }
 }
