@@ -8,6 +8,7 @@ This is the repository-wide task index. CS6 feature-parity tasks live in [AUDIT-
 
 | ID | Status | Next action |
 |---|---|---|
+| **SE-01** | IN PROGRESS | Systematic enhancement integration is underway on isolated branch `work/systematic-enhancements-2026-12-28`, based on `817c5f3e99e345a880c3457d3551793e36b7beaf`. Follow the [ordered integration plan](planning/SYSTEMATIC-ENHANCEMENTS-PLAN-2026-12-28.md) and [atomic ledger](tasks/SYSTEMATIC-ENHANCEMENTS-TASKS-2026-12-28.md). Mobile, extension, IDE/Hybrid, Whiteboard, SimpleSculpt3D and Diagram Studio acceptance stays open until exact-SHA evidence is attached. |
 | **RLS-48** | RESOLVED | `docs/releases/v0.4.8.md` is tracked on `origin/main` and both `v0.4.8` and `v0.4.9` GitHub releases are published. |
 | **RLS-49B** | PENDING | Confirm valid 3-part SemVer target (`v0.4.9-patch.2` vs `v0.4.10`; `0.4.9.2` is rejected by Cargo/`xtask stamps`), run `xtask stamp` + `xtask changelog`, add release notes, and publish desktop + web release for the 20 commits on `origin/main` since `v0.4.9`. |
 | **PR-01** | IN PROGRESS | Active open PRs: `#419` (draft, `work/systematic-enhancements-2026-12-28`, `0/63` behind/ahead) and `#422` (Dependabot `base64` `0.22.1` → `0.23.1` in `/app`). |

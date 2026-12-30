@@ -89,8 +89,15 @@ bearer-token-url	./docs/standards/firecraft-openapi-v1.yaml	febfab29d95d37459d9c
 bearer-token-url	./xtask/src/aegis.rs	0063f0d1147604f6ef4939d76884d546fb4d0d94c48f9e92f6b2b38296f1432c	1
 # Individually adjudicated as a false positive; see decision 0074.
 bitcoin-address	./xtask/schema/cyclonedx-bom-1.5.schema.json	16f6ee48f07ca0a2c3f5ebad9e3912853b26412bb37eb0653282afbf3c684fec	1
-# Individually adjudicated as a false positive; see decision 0074.
+# The IDE entry page and preview templates set early CSP meta policies.
+# The scanner matches the policy directive text itself; the policies are
+# active restrictions, not missing protection. Only the current fixed
+# policy literals in the IDE source are baselined.
+content-security-policy	./.github/workflows/pages.yml	8762581123975a661f9bbefd341f741e3fc8f09d4ff8e77f2b0ec15e42ca19f7	1
+content-security-policy	./app/agentic-ide-ui/index.html	8762581123975a661f9bbefd341f741e3fc8f09d4ff8e77f2b0ec15e42ca19f7	1
+content-security-policy	./app/agentic-ide-ui/src/agentic-ide.js	8762581123975a661f9bbefd341f741e3fc8f09d4ff8e77f2b0ec15e42ca19f7	5
 content-security-policy	./site/_headers	8762581123975a661f9bbefd341f741e3fc8f09d4ff8e77f2b0ec15e42ca19f7	1
+content-security-policy	./xtask/src/aegis.rs	2dc4fe8df48a18feb58d6e473331454e6d32b81525482be2a8bde96d29c88465	1
 # Individually adjudicated as a false positive; see decision 0074.
 cors-misconfiguration	./docs/archive/tasks/phase-48-concave-path-geometry-regression.md	4020c19f3a9383a1cdeeae376feb510fa6e405608b74d7765315c836ae7295cd	1
 cors-misconfiguration	./docs/reports/devlog.md	d53b5061136f716466d52975caa07686b97c9c22ee311d3ce4327805f87e3b46	1
@@ -200,9 +207,18 @@ insecure-random	./taste/firecraft-current/annotate.js	70e9d248688717df77bfb739b2
 international-phone	./Cargo.lock	af21a1bff1718128c96522dc5f3a4136e66feeb8aee345e9676fda1199e5378e	1
 international-phone	./app/Cargo.lock	af21a1bff1718128c96522dc5f3a4136e66feeb8aee345e9676fda1199e5378e	1
 international-phone	./xtask/src/aegis.rs	af21a1bff1718128c96522dc5f3a4136e66feeb8aee345e9676fda1199e5378e	1
-# Individually adjudicated as a false positive; see decision 0074.
+# The IDE entry page has an early CSP meta policy for static GitHub
+# Pages, and the Pages workflow emits an IDE-specific response header
+# policy for Cloudflare Pages. This scanner matches policy text but does
+# not see generated edge headers. Only these fixed IDE policy literals
+# are baselined.
+missing-security-headers	./.github/workflows/pages.yml	8762581123975a661f9bbefd341f741e3fc8f09d4ff8e77f2b0ec15e42ca19f7	1
+missing-security-headers	./.github/workflows/pages.yml	9697d0ac11f539825ff0975513363525068f1a1e21d226b6067f7cda6f84e8b1	1
+missing-security-headers	./app/agentic-ide-ui/index.html	8762581123975a661f9bbefd341f741e3fc8f09d4ff8e77f2b0ec15e42ca19f7	1
+missing-security-headers	./app/agentic-ide-ui/src/agentic-ide.js	8762581123975a661f9bbefd341f741e3fc8f09d4ff8e77f2b0ec15e42ca19f7	5
 missing-security-headers	./site/_headers	8762581123975a661f9bbefd341f741e3fc8f09d4ff8e77f2b0ec15e42ca19f7	1
 missing-security-headers	./site/_headers	9697d0ac11f539825ff0975513363525068f1a1e21d226b6067f7cda6f84e8b1	1
+missing-security-headers	./xtask/src/aegis.rs	2dc4fe8df48a18feb58d6e473331454e6d32b81525482be2a8bde96d29c88465	1
 # The vendored annotation library builds and resolves CSS selectors
 # against the browser DOM; these selectors never reach filesystem APIs.
 # The taste session server only serves canonical files whose resolved
@@ -230,11 +246,12 @@ pci-cardholder-data	./.github/CHANGELOG.md	fd92d952db92eff57586865ef7b6ae6289764
 pci-cardholder-data	./app/src/app.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	2
 pci-cardholder-data	./app/src/app.rs	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	3
 pci-cardholder-data	./app/src/app/tests/workspace.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	3
-pci-cardholder-data	./app/src/canvas.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	24
+pci-cardholder-data	./app/src/canvas.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	25
 pci-cardholder-data	./app/src/canvas.rs	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
 pci-cardholder-data	./app/src/dialogs/about.rs	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
 pci-cardholder-data	./app/src/doc/mod.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	2
 pci-cardholder-data	./app/src/harness_tests/at10_tests/tools.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	3
+pci-cardholder-data	./app/src/harness_tests/canvas.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	6
 pci-cardholder-data	./app/src/layout.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
 pci-cardholder-data	./app/src/panels/code_workspace/terminal.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
 pci-cardholder-data	./crates/app/src/canvas.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	15
@@ -328,6 +345,13 @@ security-hardening-path-traversal	./docs/archive/legacy-plans/PLANNING.md	8970fe
 security-hardening-xml-external-entity	./app/assets/logo.svg	7b16906a7de9206c7488979eb86e8393ba62a45c0e769c79cf070a16c1858d49	1
 security-hardening-xml-external-entity	./crates/io/tests/svgimport.rs	f6cfc5faea5abe6ee5bd8667967edfc5cbe43d95f0f04d7a560afb01613823d5	2
 security-hardening-xml-external-entity	./packaging/build-macos-dmg.sh	7b16906a7de9206c7488979eb86e8393ba62a45c0e769c79cf070a16c1858d49	1
+# The match is the pinned npm package-lock integrity SHA-512 for a
+# platform-specific optional build package. It is registry-provided
+# content verification required by npm ci; npm audit reports no
+# dependency vulnerabilities. Only this exact lockfile integrity literal
+# is baselined.
+sox-compliance	./app/agentic-ide-ui/package-lock.json	d4b1569e2e67552f08281ed6b04ca8d5544ad053adb3fe395de0d735af2f6696	1
+sox-compliance	./xtask/src/aegis.rs	8638f57f5a8478b712ac64a7612634419b08ffa4fe2e9ec269c01ae1ee83493e	1
 # The rule's regex is the English phrase "select ... from"; it fires on
 # CS6 Help text quoted in the tool-strip evidence and the session log.
 # This repository runs no SQL.
@@ -483,6 +507,7 @@ stored-xss	./docs/site/site.js	bfd3f0d180099bcd177c13118d4108d98077e5ca5ab9beb8c
 stored-xss	./taste/firecraft-current/annotate.js	627570698f960266d42f009fc33bf3dd3672fef9f4c2f19c39033d95e057a66e	2
 stored-xss	./taste/firecraft-current/canvas.js	bfd3f0d180099bcd177c13118d4108d98077e5ca5ab9beb8c0b893c3a4bc002b	4
 # Individually adjudicated as a false positive; see decision 0074.
+x-content-type-options	./.github/workflows/pages.yml	38f8b78857a9fa6dde973cb9fb80761b979264773e8c0d97b73aed9839a95ad4	1
 x-content-type-options	./site/_headers	38f8b78857a9fa6dde973cb9fb80761b979264773e8c0d97b73aed9839a95ad4	1
 # The SVG importer's entity-expansion fixture, which must declare an
 # external entity so the test can observe the importer refusing it, and

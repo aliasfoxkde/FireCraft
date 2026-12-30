@@ -3,6 +3,9 @@
 #[path = "tests_impl/export_tests.rs"]
 mod export_tests;
 
+#[path = "tests_impl/adapter_tests.rs"]
+mod adapter_tests;
+
 #[path = "tests_impl/helpers.rs"]
 mod helpers;
 

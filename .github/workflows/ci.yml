@@ -264,6 +264,34 @@ jobs:
       - name: WASM compile and browser bundle checks
         run: cargo run --package xtask -- wasm
 
+  agentic-ide:
+    name: Agentic IDE local bundle
+    runs-on: ubuntu-latest
+    needs: [changes]
+    if: needs.changes.outputs.code_changed == 'true'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/agentic-ide-ui/package-lock.json
+      - name: Install locked IDE dependencies
+        run: npm ci --prefix app/agentic-ide-ui
+      - name: Test the IDE host and preview contract
+        run: npm test --prefix app/agentic-ide-ui
+      - name: Build local Monaco assets
+        run: npm run build --prefix app/agentic-ide-ui
+      - name: Audit pinned IDE dependencies
+        run: npm audit --prefix app/agentic-ide-ui --audit-level=high
+      - name: Verify the built extension entry
+        run: |
+          test -s app/ide-dist/index.html
+          test -s app/ide-dist/index.js
+          test -s app/ide-dist/licenses/Monaco-LICENSE.txt
+          test -s app/ide-dist/licenses/Monaco-ThirdPartyNotices.txt
+
   gate:
     name: gate
     runs-on: ubuntu-latest
@@ -311,7 +339,7 @@ jobs:
           key: cargo-llvm-cov-0.9.4-${{ runner.os }}
       - name: Install cargo-llvm-cov 0.9.4 (if uncached)
         if: steps.cache-llvc.outputs.cache-hit != 'true'
-        run: cargo install cargo-llvm-cov --version 0.9.4 --locked
+        run: cargo install cargo-llvm-cov --version 0.9.4 --locked --force
       - name: Cache cargo-audit
         id: cache-audit
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0

@@ -9,9 +9,13 @@ mod clipboard;
 mod component_catalog;
 mod dialogs;
 mod effects;
+mod extension_settings;
+mod hybrid_editor;
 mod menus;
 mod panels;
+mod responsive_mobile;
 mod shell;
+mod whiteboard;
 
 fn press(harness: &mut Harness, w: f32, h: f32, key: Key, mods: Modifiers) {
     harness.frame(w, h, vec![egui::Event::ModifiersChanged(mods)]);

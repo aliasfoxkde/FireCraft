@@ -13,6 +13,9 @@ use crate::theme::{self, Palette, ThemeMode};
 
 use serde::{Deserialize, Serialize};
 
+mod mobile;
+use mobile::{orient_default_document_dimensions, snap_touch_rotation_delta};
+
 use image::GenericImageView;
 
 use eframe::egui::{self, Color32, Context, TextureHandle, Vec2};
@@ -30,6 +33,7 @@ pub mod vectorize;
 pub(crate) use files::FileService;
 mod find_replace;
 mod object;
+mod pointer;
 pub use object::symbol_union_bounds;
 
 pub use files::FileIntent;
@@ -1045,6 +1049,8 @@ pub struct FireCraft {
     pub snap_to_grid: bool,
     pub snap_to_guides: bool,
     pub snap_to_objects: bool,
+    /// On touch-capable devices, snap rotation drags near common angles.
+    pub snap_rotation_angles: bool,
     /// Snap distance in screen pixels (scaled by zoom).
     pub snap_tolerance: f32,
     /// Whether canvas edges and centre are snap targets alongside guides.
@@ -1146,6 +1152,7 @@ pub struct FireCraft {
     pub prefs_draft_snap_grid: bool,
     pub prefs_draft_snap_guides: bool,
     pub prefs_draft_snap_objects: bool,
+    pub prefs_draft_snap_rotation_angles: bool,
     pub prefs_draft_align_canvas: bool,
     pub show_image_preview_dialog: bool,
     pub preview_draft_format: String,
@@ -1458,6 +1465,7 @@ impl FireCraft {
             snap_to_grid: false,
             snap_to_guides: true,
             snap_to_objects: true,
+            snap_rotation_angles: true,
             snap_tolerance: 6.0,
             snap_to_canvas_center: true,
             distort_grid: 1,
@@ -1487,7 +1495,7 @@ impl FireCraft {
             brush_feather: 0.25,
             brush_opacity: 1.0,
             brush_flow: 1.0,
-            stroke_smoothing: 0.35,
+            stroke_smoothing: 0.0,
             brush_pressure_size: true,
             brush_pressure_opacity: false,
             brush_pressure_flow: false,
@@ -1536,6 +1544,7 @@ impl FireCraft {
             prefs_draft_snap_grid: true,
             prefs_draft_snap_guides: true,
             prefs_draft_snap_objects: true,
+            prefs_draft_snap_rotation_angles: true,
             prefs_draft_align_canvas: false,
             show_image_preview_dialog: false,
             preview_draft_format: "PNG32".to_string(),
@@ -3665,6 +3674,7 @@ impl FireCraft {
         self.snap_to_grid = false;
         self.snap_to_guides = true;
         self.snap_to_objects = true;
+        self.snap_rotation_angles = true;
         self.show_guides = true;
         self.show_slices = true;
         self.infinite_canvas = false;
@@ -4188,67 +4198,6 @@ impl FireCraft {
         }
     }
 
-    /// Selects the object under `pos` when nothing is selected, so transform
-    /// tools work on the first click like CS6.
-    fn ensure_selection_at(&mut self, pos: Vec2) -> bool {
-        if self.selected.is_some() || !self.selected_set.is_empty() {
-            return true;
-        }
-        if let Some((layer, index)) = canvas::hit_test(self, pos) {
-            self.selected_layer = layer;
-            self.select_single(Some(index));
-            true
-        } else {
-            false
-        }
-    }
-
-    fn selected_path_node_at(&self, pos: Vec2) -> Option<usize> {
-        let obj = self.selected_subselect_object()?;
-        let points = match &obj.kind {
-            Shape::Path { points, .. } => points.clone(),
-            Shape::Line { a, b } => vec![*a, *b],
-            _ => return None,
-        };
-        let tolerance = 14.0 / self.doc().zoom.max(0.1);
-        points
-            .iter()
-            .enumerate()
-            .filter(|(_, point)| (**point - pos).length() <= tolerance)
-            .min_by(|(_, left), (_, right)| {
-                (**left - pos)
-                    .length_sq()
-                    .total_cmp(&(**right - pos).length_sq())
-            })
-            .map(|(index, _)| index)
-    }
-
-    fn begin_path_node_drag(&mut self, node_idx: usize, doc_pos: Vec2, shift: bool) {
-        if shift {
-            if let Some(position) = self
-                .selected_path_nodes
-                .iter()
-                .position(|&selected| selected == node_idx)
-            {
-                self.selected_path_nodes.remove(position);
-                self.status = format!("Deselected anchor {}", node_idx + 1);
-                return;
-            }
-            self.selected_path_nodes.push(node_idx);
-        } else if !self.selected_path_nodes.contains(&node_idx) {
-            self.selected_path_nodes.clear();
-            self.selected_path_nodes.push(node_idx);
-        }
-        self.push_undo("Move Path Node");
-        self.drag = Some(Drag {
-            kind: DragKind::MoveNode(node_idx),
-            start: doc_pos,
-            current: doc_pos,
-            orig_bounds: None,
-            path: vec![],
-        });
-    }
-
     /// Ensures a vector object is selected (picking the hit object or nearest vector within
     /// `search_radius` if needed) and converts vector primitives in-place to `Shape::Path`
     /// without changing the active tool or pushing an extra undo entry.
@@ -4536,10 +4485,22 @@ impl FireCraft {
     pub fn on_pointer_down(
         &mut self,
         raw_doc_pos: Vec2,
+        screen: Vec2,
+        alt: bool,
+        ctrl: bool,
+        shift: bool,
+    ) {
+        self.on_pointer_down_with_touch(raw_doc_pos, screen, alt, ctrl, shift, false);
+    }
+
+    pub fn on_pointer_down_with_touch(
+        &mut self,
+        raw_doc_pos: Vec2,
         _screen: Vec2,
         alt: bool,
         ctrl: bool,
         shift: bool,
+        touch: bool,
     ) {
         // Freehand samples must retain pointer precision; guide/grid snapping belongs to placed
         // geometry and would make brush and eraser dabs jump to nearby guides.
@@ -4590,7 +4551,8 @@ impl FireCraft {
             }
             Tool::Select | Tool::Subselect | Tool::Scale => {
                 if matches!(self.tool, Tool::Select | Tool::Scale | Tool::Subselect)
-                    && let Some(handle) = canvas::hit_test_gradient_handle(self, raw_doc_pos)
+                    && let Some(handle) =
+                        canvas::hit_test_gradient_handle_for_pointer(self, raw_doc_pos, touch)
                 {
                     self.push_undo("Edit Gradient Direction");
                     let kind = match handle {
@@ -4610,8 +4572,11 @@ impl FireCraft {
                 // Check active path's Bezier handles & anchor nodes BEFORE re-picking another
                 // object so clicking a handle that overlaps a neighbor never steals selection.
                 if self.tool == Tool::Subselect
-                    && let Some((node_idx, incoming)) =
+                    && let Some((node_idx, incoming)) = if touch {
+                        canvas::hit_test_path_control_handle_for_pointer(self, raw_doc_pos, true)
+                    } else {
                         canvas::hit_test_path_control_handle(self, raw_doc_pos)
+                    }
                 {
                     self.selected_path_nodes.clear();
                     self.selected_path_nodes.push(node_idx);
@@ -4626,7 +4591,8 @@ impl FireCraft {
                     return;
                 }
                 if self.tool == Tool::Subselect
-                    && let Some(node_idx) = self.selected_path_node_at(raw_doc_pos)
+                    && let Some(node_idx) =
+                        self.selected_path_node_at_for_pointer(raw_doc_pos, touch)
                 {
                     self.begin_path_node_drag(node_idx, doc_pos, shift);
                     return;
@@ -4652,7 +4618,9 @@ impl FireCraft {
                     } else if self.selected_object().is_none() {
                         let _ = self.ensure_selection_at(raw_doc_pos);
                     }
-                    if let Some(node_idx) = self.selected_path_node_at(raw_doc_pos) {
+                    if let Some(node_idx) =
+                        self.selected_path_node_at_for_pointer(raw_doc_pos, touch)
+                    {
                         self.begin_path_node_drag(node_idx, doc_pos, shift);
                         return;
                     }
@@ -4669,7 +4637,7 @@ impl FireCraft {
                         // selection/move instead of converting the shape and
                         // dragging whichever corner happens to be nearest.
                         let outline = Self::obj_to_polygon_points(&obj);
-                        let tol = 14.0 / self.doc().zoom.max(0.1);
+                        let tol = (if touch { 20.0 } else { 14.0 }) / self.doc().zoom.max(0.1);
                         outline
                             .windows(2)
                             .any(|seg| point_segment_distance(raw_doc_pos, seg[0], seg[1]) <= tol)
@@ -4691,7 +4659,9 @@ impl FireCraft {
                     });
                     return;
                 }
-                if let Some(auto_h) = canvas::hit_test_auto_handle(self, raw_doc_pos) {
+                if let Some(auto_h) =
+                    canvas::hit_test_auto_handle_for_pointer(self, raw_doc_pos, touch)
+                {
                     let kind = match auto_h {
                         0 => {
                             self.push_undo("Adjust Corner Radius");
@@ -4715,7 +4685,7 @@ impl FireCraft {
                     });
                     return;
                 }
-                if canvas::hit_test_rotate_handle(self, raw_doc_pos)
+                if canvas::hit_test_rotate_handle_for_pointer(self, raw_doc_pos, touch)
                     && let Some((lo, hi)) = self.selected_bounds()
                 {
                     let center = (lo + hi) * 0.5;
@@ -4733,7 +4703,9 @@ impl FireCraft {
                     });
                     return;
                 }
-                if let Some(handle_idx) = canvas::hit_test_handle(self, raw_doc_pos) {
+                if let Some(handle_idx) =
+                    canvas::hit_test_handle_for_pointer(self, raw_doc_pos, touch)
+                {
                     let orig = self.selected_bounds();
                     self.push_undo("Resize");
                     self.drag = Some(Drag {
@@ -7104,6 +7076,14 @@ impl FireCraft {
                             .rem_euclid(std::f32::consts::TAU)
                             - std::f32::consts::PI;
                         target_ang = self.rotate_start_angle + (rel / step).round() * step;
+                    } else if self.snap_rotation_angles
+                        && self.ctx.input(|input| input.has_touch_screen())
+                    {
+                        let rel =
+                            (raw_ang - self.rotate_start_angle).rem_euclid(std::f32::consts::TAU);
+                        if let Some(snapped) = snap_touch_rotation_delta(rel) {
+                            target_ang = self.rotate_start_angle + snapped;
+                        }
                     }
                     let delta = (target_ang - self.rotate_last_angle + std::f32::consts::PI)
                         .rem_euclid(std::f32::consts::TAU)
@@ -7985,6 +7965,14 @@ impl FireCraft {
             self.status = format!("New Document pre-sized to clipboard ({:.0}×{:.0} px)", w, h);
         } else {
             self.clipboard_prefill = None;
+            let (width, height) = orient_default_document_dimensions(
+                self.new_doc_width,
+                self.new_doc_height,
+                self.ctx.content_rect().size(),
+                self.ctx.input(|input| input.has_touch_screen()),
+            );
+            self.new_doc_width = width;
+            self.new_doc_height = height;
         }
         self.show_new_dialog = true;
     }
@@ -8232,6 +8220,7 @@ impl FireCraft {
         self.prefs_draft_snap_grid = self.snap_to_grid;
         self.prefs_draft_snap_guides = self.snap_to_guides;
         self.prefs_draft_snap_objects = self.snap_to_objects;
+        self.prefs_draft_snap_rotation_angles = self.snap_rotation_angles;
         self.prefs_draft_align_canvas = self.align_to_canvas;
         self.prefs_import_json = self.export_preferences_json();
         self.show_preferences_dialog = true;
@@ -8255,6 +8244,7 @@ impl FireCraft {
             "snap_to_grid": self.snap_to_grid,
             "snap_to_guides": self.snap_to_guides,
             "snap_to_objects": self.snap_to_objects,
+            "snap_rotation_angles": self.snap_rotation_angles,
             "snap_to_canvas_center": self.snap_to_canvas_center,
             "snap_tolerance": self.snap_tolerance,
             "align_to_canvas": self.align_to_canvas,
@@ -8313,6 +8303,10 @@ impl FireCraft {
             self.snap_to_objects = v;
             self.prefs_draft_snap_objects = v;
         }
+        if let Some(v) = obj.get("snap_rotation_angles").and_then(|v| v.as_bool()) {
+            self.snap_rotation_angles = v;
+            self.prefs_draft_snap_rotation_angles = v;
+        }
         if let Some(v) = obj.get("snap_to_canvas_center").and_then(|v| v.as_bool()) {
             self.snap_to_canvas_center = v;
         }
@@ -8345,6 +8339,7 @@ impl FireCraft {
         self.snap_to_grid = false;
         self.snap_to_guides = true;
         self.snap_to_objects = true;
+        self.snap_rotation_angles = true;
         self.snap_to_canvas_center = true;
         self.snap_tolerance = 6.0;
         self.align_to_canvas = false;
@@ -8356,6 +8351,7 @@ impl FireCraft {
         self.prefs_draft_snap_grid = self.snap_to_grid;
         self.prefs_draft_snap_guides = self.snap_to_guides;
         self.prefs_draft_snap_objects = self.snap_to_objects;
+        self.prefs_draft_snap_rotation_angles = self.snap_rotation_angles;
         self.prefs_draft_align_canvas = self.align_to_canvas;
         self.prefs_import_json = self.export_preferences_json();
         self.status = "Preferences reset to defaults".to_string();
@@ -8568,6 +8564,7 @@ impl FireCraft {
     }
 
     pub fn refresh_installed_printers(&mut self) {
+        #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
         let mut list = vec![
             "System Default Printer".to_string(),
             "Save as PDF".to_string(),
@@ -11665,6 +11662,9 @@ impl eframe::App for FireCraft {
 
     fn on_exit(&mut self, _gl: Option<&glow::Context>) {
         // Flush the workspace snapshot once, at quit, so nothing is lost.
+        crate::panels::code_workspace::flush_hybrid_editor_before_shutdown(
+            &mut self.code_workspace,
+        );
         crate::persistence::save(self);
     }
 

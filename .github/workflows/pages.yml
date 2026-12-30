@@ -31,6 +31,15 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/agentic-ide-ui/package-lock.json
+      - name: Build bundled Agentic IDE assets
+        run: |
+          npm ci --prefix app/agentic-ide-ui
+          npm run build --prefix app/agentic-ide-ui
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8  # v1
         with:
           toolchain: 1.100.0
@@ -64,6 +73,21 @@ jobs:
           test -s dist/wasm/index.html
           test -s dist/wasm/firecraft.js
           test -s dist/wasm/firecraft_bg.wasm
+          mkdir -p dist/wasm/ide
+          cp -r ide-dist/. dist/wasm/ide/
+          cat > dist/wasm/_headers <<'EOF'
+          /ide/*
+            Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'
+            X-Content-Type-Options: nosniff
+            Referrer-Policy: strict-origin-when-cross-origin
+            Permissions-Policy: camera=(), microphone=(), geolocation=()
+          EOF
+          test -s dist/wasm/ide/index.html
+          test -s dist/wasm/ide/agentic-ide.js
+          test -s dist/wasm/ide/licenses/Monaco-LICENSE.txt
+          test -s dist/wasm/ide/licenses/Monaco-ThirdPartyNotices.txt
+          test -s dist/wasm/_headers
+          rg -q "frame-ancestors 'self'" dist/wasm/_headers
       - name: Build the documentation portal from docs/
         run: python3 scripts/build_docs_site.py
       - name: Stage the Pages site (landing at /, app at /app)
@@ -136,6 +160,9 @@ jobs:
           curl --fail --silent --show-error "$base/app/firecraft.js" > /dev/null
           curl --fail --silent --show-error "$base/app/firecraft_bg.wasm" > /dev/null
           curl --fail --silent --show-error "$base/app/favicon.png" > /dev/null
+          curl --fail --silent --show-error "$base/app/ide/index.html" > /dev/null
+          curl --fail --silent --show-error "$base/app/ide/agentic-ide.js" > /dev/null
+          curl --fail --silent --show-error "$base/app/ide/licenses/Monaco-LICENSE.txt" > /dev/null
           curl --fail --silent --show-error "$base/app/manifest.webmanifest" > /dev/null
           curl --fail --silent --show-error "$base/app/sw.js" > /dev/null
           curl --fail --silent --show-error "$base/app/BUILD-INFO.txt" \

@@ -58,6 +58,8 @@ The opt-in Diagram Studio pilot lives in the standalone `app/` tree:
 
 This is a pilot integration, not the target architecture. FireCraft still has two editor/document implementations. [ADR-0139](decisions/0139-diagram-semantic-core-ownership-and-persistence.md) assigns the versioned platform-neutral semantic model and pure algorithms to root `crates/diagram`; canonical `crates/doc::Document` owns its namespaced payload, and `crates/engine::Session` owns all mutations and undo. The current standalone UI remains transitional until CT-40/41/52 provide its canonical adapter. Do not create an app-only permanent graph store or a second undo stack.
 
+The current release-app/root-model ownership and field-fidelity inventory is in the [canonical document audit](audits/APP-CANONICAL-MUTATION-PATH-AUDIT-2026-12-28.md) and [fidelity map](audits/CANONICAL-DOCUMENT-FIDELITY-MAP-2026-12-28.md). Neither is round-trip certification; migration requires the per-variant tests and command-backed production path described there.
+
 Prefer a versioned, namespaced semantic payload embedded in canonical document serialization. A companion sidecar is a fallback only after atomic save/recovery/copy/move/orphan behavior is specified. Extension enablement must become durable; executable community widgets remain blocked until a host dispatcher, capability broker and sandbox exist.
 
 See the [Diagram Studio plan](planning/DIAGRAM-STUDIO-PLAN-2026-12-23.md), [research](research/DIAGRAM-STUDIO-TECHNICAL-RESEARCH-2026-12-23.md), [audit](audits/DIAGRAM-STUDIO-IMPLEMENTATION-AUDIT-2026-12-23.md) and [task ledger](tasks/DIAGRAM-STUDIO-TASKS-2026-12-23.md).

@@ -10,28 +10,12 @@ use eframe::egui::{
     self, Align2, Color32, FontId, Painter, Pos2, Rect, Sense, Stroke, TextureHandle, Vec2, pos2,
 };
 
-/// Shorten `text` with an ellipsis so it fits `max_w` at `font`. Used for slice URL tabs,
-/// which otherwise paint a 400 px bar across the artwork.
-fn elide_to_width(painter: &egui::Painter, text: &str, font: &FontId, max_w: f32) -> String {
-    let width = |s: &str| {
-        painter
-            .layout_no_wrap(s.to_string(), font.clone(), Color32::WHITE)
-            .size()
-            .x
-    };
-    if width(text) <= max_w {
-        return text.to_string();
-    }
-    let mut chars: Vec<char> = text.chars().collect();
-    while !chars.is_empty() {
-        chars.pop();
-        let candidate = format!("{}…", chars.iter().collect::<String>());
-        if width(&candidate) <= max_w {
-            return candidate;
-        }
-    }
-    "…".to_string()
-}
+mod touch_context;
+use touch_context::touch_context_hold;
+mod pointer_input;
+use pointer_input::PointerInput;
+mod text;
+use text::elide_to_width;
 
 pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     let rect = ui.available_rect_before_wrap();
@@ -274,28 +258,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         return;
     }
 
-    let pointer = ui.input(|i| {
-        (
-            i.pointer.primary_pressed(),
-            i.pointer.primary_down(),
-            i.pointer.is_decidedly_dragging(),
-            i.pointer.primary_released(),
-            i.pointer.secondary_clicked(),
-            i.pointer.button_down(egui::PointerButton::Middle),
-            i.pointer.delta(),
-            i.pointer
-                .interact_pos()
-                .or_else(|| i.pointer.latest_pos())
-                .unwrap_or(Pos2::ZERO),
-            i.modifiers.alt,
-            i.modifiers.ctrl,
-            i.modifiers.shift,
-            i.key_down(egui::Key::Space),
-            i.smooth_scroll_delta(),
-            i.zoom_delta(),
-        )
-    });
-    let (
+    let PointerInput {
         pressed,
         down,
         dragged,
@@ -310,7 +273,18 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         space_down,
         scroll_vec,
         egui_zoom_delta,
-    ) = pointer;
+        multi_touch_delta,
+        multi_touch_active,
+        touch_pointer,
+        multi_touch_center,
+    } = PointerInput::read(ui);
+    let pressed = pressed && !multi_touch_active;
+    let down = down && !multi_touch_active;
+    let released = released && !multi_touch_active;
+
+    if multi_touch_active && (app.drag.is_some() || app.pen_drag_anchor.is_some()) {
+        app.cancel_active_gesture();
+    }
 
     if !alt {
         app.alt_hand_pan = false;
@@ -629,7 +603,18 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                         app.polygon_lasso_add_node(doc_pos, shift);
                     }
                 } else {
-                    app.on_pointer_down(doc_pos, pointer_pos.to_vec2(), alt, ctrl, shift);
+                    if touch_pointer {
+                        app.on_pointer_down_with_touch(
+                            doc_pos,
+                            pointer_pos.to_vec2(),
+                            alt,
+                            ctrl,
+                            shift,
+                            true,
+                        );
+                    } else {
+                        app.on_pointer_down(doc_pos, pointer_pos.to_vec2(), alt, ctrl, shift);
+                    }
                 }
             }
             if canvas_resp.double_clicked() {
@@ -650,6 +635,21 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     app.inline_text_edit_obj = Some(oi);
                     app.inline_text_edit_just_opened = true;
                 }
+            }
+            let touch_context_menu_pos = touch_context_hold(
+                ui,
+                pointer_pos,
+                multi_touch_active,
+                app.drag.as_ref().is_some_and(|drag| {
+                    matches!(
+                        drag.kind,
+                        DragKind::Move | DragKind::Resize(_) | DragKind::Rotate | DragKind::Marquee
+                    )
+                }),
+            );
+            if let Some(menu_pos) = touch_context_menu_pos {
+                app.cancel_active_gesture();
+                app.context_menu_pos = Some(menu_pos);
             }
             if secondary_clicked || canvas_resp.secondary_clicked() {
                 if app.tool == Tool::Path && !app.pen_nodes.is_empty() {
@@ -748,7 +748,9 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         let has_egui_zoom = (egui_zoom_delta - 1.0).abs() > 0.001;
         if has_egui_zoom || scroll_vec.length_sq() > 0.05 {
             if ctrl || has_egui_zoom {
-                let before = doc_pos;
+                let before = multi_touch_center
+                    .map(|center| (center - pointer_origin.to_pos2()) / zoom)
+                    .unwrap_or(doc_pos);
                 let factor = if has_egui_zoom {
                     egui_zoom_delta
                 } else if wheel_delta > 0.0 {
@@ -843,6 +845,10 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                             .to_string();
                 }
             }
+            ui.ctx().request_repaint();
+        }
+        if multi_touch_active && multi_touch_delta.length_sq() > 0.01 {
+            app.doc_mut().pan += multi_touch_delta;
             ui.ctx().request_repaint();
         }
     } else {
@@ -2190,6 +2196,15 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
         ui.set_max_width(268.0);
         ui.spacing_mut().item_spacing = Vec2::new(0.0, 1.0);
         ui.with_layout(egui::Layout::top_down_justified(egui::Align::Min), |ui| {
+            if ctx_menu_row(ui, p, !app.session().undo.is_empty(), "Undo", "Ctrl+Z") {
+                app.undo_action();
+                close_menu = true;
+            }
+            if ctx_menu_row(ui, p, !app.session().redo.is_empty(), "Redo", "Ctrl+Y") {
+                app.redo_action();
+                close_menu = true;
+            }
+            ui.separator();
             if is_tool_zoom {
                 // Exact Fireworks CS6 Zoom / Hand tool context menu
                 if ctx_menu_row(ui, p, true, "Zoom In", "Ctrl+=") {
@@ -2345,15 +2360,6 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                         .color(p.accent),
                 );
                 ui.separator();
-                if ctx_menu_row(ui, p, !app.session().undo.is_empty(), "Undo", "Ctrl+Z") {
-                    app.undo_action();
-                    close_menu = true;
-                }
-                if ctx_menu_row(ui, p, !app.session().redo.is_empty(), "Redo", "Ctrl+Y") {
-                    app.redo_action();
-                    close_menu = true;
-                }
-                ui.separator();
                 if ctx_menu_row(ui, p, true, "Cut", "Ctrl+X") {
                     app.cut_selected();
                     close_menu = true;
@@ -2506,15 +2512,6 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     close_menu = true;
                 }
             } else if has_sel {
-                if ctx_menu_row(ui, p, !app.session().undo.is_empty(), "Undo", "Ctrl+Z") {
-                    app.undo_action();
-                    close_menu = true;
-                }
-                if ctx_menu_row(ui, p, !app.session().redo.is_empty(), "Redo", "Ctrl+Y") {
-                    app.redo_action();
-                    close_menu = true;
-                }
-                ui.separator();
                 if ctx_menu_row(ui, p, true, "Cut", "Ctrl+X") {
                     app.cut_selected();
                     close_menu = true;

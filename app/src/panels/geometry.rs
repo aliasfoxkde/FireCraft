@@ -5,6 +5,29 @@
 
 use eframe::egui::{Pos2, Rect, Vec2};
 
+/// Keeps an anchored popover inside the visible workspace while honoring its preferred side.
+pub fn bounded_popover_rect(
+    anchor: Pos2,
+    desired_size: Vec2,
+    viewport: Rect,
+    place_above: bool,
+) -> Rect {
+    let size = Vec2::new(
+        desired_size.x.clamp(1.0, viewport.width().max(1.0)),
+        desired_size.y.clamp(1.0, viewport.height().max(1.0)),
+    );
+    let max_x = (viewport.right() - size.x).max(viewport.left());
+    let max_y = (viewport.bottom() - size.y).max(viewport.top());
+    let x = (anchor.x - size.x * 0.5).clamp(viewport.left(), max_x);
+    let requested_y = if place_above {
+        anchor.y - size.y
+    } else {
+        anchor.y
+    };
+    let y = requested_y.clamp(viewport.top(), max_y);
+    Rect::from_min_size(Pos2::new(x, y), size)
+}
+
 /// Distance at which a floating group snaps to an edge, another window or a corner.
 pub const SNAP_THRESHOLD: f32 = 12.0;
 /// Looser horizontal tolerance for aligning a window into a column with another one.

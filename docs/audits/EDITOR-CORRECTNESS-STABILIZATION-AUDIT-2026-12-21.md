@@ -92,7 +92,7 @@ Deriving Default alone does not cause Serde to fill absent fields during deseria
 
 ### STAB-SEL — Nested-group Subselection is not one coherent editing target
 
-**Relevant source:** app/src/app.rs, app/src/app/edit.rs, app/src/app/object.rs, app/src/canvas/hit_test.rs, app/src/panels/bodies.rs / Path panel operations.
+**Relevant source:** app/src/app.rs, app/src/app/edit.rs, app/src/app/object/, app/src/canvas/hit_test.rs, app/src/panels/bodies.rs / Path panel operations.
 
 The branch adds selected_group_path and nested-child hit testing. Source review found several paths that still use the top-level selected_object or with_selected_mut:
 

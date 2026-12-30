@@ -58,6 +58,8 @@ pub const MAX_DOC_LAYERS: usize = 512;
 pub const MAX_DOC_OBJECTS: usize = 50_000;
 /// Maximum decoded raster pixel count (~256 MiB RGBA8).
 pub const MAX_IMAGE_PIXELS: u64 = 64_000_000;
+/// Maximum polygon side count expanded by the app-to-core adapter.
+pub const MAX_POLYGON_SIDES: u32 = 1_024;
 
 /// Validates document dimensions and structural counts against hostile-input limits.
 pub fn validate_document_bounds(doc: &Document) -> Result<(), String> {
@@ -418,15 +420,21 @@ fn convert_object_by_id(
         })?;
     match data {
         ObjectData::Path(p) => convert_path(p),
-        ObjectData::Text(t) => Ok(convert_text(t)),
+        ObjectData::Text(t) => convert_text(t),
         ObjectData::Group(g) => convert_group(core, g, depth + 1),
         ObjectData::Image(img) => Ok(convert_image(core, img)),
-        ObjectData::Slice(s) => Ok(convert_slice(s)),
+        ObjectData::Slice(s) => convert_slice(s),
         ObjectData::SymbolInstance(sym) => Ok(convert_symbol_instance(sym)),
     }
 }
 
 fn convert_path(p: &PathObject) -> Result<Obj, ConversionError> {
+    if p.contours.len() > 1 {
+        return Err(ConversionError::UnsupportedFeature {
+            feature: "multiple path contours".to_string(),
+            object_kind: Some("Path".to_string()),
+        });
+    }
     let mut points = Vec::new();
     let mut handles = Vec::new();
     let mut closed = false;
@@ -690,7 +698,16 @@ fn app_gradient_from_native(
     Ok(out)
 }
 
-fn convert_text(t: &TextObject) -> Obj {
+fn convert_text(t: &TextObject) -> Result<Obj, ConversionError> {
+    if t.runs
+        .windows(2)
+        .any(|runs| runs[0].changes != runs[1].changes)
+    {
+        return Err(ConversionError::UnsupportedFeature {
+            feature: "multiple text run styles".to_string(),
+            object_kind: Some("Text".to_string()),
+        });
+    }
     let text = t
         .runs
         .iter()
@@ -740,7 +757,7 @@ fn convert_text(t: &TextObject) -> Obj {
         t.opacity,
         t.blend,
     );
-    obj
+    Ok(obj)
 }
 
 fn convert_group(
@@ -748,6 +765,13 @@ fn convert_group(
     g: &GroupObject,
     depth: usize,
 ) -> Result<Obj, ConversionError> {
+    if g.group_type != 0 || g.mask_hidden || g.mask_linked == Some(false) || g.stack_mode.is_some()
+    {
+        return Err(ConversionError::UnsupportedFeature {
+            feature: "group mask state".to_string(),
+            object_kind: Some("Group".to_string()),
+        });
+    }
     let mut children = Vec::with_capacity(g.children.len());
     for &cid in &g.children {
         children.push(convert_object_by_id(core, cid, depth)?);
@@ -850,7 +874,32 @@ fn convert_image(core: &doc::Document, img: &ImageObject) -> Obj {
     obj
 }
 
-fn convert_slice(s: &SliceObject) -> Obj {
+fn convert_slice(s: &SliceObject) -> Result<Obj, ConversionError> {
+    let name_matches_internal = s
+        .internal_name
+        .as_ref()
+        .is_none_or(|internal| s.name.as_ref().is_some_and(|name| name == internal));
+    if !s.contours.is_empty() {
+        return Err(ConversionError::UnsupportedFeature {
+            feature: "polygon slice contours".to_string(),
+            object_kind: Some("Slice".to_string()),
+        });
+    }
+    if !name_matches_internal
+        || s.label.is_some()
+        || s.td_text.is_some()
+        || s.symbol_number.is_some()
+        || s.background.is_some()
+        || !s.behaviors.is_empty()
+        || !s.custom_data.is_empty()
+        || s.export.is_some()
+        || s.fill_raw != 0
+    {
+        return Err(ConversionError::UnsupportedFeature {
+            feature: "extended slice data".to_string(),
+            object_kind: Some("Slice".to_string()),
+        });
+    }
     let mut obj = Obj::new(
         Shape::Slice {
             min: Vec2::new(s.frame.x0 as f32, s.frame.y0 as f32),
@@ -873,7 +922,7 @@ fn convert_slice(s: &SliceObject) -> Obj {
     if let Some(name) = &s.name {
         obj.name = name.clone();
     }
-    obj
+    Ok(obj)
 }
 
 fn convert_symbol_instance(sym: &SymbolInstanceObject) -> Obj {
@@ -1560,28 +1609,32 @@ fn insert_core_object(
             animation: None,
             custom_data: std::collections::BTreeMap::new(),
         }),
-        Shape::Polygon { .. } => {
-            let (lo, hi) = obj.bounds().ok_or_else(|| ConversionError::InvalidData {
-                field: "polygon_bounds".to_string(),
-                value: "polygon has no computable bounds".to_string(),
-            })?;
-            let pts = [
-                Vec2::new(lo.x, lo.y),
-                Vec2::new(hi.x, lo.y),
-                Vec2::new(hi.x, hi.y),
-                Vec2::new(lo.x, hi.y),
-            ]
-            .into_iter()
-            .map(|pt| doc::model::PathPoint {
-                anchor: geom::Point::new(f64::from(pt.x), f64::from(pt.y)),
-                primary: None,
-                secondary: None,
-                is_curve: false,
-            })
-            .collect::<Vec<_>>();
+        Shape::Polygon {
+            center,
+            radius,
+            sides,
+            star_inner,
+            angle_rad,
+        } => {
+            if *sides > MAX_POLYGON_SIDES {
+                return Err(ConversionError::InvalidData {
+                    field: "polygon_sides".to_string(),
+                    value: format!("{sides} exceeds the adapter limit {MAX_POLYGON_SIDES}"),
+                });
+            }
+            let vertices = Obj::polygon_vertices(*center, *radius, *sides, *star_inner, *angle_rad);
+            let pts = vertices
+                .iter()
+                .map(|point| doc::model::PathPoint {
+                    anchor: geom::Point::new(f64::from(point.x), f64::from(point.y)),
+                    primary: None,
+                    secondary: None,
+                    is_curve: false,
+                })
+                .collect::<Vec<_>>();
             let mut p = doc::model::PathObject::neutral(vec![doc::model::Contour {
                 closed: true,
-                point_count: 4,
+                point_count: i64::try_from(pts.len()).unwrap_or(i64::MAX),
                 points: pts,
             }]);
             p.paint = Some(doc::model::PaintStyle {

@@ -771,14 +771,24 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
     // Only auto-fit when explicitly requested (tab switch or double-click reset) and
     // never mid-drag, so selecting/drawing objects never shifts the canvas vertically.
     if fit_pending && !collapsed && !app.bottom_floating && app.drag.is_none() {
+        // `panel_impl` wraps the body in a greedy ScrollArea, and the Properties /
+        // Symbol Properties bodies add their own greedy ScrollArea on top. A greedy
+        // body therefore reports the container height back instead of its natural
+        // content height; trusting that measurement grows the dock +4px on every tab
+        // switch (the height ratchet). Only trust the measurement when the content is
+        // genuinely shorter than the viewport; otherwise keep the current height and
+        // let the content scroll.
+        let alloc_body_h = (app.bottom_height - 36.0).clamp(58.0, (max_bottom_h - 36.0).max(64.0));
         let desired = if matches!(active_tab, 3..=6) {
             // Internal-scroll developer panes (Intelligence / Notebook / Terminal / Debug)
             // include a small breathing gap below the cards above the status bar.
             (viewport_h * 0.24 + 10.0).clamp(186.0, 272.0)
-        } else if measured_body_h > 0.0 {
+        } else if measured_body_h <= 0.0 {
+            recommended_bottom_tab_height(active_tab)
+        } else if measured_body_h < alloc_body_h - 1.0 {
             (measured_body_h + 36.0).clamp(min_bottom_h, max_bottom_h)
         } else {
-            recommended_bottom_tab_height(active_tab)
+            app.bottom_height
         };
         if (desired - app.bottom_height).abs() > 2.0 {
             app.bottom_height = desired;
@@ -1262,6 +1272,7 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
         let snap_on = app.snap_to_guides
             || app.snap_to_objects
             || app.snap_to_grid
+            || app.snap_rotation_angles
             || app.snap_to_canvas_center;
         let snap_resp = ui
             .selectable_label(
@@ -1274,9 +1285,10 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
             app.snap_to_guides = next;
             app.snap_to_objects = next;
             app.snap_to_grid = next;
+            app.snap_rotation_angles = next;
             app.snap_to_canvas_center = next;
             app.status = if next {
-                "Snapping enabled (Grid + Guides + Objects + Center)".to_string()
+                "Snapping enabled (Grid + Guides + Objects + Center + Touch Rotation)".to_string()
             } else {
                 "Snapping disabled".to_string()
             };
@@ -1288,6 +1300,10 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
             ui.checkbox(&mut app.snap_to_grid, "Snap to Grid");
             ui.checkbox(&mut app.snap_to_guides, "Snap to Guides");
             ui.checkbox(&mut app.snap_to_objects, "Snap to Objects (Smart Guides)");
+            ui.checkbox(
+                &mut app.snap_rotation_angles,
+                "Snap touch rotation to common angles",
+            );
             ui.checkbox(&mut app.snap_to_canvas_center, "Snap to Canvas Center & Edges");
             ui.separator();
             ui.horizontal(|ui| {

@@ -37,7 +37,8 @@ if [[ "$(uname -s)" == "Linux" && "$(uname -m)" == "x86_64" ]]; then
         exit 1
     fi
 
-    "$wasm_opt" -Oz "$wasm_file" --output "$output_file"
+    "$wasm_opt" -Oz --enable-bulk-memory --enable-bulk-memory-opt \
+        --enable-nontrapping-float-to-int "$wasm_file" --output "$output_file"
 else
     archive_sha256=3507aedecef25c46f2889530a7da304677e97122869274125f782b586cb508ab
     archive_url="https://github.com/WebAssembly/binaryen/releases/download/version_${binaryen_version}/binaryen-version_${binaryen_version}-node.tar.gz"
@@ -54,7 +55,8 @@ else
         exit 1
     fi
 
-    node "$wasm_opt" -Oz "$wasm_file" --output "$output_file"
+    node "$wasm_opt" -Oz --enable-bulk-memory --enable-bulk-memory-opt \
+        --enable-nontrapping-float-to-int "$wasm_file" --output "$output_file"
 fi
 if [[ ! -s "$output_file" ]]; then
     printf 'Binaryen produced an empty WASM output\n' >&2
