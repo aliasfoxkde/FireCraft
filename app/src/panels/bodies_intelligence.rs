@@ -490,8 +490,8 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
                             });
                     },
                 );
-                ui.add_space(10.0);
             });
+            ui.add_space(6.0);
         }
     }
 }
