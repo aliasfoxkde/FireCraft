@@ -1,5 +1,5 @@
 use super::super::{DialogButtonSpec, dialog_action_bar, dialog_footer_rule, dialog_header};
-use super::paint_sheet_preview;
+use super::page_print::paint_sheet_preview;
 use crate::app::FireCraft;
 use eframe::egui::{self, Key, RichText};
 
