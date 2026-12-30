@@ -1,6 +1,7 @@
 //! Help menu implementation.
 
 use super::*;
+use egui::RichText;
 
 pub fn help_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     let p = app.palette;
@@ -51,6 +52,7 @@ pub fn help_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
 mod tests {
     use super::super::menu_bar::MENU_TITLES;
     use super::*;
+    use egui::RichText;
 
     #[test]
     fn header_compacts_before_its_controls_can_clip_the_cs6_menus() {

@@ -31,14 +31,13 @@ mod state;
 use state::TERMINAL_COMMANDS;
 pub use state::{
     CellKind, CodeSplitPane, CodeWorkspaceState, DEFAULT_ENABLED_EXTENSIONS, ExtensionCategory,
-    ExtensionEntry, ExtensionMaturity, ExtensionSource, HybridEditorMode, MarkdownViewMode,
-    NotebookCell, NotebookDoc, TerminalLine,
+    ExtensionEntry, HybridEditorMode, MarkdownViewMode, NotebookCell, NotebookDoc, TerminalLine,
 };
 #[allow(unused_imports)]
 // Public field types and config limits remain nameable by API consumers.
 pub use state::{
-    HybridEditorState, MAX_EXTENSION_CONFIG_BYTES, MAX_EXTENSION_SETTING_BYTES, MarkdownState,
-    TerminalState,
+    ExtensionMaturity, ExtensionSource, HybridEditorState, MAX_EXTENSION_CONFIG_BYTES,
+    MAX_EXTENSION_SETTING_BYTES, MarkdownState, TerminalState,
 };
 
 pub fn autocomplete_commands(prefix: &str) -> Vec<(&'static str, &'static str)> {
