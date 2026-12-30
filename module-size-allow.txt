@@ -3,7 +3,6 @@
 # Exceeding a recorded ceiling fails CI; a smaller file passes without changing its recorded ceiling.
 app/src/app.rs 1164 2
 app/src/app/edit.rs 2305
-app/src/app/object.rs 3283
 app/src/canvas.rs 7326
 app/src/dialogs/setup.rs 2068
 app/src/layout.rs 2048

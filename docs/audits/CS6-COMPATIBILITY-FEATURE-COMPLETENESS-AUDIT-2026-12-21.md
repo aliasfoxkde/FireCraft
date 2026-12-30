@@ -40,7 +40,7 @@ These are the initial findings, not a declaration that all other code is sound. 
 
 Relevant source:
 - app/src/layout/shortcuts.rs
-- app/src/app/object.rs
+- app/src/app/object/
 - app/src/app/edit.rs
 - app/src/panels/bodies.rs
 - app/src/app/tests/paths.rs
@@ -106,7 +106,7 @@ Required behavior:
 
 Relevant source:
 - app/src/menus.rs — Edit → Copy HTML Code
-- app/src/app/object.rs — copy_selected_css
+- app/src/app/object/ — copy_selected_css
 - app/src/formats.rs — generate_css_for_object, export_svg and export_html_with_options
 - app/src/canvas.rs — canvas context menu
 

@@ -37,10 +37,10 @@ Generated using `improve-codebase-architecture`, `code-review`, and `codebase-de
 ## 2. Two-Axis Code Review (`code-review`, `HEAD~8..HEAD`)
 
 ### Standards Axis
-1. **Production `.unwrap()` calls (FIXED in `fix/audit-hardening-and-cleanup`):** `app/src/app/object.rs` had 7 `.unwrap()` calls in `join_contours_with_handles` and `clip_polygon_halfplane` (missed because `app` is excluded from workspace clippy). Replaced with safe `Option` guards.
+1. **Production `.unwrap()` calls (FIXED in `fix/audit-hardening-and-cleanup`):** `app/src/app/object/` had 7 `.unwrap()` calls in `join_contours_with_handles` and `clip_polygon_halfplane` (missed because `app` is excluded from workspace clippy). Replaced with safe `Option` guards.
 2. **Hostile-input file cap (FIXED in `fix/audit-hardening-and-cleanup`):** `app/src/fonts.rs` `activate_family` and `load_font_file` now enforce a `16 MiB` file-size cap before reading font bytes.
 3. **Duplicated raster brush/stamp math (Backlog):** `paint_brush_at` and `stamp_at` in `app/src/app.rs` share identical smoothstep feather and Porter-Duff `over` blending loops — queued for extraction into a shared bitmap kernel helper.
-4. **Primitive obsession (Backlog):** `combine_paths_op(&mut self, op: &str)` in `app/src/app/object.rs` and tuple key `(u64, usize, usize)` in `app/src/app.rs`.
+4. **Primitive obsession (Backlog):** `combine_paths_op(&mut self, op: &str)` in `app/src/app/object/` and tuple key `(u64, usize, usize)` in `app/src/app.rs`.
 
 ### Spec & Production-Readiness Axis
 - **Verified Delivered:** CS6 Properties & Web Slicing revamp (`PR #211`), live panel drag preview (`PR #211`), `CowPixels` + dirty texture invalidation (`PR #213`), 99/99 `v1_audit.py` receipts (`PR #219`), `Ctrl+Shift+Y` Repeat Last + CLI/MCP parity + Python/Node SDKs + OS/dynamic Font Catalog (`PR #221`), CodeQL default-setup conflict disabled on GitHub, and all 6 Community Polls live (`#228`–`#233`).
