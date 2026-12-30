@@ -413,33 +413,32 @@ a {
 .feature-accent {
   background: linear-gradient(135deg, #352318, #1c202a 70%);
 }
-.feature-symbol {
+.feature-symbol,
+.ai-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 46px;
-  height: 46px;
-  border-radius: 12px;
-  background: rgba(255, 139, 36, 0.12);
-  border: 1px solid rgba(255, 139, 36, 0.24);
-  font:
-    24px "DM Sans",
-    system-ui,
-    sans-serif;
+  width: auto;
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
   color: #ffae45;
-  flex: 0 0 46px;
-  margin-bottom: 0;
+  font-size: 22px;
+  line-height: 1;
+  flex: 0 0 auto;
 }
-.feature-card-heading,
-.ai-card-heading {
+.feature-symbol {
+  font-family: "DM Sans", system-ui, sans-serif;
+  font-size: 24px;
+}
+.feature-card .feature-card-heading,
+.ai-card .ai-card-heading {
   display: flex;
   align-items: center;
-  gap: 14px;
-  margin-bottom: 16px;
-}
-.feature-card-heading h3,
-.ai-card-heading h3 {
-  margin: 0;
+  gap: 12px;
+  margin: 0 0 16px;
 }
 .feature-card h3 {
   font:
@@ -591,19 +590,6 @@ a {
   flex-direction: column;
   box-shadow: inset 0 1px 0 #ffffff0e, 0 10px 26px rgba(0, 0, 0, 0.2);
   transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
-}
-.ai-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: rgba(255, 139, 36, 0.1);
-  border: 1px solid rgba(255, 139, 36, 0.2);
-  font-size: 22px;
-  flex: 0 0 44px;
-  margin-bottom: 0;
 }
 .ai-card h3 {
   font:
