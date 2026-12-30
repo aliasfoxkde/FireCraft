@@ -45,9 +45,6 @@ pub fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         }
     });
     nav.submenu(ui, p, app.frames as u64, "Symbol", |ui, nav| {
-        if nav.row(ui, p, has_sel, "Convert to Symbol…", "F8") {
-            app.convert_selection_to_symbol();
-        }
         if nav.row(ui, p, has_sel, "Tween Instances (3-Step)…", "") {
             app.tween_selected_across_states();
         }
@@ -186,9 +183,17 @@ pub fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             }
         }
     });
-    if nav.row(ui, p, has_sel, "Convert to Path", "Ctrl+Shift+P") {
-        crate::commands::CommandRegistry::run(app, "object.convertToPath");
-    }
+    nav.submenu(ui, p, app.frames as u64, "Convert to", |ui, nav| {
+        if nav.row(ui, p, has_sel, "Convert to Path", "Ctrl+Shift+P") {
+            crate::commands::CommandRegistry::run(app, "object.convertToPath");
+        }
+        if nav.row(ui, p, has_sel, "Convert to Symbol…", "F8") {
+            app.convert_selection_to_symbol();
+        }
+        if nav.row(ui, p, has_sel, "Flatten Selection", "Ctrl+Alt+Shift+Z") {
+            crate::commands::CommandRegistry::run(app, "object.flattenToBitmap");
+        }
+    });
     if nav.row(ui, p, has_sel, "Trace Bitmap to Vector (img2svg)", "") {
         app.trace_selected_bitmap_to_vector(crate::app::vectorize::TraceOptions::default());
     }
@@ -215,9 +220,6 @@ pub fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     ui.separator();
     if nav.row(ui, p, has_sel, "Lock / Unlock Selection", "Ctrl+Alt+L") {
         app.toggle_lock_selection();
-    }
-    if nav.row(ui, p, has_sel, "Flatten Selection", "Ctrl+Alt+Shift+Z") {
-        crate::commands::CommandRegistry::run(app, "object.flattenToBitmap");
     }
     {
         let layers = &app.doc().page().layers;
