@@ -1,8 +1,8 @@
 //! Edit operations module: undo/redo, delete, duplicate, group, clipboard.
 
-mod undo_redo;
-mod edit_ops;
 mod clipboard;
+mod edit_ops;
+mod undo_redo;
 
 use crate::app::FireCraft;
 
