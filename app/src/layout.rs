@@ -1,6 +1,5 @@
 //! The window layout: menu bar, CS6 Main Toolbar, document tabs + Original/Preview/2-Up/4-Up bar,
-//! left 2-column tool palette, right stacked tab-group dock, bottom Properties Inspector,
-//! status bar, and modal dialogs.
+//! left 2-column tool palette, right stacked dock, bottom Properties Inspector, status bar and dialogs.
 
 use crate::app::{CanvasViewMode, FileMode, FireCraft};
 use crate::canvas;
