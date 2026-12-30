@@ -78,7 +78,7 @@ fn requested_bundled_extensions_start_enabled_and_other_extensions_start_disable
 #[test]
 fn diagram_studio_manifest_is_valid_and_enabled_by_default() {
     let manifest =
-        include_str!("../../../extensions/bundled/diagram-studio/firecraft-extension.json");
+        include_str!("../../../../extensions/bundled/diagram-studio/firecraft-extension.json");
     let parsed = ::extensions::Manifest::parse_json(manifest)
         .expect("bundled Diagram Studio manifest must satisfy the extension schema");
     assert_eq!(parsed.id, "core.diagram-studio");
@@ -90,7 +90,8 @@ fn diagram_studio_manifest_is_valid_and_enabled_by_default() {
 
 #[test]
 fn whiteboard_is_bundled_disabled_and_closes_when_revoked() {
-    let manifest = include_str!("../../../extensions/bundled/whiteboard/firecraft-extension.json");
+    let manifest =
+        include_str!("../../../../extensions/bundled/whiteboard/firecraft-extension.json");
     let parsed = ::extensions::Manifest::parse_json(manifest)
         .expect("bundled Whiteboard manifest must satisfy the schema");
     assert_eq!(parsed.id, "core.whiteboard");
@@ -125,7 +126,7 @@ fn whiteboard_is_bundled_disabled_and_closes_when_revoked() {
 #[test]
 fn hybrid_editor_is_bundled_disabled_and_restores_only_versioned_data() {
     let manifest =
-        include_str!("../../../extensions/bundled/hybrid-editor/firecraft-extension.json");
+        include_str!("../../../../extensions/bundled/hybrid-editor/firecraft-extension.json");
     let parsed = ::extensions::Manifest::parse_json(manifest)
         .expect("bundled Hybrid Editor manifest should parse");
     assert_eq!(parsed.id, "core.hybrid-editor");
@@ -160,7 +161,8 @@ fn hybrid_editor_is_bundled_disabled_and_restores_only_versioned_data() {
 
 #[test]
 fn agentic_ide_is_wasm_only_opt_in_and_reconciles_revocation() {
-    let manifest = include_str!("../../../extensions/bundled/agentic-ide/firecraft-extension.json");
+    let manifest =
+        include_str!("../../../../extensions/bundled/agentic-ide/firecraft-extension.json");
     let parsed = ::extensions::Manifest::parse_json(manifest)
         .expect("bundled Agentic IDE manifest should parse");
     assert_eq!(parsed.id, "core.agentic-ide");
@@ -213,7 +215,7 @@ fn fresh_profile_enables_exact_requested_extension_set() {
 #[test]
 fn simple_sculpt3d_is_bundled_enabled_by_default_and_launches_on_request() {
     let manifest =
-        include_str!("../../../extensions/bundled/simple-sculpt3d/firecraft-extension.json");
+        include_str!("../../../../extensions/bundled/simple-sculpt3d/firecraft-extension.json");
     let parsed = ::extensions::Manifest::parse_json(manifest)
         .expect("bundled SimpleSculpt3D manifest should parse");
     assert_eq!(parsed.id, super::super::simple_sculpt3d::EXTENSION_ID);
@@ -283,7 +285,7 @@ fn diagram_studio_enable_disable_revokes_open_window_and_stale_run() {
 #[test]
 fn diagram_widget_template_manifest_validates_as_disabled_community_package() {
     let manifest =
-        include_str!("../../../extensions/template-diagram-widget/firecraft-extension.json");
+        include_str!("../../../../extensions/template-diagram-widget/firecraft-extension.json");
     let parsed = ::extensions::Manifest::parse_json(manifest)
         .expect("community widget metadata must satisfy the schema");
     assert_eq!(parsed.id, "org.example.diagram-widget");
@@ -294,7 +296,7 @@ fn diagram_widget_template_manifest_validates_as_disabled_community_package() {
 #[test]
 fn reference_extension_manifest_installs_disabled_by_default() {
     let manifest =
-        include_str!("../../../extensions/template-hello-firecraft/firecraft-extension.json");
+        include_str!("../../../../extensions/template-hello-firecraft/firecraft-extension.json");
     let mut app = FireCraft::new(None);
     assert!(!app.code_workspace.ext_allow_community_manifests);
     assert!(
