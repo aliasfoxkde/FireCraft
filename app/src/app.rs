@@ -2682,6 +2682,7 @@ impl FireCraft {
             || self.show_commands_dialog
             || self.show_mcp_dialog
             || self.show_about_dialog
+            || self.show_support_ticket_dialog
             || self.show_update_dialog
             || self.show_pwa_install_dialog
             || self.show_brush_studio
@@ -2691,6 +2692,7 @@ impl FireCraft {
             || self.show_quit_confirm
             || self.pending_close_tab.is_some()
             || self.show_file_dialog
+            || self.show_save_workspace_dialog
             || self.show_welcome
     }
 
