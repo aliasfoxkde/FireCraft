@@ -1484,6 +1484,26 @@ mod tests {
     }
 
     #[test]
+    fn fresh_profile_enables_exact_requested_extension_set() {
+        let state = CodeWorkspaceState::default();
+        let enabled: std::collections::BTreeSet<&str> = state
+            .extensions
+            .iter()
+            .filter(|entry| entry.enabled)
+            .map(|entry| entry.id.as_str())
+            .collect();
+        let expected: std::collections::BTreeSet<&str> =
+            DEFAULT_ENABLED_EXTENSIONS.into_iter().collect();
+        assert_eq!(enabled, expected);
+        assert!(
+            state
+                .extensions
+                .iter()
+                .all(|entry| { !entry.enabled || (!entry.manifest_only && !entry.planned) })
+        );
+    }
+
+    #[test]
     fn simple_sculpt3d_is_bundled_enabled_by_default_and_launches_on_request() {
         let manifest =
             include_str!("../../../extensions/bundled/simple-sculpt3d/firecraft-extension.json");
