@@ -1019,7 +1019,21 @@ pub fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     app.set_tool(Tool::Subselect);
                     close_menu = true;
                 }
-                if !is_bitmap && ctx_menu_row(ui, p, !is_path, "Convert to Path", "") {
+                if is_text
+                    && ctx_menu_row(
+                        ui,
+                        p,
+                        true,
+                        "Convert to Paths (Text Outlines)",
+                        "Ctrl+Shift+P",
+                    )
+                {
+                    app.convert_selected_text_to_outlines();
+                    close_menu = true;
+                } else if !is_bitmap
+                    && !is_text
+                    && ctx_menu_row(ui, p, !is_path, "Convert to Path", "Ctrl+Shift+P")
+                {
                     app.convert_selected_to_path();
                     close_menu = true;
                 }
