@@ -266,7 +266,7 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
             }
             if ui
                 .small_button("Extension Manager")
-                .on_hover_text("Open the CS6-compatible Extension Manager (.mxi / .mxp)")
+                .on_hover_text("Inspect Fireworks .mxi / .mxp metadata; imported code is not installed or executed")
                 .clicked()
             {
                 app.code_workspace.ext_manager.open = true;
@@ -319,7 +319,7 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 .hint_text("{\"schema\":1,\"id\":\"org.example.hello\",...}"),
                         );
                         ui.horizontal(|ui| {
-                            if ui.small_button("Validate & Install").clicked() {
+                            if ui.small_button("Validate & Import Metadata").clicked() {
                                 let json = app.code_workspace.ext_manifest_draft.clone();
                                 match app.code_workspace.install_extension_manifest(&json) {
                                     Ok(msg) => {
@@ -498,16 +498,9 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 app.status = "Disabled all extensions.".to_owned();
                             }
                             if ui.small_button("Reset Defaults").clicked() {
-                                app.code_workspace.set_extensions_global_enabled(true);
-                                app.code_workspace.ext_allow_community_manifests = true;
-                                app.code_workspace.ext_require_manifest_verify = true;
-                                for ext in &mut app.code_workspace.extensions {
-                                    ext.enabled = false;
-                                    ext.run_count = 0;
-                                }
-                                app.code_workspace.diagram_studio.open = false;
+                                app.code_workspace.reset_extension_defaults();
                                 app.status =
-                                    "Reset all extensions and policies to defaults.".to_owned();
+                                    "Restored bundled extension defaults; third-party manifests remain off.".to_owned();
                             }
                         });
                         intrinsic_h = (ui.cursor().top() - start_y).max(0.0);
@@ -549,7 +542,7 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 app.code_workspace.ext_config_io_open =
                                     !app.code_workspace.ext_config_io_open;
                             }
-                            if ui.small_button("Install Manifest…").clicked() {
+                            if ui.small_button("Import Metadata…").clicked() {
                                 app.code_workspace.ext_install_open =
                                     !app.code_workspace.ext_install_open;
                             }
@@ -561,7 +554,7 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                         );
                         ui.checkbox(
                             &mut app.code_workspace.ext_require_manifest_verify,
-                            "Require schema v1 validation",
+                            "Reject bundled claims",
                         );
                         intrinsic_h = (ui.cursor().top() - start_y).max(0.0);
                         if target_content_h > intrinsic_h {

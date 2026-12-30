@@ -10,6 +10,7 @@ fn whiteboard_window_uses_canvas_tools_and_canonical_history() {
         .app
         .code_workspace
         .set_extensions_global_enabled(true);
+    harness.app.code_workspace.allow_experimental_extensions = true;
     harness
         .app
         .code_workspace
@@ -70,6 +71,7 @@ fn mobile_menu_exposes_extension_manager_and_enabled_whiteboard() {
         .app
         .code_workspace
         .set_extensions_global_enabled(true);
+    harness.app.code_workspace.allow_experimental_extensions = true;
     harness.frame(390.0, 844.0, Vec::new());
     let menu = harness
         .widget_rect("Menu")

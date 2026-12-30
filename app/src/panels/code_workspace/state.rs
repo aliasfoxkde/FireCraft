@@ -205,10 +205,79 @@ pub struct ExtensionEntry {
     pub planned: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ExtensionMaturity {
+    Stable,
+    Experimental,
+    Roadmap,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ExtensionSource {
+    Bundled,
+    ThirdPartyMetadata,
+    Roadmap,
+}
+
+impl ExtensionSource {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Bundled => "FireCraft bundled",
+            Self::ThirdPartyMetadata => "Third-party metadata",
+            Self::Roadmap => "Roadmap",
+        }
+    }
+}
+
+impl ExtensionEntry {
+    /// Treat pre-1.0 extension versions as experimental maturity, independently
+    /// of their source or runtime permissions.
+    pub fn is_experimental(&self) -> bool {
+        self.maturity() == ExtensionMaturity::Experimental
+    }
+
+    pub fn maturity(&self) -> ExtensionMaturity {
+        if self.planned {
+            ExtensionMaturity::Roadmap
+        } else if self.version.split('.').next() == Some("0") {
+            ExtensionMaturity::Experimental
+        } else {
+            ExtensionMaturity::Stable
+        }
+    }
+
+    pub fn source(&self) -> ExtensionSource {
+        if self.planned {
+            ExtensionSource::Roadmap
+        } else if self.manifest_only {
+            ExtensionSource::ThirdPartyMetadata
+        } else {
+            ExtensionSource::Bundled
+        }
+    }
+
+    pub fn docs_path(&self) -> String {
+        let slug = match self.id.as_str() {
+            "planned.sprite-character-sheets" => "sprite-character-sheet-creator",
+            other => other.rsplit('.').next().unwrap_or("README"),
+        };
+        format!("docs/extensions/{slug}.md")
+    }
+}
+
 /// Maximum serialized value accepted for one extension's inert settings.
 pub const MAX_EXTENSION_SETTING_BYTES: usize = 64 * 1024;
 /// Maximum size accepted for an exported/imported extension configuration.
 pub const MAX_EXTENSION_CONFIG_BYTES: usize = 4 * 1024 * 1024;
+pub const DEFAULT_ENABLED_EXTENSIONS: [&str; 7] = [
+    "org.firecraft.img2svg",
+    "core.intelligence",
+    "core.debug",
+    "core.terminal",
+    "core.diagram-studio",
+    "core.simple-sculpt3d",
+    "core.notebook",
+];
 
 /// All state for Notebook, Markdown Editor, Terminal, and Extensions.
 #[derive(Clone, Debug)]
@@ -227,6 +296,7 @@ pub struct CodeWorkspaceState {
     pub extension_settings: BTreeMap<String, serde_json::Value>,
     pub extensions_global_enabled: bool,
     pub ext_allow_community_manifests: bool,
+    pub allow_experimental_extensions: bool,
     pub ext_require_manifest_verify: bool,
     pub ext_filter: ExtensionCategory,
     pub ext_search: String,
@@ -242,6 +312,9 @@ pub struct CodeWorkspaceState {
     pub marketplace_floating_pos: Option<egui::Pos2>,
     pub marketplace_floating_size: Option<Vec2>,
     pub marketplace_status_filter: u8,
+    pub marketplace_settings_open: bool,
+    pub marketplace_show_experimental: bool,
+    pub marketplace_source_filter: u8,
     pub marketplace_selected_id: Option<String>,
     pub debug_input: String,
     pub debug_lines: Vec<TerminalLine>,
@@ -253,7 +326,7 @@ pub struct CodeWorkspaceState {
     pub agentic_ide_open: bool,
     /// Transient state for the standalone SimpleSculpt3D companion launcher.
     pub simple_sculpt3d_open: bool,
-    /// State owned by the CS6-inspired Extension Manager (.mxp / .mxi).
+    /// State owned by the read-only `.mxp` / `.mxi` metadata inspector.
     pub ext_manager: super::extension_manager::ExtensionManagerState,
 }
 
@@ -397,7 +470,7 @@ planned: false,
                     author: "FireCraft Core".to_string(),
                     category: ExtensionCategory::Automation,
                     description: "Opt-in AI assistant, TraceDraw SVG generation, bitmap vectorization, memory, and model settings tab.".to_string(),
-                    enabled: false,
+                    enabled: true,
                     run_count: 0,
                     manifest_only: false,
 planned: false,
@@ -409,7 +482,7 @@ planned: false,
                     author: "FireCraft Core".to_string(),
                     category: ExtensionCategory::Automation,
                     description: "Opt-in interactive canvas scripting notebook (.fcnb) dock tab.".to_string(),
-                    enabled: false,
+                    enabled: true,
                     run_count: 0,
                     manifest_only: false,
 planned: false,
@@ -421,7 +494,7 @@ planned: false,
                     author: "FireCraft Core".to_string(),
                     category: ExtensionCategory::Automation,
                     description: "Opt-in FireCraft command-line terminal dock tab.".to_string(),
-                    enabled: false,
+                    enabled: true,
                     run_count: 0,
                     manifest_only: false,
 planned: false,
@@ -433,7 +506,7 @@ planned: false,
                     author: "FireCraft Core".to_string(),
                     category: ExtensionCategory::Automation,
                     description: "Opt-in diagnostics, state inspector, and document validator dock tab.".to_string(),
-                    enabled: false,
+                    enabled: true,
                     run_count: 0,
                     manifest_only: false,
 planned: false,
@@ -444,8 +517,8 @@ planned: false,
                     version: "1.0.0".to_string(),
                     author: "FireCraft Team".to_string(),
                     category: ExtensionCategory::Vector,
-                    description: "Advanced bitmap-to-vector tracing with gradient detection, path optimization, and SVG export. Integrates with the img2svg companion app.".to_string(),
-                    enabled: false,
+                    description: "Local bitmap-to-vector tracing with gradient detection, path optimization, and SVG export through FireCraft's Rust pipeline.".to_string(),
+                    enabled: true,
                     run_count: 0,
                     manifest_only: false,
 planned: false,
@@ -469,7 +542,7 @@ planned: false,
                     author: "FireCraft Core".to_string(),
                     category: ExtensionCategory::Diagram,
                     description: "Opt-in structured diagram templates, rule checks, and editable vector-group output.".to_string(),
-                    enabled: false,
+                    enabled: true,
                     run_count: 0,
                     manifest_only: false,
 planned: false,
@@ -517,7 +590,7 @@ planned: false,
                     author: "FireCraft Core".to_string(),
                     category: ExtensionCategory::Creative,
                     description: "Open the standalone Rust and WebAssembly mesh sculpting companion with OxyBrush project interchange.".to_string(),
-                    enabled: false,
+                    enabled: true,
                     run_count: 0,
                     manifest_only: false,
                     planned: false,
@@ -621,7 +694,8 @@ planned: false,
             ],
             extension_settings: BTreeMap::new(),
             extensions_global_enabled: true,
-            ext_allow_community_manifests: true,
+            ext_allow_community_manifests: false,
+            allow_experimental_extensions: false,
             ext_require_manifest_verify: true,
             ext_filter: ExtensionCategory::All,
             ext_search: String::new(),
@@ -637,6 +711,9 @@ planned: false,
             marketplace_floating_pos: None,
             marketplace_floating_size: None,
             marketplace_status_filter: 0,
+            marketplace_settings_open: false,
+            marketplace_show_experimental: true,
+            marketplace_source_filter: 0,
             marketplace_selected_id: None,
             debug_input: String::new(),
             diagram_studio: super::diagram_studio::DiagramStudioState::default(),
@@ -662,8 +739,37 @@ planned: false,
 }
 
 impl CodeWorkspaceState {
+    pub fn reset_extension_defaults(&mut self) {
+        self.extensions_global_enabled = true;
+        self.ext_allow_community_manifests = false;
+        self.allow_experimental_extensions = false;
+        self.ext_require_manifest_verify = true;
+        self.marketplace_show_experimental = true;
+        self.marketplace_source_filter = 0;
+        for extension in &mut self.extensions {
+            extension.enabled = DEFAULT_ENABLED_EXTENSIONS.contains(&extension.id.as_str())
+                && !extension.manifest_only
+                && !extension.planned;
+            extension.run_count = 0;
+        }
+        self.diagram_studio.open = false;
+        self.whiteboard.open = false;
+        self.hybrid_editor.open = false;
+        self.agentic_ide_open = false;
+        self.simple_sculpt3d_open = false;
+    }
+
     pub fn extension_enabled(&self, id: &str) -> bool {
-        self.extensions_global_enabled && self.extensions.iter().any(|e| e.id == id && e.enabled)
+        self.extensions_global_enabled
+            && self.extensions.iter().any(|e| {
+                e.id == id
+                    && e.enabled
+                    && !e.manifest_only
+                    && !e.planned
+                    && (!e.is_experimental()
+                        || self.allow_experimental_extensions
+                        || DEFAULT_ENABLED_EXTENSIONS.contains(&e.id.as_str()))
+            })
     }
 
     pub fn set_extensions_global_enabled(&mut self, enabled: bool) {
@@ -672,16 +778,31 @@ impl CodeWorkspaceState {
             self.diagram_studio.open = false;
             self.whiteboard.open = false;
             self.hybrid_editor.open = false;
+            self.agentic_ide_open = false;
             self.simple_sculpt3d_open = false;
         }
     }
 
+    pub fn set_allow_experimental_extensions(&mut self, allowed: bool) {
+        self.allow_experimental_extensions = allowed;
+        if !allowed {
+            self.whiteboard.open = false;
+            self.hybrid_editor.open = false;
+            self.agentic_ide_open = false;
+        }
+    }
+
     pub fn set_extension_enabled(&mut self, id: &str, enabled: bool) {
-        if let Some(ext) = self
-            .extensions
-            .iter_mut()
-            .find(|e| e.id == id && !e.planned)
-        {
+        let allow_experimental = self.allow_experimental_extensions;
+        if let Some(ext) = self.extensions.iter_mut().find(|e| {
+            e.id == id
+                && !e.manifest_only
+                && !e.planned
+                && (!enabled
+                    || !e.is_experimental()
+                    || allow_experimental
+                    || DEFAULT_ENABLED_EXTENSIONS.contains(&e.id.as_str()))
+        }) {
             ext.enabled = enabled;
         }
         if id == "core.diagram-studio" && !enabled {
@@ -692,6 +813,9 @@ impl CodeWorkspaceState {
         }
         if id == "core.hybrid-editor" && !enabled {
             self.hybrid_editor.open = false;
+        }
+        if id == "core.agentic-ide" && !enabled {
+            self.agentic_ide_open = false;
         }
         if id == "core.simple-sculpt3d" && !enabled {
             self.simple_sculpt3d_open = false;
@@ -727,13 +851,16 @@ impl CodeWorkspaceState {
         let enabled_ids: Vec<&str> = self
             .extensions
             .iter()
-            .filter(|e| e.enabled)
+            .filter(|e| e.enabled && !e.manifest_only && !e.planned)
             .map(|e| e.id.as_str())
             .collect();
         let value = serde_json::json!({
             "schema": 1,
             "extensions_global_enabled": self.extensions_global_enabled,
             "ext_allow_community_manifests": self.ext_allow_community_manifests,
+            "allow_experimental_extensions": self.allow_experimental_extensions,
+            "marketplace_show_experimental": self.marketplace_show_experimental,
+            "marketplace_source_filter": self.marketplace_source_filter,
             "ext_require_manifest_verify": self.ext_require_manifest_verify,
             "enabled_ids": enabled_ids,
             "settings": &self.extension_settings,
@@ -781,6 +908,24 @@ impl CodeWorkspaceState {
         {
             self.ext_allow_community_manifests = allow;
         }
+        if let Some(allow) = value
+            .get("allow_experimental_extensions")
+            .and_then(|v| v.as_bool())
+        {
+            self.set_allow_experimental_extensions(allow);
+        }
+        if let Some(show) = value
+            .get("marketplace_show_experimental")
+            .and_then(|v| v.as_bool())
+        {
+            self.marketplace_show_experimental = show;
+        }
+        if let Some(source) = value
+            .get("marketplace_source_filter")
+            .and_then(|v| v.as_u64())
+        {
+            self.marketplace_source_filter = u8::try_from(source).unwrap_or(0).min(3);
+        }
         if let Some(verify) = value
             .get("ext_require_manifest_verify")
             .and_then(|v| v.as_bool())
@@ -802,8 +947,14 @@ impl CodeWorkspaceState {
         if let Some(ids) = value.get("enabled_ids").and_then(|v| v.as_array()) {
             let wanted: std::collections::HashSet<&str> =
                 ids.iter().filter_map(|v| v.as_str()).collect();
+            let allow_experimental = self.allow_experimental_extensions;
             for ext in &mut self.extensions {
-                let enable = wanted.contains(ext.id.as_str()) && !ext.planned;
+                let enable = wanted.contains(ext.id.as_str())
+                    && !ext.planned
+                    && !ext.manifest_only
+                    && (!ext.is_experimental()
+                        || allow_experimental
+                        || DEFAULT_ENABLED_EXTENSIONS.contains(&ext.id.as_str()));
                 ext.enabled = enable;
                 if enable {
                     matched += 1;
@@ -849,7 +1000,7 @@ impl CodeWorkspaceState {
             planned: false,
         });
         Ok(format!(
-            "Installed `{name}` (disabled by default — enable in the Marketplace)"
+            "Imported `{name}` as inert metadata; execution is unavailable"
         ))
     }
 }

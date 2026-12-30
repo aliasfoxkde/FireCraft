@@ -15,6 +15,8 @@ pub struct DocumentSession {
     pub doc: Document,
     pub undo: Vec<Snapshot>,
     pub redo: Vec<Snapshot>,
+    /// User-selected maximum retained undo depth; defaults to the app constant.
+    pub undo_limit: usize,
     pub revision: u64,
     pub saved_revision: u64,
 }
@@ -28,6 +30,7 @@ impl DocumentSession {
             doc,
             undo: Vec::new(),
             redo: Vec::new(),
+            undo_limit: constants::UNDO_LIMIT,
             revision: u64::from(initial_dirty),
             saved_revision: 0,
         }
@@ -75,7 +78,8 @@ impl DocumentSession {
 
     fn record(&mut self, snap: Snapshot) {
         self.undo.push(snap);
-        if self.undo.len() > constants::UNDO_LIMIT {
+        let limit = self.undo_limit.clamp(1, 500);
+        while self.undo.len() > limit {
             self.undo.remove(0);
         }
         self.redo.clear();
@@ -89,6 +93,10 @@ impl DocumentSession {
         let current = self.doc.snapshot(&prev.label);
         let label = prev.label.clone();
         self.redo.push(current);
+        let limit = self.undo_limit.clamp(1, 500);
+        while self.redo.len() > limit {
+            self.redo.remove(0);
+        }
         self.doc.restore(&prev);
         self.revision = self.revision.saturating_add(1);
         self.doc.dirty = self.revision != self.saved_revision;
@@ -102,6 +110,10 @@ impl DocumentSession {
         let current = self.doc.snapshot(&next.label);
         let label = next.label.clone();
         self.undo.push(current);
+        let limit = self.undo_limit.clamp(1, 500);
+        while self.undo.len() > limit {
+            self.undo.remove(0);
+        }
         self.doc.restore(&next);
         self.revision = self.revision.saturating_add(1);
         self.doc.dirty = self.revision != self.saved_revision;
@@ -201,6 +213,17 @@ mod tests {
         session.push_undo_coalesced("Move Object", true);
         assert_eq!(session.undo.len(), 3);
         assert!(session.is_dirty());
+    }
+
+    #[test]
+    fn configurable_history_limit_bounds_recorded_undo_steps() {
+        let mut session = DocumentSession::new(SessionId(3), Document::new(64.0, 64.0));
+        session.undo_limit = 2;
+        session.push_undo_coalesced("first", false);
+        session.push_undo_coalesced("second", false);
+        session.push_undo_coalesced("third", false);
+        assert_eq!(session.undo.len(), 2);
+        assert_eq!(session.undo[0].label, "second");
     }
 
     #[test]

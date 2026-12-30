@@ -7,7 +7,7 @@
   "author": "FireCraft Core",
   "description": "Open the standalone Rust and WebAssembly mesh sculpting and painting companion.",
   "bundled": true,
-  "default_enabled": false,
+  "default_enabled": true,
   "targets": ["native", "wasm"],
   "capabilities": []
 }

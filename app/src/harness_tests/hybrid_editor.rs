@@ -11,6 +11,7 @@ fn hybrid_editor_is_opt_in_and_shows_three_modes() {
             .extension_enabled("core.hybrid-editor")
     );
 
+    harness.app.code_workspace.allow_experimental_extensions = true;
     harness
         .app
         .code_workspace
@@ -31,6 +32,7 @@ fn hybrid_editor_is_opt_in_and_shows_three_modes() {
 #[test]
 fn hybrid_editor_settings_round_trip_through_workspace_preferences() {
     let mut app = crate::app::FireCraft::new(None);
+    app.code_workspace.allow_experimental_extensions = true;
     app.code_workspace
         .set_extension_enabled("core.hybrid-editor", true);
     let state = &mut app.code_workspace.hybrid_editor;
@@ -43,6 +45,7 @@ fn hybrid_editor_settings_round_trip_through_workspace_preferences() {
     assert!(app.code_workspace.hybrid_editor.dirty_since.is_none());
 
     let mut restored = crate::panels::CodeWorkspaceState::default();
+    restored.allow_experimental_extensions = true;
     restored.set_extension_enabled("core.hybrid-editor", true);
     restored.extension_settings = app.code_workspace.extension_settings.clone();
     crate::panels::code_workspace::restore_hybrid_editor_settings(&mut restored);

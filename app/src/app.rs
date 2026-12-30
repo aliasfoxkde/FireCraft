@@ -23,6 +23,54 @@ use eframe::glow;
 
 use std::path::PathBuf;
 
+#[derive(Deserialize)]
+struct UserPreferencesDocument {
+    #[serde(default)]
+    schema: Option<String>,
+    #[serde(default)]
+    theme: Option<String>,
+    #[serde(default)]
+    show_rulers: Option<bool>,
+    #[serde(default)]
+    show_grid: Option<bool>,
+    #[serde(default)]
+    grid_size: Option<f32>,
+    #[serde(default)]
+    grid_subdivisions: Option<u32>,
+    #[serde(default)]
+    show_guides: Option<bool>,
+    #[serde(default)]
+    snap_to_grid: Option<bool>,
+    #[serde(default)]
+    snap_to_guides: Option<bool>,
+    #[serde(default)]
+    snap_to_objects: Option<bool>,
+    #[serde(default)]
+    snap_rotation_angles: Option<bool>,
+    #[serde(default)]
+    snap_to_canvas_center: Option<bool>,
+    #[serde(default)]
+    snap_tolerance: Option<f32>,
+    #[serde(default)]
+    align_to_canvas: Option<bool>,
+    #[serde(default)]
+    infinite_canvas: Option<bool>,
+    #[serde(default)]
+    show_edges: Option<bool>,
+    #[serde(default)]
+    show_tooltips: Option<bool>,
+    #[serde(default)]
+    undo_history_limit: Option<usize>,
+    #[serde(default)]
+    show_main_toolbar: Option<bool>,
+    #[serde(default)]
+    show_tools_dock: Option<bool>,
+    #[serde(default)]
+    show_right_dock: Option<bool>,
+    #[serde(default)]
+    show_bottom_inspector: Option<bool>,
+}
+
 mod ai_chat;
 mod arrange;
 mod edit;
@@ -1076,6 +1124,8 @@ pub struct FireCraft {
     pub show_edges: bool,
     /// egui tooltips master switch (View > Tooltips).
     pub show_tooltips: bool,
+    /// Maximum artwork undo depth per open document session (20–500).
+    pub undo_history_limit: usize,
     /// File > File Info dialog visibility.
     pub show_file_info: bool,
     /// Session templates saved via File > Save As Template (name, document).
@@ -1487,6 +1537,7 @@ impl FireCraft {
             show_slice_overlay: true,
             show_edges: false,
             show_tooltips: true,
+            undo_history_limit: constants::UNDO_LIMIT,
             show_file_info: false,
             user_templates: Vec::new(),
             pending_fit: true,
@@ -7846,6 +7897,7 @@ impl FireCraft {
         let idx = self
             .active_session
             .min(self.sessions.len().saturating_sub(1));
+        self.sessions[idx].undo_limit = self.undo_history_limit.clamp(20, 500);
         &mut self.sessions[idx]
     }
 
@@ -8247,7 +8299,7 @@ impl FireCraft {
     }
 
     pub fn open_preferences_tab(&mut self, tab: usize) {
-        self.prefs_tab = tab.min(4);
+        self.prefs_tab = tab.min(5);
         self.prefs_draft_theme = self.theme_mode;
         self.prefs_draft_grid = self.grid_size;
         self.prefs_draft_grid_subdiv = self.grid_subdivisions;
@@ -8263,7 +8315,7 @@ impl FireCraft {
     /// Exports all global workspace, snapping, grid, and ruler/guide preferences as pretty JSON.
     pub fn export_preferences_json(&self) -> String {
         let payload = serde_json::json!({
-            "schema": "firecraft.preferences.v1",
+            "schema": "firecraft.preferences.v2",
             "theme": match self.theme_mode {
                 ThemeMode::Dark => "dark",
                 ThemeMode::Light => "light",
@@ -8285,18 +8337,28 @@ impl FireCraft {
             "infinite_canvas": self.infinite_canvas,
             "show_edges": self.show_edges,
             "show_tooltips": self.show_tooltips,
+            "undo_history_limit": self.undo_history_limit,
+            "show_main_toolbar": self.show_main_toolbar,
+            "show_tools_dock": self.show_tools_dock,
+            "show_right_dock": self.show_right_dock,
+            "show_bottom_inspector": self.show_bottom_inspector,
         });
         serde_json::to_string_pretty(&payload).unwrap_or_else(|_| "{}".to_string())
     }
 
     /// Imports global preferences from a JSON payload exported by `export_preferences_json`.
     pub fn import_preferences_json(&mut self, raw: &str) -> Result<(), String> {
-        let val: serde_json::Value =
-            serde_json::from_str(raw).map_err(|e| format!("Invalid JSON: {e}"))?;
-        let obj = val
-            .as_object()
-            .ok_or_else(|| "Preferences JSON must be an object".to_string())?;
-        if let Some(theme) = obj.get("theme").and_then(|v| v.as_str()) {
+        let preferences: UserPreferencesDocument =
+            serde_json::from_str(raw).map_err(|e| format!("Invalid preferences JSON: {e}"))?;
+        if preferences.schema.as_deref().is_some_and(|schema| {
+            !matches!(
+                schema,
+                "firecraft.preferences.v1" | "firecraft.preferences.v2"
+            )
+        }) {
+            return Err("Unsupported FireCraft preferences schema".to_string());
+        }
+        if let Some(theme) = preferences.theme.as_deref() {
             let mode = match theme.to_ascii_lowercase().as_str() {
                 "dark" => ThemeMode::Dark,
                 "light" => ThemeMode::Light,
@@ -8306,59 +8368,77 @@ impl FireCraft {
             self.set_theme(mode);
             self.prefs_draft_theme = mode;
         }
-        if let Some(v) = obj.get("show_rulers").and_then(|v| v.as_bool()) {
+        if let Some(v) = preferences.show_rulers {
             self.show_rulers = v;
         }
-        if let Some(v) = obj.get("show_grid").and_then(|v| v.as_bool()) {
+        if let Some(v) = preferences.show_grid {
             self.show_grid = v;
         }
-        if let Some(v) = obj.get("grid_size").and_then(|v| v.as_f64()) {
-            let g = (v as f32).clamp(2.0, 256.0);
+        if let Some(v) = preferences.grid_size {
+            let g = v.clamp(2.0, 256.0);
             self.grid_size = g;
             self.prefs_draft_grid = g;
         }
-        if let Some(v) = obj.get("grid_subdivisions").and_then(|v| v.as_u64()) {
-            let n = u32::try_from(v).unwrap_or(4).clamp(1, 16);
+        if let Some(v) = preferences.grid_subdivisions {
+            let n = v.clamp(1, 16);
             self.grid_subdivisions = n;
             self.prefs_draft_grid_subdiv = n;
         }
-        if let Some(v) = obj.get("show_guides").and_then(|v| v.as_bool()) {
+        if let Some(v) = preferences.show_guides {
             self.show_guides = v;
         }
-        if let Some(v) = obj.get("snap_to_grid").and_then(|v| v.as_bool()) {
+        if let Some(v) = preferences.snap_to_grid {
             self.snap_to_grid = v;
             self.prefs_draft_snap_grid = v;
         }
-        if let Some(v) = obj.get("snap_to_guides").and_then(|v| v.as_bool()) {
+        if let Some(v) = preferences.snap_to_guides {
             self.snap_to_guides = v;
             self.prefs_draft_snap_guides = v;
         }
-        if let Some(v) = obj.get("snap_to_objects").and_then(|v| v.as_bool()) {
+        if let Some(v) = preferences.snap_to_objects {
             self.snap_to_objects = v;
             self.prefs_draft_snap_objects = v;
         }
-        if let Some(v) = obj.get("snap_rotation_angles").and_then(|v| v.as_bool()) {
+        if let Some(v) = preferences.snap_rotation_angles {
             self.snap_rotation_angles = v;
             self.prefs_draft_snap_rotation_angles = v;
         }
-        if let Some(v) = obj.get("snap_to_canvas_center").and_then(|v| v.as_bool()) {
+        if let Some(v) = preferences.snap_to_canvas_center {
             self.snap_to_canvas_center = v;
         }
-        if let Some(v) = obj.get("snap_tolerance").and_then(|v| v.as_f64()) {
-            self.snap_tolerance = (v as f32).clamp(1.0, 32.0);
+        if let Some(v) = preferences.snap_tolerance {
+            self.snap_tolerance = v.clamp(1.0, 32.0);
         }
-        if let Some(v) = obj.get("align_to_canvas").and_then(|v| v.as_bool()) {
+        if let Some(v) = preferences.align_to_canvas {
             self.align_to_canvas = v;
             self.prefs_draft_align_canvas = v;
         }
-        if let Some(v) = obj.get("infinite_canvas").and_then(|v| v.as_bool()) {
+        if let Some(v) = preferences.infinite_canvas {
             self.infinite_canvas = v;
         }
-        if let Some(v) = obj.get("show_edges").and_then(|v| v.as_bool()) {
+        if let Some(v) = preferences.show_edges {
             self.show_edges = v;
         }
-        if let Some(v) = obj.get("show_tooltips").and_then(|v| v.as_bool()) {
+        if let Some(v) = preferences.show_tooltips {
             self.show_tooltips = v;
+        }
+        if let Some(v) = preferences.undo_history_limit {
+            self.undo_history_limit = v.clamp(20, 500);
+            for session in &mut self.sessions {
+                session.undo_limit = self.undo_history_limit;
+            }
+        }
+        if let Some(value) = preferences.show_main_toolbar {
+            self.show_main_toolbar = value;
+        }
+        if let Some(value) = preferences.show_tools_dock {
+            self.show_tools_dock = value;
+        }
+        if let Some(value) = preferences.show_right_dock {
+            self.show_right_dock = value;
+        }
+        if let Some(value) = preferences.show_bottom_inspector {
+            self.show_bottom_inspector = value;
         }
         self.status = "Imported FireCraft preferences".to_string();
         Ok(())
@@ -8380,6 +8460,14 @@ impl FireCraft {
         self.infinite_canvas = false;
         self.show_edges = true;
         self.show_tooltips = true;
+        self.undo_history_limit = constants::UNDO_LIMIT;
+        self.show_main_toolbar = true;
+        self.show_tools_dock = true;
+        self.show_right_dock = true;
+        self.show_bottom_inspector = true;
+        for session in &mut self.sessions {
+            session.undo_limit = self.undo_history_limit;
+        }
         self.prefs_draft_theme = self.theme_mode;
         self.prefs_draft_grid = self.grid_size;
         self.prefs_draft_snap_grid = self.snap_to_grid;

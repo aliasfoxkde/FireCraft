@@ -1202,10 +1202,10 @@ pub(super) fn history_panel(ui: &mut Ui, app: &mut FireCraft) {
         } else if redo_count > 0 {
             format!(
                 "{undo_count}/{} • {redo_count} redo",
-                crate::constants::UNDO_LIMIT
+                app.undo_history_limit
             )
         } else {
-            format!("{undo_count}/{} steps", crate::constants::UNDO_LIMIT)
+            format!("{undo_count}/{} steps", app.undo_history_limit)
         };
         ui.label(RichText::new(status_text).small().color(p.text_dim));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {

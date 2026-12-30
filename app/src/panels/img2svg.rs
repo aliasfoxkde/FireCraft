@@ -9,6 +9,13 @@ use crate::doc::{Obj, Shape};
 use eframe::egui::{self, Color32, RichText, Vec2};
 
 pub fn img2svg_vectorizer_window(app: &mut FireCraft) {
+    if !app
+        .code_workspace
+        .extension_enabled("org.firecraft.img2svg")
+    {
+        app.show_img2svg_studio = false;
+        return;
+    }
     if !app.show_img2svg_studio {
         return;
     }

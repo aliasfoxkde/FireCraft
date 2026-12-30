@@ -22,7 +22,7 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
         .code_workspace
         .extensions
         .iter()
-        .filter(|e| e.enabled)
+        .filter(|e| app.code_workspace.extension_enabled(&e.id))
         .count();
 
     // Minimized bottom-right floating pill.
@@ -280,7 +280,7 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                     }
                     if ui
                         .button("Extension Manager")
-                        .on_hover_text("Open the CS6-compatible Extension Manager (.mxi / .mxp)")
+                        .on_hover_text("Inspect Fireworks .mxi / .mxp metadata; imported code is not installed or executed")
                         .clicked()
                     {
                         app.code_workspace.ext_manager.open = true;
@@ -288,10 +288,18 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                         app.status = "Opened FireCraft Extension Manager".to_string();
                     }
                     if ui
+                        .button("Settings")
+                        .on_hover_text("Marketplace discovery and third-party metadata settings")
+                        .clicked()
+                    {
+                        app.code_workspace.marketplace_settings_open =
+                            !app.code_workspace.marketplace_settings_open;
+                    }
+                    if ui
                         .button(if app.code_workspace.ext_install_open {
                             "Hide Manifest"
                         } else {
-                            "+ Install Manifest"
+                            "+ Import Metadata"
                         })
                         .clicked()
                     {
@@ -304,6 +312,50 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                     );
                 });
             });
+            if app.code_workspace.marketplace_settings_open {
+                Frame::new()
+                    .fill(p.panel_alt)
+                    .stroke(Stroke::new(1.0, p.stroke))
+                    .corner_radius(4.0)
+                    .inner_margin(egui::Margin::symmetric(8, 6))
+                    .show(ui, |ui| {
+                        ui.label(RichText::new("Marketplace settings").strong().color(p.text));
+                        ui.horizontal_wrapped(|ui| {
+                            ui.checkbox(
+                                &mut app.code_workspace.marketplace_show_experimental,
+                                "Show experimental extensions",
+                            );
+                            ui.checkbox(
+                                &mut app.code_workspace.ext_allow_community_manifests,
+                                "Allow third-party metadata imports",
+                            )
+                            .on_hover_text("Imports inert metadata only. It does not install or execute extension code.");
+                            let mut allow_experimental =
+                                app.code_workspace.allow_experimental_extensions;
+                            if ui
+                                .checkbox(
+                                    &mut allow_experimental,
+                                    "Allow additional experimental extensions",
+                                )
+                                .on_hover_text("The requested bundled default set remains available; this permits other experimental bundled entries.")
+                                .changed()
+                            {
+                                app.code_workspace
+                                    .set_allow_experimental_extensions(allow_experimental);
+                            }
+                            ui.checkbox(
+                                &mut app.code_workspace.ext_require_manifest_verify,
+                                "Reject bundled claims",
+                            )
+                            .on_hover_text("Schema validation is always required. This additionally rejects imported manifests that claim to be FireCraft-bundled.");
+                        });
+                        ui.label(
+                            RichText::new("Third-party packages remain non-executable in this build.")
+                                .small()
+                                .color(p.text_dim),
+                        );
+                    });
+            }
             ui.add_space(4.0);
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(6.0, 4.0);
@@ -313,6 +365,15 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                         .clicked()
                     {
                         app.code_workspace.marketplace_status_filter = code;
+                    }
+                }
+                ui.separator();
+                for (code, label) in [(0u8, "All sources"), (1, "Bundled"), (2, "Third party"), (3, "Roadmap")] {
+                    if ui
+                        .selectable_label(app.code_workspace.marketplace_source_filter == code, label)
+                        .clicked()
+                    {
+                        app.code_workspace.marketplace_source_filter = code;
                     }
                 }
                 if win_size.x < 760.0 {
@@ -337,7 +398,7 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                     .inner_margin(egui::Margin::symmetric(10, 8))
                     .show(ui, |ui| {
                         ui.label(
-                            RichText::new("Install Community Extension (schema v1 JSON manifest):")
+                            RichText::new("Import Third-party Metadata (schema v1 JSON manifest):")
                                 .small()
                                 .strong()
                                 .color(p.text),
@@ -350,7 +411,7 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                                 .hint_text("{\"schema\":1,\"id\":\"org.example.hello\",...}"),
                         );
                         ui.horizontal(|ui| {
-                            if ui.button("Validate & Install").clicked() {
+                            if ui.button("Validate & Import Metadata").clicked() {
                                 let json = app.code_workspace.ext_manifest_draft.clone();
                                 match app.code_workspace.install_extension_manifest(&json) {
                                     Ok(msg) => {
@@ -428,6 +489,9 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                             let query = app.code_workspace.ext_search.trim().to_ascii_lowercase();
                             let cat_filter = app.code_workspace.ext_filter;
                             let st_filter = app.code_workspace.marketplace_status_filter;
+                            let source_filter = app.code_workspace.marketplace_source_filter;
+                            let show_experimental = app.code_workspace.marketplace_show_experimental;
+                            let show_third_party = app.code_workspace.ext_allow_community_manifests;
 
                             // Selected Detail Drawer Banner
                             if let Some(sel_id) = app.code_workspace.marketplace_selected_id.clone()
@@ -474,6 +538,23 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                                         });
                                         ui.add_space(4.0);
                                         ui.label(RichText::new(&ext.description).color(p.text));
+                                        if ext.is_experimental() {
+                                            ui.colored_label(p.accent, "EXPERIMENTAL · early version");
+                                        }
+                                        if ext.manifest_only {
+                                            ui.colored_label(p.text_dim, "THIRD-PARTY METADATA · non-executable");
+                                        }
+                                        ui.horizontal_wrapped(|ui| {
+                                            ui.label(format!("Source: {}", ext.source().label()));
+                                            if !ext.manifest_only
+                                                && ui.button("Extension guide ↗").clicked()
+                                            {
+                                                app.open_external_url(&format!(
+                                                    "https://aliasfoxkde.github.io/FireCraft/documentation/#doc={}",
+                                                    ext.docs_path()
+                                                ));
+                                            }
+                                        });
                                         ui.add_space(6.0);
                                         if ext.planned {
                                             ui.colored_label(
@@ -481,11 +562,29 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                                                 "ROADMAP PREVIEW · metadata only · not installable",
                                             );
                                             ui.small("The MVP scope is documented in the FireCraft documentation hub. This listing cannot be enabled or executed.");
+                                        } else if ext.manifest_only {
+                                            ui.horizontal(|ui| {
+                                                ui.label("Metadata only; cannot be enabled or run");
+                                                if ui.button("Remove metadata").clicked() {
+                                                    remove_id = Some(ext.id.clone());
+                                                }
+                                            });
                                         } else {
                                             ui.horizontal(|ui| {
-                                                let next = !ext.enabled;
+                                                let active = app.code_workspace.extension_enabled(&ext.id);
+                                                let gated_experimental = ext.is_experimental()
+                                                    && !app.code_workspace.allow_experimental_extensions
+                                                    && !super::state::DEFAULT_ENABLED_EXTENSIONS.contains(&ext.id.as_str());
+                                                if gated_experimental {
+                                                    ui.label("Experimental access is off");
+                                                    if ui.button("Settings…").clicked() {
+                                                        app.code_workspace.marketplace_settings_open = true;
+                                                    }
+                                                    return;
+                                                }
+                                                let next = !active;
                                                 if ui
-                                                    .button(if ext.enabled {
+                                                    .button(if active {
                                                         "Disable Plugin"
                                                     } else {
                                                         "Enable Plugin"
@@ -494,20 +593,11 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                                                 {
                                                     toggle_id = Some((ext.id.clone(), next));
                                                 }
-                                                if !ext.manifest_only
-                                                    && ui
-                                                        .add_enabled(
-                                                            ext.enabled,
-                                                            egui::Button::new("▶ Launch / Run"),
-                                                        )
-                                                        .clicked()
+                                                if ui
+                                                    .add_enabled(active, egui::Button::new("▶ Launch / Run"))
+                                                    .clicked()
                                                 {
                                                     run_idx = Some(sel_idx);
-                                                }
-                                                if ext.manifest_only
-                                                    && ui.button("Uninstall").clicked()
-                                                {
-                                                    remove_id = Some(ext.id.clone());
                                                 }
                                             });
                                         }
@@ -657,11 +747,18 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                                     let cat_ok = cat_filter == ExtensionCategory::All
                                         || e.category == cat_filter;
                                     let st_ok = match st_filter {
-                                        1 => e.enabled && !e.planned,
-                                        2 => !e.enabled && !e.planned,
+                                        1 => app.code_workspace.extension_enabled(&e.id) && !e.planned,
+                                        2 => !app.code_workspace.extension_enabled(&e.id) && !e.planned,
                                         3 => e.planned,
                                         _ => true,
                                     };
+                                    let source_ok = match source_filter {
+                                        1 => !e.manifest_only && !e.planned,
+                                        2 => e.manifest_only,
+                                        3 => e.planned,
+                                        _ => !e.manifest_only || show_third_party,
+                                    };
+                                    let maturity_ok = show_experimental || !e.is_experimental();
                                     let q_ok = query.is_empty()
                                         || e.name.to_ascii_lowercase().contains(&query)
                                         || e.description.to_ascii_lowercase().contains(&query)
@@ -670,7 +767,7 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                                             .label()
                                             .to_ascii_lowercase()
                                             .contains(&query);
-                                    cat_ok && st_ok && q_ok
+                                    cat_ok && st_ok && source_ok && maturity_ok && q_ok
                                 })
                                 .map(|(i, _)| i)
                                 .collect();
@@ -698,7 +795,8 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                                         ui.spacing_mut().item_spacing = Vec2::new(gap, gap);
                                         for &idx in row {
                                             let ext = app.code_workspace.extensions[idx].clone();
-                                            let border = if ext.enabled {
+                                            let active = app.code_workspace.extension_enabled(&ext.id);
+                                            let border = if active {
                                                 p.accent.gamma_multiply(0.75)
                                             } else {
                                                 p.stroke
@@ -758,19 +856,24 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                                                 ui.label(
                                                     RichText::new(if ext.planned {
                                                         "· Roadmap"
-                                                    } else if ext.enabled {
+                                                    } else if ext.manifest_only {
+                                                        "· Metadata only"
+                                                    } else if active {
                                                         "· Active"
                                                     } else {
                                                         "· Installed"
                                                     })
                                                     .small()
-                                                    .color(if ext.planned || ext.enabled {
+                                                    .color(if ext.planned || active {
                                                         p.accent
                                                     } else {
                                                         p.text_dim
                                                     }),
                                                 );
                                             });
+                                            if ext.is_experimental() {
+                                                body_ui.colored_label(p.accent, "Experimental");
+                                            }
                                             body_ui.add(
                                                 egui::Label::new(
                                                     RichText::new(&ext.name)
@@ -820,10 +923,19 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                                                     app.code_workspace.marketplace_selected_id =
                                                         Some(ext.id.clone());
                                                 }
-                                            } else {
-                                                let next = !ext.enabled;
+                                            } else if !ext.manifest_only {
+                                                let active = app.code_workspace.extension_enabled(&ext.id);
+                                                let gated_experimental = ext.is_experimental()
+                                                    && !app.code_workspace.allow_experimental_extensions
+                                                    && !super::state::DEFAULT_ENABLED_EXTENSIONS.contains(&ext.id.as_str());
+                                                if gated_experimental {
+                                                    if foot_ui.small_button("Experimental settings").clicked() {
+                                                        app.code_workspace.marketplace_settings_open = true;
+                                                    }
+                                                } else {
+                                                let next = !active;
                                                 if foot_ui
-                                                    .small_button(if ext.enabled {
+                                                    .small_button(if active {
                                                         "Disable"
                                                     } else {
                                                         "Enable"
@@ -833,11 +945,14 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                                                     toggle_id = Some((ext.id.clone(), next));
                                                 }
                                                 if !ext.manifest_only
-                                                    && ext.enabled
+                                                    && active
                                                     && foot_ui.small_button("▶ Run").clicked()
                                                 {
                                                     run_idx = Some(idx);
                                                 }
+                                                }
+                                            } else {
+                                                foot_ui.label("Metadata only");
                                             }
                                             if foot_ui.small_button("Details").clicked() {
                                                 app.code_workspace.marketplace_selected_id =

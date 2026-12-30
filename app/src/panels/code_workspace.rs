@@ -30,8 +30,9 @@ use super::*;
 mod state;
 use state::TERMINAL_COMMANDS;
 pub use state::{
-    CellKind, CodeSplitPane, CodeWorkspaceState, ExtensionCategory, ExtensionEntry,
-    HybridEditorMode, MarkdownViewMode, NotebookCell, NotebookDoc, TerminalLine,
+    CellKind, CodeSplitPane, CodeWorkspaceState, DEFAULT_ENABLED_EXTENSIONS, ExtensionCategory,
+    ExtensionEntry, ExtensionMaturity, ExtensionSource, HybridEditorMode, MarkdownViewMode,
+    NotebookCell, NotebookDoc, TerminalLine,
 };
 #[allow(unused_imports)]
 // Public field types and config limits remain nameable by API consumers.
@@ -1337,16 +1338,28 @@ mod tests {
     }
 
     #[test]
-    fn bundled_extensions_start_disabled_and_disabled_actions_do_not_run() {
+    fn requested_bundled_extensions_start_enabled_and_other_extensions_start_disabled() {
         let mut app = FireCraft::new(None);
         let pages_before = app.doc().pages.len();
+        let requested = [
+            "org.firecraft.img2svg",
+            "core.intelligence",
+            "core.debug",
+            "core.terminal",
+            "core.diagram-studio",
+            "core.simple-sculpt3d",
+            "core.notebook",
+        ];
 
-        assert!(
-            app.code_workspace
-                .extensions
-                .iter()
-                .all(|extension| !extension.enabled)
-        );
+        for extension in &app.code_workspace.extensions {
+            assert_eq!(
+                extension.enabled,
+                requested.contains(&extension.id.as_str()),
+                "unexpected first-run state for {}",
+                extension.id
+            );
+        }
+        assert!(!app.code_workspace.ext_allow_community_manifests);
         run_extension(&mut app, 3);
 
         assert_eq!(app.doc().pages.len(), pages_before);
@@ -1355,16 +1368,16 @@ mod tests {
     }
 
     #[test]
-    fn diagram_studio_manifest_is_valid_and_disabled_by_default() {
+    fn diagram_studio_manifest_is_valid_and_enabled_by_default() {
         let manifest =
             include_str!("../../../extensions/bundled/diagram-studio/firecraft-extension.json");
         let parsed = ::extensions::Manifest::parse_json(manifest)
             .expect("bundled Diagram Studio manifest must satisfy the extension schema");
         assert_eq!(parsed.id, "core.diagram-studio");
         assert!(parsed.bundled);
-        assert!(!parsed.default_enabled);
+        assert!(parsed.default_enabled);
         let app = FireCraft::new(None);
-        assert!(!app.code_workspace.extension_enabled("core.diagram-studio"));
+        assert!(app.code_workspace.extension_enabled("core.diagram-studio"));
     }
 
     #[test]
@@ -1389,6 +1402,7 @@ mod tests {
         assert!(!app.code_workspace.whiteboard.open);
         assert_eq!(app.code_workspace.extensions[index].run_count, 0);
 
+        app.code_workspace.set_allow_experimental_extensions(true);
         app.code_workspace.set_extension_enabled(&parsed.id, true);
         assert!(app.code_workspace.extension_enabled(&parsed.id));
         crate::panels::code_workspace::run_extension(&mut app, index);
@@ -1412,6 +1426,7 @@ mod tests {
 
         let mut app = FireCraft::new(None);
         assert!(!app.code_workspace.extension_enabled(&parsed.id));
+        app.code_workspace.set_allow_experimental_extensions(true);
         app.code_workspace.set_extension_enabled(&parsed.id, true);
         app.code_workspace.hybrid_editor.open = true;
         let stored = serde_json::json!({
@@ -1459,6 +1474,7 @@ mod tests {
         assert!(!app.code_workspace.agentic_ide_open);
         assert_eq!(app.code_workspace.extensions[index].run_count, 0);
 
+        app.code_workspace.set_allow_experimental_extensions(true);
         app.code_workspace.set_extension_enabled(&parsed.id, true);
         run_extension(&mut app, index);
         assert!(app.code_workspace.agentic_ide_open);
@@ -1469,13 +1485,13 @@ mod tests {
     }
 
     #[test]
-    fn simple_sculpt3d_is_bundled_disabled_and_launches_only_after_opt_in() {
+    fn simple_sculpt3d_is_bundled_enabled_by_default_and_launches_on_request() {
         let manifest =
             include_str!("../../../extensions/bundled/simple-sculpt3d/firecraft-extension.json");
         let parsed = ::extensions::Manifest::parse_json(manifest)
             .expect("bundled SimpleSculpt3D manifest should parse");
         assert_eq!(parsed.id, super::super::simple_sculpt3d::EXTENSION_ID);
-        assert!(!parsed.default_enabled);
+        assert!(parsed.default_enabled);
         assert!(parsed.capabilities.is_empty());
 
         let mut app = FireCraft::new(None);
@@ -1486,13 +1502,10 @@ mod tests {
             .iter()
             .position(|extension| extension.id == parsed.id)
             .expect("SimpleSculpt3D should be registered");
-        run_extension(&mut app, index);
-        assert!(!app.code_workspace.simple_sculpt3d_open);
-        assert_eq!(app.code_workspace.extensions[index].run_count, 0);
-
-        app.code_workspace.set_extension_enabled(&parsed.id, true);
+        assert!(app.code_workspace.extension_enabled(&parsed.id));
         run_extension(&mut app, index);
         assert!(app.code_workspace.simple_sculpt3d_open);
+        assert_eq!(app.code_workspace.extensions[index].run_count, 1);
         app.code_workspace.set_extension_enabled(&parsed.id, false);
         assert!(!app.code_workspace.simple_sculpt3d_open);
         assert_eq!(app.doc().total_objects_on_page(), object_count);
@@ -1507,6 +1520,8 @@ mod tests {
             .iter()
             .position(|extension| extension.id == "core.diagram-studio")
             .expect("Diagram Studio is bundled");
+        app.code_workspace
+            .set_extension_enabled("core.diagram-studio", false);
         run_extension(&mut app, index);
         assert!(!app.code_workspace.extensions[index].enabled);
         assert!(!app.code_workspace.diagram_studio.open);
@@ -1555,11 +1570,32 @@ mod tests {
         let manifest =
             include_str!("../../../extensions/template-hello-firecraft/firecraft-extension.json");
         let mut app = FireCraft::new(None);
+        assert!(!app.code_workspace.ext_allow_community_manifests);
+        assert!(
+            app.code_workspace
+                .install_extension_manifest(manifest)
+                .is_err(),
+            "community manifest intake is opt-in"
+        );
+        app.code_workspace.ext_allow_community_manifests = true;
         let msg = app
             .code_workspace
             .install_extension_manifest(manifest)
             .expect("reference manifest must validate");
-        assert!(msg.contains("disabled by default"));
+        assert!(msg.contains("inert metadata"));
+        assert!(
+            !app.code_workspace
+                .extension_enabled("org.example.hello-firecraft")
+        );
+        let imported = app
+            .code_workspace
+            .extensions
+            .iter()
+            .find(|extension| extension.id == "org.example.hello-firecraft")
+            .expect("metadata entry is retained");
+        assert!(imported.manifest_only);
+        app.code_workspace
+            .set_extension_enabled("org.example.hello-firecraft", true);
         assert!(
             !app.code_workspace
                 .extension_enabled("org.example.hello-firecraft")
@@ -1582,11 +1618,27 @@ mod tests {
             "core.debug",
             "core.diagram-studio",
         ] {
-            assert!(!app.code_workspace.extension_enabled(id));
+            assert!(app.code_workspace.extension_enabled(id));
         }
         app.code_workspace
             .set_extension_enabled("core.terminal", true);
         assert!(app.code_workspace.extension_enabled("core.terminal"));
+    }
+
+    #[test]
+    fn additional_experimental_extensions_require_explicit_opt_in() {
+        let mut ws = CodeWorkspaceState::default();
+        assert!(ws.extension_enabled("core.diagram-studio"));
+        assert!(!ws.extension_enabled("core.whiteboard"));
+        ws.set_extension_enabled("core.whiteboard", true);
+        assert!(!ws.extension_enabled("core.whiteboard"));
+        ws.set_allow_experimental_extensions(true);
+        ws.set_extension_enabled("core.whiteboard", true);
+        assert!(ws.extension_enabled("core.whiteboard"));
+        ws.whiteboard.open = true;
+        ws.set_allow_experimental_extensions(false);
+        assert!(!ws.extension_enabled("core.whiteboard"));
+        assert!(!ws.whiteboard.open);
     }
 
     #[test]
@@ -1610,6 +1662,9 @@ mod tests {
     #[test]
     fn extension_config_export_import_round_trip_and_security_policy() {
         let mut ws = CodeWorkspaceState::default();
+        for extension in &mut ws.extensions {
+            extension.enabled = false;
+        }
         ws.set_extension_enabled("core.notebook", true);
         ws.set_extension_setting(
             "core.notebook",
@@ -1617,6 +1672,9 @@ mod tests {
         )
         .expect("installed extension accepts inert settings");
         ws.ext_allow_community_manifests = false;
+        ws.allow_experimental_extensions = true;
+        ws.marketplace_show_experimental = false;
+        ws.marketplace_source_filter = 2;
         let json = ws.export_extensions_config_json();
 
         let err = ws
@@ -1631,6 +1689,9 @@ mod tests {
         assert!(msg.contains("1 active"));
         assert!(other.extension_enabled("core.notebook"));
         assert!(!other.ext_allow_community_manifests);
+        assert!(other.allow_experimental_extensions);
+        assert!(!other.marketplace_show_experimental);
+        assert_eq!(other.marketplace_source_filter, 2);
         assert_eq!(
             other.extension_settings.get("core.notebook"),
             ws.extension_settings.get("core.notebook")

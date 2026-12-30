@@ -31,6 +31,7 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                     (2, "Grid"),
                     (3, "Rulers & Guides"),
                     (4, "Import / Export"),
+                    (5, "Workspace"),
                 ] {
                     if ui.selectable_label(app.prefs_tab == idx, lbl).clicked() {
                         app.prefs_tab = idx;
@@ -253,6 +254,39 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                         }
                     });
                 }
+                5 => {
+                    ui.label(RichText::new("Panel visibility").strong());
+                    ui.checkbox(&mut app.show_main_toolbar, "Show main toolbar");
+                    ui.checkbox(&mut app.show_tools_dock, "Show Tools panel");
+                    ui.checkbox(&mut app.show_right_dock, "Show right panels");
+                    ui.checkbox(&mut app.show_bottom_inspector, "Show Properties / History area");
+                    ui.separator();
+                    ui.label(RichText::new("History and performance").strong());
+                    ui.horizontal(|ui| {
+                        ui.label("Maximum artwork undo steps per document:");
+                        ui.add(
+                            egui::DragValue::new(&mut app.undo_history_limit)
+                                .range(20..=500)
+                                .speed(10),
+                        );
+                    });
+                    ui.label(
+                        RichText::new("Changing the limit affects future history recording; it does not clear the current history when this dialog opens.")
+                            .small()
+                            .color(p.text_dim),
+                    );
+                    ui.separator();
+                    ui.label(RichText::new("Experimental capabilities").strong());
+                    ui.label(
+                        RichText::new("Experimental extensions and third-party metadata have separate opt-in controls in the Extensions Marketplace. GPU acceleration is not currently exposed as a supported capability.")
+                            .small()
+                            .color(p.text_dim),
+                    );
+                    if ui.button("Open Extensions Marketplace…").clicked() {
+                        app.code_workspace.marketplace_open = true;
+                        app.code_workspace.marketplace_minimized = false;
+                    }
+                }
                 _ => {
                     // General tab
                     egui::Grid::new("prefs_grid")
@@ -312,6 +346,10 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if primary_button(ui, p, "OK") {
+                        app.undo_history_limit = app.undo_history_limit.clamp(20, 500);
+                        for session in &mut app.sessions {
+                            session.undo_limit = app.undo_history_limit;
+                        }
                         app.set_theme(app.prefs_draft_theme);
                         app.grid_size = app.prefs_draft_grid.clamp(2.0, 256.0);
                         app.grid_subdivisions = app.prefs_draft_grid_subdiv.clamp(1, 16);
