@@ -53,17 +53,16 @@ impl FireCraft {
     pub(crate) fn obj_to_polygon_points(obj: &Obj) -> Vec<Vec2> {
         match &obj.kind {
             Shape::Rect { min, max, .. } => {
-                vec![*min, Vec2::new(max.x, min.y), *max, Vec2::new(min.x, max.y)]
+                let lo = min.min(*max);
+                let hi = min.max(*max);
+                vec![lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)]
             }
-            Shape::Ellipse { center, radius, .. } => {
-                let segments = 32;
-                (0..segments)
-                    .map(|i| {
-                        let angle = (i as f32 / segments as f32) * std::f32::consts::TAU;
-                        *center + Vec2::new(angle.cos(), angle.sin()) * *radius
-                    })
-                    .collect()
-            }
+            Shape::Ellipse { center, radius, .. } => (0..24)
+                .map(|i| {
+                    let t = i as f32 / 24.0 * std::f32::consts::TAU;
+                    *center + Vec2::new(radius.x * t.cos(), radius.y * t.sin())
+                })
+                .collect(),
             Shape::Polygon {
                 center,
                 radius,
@@ -71,8 +70,16 @@ impl FireCraft {
                 star_inner,
                 angle_rad,
             } => Obj::polygon_vertices(*center, *radius, *sides, *star_inner, *angle_rad),
-            Shape::Path { points, .. } => points.clone(),
-            _ => vec![],
+            Shape::Path {
+                points,
+                closed,
+                handles,
+            } => crate::geometry::flatten_path(points, handles, *closed, 0.5),
+            Shape::Line { a, b } => vec![*a, *b],
+            _ => obj
+                .bounds()
+                .map(|(lo, hi)| vec![lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)])
+                .unwrap_or_default(),
         }
     }
 }
