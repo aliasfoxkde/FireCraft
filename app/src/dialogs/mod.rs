@@ -75,68 +75,6 @@ pub fn popup_outside_click_closes(
     }
 }
 
-#[cfg(test)]
-mod popup_tests {
-    use super::*;
-
-    #[test]
-    fn popup_reopens_cleanly_after_outside_click_close() {
-        let ctx = egui::Context::default();
-        let win_rect =
-            egui::Rect::from_min_size(egui::pos2(100.0, 100.0), egui::vec2(200.0, 200.0));
-        let outside_click = || egui::RawInput {
-            events: vec![
-                egui::Event::PointerButton {
-                    pos: egui::pos2(10.0, 10.0),
-                    button: egui::PointerButton::Primary,
-                    pressed: true,
-                    modifiers: egui::Modifiers::NONE,
-                },
-                egui::Event::PointerButton {
-                    pos: egui::pos2(10.0, 10.0),
-                    button: egui::PointerButton::Primary,
-                    pressed: false,
-                    modifiers: egui::Modifiers::NONE,
-                },
-            ],
-            ..Default::default()
-        };
-
-        // Frame 0: popup opens on an outside click — must stay open.
-        let mut open = true;
-        let mut out = ctx.run_ui(outside_click(), |_ui| {
-            popup_outside_click_closes(&ctx, "reopen_test", win_rect, &mut open);
-        });
-        out.textures_delta.clear();
-        assert!(open, "opening click must not immediately close popup");
-
-        // Frame 1: user clicks outside while open — popup closes.
-        let mut out = ctx.run_ui(outside_click(), |_ui| {
-            popup_outside_click_closes(&ctx, "reopen_test", win_rect, &mut open);
-        });
-        out.textures_delta.clear();
-        assert!(
-            !open,
-            "outside click on subsequent frame should close popup"
-        );
-
-        // Frame 2: popup is closed (caller early-returns, does not call helper).
-        let mut out = ctx.run_ui(egui::RawInput::default(), |_ui| {});
-        out.textures_delta.clear();
-
-        // Frame 3: user clicks button outside rect to reopen — must stay open.
-        open = true;
-        let mut out = ctx.run_ui(outside_click(), |_ui| {
-            popup_outside_click_closes(&ctx, "reopen_test", win_rect, &mut open);
-        });
-        out.textures_delta.clear();
-        assert!(
-            open,
-            "reopening popup after outside-click close must not instantly close it"
-        );
-    }
-}
-
 /// Shared modal window builder: centers on first open, stays movable by
 /// dragging the title bar, and keeps a consistent width.
 pub(crate) fn modal_window<'a>(
@@ -412,4 +350,66 @@ pub(crate) fn dialog_footer_rule(ui: &mut egui::Ui, p: crate::theme::Palette) {
         ui.allocate_exact_size(Vec2::new(ui.available_width(), 1.0), egui::Sense::hover());
     ui.painter().rect_filled(rule, 0.0, p.stroke);
     ui.add_space(7.0);
+}
+
+#[cfg(test)]
+mod popup_tests {
+    use super::*;
+
+    #[test]
+    fn popup_reopens_cleanly_after_outside_click_close() {
+        let ctx = egui::Context::default();
+        let win_rect =
+            egui::Rect::from_min_size(egui::pos2(100.0, 100.0), egui::vec2(200.0, 200.0));
+        let outside_click = || egui::RawInput {
+            events: vec![
+                egui::Event::PointerButton {
+                    pos: egui::pos2(10.0, 10.0),
+                    button: egui::PointerButton::Primary,
+                    pressed: true,
+                    modifiers: egui::Modifiers::NONE,
+                },
+                egui::Event::PointerButton {
+                    pos: egui::pos2(10.0, 10.0),
+                    button: egui::PointerButton::Primary,
+                    pressed: false,
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ],
+            ..Default::default()
+        };
+
+        // Frame 0: popup opens on an outside click — must stay open.
+        let mut open = true;
+        let mut out = ctx.run_ui(outside_click(), |_ui| {
+            popup_outside_click_closes(&ctx, "reopen_test", win_rect, &mut open);
+        });
+        out.textures_delta.clear();
+        assert!(open, "opening click must not immediately close popup");
+
+        // Frame 1: user clicks outside while open — popup closes.
+        let mut out = ctx.run_ui(outside_click(), |_ui| {
+            popup_outside_click_closes(&ctx, "reopen_test", win_rect, &mut open);
+        });
+        out.textures_delta.clear();
+        assert!(
+            !open,
+            "outside click on subsequent frame should close popup"
+        );
+
+        // Frame 2: popup is closed (caller early-returns, does not call helper).
+        let mut out = ctx.run_ui(egui::RawInput::default(), |_ui| {});
+        out.textures_delta.clear();
+
+        // Frame 3: user clicks button outside rect to reopen — must stay open.
+        open = true;
+        let mut out = ctx.run_ui(outside_click(), |_ui| {
+            popup_outside_click_closes(&ctx, "reopen_test", win_rect, &mut open);
+        });
+        out.textures_delta.clear();
+        assert!(
+            open,
+            "reopening popup after outside-click close must not instantly close it"
+        );
+    }
 }
