@@ -2198,6 +2198,7 @@ Current version: **0.4.9**.
 - **persistence**: guard pending browser snapshots (efdd8ab8)
 - **formats**: refuse lossy group and slice conversions (26eff1bb)
 - **site**: improve hero mobile fit and legibility (dad4c0f3)
+- **site**: replace stacked icon tiles with inline card-heading marks (88440a95)
 - **adapter**: refuse lossy path and text conversions (754987f6)
 - **extensions**: bound settings and validate imports (66c10c78)
 - **adapter**: preserve polygon vertex geometry (f49e9088)
