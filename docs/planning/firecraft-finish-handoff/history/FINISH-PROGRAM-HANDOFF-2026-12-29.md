@@ -90,9 +90,11 @@ Full checked-out branch/worktree map from the initial inventory (besides this fi
 
 - PR #446 merged at `5672fab14d2beb38443d89fbd66ba9509fdc3adb` after all 7 reported checks passed. FIN-00 remains complete.
 - FIN-09 is confirmed complete: PR #444 merged at `7b49f8de1edcf5965b7eb1cc1dca8c993b6c18ca`; all 11 reported checks passed.
-- Current `origin/main` is `5672fab14d2beb38443d89fbd66ba9509fdc3adb`. PR #442 remains open and its latest check poll has a failing `fmt` check. It overlaps FIN-01 source parents and FIN-02 `app/src/app.rs`; the active `work/v0.4.10-object-extraction-2026-12-30` branch also edits object files needed by FIN-01.
+- Current `origin/main` is `5672fab14d2beb38443d89fbd66ba9509fdc3adb`. PR #442 remains open. Its `fmt` job fails at the app module-size baseline step; Rust, web and app formatting steps passed. It overlaps FIN-01 source parents and FIN-02 `app/src/app.rs`; the active `work/v0.4.10-object-extraction-2026-12-30` branch also edits object files needed by FIN-01.
 - FIN-10 is blocked while PR #445 changes `.github/workflows/ci.yml`, `scripts/module-size.sh`, and `xtask/src/main.rs`. FIN-12 and FIN-15 overlap active extension and glyph worktrees. FIN-14 and FIN-16 overlap source branches noted in the ledger.
 - FIN-13 is waiting for the owner’s choice of preset data-file format. No format change has been made. FIN-18 is waiting for the owner’s companion-app choice. No product behavior or feature deletion has been chosen.
 - Remaining tasks are marked BLOCKED in the ledger with their current overlap or prerequisite. No source files were changed in this follow-up.
 
 - Re-ran the supplied unreachable-source checker on `origin/main` `5672fab1` after PR #444 merged. It still exits 1 with 15 unreachable files, now 12,017 lines. The set changed: `app/src/app/edit/clipboard.rs` is no longer listed, while `app/src/app/object_tests.rs` is now listed. PR #442 and the object-extraction branch touch files in the current orphan set, so FIN-01 remains blocked pending their resolution and a fresh diff of all 15 files.
+
+- CI detail for #442: run `52673533550` failed only at `Check app module size baselines` (`scripts/module-size.sh`), not at formatting. The check report shows the coverage and CodeQL jobs passed.
