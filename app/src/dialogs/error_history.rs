@@ -16,7 +16,10 @@ pub fn error_history_dialog(app: &mut FireCraft) {
     let mut close_now = false;
 
     let win = modal_window(&app.ctx, "Error History", 600.0);
-    let win = win.resizable(true).default_size([600.0, 400.0]).open(&mut open);
+    let win = win
+        .resizable(true)
+        .default_size([600.0, 400.0])
+        .open(&mut open);
 
     win.show(&app.ctx, |ui| {
         dialog_header(
@@ -38,11 +41,7 @@ pub fn error_history_dialog(app: &mut FireCraft) {
                     for (idx, entry) in app.error_history.iter().enumerate() {
                         ui.group(|ui| {
                             ui.horizontal(|ui| {
-                                ui.label(
-                                    RichText::new(&entry.timestamp)
-                                        .small()
-                                        .color(p.text_dim),
-                                );
+                                ui.label(RichText::new(&entry.timestamp).small().color(p.text_dim));
                                 ui.separator();
                                 ui.label(RichText::new(format!("Error #{}", idx + 1)).small());
                             });
