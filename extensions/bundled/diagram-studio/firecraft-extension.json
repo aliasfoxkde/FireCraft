@@ -7,7 +7,7 @@
   "author": "FireCraft Core",
   "description": "Create structured diagram templates, inspect graph rules, and insert editable vector groups into the active document.",
   "bundled": true,
-  "default_enabled": true,
+  "default_enabled": false,
   "targets": ["native", "wasm"],
   "capabilities": ["document-read-summary", "document-write-active-layer"]
 }

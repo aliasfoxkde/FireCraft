@@ -95,9 +95,17 @@ fn diagram_studio_window_menu_and_window_follow_extension_lifecycle() {
     let mut harness = Harness::new();
     harness.app.show_welcome = false;
     harness.frame(1360.0, 860.0, Vec::new());
-    assert!(harness.widget_rect_containing("Diagram Studio").is_none());
+    assert!(harness.widget_rect_containing("Diagram Studio").is_some());
 
     harness.app.active_menu = Some(8);
+    harness.frame(1360.0, 860.0, Vec::new());
+    assert!(harness.widget_rect_containing("Diagram Studio").is_some());
+
+    harness
+        .app
+        .code_workspace
+        .set_extension_enabled("core.diagram-studio", false);
+    harness.app.active_menu = None;
     harness.frame(1360.0, 860.0, Vec::new());
     assert!(harness.widget_rect_containing("Diagram Studio").is_none());
 
@@ -105,10 +113,6 @@ fn diagram_studio_window_menu_and_window_follow_extension_lifecycle() {
         .app
         .code_workspace
         .set_extension_enabled("core.diagram-studio", true);
-    harness.app.active_menu = None;
-    harness.frame(1360.0, 860.0, Vec::new());
-    assert!(harness.widget_rect_containing("Diagram Studio").is_some());
-
     harness.app.active_menu = Some(8);
     harness.frame(1360.0, 860.0, Vec::new());
     assert!(harness.widget_rect_containing("Diagram Studio").is_some());

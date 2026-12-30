@@ -1,5 +1,4 @@
-//! The window layout: menu bar, CS6 Main Toolbar, document tabs + Original/Preview/2-Up/4-Up bar,
-//! left 2-column tool palette, right stacked dock, bottom Properties Inspector, status bar and dialogs.
+//! Editor layout for menus, toolbars, tabs, canvas, docks, modal dialogs and responsive controls.
 
 use crate::app::{CanvasViewMode, FileMode, FireCraft};
 use crate::canvas;
@@ -623,6 +622,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                     .inner_margin(egui::Margin::symmetric(4, 3))
                     .show(ui, |ui| {
                         ui.set_width(tools_w);
+                        ui.set_max_width(tools_w);
                         ui.set_max_height(max_h);
                         tools_top_bar(ui, app);
                         tools_floating_contents(ui, app, "tools_scroll_floating");
@@ -1940,9 +1940,9 @@ mod floating_tools_tests {
                         egui::Frame::new()
                             .inner_margin(egui::Margin::symmetric(4, 3))
                             .show(ui, |ui| {
-                                ui.set_width(
-                                    FLOATING_TOOLS_OUTER_WIDTH - FLOATING_TOOLS_FRAME_INSET,
-                                );
+                                let width = FLOATING_TOOLS_OUTER_WIDTH - FLOATING_TOOLS_FRAME_INSET;
+                                ui.set_width(width);
+                                ui.set_max_width(width);
                                 tools_top_bar(ui, &mut app);
                                 tools_floating_contents(
                                     ui,

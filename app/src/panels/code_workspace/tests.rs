@@ -76,14 +76,17 @@ fn requested_bundled_extensions_start_enabled_and_other_extensions_start_disable
 }
 
 #[test]
-fn diagram_studio_manifest_is_valid_and_enabled_by_default() {
+fn diagram_studio_manifest_is_valid_and_app_profile_is_enabled_by_default() {
     let manifest =
         include_str!("../../../../extensions/bundled/diagram-studio/firecraft-extension.json");
     let parsed = ::extensions::Manifest::parse_json(manifest)
         .expect("bundled Diagram Studio manifest must satisfy the extension schema");
     assert_eq!(parsed.id, "core.diagram-studio");
     assert!(parsed.bundled);
-    assert!(parsed.default_enabled);
+    assert!(
+        !parsed.default_enabled,
+        "manifest defaults stay non-executable"
+    );
     let app = FireCraft::new(None);
     assert!(app.code_workspace.extension_enabled("core.diagram-studio"));
 }
@@ -219,7 +222,10 @@ fn simple_sculpt3d_is_bundled_enabled_by_default_and_launches_on_request() {
     let parsed = ::extensions::Manifest::parse_json(manifest)
         .expect("bundled SimpleSculpt3D manifest should parse");
     assert_eq!(parsed.id, super::super::simple_sculpt3d::EXTENSION_ID);
-    assert!(parsed.default_enabled);
+    assert!(
+        !parsed.default_enabled,
+        "manifest defaults stay non-executable"
+    );
     assert!(parsed.capabilities.is_empty());
 
     let mut app = FireCraft::new(None);
@@ -442,6 +448,7 @@ fn extension_settings_reject_uninstalled_and_planned_extensions() {
 #[test]
 fn extension_settings_enforce_size_limits_without_partial_config_import() {
     let mut ws = CodeWorkspaceState::default();
+    ws.set_extension_enabled("core.notebook", false);
     ws.set_extension_setting("core.notebook", serde_json::json!({"value": "kept"}))
         .expect("small settings are accepted");
     let oversized = "x".repeat(MAX_EXTENSION_SETTING_BYTES);
