@@ -1213,6 +1213,7 @@ fn draw_hsv_color_wheel_picker(ui: &mut Ui, color: &mut Color32, p: crate::theme
 
 /// Compact dark-theme SV-square + vertical Hue/Alpha strips + stacked R/G/B/A/U8
 /// color picker popup used by the Left Tools Rail Fill & Stroke swatches.
+#[allow(dead_code)]
 pub(crate) fn compact_sv_color_popup_ui(
     ui: &mut Ui,
     p: crate::theme::Palette,
