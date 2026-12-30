@@ -87,7 +87,7 @@ only reachable through Modify > Convert to Path.
 **Proposed fix:** under Subselect, render each vector shape's real vertices
 (Polygon: `Obj::polygon_vertices`; Ellipse: axis points; Rect: corners) and, on the
 first vertex drag, convert the object to an editable path in the same undo step
-(reuse `convert_selected_to_path`, `app/src/app/object.rs:642`), then drag the nearest
+(reuse `convert_selected_to_path`, `app/src/app/object/:642`), then drag the nearest
 resulting node. This must be shape-aware, not a generic rectangle.
 
 ## 5. Panels, widgets and dialogs audit (03)
