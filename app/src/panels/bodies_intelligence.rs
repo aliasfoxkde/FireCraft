@@ -524,7 +524,7 @@ pub fn builtin_knowledge_entries() -> Vec<String> {
         "[Optimize & Export] Optimize panel exports PNG/JPEG/GIF/WebP/SVG with live size estimates, palettes, and matte controls. File > Export & Image Preview handle slices/pages.",
         "[Extensions — Built-in] Bundled opt-in extensions in extensions/bundled/: agentic-ide (embedded Monaco code IDE), diagram-studio, hybrid-editor (Markdown/rich notes), simple-sculpt3d, and whiteboard.",
         "[Extensions — Core Tabs] Manage optional Intelligence (AI/RAG/MCP/SDK), Notebook, Terminal, and Debug tabs from Extensions tab or the bottom-dock '+' menu.",
-        "[CLI & MCP] FireCraft exposes an MCP server (`firecraft mcp`) with stdio JSON-RPC tooling and an opt-in loopback HTTP API (Bearer token required) for automation.",
+        "[CLI & MCP] FireCraft exposes an MCP server (`firecraft mcp`) with stdio JSON-RPC tooling and an opt-in loopback HTTP API (token auth required) for automation.",
         "[Local AI & PWA] In HTTPS/PWA builds, browsers block plain-HTTP LAN IPs (mixed content). Use a loopback tunnel, an HTTPS proxy with CORS, or the native desktop binary.",
     ]
     .into_iter()
