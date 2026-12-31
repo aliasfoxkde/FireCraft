@@ -536,66 +536,15 @@ pub fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                         });
                 });
             }
-            let (is_web_layer, cur_blend, cur_opacity_pct) = app
+            let (is_web_layer, cur_opacity_pct) = app
                 .doc()
                 .page()
                 .layers
                 .get(app.selected_layer)
-                .map(|l| (l.is_web_layer, l.blend_mode, l.opacity * 100.0))
-                .unwrap_or((false, BlendMode::Normal, 100.0));
-            ui.add_enabled_ui(!is_web_layer, |ui| {
-                ui.horizontal(|ui| {
-                    egui::ComboBox::from_id_salt("layer_blend_combo")
-                        .width(96.0)
-                        .height(320.0)
-                        .selected_text(cur_blend.label())
-                        .show_ui(ui, |ui| {
-                            ui.set_min_width(148.0);
-                            for (gi, group) in BlendMode::GROUPS.iter().enumerate() {
-                                if gi > 0 {
-                                    ui.separator();
-                                }
-                                for &bm in *group {
-                                    if ui.selectable_label(cur_blend == bm, bm.label()).clicked() {
-                                        app.push_undo("Layer Blend Mode");
-                                        let sel_layer = app.selected_layer;
-                                        if let Some(l) =
-                                            app.doc_mut().page_mut().layers.get_mut(sel_layer)
-                                        {
-                                            l.blend_mode = bm;
-                                        }
-                                        app.doc_mut().page_mut().sync_state();
-                                        app.doc_mut().dirty = true;
-                                    }
-                                }
-                            }
-                        });
-                    ui.add_space(6.0);
-                    ui.label(RichText::new("Opacity").small().color(p.text_dim));
-                    ui.add_space(2.0);
-                    let mut opacity_pct = cur_opacity_pct;
-                    let op_resp = ui
-                        .add(
-                            egui::DragValue::new(&mut opacity_pct)
-                                .range(0.0..=100.0)
-                                .suffix("%"),
-                        )
-                        .on_hover_text("Layer Opacity");
-                    if op_resp.drag_started() || op_resp.gained_focus() {
-                        app.push_undo("Layer Opacity");
-                    }
-                    if op_resp.changed() {
-                        let sel_layer = app.selected_layer;
-                        if let Some(layer) = app.doc_mut().page_mut().layers.get_mut(sel_layer) {
-                            layer.opacity = opacity_pct / 100.0;
-                        }
-                        app.doc_mut().page_mut().sync_state();
-                        app.doc_mut().dirty = true;
-                    }
-                });
-            });
+                .map(|l| (l.is_web_layer, l.opacity * 100.0))
+                .unwrap_or((false, 100.0));
 
-            // CS6 column header: Eye / Lock / Name (offset matches list frame stroke + margins)
+            // CS6 single-row header: Eye / Lock / Name on left, Layer Opacity right-aligned.
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(3.0, 1.0);
                 ui.add_space(5.0);
@@ -619,9 +568,38 @@ pub fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                 );
                 ui.add_space(2.0 * LAYERS_ICON_W + 4.0);
                 ui.label(RichText::new("Name").small().color(p.text_dim));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.add_enabled_ui(!is_web_layer, |ui| {
+                        let mut opacity_pct = cur_opacity_pct;
+                        let op_resp = ui
+                            .add(
+                                egui::DragValue::new(&mut opacity_pct)
+                                    .range(0.0..=100.0)
+                                    .suffix("%"),
+                            )
+                            .on_hover_text("Layer Opacity");
+                        if op_resp.drag_started() || op_resp.gained_focus() {
+                            app.push_undo("Layer Opacity");
+                        }
+                        if op_resp.changed() {
+                            let sel_layer = app.selected_layer;
+                            if let Some(layer) = app.doc_mut().page_mut().layers.get_mut(sel_layer)
+                            {
+                                layer.opacity = opacity_pct / 100.0;
+                            }
+                            app.doc_mut().page_mut().sync_state();
+                            app.doc_mut().dirty = true;
+                        }
+                        ui.add_space(2.0);
+                        ui.label(RichText::new("Opacity").small().color(p.text_dim));
+                    });
+                });
             });
             let layers = app.doc().page().layers.clone();
             let mut pending_layer_delete: Option<usize> = None;
+            // Keep the layer list flexible so the action row stays visible in short docks.
+            let layer_footer_h = 38.0;
+            let layer_list_max_h = (ui.available_height() - layer_footer_h).max(0.0);
             egui::Frame::new()
                 .fill(p.well)
                 .stroke(Stroke::new(1.0, p.stroke))
@@ -630,7 +608,7 @@ pub fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                 .show(ui, |ui| {
                     egui::ScrollArea::vertical()
                         .id_salt("layers_tab_scroll")
-                        .max_height((ui.available_height() - 30.0).max(110.0))
+                        .max_height(layer_list_max_h)
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
                             for (li, layer) in layers.iter().enumerate().rev() {

@@ -591,7 +591,7 @@ impl GradientFill {
 
         let raw = match self.kind {
             GradientKind::Linear => rel.dot(axis) / length_sq,
-            GradientKind::Radial => rel.length() / len,
+            GradientKind::Radial => from_center.length() / half_len,
             GradientKind::Rectangle => {
                 let u = from_center.dot(dir).abs() / half_len;
                 let v = from_center.dot(perp_dir).abs() / half_len;
@@ -654,13 +654,42 @@ impl GradientFill {
                 let t = (rel.dot(axis) / length_sq).clamp(0.0, 1.0);
                 (t * 2.0 - 1.0).abs()
             }
-            GradientKind::Diamond => (rel.x.abs() + rel.y.abs()) / len,
+            GradientKind::Diamond => (from_center.x.abs() + from_center.y.abs()) / half_len,
         };
         if raw.is_finite() {
             raw.clamp(0.0, 1.0)
         } else {
             0.5
         }
+    }
+
+    /// Returns the index of the stop whose screen X coordinate is within `max_px` of `px`.
+    pub fn nearest_stop_px(&self, left: f32, width: f32, px: f32, max_px: f32) -> Option<usize> {
+        (0..self.active_stop_count())
+            .map(|i| (i, (left + width * self.stop_at(i).offset - px).abs()))
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .filter(|&(_, d)| d <= max_px)
+            .map(|(i, _)| i)
+    }
+
+    /// Returns the index of the opacity stop whose screen X coordinate is within `max_px` of `px`.
+    pub fn nearest_opacity_stop_px(
+        &self,
+        left: f32,
+        width: f32,
+        px: f32,
+        max_px: f32,
+    ) -> Option<usize> {
+        (0..self.active_opacity_stop_count())
+            .map(|i| {
+                (
+                    i,
+                    (left + width * self.opacity_stop_at(i).offset - px).abs(),
+                )
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .filter(|&(_, d)| d <= max_px)
+            .map(|(i, _)| i)
     }
 
     /// Sample the gradient color at normalized coordinates `normalized_pos` across all stops.

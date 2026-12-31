@@ -806,7 +806,9 @@ fn save_with_writer(app: &mut FireCraft, write: impl FnOnce(&str) -> Result<(), 
             true
         }
         Err(err) => {
-            app.status = format!("Auto-save failed: {err}");
+            let error_msg = format!("Auto-save failed: {err}");
+            app.status = error_msg.clone();
+            app.log_error(error_msg);
             set_flag_once(app, true);
             false
         }

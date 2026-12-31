@@ -199,9 +199,9 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Check web formatting
-        run: cargo fmt --manifest-path web/Cargo.toml -- --check
+        run: cargo fmt --manifest-path web/Cargo.toml --all -- --check
       - name: Check app formatting
-        run: cargo fmt --manifest-path app/Cargo.toml -- --check
+        run: cargo fmt --manifest-path app/Cargo.toml --all -- --check
       - name: Check app module size baselines
         run: bash scripts/module-size.sh
       - name: Check all Cargo lockfiles are current

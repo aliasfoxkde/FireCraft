@@ -195,10 +195,11 @@ pub fn mcp_cli_dialog(app: &mut FireCraft) {
                                 .small()
                                 .color(p.text_dim),
                         );
+                        let req_w = ui.available_width().clamp(240.0, 560.0);
                         let req_resp = ui.add(
                             egui::TextEdit::multiline(&mut app.mcp_input)
                                 .desired_rows(3)
-                                .desired_width(f32::INFINITY)
+                                .desired_width(req_w)
                                 .font(egui::TextStyle::Monospace),
                         );
                         let mut dispatch = req_resp.has_focus()

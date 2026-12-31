@@ -215,6 +215,7 @@ fn effect_has_color(effect: &LiveEffect, color: Color32) -> bool {
         LiveEffect::DropShadow { color: c, .. }
         | LiveEffect::SolidShadow { color: c, .. }
         | LiveEffect::InnerShadow { color: c, .. }
+        | LiveEffect::ColorFill { color: c, .. }
         | LiveEffect::Glow { color: c, .. } => *c == color,
         LiveEffect::Bevel {
             highlight, shadow, ..
@@ -266,6 +267,7 @@ fn replace_effect_colors(
             LiveEffect::DropShadow { color, .. }
             | LiveEffect::SolidShadow { color, .. }
             | LiveEffect::InnerShadow { color, .. }
+            | LiveEffect::ColorFill { color, .. }
             | LiveEffect::Glow { color, .. } => {
                 if *color == from && !stroke_only {
                     *color = to;

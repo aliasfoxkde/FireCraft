@@ -24,7 +24,7 @@ use bodies::{
     image_editing_tab, info_panel, layers_tab, optimize_panel, pages_tab, paths_panel,
     special_chars_tab, states_tab, styles_panel, swatches_panel,
 };
-pub use bodies::{intelligence_panel, start_panel};
+pub use bodies::{builtin_knowledge_entries, intelligence_panel, start_panel};
 pub use brush_studio::brush_studio_window;
 pub mod agentic_ide;
 pub mod code_workspace;
@@ -61,9 +61,8 @@ use eframe::egui::{
 };
 
 /// A titled, tabbed panel container matching the Fireworks CS6 dock look
-/// (`screenshots/Fireworks_Layout_Design.jpg`). Includes a leading collapse chevron and shared
-/// double-click-to-collapse
-/// behavior. Returns `true` when the header requested a collapse/expand toggle.
+/// (`screenshots/Fireworks_Layout_Design.jpg`) with a leading collapse chevron and shared
+/// double-click behavior. Returns `true` when the header requests a collapse/expand toggle.
 #[allow(clippy::too_many_arguments)]
 pub mod geometry;
 pub(super) use geometry::bounded_popover_rect;
@@ -1466,7 +1465,9 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                 if is_floating {
                     Sense::hover()
                 } else {
-                    Sense::click_and_drag()
+                    // Drag-only: the menu button (≡) and other right-side controls need
+                    // to receive clicks without the header capturing the press first.
+                    Sense::drag()
                 },
             );
             app.panel_title_rects.push((group.id, header_rect));
@@ -1494,11 +1495,6 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                 ),
             );
 
-            if header_resp.double_clicked()
-                && let Some(g) = app.panel_groups.get_mut(group_idx)
-            {
-                g.collapsed = !g.collapsed;
-            }
             // Floating widgets move via the egui Area's own drag; docked widgets
             // use the ghost/tear-off flow from their non-tab header surface.
             if header_resp.hovered() {
@@ -1541,6 +1537,23 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                 if chev_hover { p.accent } else { p.text_dim },
             );
             if chev_resp.clicked()
+                && let Some(g) = app.panel_groups.get_mut(group_idx)
+            {
+                g.collapsed = !g.collapsed;
+            }
+
+            // Double-click on the header body (excluding chevron and right controls) to collapse/expand.
+            // The header itself is drag-only, so we need a separate interact rect for double-click.
+            let header_body_r = Rect::from_min_size(
+                pos2(header_rect.left() + 18.0, header_rect.top()),
+                Vec2::new((header_rect.width() - 18.0 - 40.0).max(0.0), header_h),
+            );
+            let header_body_resp = ui.interact(
+                header_body_r,
+                ui.make_persistent_id(("pg_header_body", group.id)),
+                Sense::click(),
+            );
+            if header_body_resp.double_clicked()
                 && let Some(g) = app.panel_groups.get_mut(group_idx)
             {
                 g.collapsed = !g.collapsed;
@@ -1604,14 +1617,32 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                 Vec2::new(18.0, header_h),
             );
 
-            // Panel Options menu button (frameless so it integrates cleanly with header chrome)
-            let mut menu_ui = ui.new_child(egui::UiBuilder::new().max_rect(menu_r));
-            menu_ui.visuals_mut().widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
-            menu_ui.visuals_mut().widgets.inactive.bg_stroke = Stroke::NONE;
-            menu_ui.visuals_mut().widgets.hovered.weak_bg_fill = p.well.gamma_multiply(0.6);
-            menu_ui.visuals_mut().widgets.hovered.bg_stroke = Stroke::NONE;
+            // Panel Options menu button: direct interact + manual popup to avoid
+            // child UI popup registration issues with the header's drag sense.
+            let menu_id = ui.make_persistent_id(("pg_menu_btn", group.id));
+            let menu_resp = ui.interact(menu_r, menu_id, Sense::click());
+            menu_resp.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::Role::Button, true, "Panel options")
+            });
+            if menu_resp.hovered() {
+                ui.painter()
+                    .rect_filled(menu_r, 0.0, p.well.gamma_multiply(0.6));
+            }
+            ui.painter().text(
+                menu_r.center(),
+                Align2::CENTER_CENTER,
+                "≡",
+                FontId::proportional(11.0),
+                if menu_resp.hovered() {
+                    p.accent
+                } else {
+                    p.text_dim
+                },
+            );
+
             let mut menu_closed_panel = false;
-            menu_ui.menu_button(RichText::new("≡").small().color(p.text_dim), |ui| {
+            let popup = egui::Popup::menu(&menu_resp);
+            if let Some(_popup_resp) = popup.show(|ui| {
                 if ui
                     .button(if group.collapsed {
                         "Expand Panel"
@@ -1683,7 +1714,9 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                     app.collapse_all_panels(false);
                     ui.close();
                 }
-            });
+            }) {
+                // Popup automatically closes on click-outside or ui.close()
+            }
             if menu_closed_panel {
                 return;
             }
@@ -1691,7 +1724,8 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
             // Draggable Tabs. Narrow dock columns can hold many tabs; never draw labels on top
             // of each other. Fit as many as the minimum width allows, keep the active tab
             // visible, and expose every tab through an overflow menu.
-            let tabs_area_w = (header_rect.width() - 18.0 - ctrl_w).max(40.0);
+            let tabs_area_w = (header_rect.width() - 18.0 - ctrl_w).max(0.0);
+            let tabs_clip_r = geometry::panel_tabs_clip_rect(header_rect, chev_r, ctrl_w);
             let max_visible = ((tabs_area_w / 64.0).floor() as usize).max(1);
             let needs_overflow = group.tabs.len() > max_visible;
             let overflow_w = if needs_overflow { 20.0 } else { 0.0 };
@@ -1728,7 +1762,8 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                                     header_rect.top() + 2.0,
                                 ),
                                 Vec2::new(tab_w - 1.0, header_h - 2.0),
-                            );
+                            )
+                            .intersect(tabs_clip_r);
                             tab_rect.contains(origin)
                         });
                         let in_overflow = needs_overflow
@@ -1739,6 +1774,7 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                                 ),
                                 Vec2::new(overflow_w, header_h - 2.0),
                             )
+                            .intersect(tabs_clip_r)
                             .contains(origin);
                         in_chevron || in_right_controls || in_tab || in_overflow
                     })
@@ -1755,7 +1791,8 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                         header_rect.top() + 2.0,
                     ),
                     Vec2::new(tab_w - 1.0, header_h - 2.0),
-                );
+                )
+                .intersect(tabs_clip_r);
                 let is_active = ti == active_idx;
                 let tab_resp = ui
                     .interact(
@@ -1939,7 +1976,8 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                         header_rect.top() + 2.0,
                     ),
                     Vec2::new(overflow_w, header_h - 2.0),
-                );
+                )
+                .intersect(tabs_clip_r);
                 let mut overflow_ui = ui.new_child(egui::UiBuilder::new().max_rect(overflow_r));
                 overflow_ui
                     .menu_button(RichText::new("»").small().color(p.text_dim), |ui| {

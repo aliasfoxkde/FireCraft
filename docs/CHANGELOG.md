@@ -2193,6 +2193,10 @@ Current version: **0.4.9**.
 
 ### Fixes
 
+- **canvas,app**: text Convert to Paths menu, clipboard rotation test, modal dialog check (#472) (bb9c5f96)
+- **ci**: format all isolated workspace targets (#445) (1340bf8d)
+- **ci**: check ide/index.js and use grep -Fq in pages.yml (#473) (21505a55)
+- **ui**: v0.4.10 phase 0 — ratchet, brush smoothing, extensions gap, hamburger menu (#444) (7b49f8de)
 - **persistence**: preserve extension policies across workspace reloads (#419) (8d2fc0a6)
 - **ci**: overwrite cached llvm cov binary on cache miss (649a5a48)
 - **persistence**: guard pending browser snapshots (efdd8ab8)
@@ -2226,6 +2230,8 @@ Current version: **0.4.9**.
 
 ### Documentation
 
+- **handoff**: update finish task evidence and blockers (#451) (11242535)
+- **handoff**: add FireCraft finish program pack (#446) (5672fab1)
 - record lifecycle and current-main evidence (f7c7508a)
 - refresh generated changelog (fbb7a1bb)
 - **ci**: record post-change gate timings (#441) (aeee8345)

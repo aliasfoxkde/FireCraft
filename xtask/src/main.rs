@@ -307,14 +307,14 @@ fn format_rust(check: bool) -> Result<(), String> {
     }
     util::cargo(&root)
         .and_then(|()| {
-            let mut web = vec!["fmt", "--manifest-path", "web/Cargo.toml"];
+            let mut web = vec!["fmt", "--manifest-path", "web/Cargo.toml", "--all"];
             if let Some(suffix) = suffix {
                 web.extend(["--", suffix]);
             }
             util::cargo(&web)
         })
         .and_then(|()| {
-            let mut app = vec!["fmt", "--manifest-path", "app/Cargo.toml"];
+            let mut app = vec!["fmt", "--manifest-path", "app/Cargo.toml", "--all"];
             if let Some(suffix) = suffix {
                 app.extend(["--", suffix]);
             }

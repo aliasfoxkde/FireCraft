@@ -33,7 +33,9 @@ pub mod vectorize;
 pub(crate) use files::FileService;
 mod find_replace;
 mod object;
+mod panels;
 mod pointer;
+mod snap;
 pub use object::symbol_union_bounds;
 
 pub use files::FileIntent;
@@ -48,6 +50,13 @@ pub struct BridgeTransferItem {
     pub name: String,
     pub payload: String,
     pub bytes: usize,
+}
+
+/// A single error entry for the error history log.
+#[derive(Clone, Debug)]
+pub struct ErrorEntry {
+    pub timestamp: String,
+    pub message: String,
 }
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -949,6 +958,10 @@ pub struct FireCraft {
     /// Last URL the app asked the host to open (test-visible; set by `open_external_url`).
     pub last_open_url: std::cell::Cell<Option<String>>,
     pub status: String,
+    /// Recent error messages for debugging (most recent first, capped at 50).
+    pub error_history: Vec<ErrorEntry>,
+    /// Whether the error history dialog is open.
+    pub show_error_history: bool,
 
     pub layers_tab: usize,
 
@@ -1263,6 +1276,7 @@ pub struct FireCraft {
     pub canvas_preset_name_draft: String,
     pub new_doc_bg: [f32; 3],
     pub new_doc_transparent: bool,
+    pub app_defaults: crate::app_defaults::AppDefaults,
     pub show_file_dialog: bool,
     pub file_dialog_needs_position: bool,
     pub file_dialog_last_viewport_size: Option<Vec2>,
@@ -1383,6 +1397,8 @@ impl FireCraft {
             rotate_last_angle: 0.0,
             last_open_url: std::cell::Cell::new(None),
             status: "Ready — FireCraft".to_string(),
+            error_history: Vec::new(),
+            show_error_history: false,
 
             layers_tab: 2,
 
@@ -1495,7 +1511,7 @@ impl FireCraft {
             brush_feather: 0.25,
             brush_opacity: 1.0,
             brush_flow: 1.0,
-            stroke_smoothing: 0.35,
+            stroke_smoothing: 0.0,
             brush_pressure_size: true,
             brush_pressure_opacity: false,
             brush_pressure_flow: false,
@@ -1510,7 +1526,7 @@ impl FireCraft {
             eraser_magic_mode: false,
             wand_tolerance: 32,
             wand_contiguous: true,
-            magic_eraser_preview: true,
+            magic_eraser_preview: false,
             magic_eraser_feather: 0,
             magic_eraser_filter: 0,
             eraser_shape: BrushShape::Round,
@@ -1569,10 +1585,10 @@ impl FireCraft {
             #[cfg(not(target_arch = "wasm32"))]
             api_server: None,
             intel_subtab: 0,
-            rag_enabled: false,
-            rag_knowledge_dir: String::new(),
-            rag_max_snippets: 5,
-            memory_entries: Vec::new(),
+            rag_enabled: true,
+            rag_knowledge_dir: "docs/".to_string(),
+            rag_max_snippets: 10,
+            memory_entries: crate::panels::builtin_knowledge_entries(),
             memory_draft: String::new(),
             mcp_third_party_servers: Vec::new(),
             mcp_name_draft: String::new(),
@@ -1656,6 +1672,7 @@ impl FireCraft {
             canvas_preset_name_draft: String::new(),
             new_doc_bg: [1.0, 1.0, 1.0],
             new_doc_transparent: false,
+            app_defaults: crate::app_defaults::AppDefaults::default(),
             show_file_dialog: false,
             file_dialog_needs_position: true,
             file_dialog_last_viewport_size: None,
@@ -1710,776 +1727,6 @@ impl FireCraft {
         #[cfg(not(test))]
         app.bootstrap_portable_config();
         app
-    }
-
-    pub fn default_panel_groups() -> Vec<PanelGroup> {
-        vec![
-            PanelGroup {
-                id: 1,
-                tabs: vec![
-                    PanelId::Optimize,
-                    PanelId::History,
-                    PanelId::Align,
-                    PanelId::Path,
-                ],
-                active_tab: 0,
-                zone: DockZone::RightOuter,
-                collapsed: false,
-                body_height: 202.0,
-                floating_pos: egui::pos2(740.0, 62.0),
-                floating_width: 286.0,
-                stack_parent: None,
-            },
-            PanelGroup {
-                id: 2,
-                tabs: vec![
-                    PanelId::Layers,
-                    PanelId::Pages,
-                    PanelId::States,
-                    PanelId::Styles,
-                ],
-                active_tab: 0,
-                zone: DockZone::RightOuter,
-                collapsed: false,
-                body_height: 210.0,
-                floating_pos: egui::pos2(740.0, 270.0),
-                floating_width: 286.0,
-                stack_parent: None,
-            },
-            PanelGroup {
-                id: 3,
-                tabs: vec![
-                    PanelId::ColorPalette,
-                    PanelId::ColorMixer,
-                    PanelId::Swatches,
-                    PanelId::CssProperties,
-                ],
-                active_tab: 0,
-                zone: DockZone::RightOuter,
-                collapsed: false,
-                // Tallest tab wins (Color Palette content) so no tab clips.
-                body_height: 208.0,
-                floating_pos: egui::pos2(740.0, 440.0),
-                floating_width: 286.0,
-                stack_parent: None,
-            },
-            PanelGroup {
-                id: 4,
-                tabs: vec![
-                    PanelId::AutoShapes,
-                    PanelId::ImageEditing,
-                    PanelId::Behaviors,
-                    PanelId::Info,
-                ],
-                active_tab: 0,
-                zone: DockZone::RightOuter,
-                collapsed: false,
-                body_height: 256.0,
-                floating_pos: egui::pos2(740.0, 600.0),
-                floating_width: 286.0,
-                stack_parent: None,
-            },
-            PanelGroup {
-                id: 5,
-                tabs: vec![
-                    PanelId::SpecialChars,
-                    PanelId::DocumentLibrary,
-                    PanelId::Url,
-                    PanelId::AutoShapeProps,
-                ],
-                active_tab: 0,
-                zone: DockZone::RightOuter,
-                collapsed: false,
-                body_height: 212.0,
-                floating_pos: egui::pos2(740.0, 720.0),
-                floating_width: 286.0,
-                stack_parent: None,
-            },
-        ]
-    }
-
-    pub fn dual_column_groups() -> Vec<PanelGroup> {
-        // Exact dual-column right dock
-        vec![
-            // Inner Right Column
-            PanelGroup {
-                id: 11,
-                tabs: vec![PanelId::Swatches],
-                active_tab: 0,
-                zone: DockZone::RightInner,
-                collapsed: false,
-                body_height: 142.0,
-                floating_pos: egui::pos2(680.0, 62.0),
-                floating_width: 268.0,
-                stack_parent: None,
-            },
-            PanelGroup {
-                id: 12,
-                tabs: vec![PanelId::ColorPalette, PanelId::ColorMixer, PanelId::Info],
-                active_tab: 0,
-                zone: DockZone::RightInner,
-                collapsed: false,
-                body_height: 175.0,
-                floating_pos: egui::pos2(680.0, 232.0),
-                floating_width: 268.0,
-                stack_parent: None,
-            },
-            PanelGroup {
-                id: 13,
-                tabs: vec![PanelId::Align],
-                active_tab: 0,
-                zone: DockZone::RightInner,
-                collapsed: false,
-                body_height: 158.0,
-                floating_pos: egui::pos2(680.0, 434.0),
-                floating_width: 268.0,
-                stack_parent: None,
-            },
-            // Outer Right Column
-            PanelGroup {
-                id: 14,
-                tabs: vec![PanelId::Optimize, PanelId::History, PanelId::Path],
-                active_tab: 2,
-                zone: DockZone::RightOuter,
-                collapsed: false,
-                body_height: 316.0,
-                floating_pos: egui::pos2(960.0, 62.0),
-                floating_width: 286.0,
-                stack_parent: None,
-            },
-            PanelGroup {
-                id: 15,
-                tabs: vec![PanelId::Pages, PanelId::States, PanelId::Layers],
-                active_tab: 2,
-                zone: DockZone::RightOuter,
-                collapsed: false,
-                body_height: 220.0,
-                floating_pos: egui::pos2(960.0, 274.0),
-                floating_width: 286.0,
-                stack_parent: None,
-            },
-            PanelGroup {
-                id: 16,
-                tabs: vec![PanelId::Styles],
-                active_tab: 0,
-                zone: DockZone::RightOuter,
-                collapsed: false,
-                body_height: 210.0,
-                floating_pos: egui::pos2(960.0, 440.0),
-                floating_width: 286.0,
-                stack_parent: None,
-            },
-            PanelGroup {
-                id: 17,
-                tabs: vec![
-                    PanelId::SpecialChars,
-                    PanelId::ImageEditing,
-                    PanelId::AutoShapes,
-                    PanelId::AutoShapeProps,
-                    PanelId::DocumentLibrary,
-                    PanelId::CommonLibrary,
-                    PanelId::Url,
-                    PanelId::Behaviors,
-                    PanelId::CssProperties,
-                ],
-                active_tab: 2,
-                zone: DockZone::RightOuter,
-                collapsed: false,
-                // Tallest tab wins (Path panel rows) so no tab clips.
-                body_height: 260.0,
-                floating_pos: egui::pos2(960.0, 564.0),
-                floating_width: 286.0,
-                stack_parent: None,
-            },
-        ]
-    }
-
-    pub fn all_panels_floating_groups() -> Vec<PanelGroup> {
-        // Exact multi-column snapped floating panels
-        let mut groups = Self::dual_column_groups();
-        let floating_specs: &[(u64, PanelId, f32, f32, f32)] = &[
-            (21, PanelId::ColorMixer, 290.0, 68.0, 128.0),
-            (22, PanelId::Info, 290.0, 224.0, 96.0),
-            (23, PanelId::Url, 290.0, 348.0, 110.0),
-            (24, PanelId::Behaviors, 290.0, 486.0, 110.0),
-            (25, PanelId::ImageEditing, 536.0, 68.0, 152.0),
-            (26, PanelId::SpecialChars, 536.0, 248.0, 134.0),
-            (27, PanelId::CommonLibrary, 536.0, 410.0, 118.0),
-            (28, PanelId::AutoShapeProps, 74.0, 540.0, 108.0),
-        ];
-        for &(gid, pid, x, y, h) in floating_specs {
-            for g in &mut groups {
-                g.tabs.retain(|&t| t != pid);
-                if g.active_tab >= g.tabs.len() && !g.tabs.is_empty() {
-                    g.active_tab = g.tabs.len() - 1;
-                }
-            }
-            groups.retain(|g| !g.tabs.is_empty());
-            groups.push(PanelGroup {
-                id: gid,
-                tabs: vec![pid],
-                active_tab: 0,
-                zone: DockZone::Floating,
-                collapsed: false,
-                body_height: h,
-                floating_pos: egui::pos2(x, y),
-                floating_width: 236.0,
-                stack_parent: None,
-            });
-        }
-        groups
-    }
-
-    pub fn apply_workspace_preset(&mut self, preset: &'static str) {
-        self.workspace_preset = preset;
-        match preset {
-            "Expanded Mode" => {
-                let toolbar_floating = egui::Id::unique("main_toolbar_floating");
-                let toolbar_position = egui::Id::unique("main_toolbar_floating_pos");
-                self.ctx.data_mut(|data| {
-                    data.insert_temp(toolbar_floating, false);
-                    data.insert_temp(toolbar_position, egui::pos2(90.0, 68.0));
-                });
-                self.full_screen_canvas = false;
-                self.show_main_toolbar = true;
-                self.show_tools_dock = true;
-                self.tools_collapsed = false;
-                self.tools_zone = ToolsDockMode::Left;
-                self.tools_floating_pos = egui::pos2(12.0, 96.0);
-                self.show_right_dock = true;
-                self.right_dock_collapsed = false;
-                self.right_dock_zone = ToolsDockMode::Right;
-                self.iconic_flyout_panel = None;
-                self.show_bottom_inspector = true;
-                self.bottom_collapsed = false;
-                self.panel_groups = Self::default_panel_groups();
-                self.status = "Workspace set to Expanded Mode (Single Right Dock)".to_string();
-            }
-            "CS6 Dual-Column" | "Dual-Column" => {
-                self.full_screen_canvas = false;
-                self.show_main_toolbar = true;
-                self.show_tools_dock = true;
-                self.tools_collapsed = false;
-                self.show_right_dock = true;
-                self.right_dock_collapsed = false;
-                self.right_dock_zone = ToolsDockMode::Right;
-                self.iconic_flyout_panel = None;
-                self.show_bottom_inspector = true;
-                self.bottom_collapsed = false;
-                self.panel_groups = Self::dual_column_groups();
-                self.status =
-                    "Workspace set to Dual-Column Dock (Swatches/Color/Align + Optimize/Path/Layers)"
-                        .to_string();
-            }
-            "All Panels Floating" => {
-                self.full_screen_canvas = false;
-                self.show_main_toolbar = true;
-                self.show_tools_dock = true;
-                self.show_right_dock = true;
-                self.right_dock_collapsed = false;
-                self.iconic_flyout_panel = None;
-                self.show_bottom_inspector = true;
-                self.show_welcome = false;
-                self.panel_groups = Self::all_panels_floating_groups();
-                self.status =
-                    "Opened all Window Panels (drag headers to snap, drag tabs to group, or click 📌 to dock)"
-                        .to_string();
-            }
-            "Iconic Mode" => {
-                self.full_screen_canvas = false;
-                self.show_main_toolbar = true;
-                self.show_tools_dock = true;
-                self.tools_collapsed = true;
-                self.tools_zone = ToolsDockMode::Left;
-                self.show_right_dock = true;
-                self.right_dock_collapsed = true;
-                self.right_dock_zone = ToolsDockMode::Right;
-                self.iconic_flyout_panel = None;
-                self.show_bottom_inspector = true;
-                self.bottom_collapsed = true;
-                self.panel_groups = Self::default_panel_groups();
-                self.status =
-                    "Workspace set to Iconic Mode (click any dock icon to open flyout, or << to expand)"
-                        .to_string();
-            }
-            "Iconic Mode With Panel Names" => {
-                self.full_screen_canvas = false;
-                self.show_main_toolbar = true;
-                self.show_tools_dock = true;
-                self.tools_collapsed = true;
-                self.tools_zone = ToolsDockMode::Left;
-                self.show_right_dock = true;
-                self.right_dock_collapsed = true;
-                self.right_dock_zone = ToolsDockMode::Right;
-                self.iconic_flyout_panel = None;
-                self.show_bottom_inspector = true;
-                self.bottom_collapsed = true;
-                self.panel_groups = Self::default_panel_groups();
-                self.status =
-                    "Workspace set to Iconic Mode With Panel Names (click any row or << to expand)"
-                        .to_string();
-            }
-            "Netbook Mode" => {
-                self.full_screen_canvas = false;
-                self.show_main_toolbar = true;
-                self.show_tools_dock = true;
-                self.tools_collapsed = true;
-                self.show_right_dock = false;
-                self.iconic_flyout_panel = None;
-                self.show_bottom_inspector = false;
-                self.pending_fit = true;
-                self.status = "Workspace set to Netbook Mode".to_string();
-            }
-            "Tablet Mode" => {
-                self.full_screen_canvas = false;
-                self.show_main_toolbar = true;
-                self.show_tools_dock = true;
-                self.tools_collapsed = true;
-                self.tools_zone = ToolsDockMode::Left;
-                self.show_right_dock = true;
-                self.right_dock_collapsed = true;
-                self.right_dock_zone = ToolsDockMode::Right;
-                self.iconic_flyout_panel = None;
-                self.show_bottom_inspector = true;
-                self.bottom_collapsed = true;
-                self.pending_fit = true;
-                self.status =
-                    "Workspace set to Tablet Mode (compact rail + iconic drawer)".to_string();
-            }
-            "Mobile Mode" => {
-                self.full_screen_canvas = false;
-                self.show_main_toolbar = false;
-                self.show_tools_dock = true;
-                self.tools_collapsed = true;
-                self.tools_zone = ToolsDockMode::Left;
-                self.show_right_dock = false;
-                self.right_dock_collapsed = true;
-                self.iconic_flyout_panel = None;
-                self.show_bottom_inspector = false;
-                self.pending_fit = true;
-                self.status =
-                    "Workspace set to Mobile Mode (max canvas + compact tools)".to_string();
-            }
-            "Full Screen" => {
-                self.full_screen_canvas = false;
-                self.toggle_full_screen_canvas();
-            }
-            _ => {}
-        }
-    }
-
-    #[allow(dead_code)]
-    pub fn is_panel_open(&self, id: PanelId) -> bool {
-        self.panel_groups.iter().any(|g| g.tabs.contains(&id))
-    }
-
-    /// True when `id` is the active tab of an uncollapsed panel group in the visible right dock.
-    pub fn is_panel_visible(&self, id: PanelId) -> bool {
-        !self.full_screen_canvas
-            && self.show_right_dock
-            && self
-                .panel_groups
-                .iter()
-                .any(|g| !g.collapsed && g.tabs.get(g.active_tab) == Some(&id))
-    }
-
-    #[allow(dead_code)]
-    pub fn focus_or_open_panel(&mut self, id: PanelId) {
-        self.full_screen_canvas = false;
-        self.show_right_dock = true;
-        for g in &mut self.panel_groups {
-            if let Some(pos) = g.tabs.iter().position(|&t| t == id) {
-                g.active_tab = pos;
-                g.collapsed = false;
-                self.status = format!("Focused {} panel", id.title());
-                return;
-            }
-        }
-        // Panel wasn't in any open group; add it as a new docked group or into the closest group
-        let gid = self.next_panel_group_id;
-        self.next_panel_group_id += 1;
-        self.panel_groups.push(PanelGroup {
-            id: gid,
-            tabs: vec![id],
-            active_tab: 0,
-            zone: DockZone::RightOuter,
-            collapsed: false,
-            body_height: id.default_height(),
-            floating_pos: egui::pos2(420.0, 96.0),
-            floating_width: 272.0,
-            stack_parent: None,
-        });
-        self.status = format!("Opened {} panel", id.title());
-    }
-
-    #[allow(dead_code)]
-    pub fn toggle_panel_visibility(&mut self, id: PanelId) {
-        if self.is_panel_open(id) {
-            // If it's already the active tab of an expanded group, close it; otherwise focus it
-            let already_active = self
-                .panel_groups
-                .iter()
-                .any(|g| !g.collapsed && g.tabs.get(g.active_tab).copied() == Some(id));
-            if already_active {
-                self.close_panel(id);
-            } else {
-                self.focus_or_open_panel(id);
-            }
-        } else {
-            self.focus_or_open_panel(id);
-        }
-    }
-
-    pub fn close_panel(&mut self, id: PanelId) {
-        for g in &mut self.panel_groups {
-            if let Some(pos) = g.tabs.iter().position(|&t| t == id) {
-                g.tabs.remove(pos);
-                if g.active_tab >= g.tabs.len() && !g.tabs.is_empty() {
-                    g.active_tab = g.tabs.len() - 1;
-                }
-            }
-        }
-        self.panel_groups.retain(|g| !g.tabs.is_empty());
-        self.status = format!(
-            "Closed {} panel (reopen anytime via Window menu)",
-            id.title()
-        );
-    }
-
-    pub fn ungroup_panel_to_floating(&mut self, id: PanelId, pos: egui::Pos2) {
-        for g in &mut self.panel_groups {
-            if g.tabs.len() == 1 && g.tabs[0] == id {
-                g.zone = DockZone::Floating;
-                g.floating_pos = pos;
-                g.collapsed = false;
-                self.status = format!(
-                    "Undocked {} to Floating Window (drag edges to snap, or click 📌 to dock)",
-                    id.title()
-                );
-                return;
-            }
-            if let Some(idx) = g.tabs.iter().position(|&t| t == id) {
-                g.tabs.remove(idx);
-                if g.active_tab >= g.tabs.len() && !g.tabs.is_empty() {
-                    g.active_tab = g.tabs.len() - 1;
-                }
-            }
-        }
-        self.panel_groups.retain(|g| !g.tabs.is_empty());
-        let gid = self.next_panel_group_id;
-        self.next_panel_group_id += 1;
-        self.panel_groups.push(PanelGroup {
-            id: gid,
-            tabs: vec![id],
-            active_tab: 0,
-            zone: DockZone::Floating,
-            collapsed: false,
-            body_height: id.default_height(),
-            floating_pos: pos,
-            floating_width: 274.0,
-            stack_parent: None,
-        });
-        self.status = format!(
-            "Split {} into a Floating Window (drag onto any panel's tab bar to re-group)",
-            id.title()
-        );
-    }
-
-    pub fn ungroup_panel_below(&mut self, id: PanelId) {
-        let mut target_zone = DockZone::RightOuter;
-        let mut insert_after = None;
-        for (gi, g) in self.panel_groups.iter_mut().enumerate() {
-            if g.tabs.len() > 1
-                && let Some(ti) = g.tabs.iter().position(|&t| t == id)
-            {
-                g.tabs.remove(ti);
-                if g.active_tab >= g.tabs.len() {
-                    g.active_tab = g.tabs.len() - 1;
-                }
-                target_zone = g.zone;
-                insert_after = Some(gi + 1);
-                break;
-            }
-        }
-        if let Some(ins) = insert_after {
-            let gid = self.next_panel_group_id;
-            self.next_panel_group_id += 1;
-            let new_group = PanelGroup {
-                id: gid,
-                tabs: vec![id],
-                active_tab: 0,
-                zone: target_zone,
-                collapsed: false,
-                body_height: id.default_height(),
-                floating_pos: egui::pos2(440.0, 120.0),
-                floating_width: 274.0,
-                stack_parent: None,
-            };
-            if ins <= self.panel_groups.len() {
-                self.panel_groups.insert(ins, new_group);
-            } else {
-                self.panel_groups.push(new_group);
-            }
-            self.status = format!("Ungrouped {} into its own panel section", id.title());
-        }
-    }
-
-    pub fn group_panel_into(&mut self, panel: PanelId, target_group_id: u64) {
-        if self
-            .panel_groups
-            .iter()
-            .any(|g| g.id == target_group_id && g.tabs.len() == 1 && g.tabs[0] == panel)
-        {
-            return;
-        }
-        // Remove `panel` from its current group
-        for g in &mut self.panel_groups {
-            if g.id != target_group_id
-                && let Some(pos) = g.tabs.iter().position(|&t| t == panel)
-            {
-                g.tabs.remove(pos);
-                if g.active_tab >= g.tabs.len() && !g.tabs.is_empty() {
-                    g.active_tab = g.tabs.len() - 1;
-                }
-            }
-        }
-        self.panel_groups.retain(|g| !g.tabs.is_empty());
-        // Add `panel` to `target_group_id`
-        if let Some(target) = self
-            .panel_groups
-            .iter_mut()
-            .find(|g| g.id == target_group_id)
-        {
-            if let Some(existing) = target.tabs.iter().position(|&t| t == panel) {
-                target.active_tab = existing;
-            } else {
-                target.tabs.push(panel);
-                target.active_tab = target.tabs.len() - 1;
-            }
-            target.collapsed = false;
-            self.status = format!("Grouped {} into tab group", panel.title());
-        }
-    }
-
-    pub fn merge_groups(&mut self, src_id: u64, dst_id: u64) {
-        if src_id == dst_id {
-            return;
-        }
-        let Some(src_idx) = self.panel_groups.iter().position(|g| g.id == src_id) else {
-            return;
-        };
-        let src_tabs = self.panel_groups[src_idx].tabs.clone();
-        self.panel_groups.remove(src_idx);
-        for g in &mut self.panel_groups {
-            if g.stack_parent == Some(src_id) {
-                g.stack_parent = None;
-            }
-        }
-        if let Some(dst) = self.panel_groups.iter_mut().find(|g| g.id == dst_id) {
-            for t in src_tabs {
-                if !dst.tabs.contains(&t) {
-                    dst.tabs.push(t);
-                }
-            }
-            dst.active_tab = dst.tabs.len().saturating_sub(1);
-            dst.collapsed = false;
-            self.status = "Merged panel groups".to_string();
-        }
-    }
-
-    pub fn move_group_to_zone(
-        &mut self,
-        group_id: u64,
-        zone: DockZone,
-        floating_pos: Option<egui::Pos2>,
-    ) {
-        if let Some(g) = self.panel_groups.iter_mut().find(|g| g.id == group_id) {
-            g.zone = zone;
-            g.stack_parent = None;
-            if let Some(pos) = floating_pos {
-                g.floating_pos = pos;
-            }
-            let title = g
-                .tabs
-                .get(g.active_tab)
-                .copied()
-                .map(|t| t.title())
-                .unwrap_or("Panel");
-            self.status = match zone {
-                DockZone::RightOuter => format!("Pinned {title} to Primary Right Dock"),
-                DockZone::RightInner => format!("Pinned {title} to Secondary Inner-Right Dock"),
-                DockZone::LeftInner => format!("Pinned {title} to Left Dock"),
-                DockZone::Floating => format!("Undocked {title} to Floating Window"),
-            };
-        }
-    }
-
-    /// Pop out an entire panel group (all its tabs) into a floating window.
-    pub fn popout_group_to_floating(&mut self, group_id: u64, pos: egui::Pos2) {
-        if let Some(g) = self.panel_groups.iter_mut().find(|g| g.id == group_id) {
-            g.zone = DockZone::Floating;
-            g.floating_pos = pos;
-            g.collapsed = false;
-            g.stack_parent = None;
-            self.status = "Popped out panel group to floating window".to_string();
-        }
-    }
-
-    pub fn all_panels_collapsed(&self) -> bool {
-        let mut has_any = false;
-        for g in &self.panel_groups {
-            if !g.tabs.is_empty() {
-                has_any = true;
-                if !g.collapsed {
-                    return false;
-                }
-            }
-        }
-        has_any
-    }
-
-    pub fn toggle_collapse_all_panels(&mut self) {
-        let next_collapsed = !self.all_panels_collapsed();
-        self.collapse_all_panels(next_collapsed);
-    }
-
-    pub fn collapse_all_panels(&mut self, collapsed: bool) {
-        for g in &mut self.panel_groups {
-            g.collapsed = collapsed;
-        }
-        self.status = if collapsed {
-            "Collapsed all panel groups (click any header arrow ▸ to expand)".to_string()
-        } else {
-            "Expanded all panel groups".to_string()
-        };
-    }
-
-    /// Magnetically snaps a floating panel window (`group_id`) within 12px of other floating windows
-    /// or the canvas/dock edges.
-    pub fn panel_group_height(group: &PanelGroup) -> f32 {
-        crate::panels::geometry::group_height(group.collapsed, group.body_height)
-    }
-
-    /// Stacks `child_id` directly above or below `target_id`. Stacked windows follow their root
-    /// when it moves and are rendered as one visual column.
-    pub fn stack_group(&mut self, child_id: u64, target_id: u64, below: bool) -> bool {
-        if child_id == target_id {
-            return false;
-        }
-        let Some((target_parent, target_pos, target_width, target_h)) = self
-            .panel_groups
-            .iter()
-            .find(|g| g.id == target_id)
-            .map(|g| {
-                (
-                    g.stack_parent,
-                    g.floating_pos,
-                    g.floating_width,
-                    Self::panel_group_height(g),
-                )
-            })
-        else {
-            return false;
-        };
-        if below || target_parent.is_some() {
-            if let Some(child) = self.panel_groups.iter_mut().find(|g| g.id == child_id) {
-                child.stack_parent = Some(target_id);
-                child.zone = DockZone::Floating;
-                child.floating_pos =
-                    crate::panels::geometry::stacked_below(crate::panels::geometry::Slot {
-                        pos: target_pos,
-                        size: Vec2::new(target_width, target_h),
-                    });
-                child.floating_width = target_width;
-            }
-            self.status = "Stacked panel below target window".to_string();
-        } else {
-            // Place the dragged group above the target and make the target its child. Only safe
-            // when the target is a stack root; otherwise fall back to stacking below.
-            let child_h = self
-                .panel_groups
-                .iter()
-                .find(|g| g.id == child_id)
-                .map(Self::panel_group_height)
-                .unwrap_or(160.0);
-            if let Some(child) = self.panel_groups.iter_mut().find(|g| g.id == child_id) {
-                child.stack_parent = None;
-                child.zone = DockZone::Floating;
-                child.floating_pos = target_pos;
-                child.floating_width = target_width;
-            }
-            if let Some(target) = self.panel_groups.iter_mut().find(|g| g.id == target_id) {
-                target.stack_parent = Some(child_id);
-                target.floating_pos =
-                    crate::panels::geometry::shifted_for_window_above(target_pos, child_h);
-                target.floating_width = target_width;
-            }
-            self.status = "Stacked panel above target window".to_string();
-        }
-        true
-    }
-
-    pub fn detach_stack(&mut self, group_id: u64) {
-        if let Some(g) = self.panel_groups.iter_mut().find(|g| g.id == group_id)
-            && g.stack_parent.take().is_some()
-        {
-            g.floating_pos += Vec2::new(18.0, 18.0);
-            g.zone = DockZone::Floating;
-            self.status = "Detached panel from its window stack".to_string();
-        }
-    }
-
-    pub fn snap_floating_pos(
-        &self,
-        group_id: u64,
-        pos: egui::Pos2,
-        size: Vec2,
-        bounds: egui::Rect,
-    ) -> egui::Pos2 {
-        let others: Vec<crate::panels::geometry::Slot> = self
-            .panel_groups
-            .iter()
-            .filter(|other| {
-                other.id != group_id
-                    && other.zone == DockZone::Floating
-                    && other.stack_parent.is_none()
-            })
-            .map(|other| crate::panels::geometry::Slot {
-                pos: other.floating_pos,
-                size: Vec2::new(
-                    other.floating_width,
-                    if other.collapsed {
-                        26.0
-                    } else {
-                        other.body_height + 30.0
-                    },
-                ),
-            })
-            .collect();
-        crate::panels::geometry::snap_pos(pos, size, bounds, &others)
-    }
-    /// Freshly computed rectangles for every floating panel group, derived from app state
-    /// rather than the published previous-frame list. Used by the canvas guard so a freshly
-    /// unpinned window blocks canvas gestures in its very first frame, before the egui Area
-    /// that draws it has published its rect back to `floating_window_rects`.
-    pub fn floating_group_rects(&self) -> Vec<egui::Rect> {
-        self.panel_groups
-            .iter()
-            .filter(|g| g.zone == DockZone::Floating && !g.tabs.is_empty())
-            .map(|g| {
-                let collapsed = g.collapsed;
-                let fwidth = g.floating_width.max(160.0);
-                let fheight = if collapsed {
-                    24.0
-                } else {
-                    g.body_height + 28.0
-                };
-                egui::Rect::from_min_size(
-                    g.floating_pos,
-                    egui::Vec2::new(fwidth, fheight.max(60.0)),
-                )
-            })
-            .collect()
     }
 
     pub fn selected_object(&self) -> Option<Obj> {
@@ -2682,6 +1929,7 @@ impl FireCraft {
             || self.show_commands_dialog
             || self.show_mcp_dialog
             || self.show_about_dialog
+            || self.show_support_ticket_dialog
             || self.show_update_dialog
             || self.show_pwa_install_dialog
             || self.show_brush_studio
@@ -2691,7 +1939,27 @@ impl FireCraft {
             || self.show_quit_confirm
             || self.pending_close_tab.is_some()
             || self.show_file_dialog
+            || self.show_save_workspace_dialog
             || self.show_welcome
+    }
+
+    /// Log an error message to the error history for debugging.
+    pub fn log_error(&mut self, message: impl Into<String>) {
+        let timestamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| format!("{}s", d.as_secs()))
+            .unwrap_or_else(|_| "unknown".to_string());
+        self.error_history.insert(
+            0,
+            ErrorEntry {
+                timestamp,
+                message: message.into(),
+            },
+        );
+        // Keep only the 50 most recent errors.
+        if self.error_history.len() > 50 {
+            self.error_history.pop();
+        }
     }
 
     fn find_bitmap_target_in_bounds(&self, lo: Vec2, hi: Vec2) -> Option<(usize, usize)> {
@@ -3257,16 +2525,12 @@ impl FireCraft {
 
     pub fn set_selected_fill(&mut self, color: Option<Color32>) {
         self.push_undo("Edit Fill");
-        self.with_selection_mut(|obj| {
-            obj.fill = color;
-            // Editing the solid Fill swatch switches the object back to a flat fill.
-            obj.gradient = None;
-        });
+        self.with_selection_mut(|obj| Self::apply_fill_recursive(obj, color));
     }
 
     pub fn set_selected_stroke(&mut self, color: Option<Color32>) {
         self.push_undo("Edit Stroke");
-        self.with_selection_mut(|obj| obj.stroke = color);
+        self.with_selection_mut(|obj| Self::apply_stroke_recursive(obj, color));
     }
 
     pub fn set_selected_width(&mut self, width: f32) {
@@ -6105,6 +5369,81 @@ impl FireCraft {
         }
     }
 
+    fn cleanup_empty_erased_bitmaps(&mut self, path: &[Vec2]) {
+        self.eraser_stroke_orig_alpha.clear();
+        self.eraser_stroke_max_strength.clear();
+        let radius = (self.brush_size / 2.0).max(0.5);
+        let layer_idx = self.selected_layer;
+        let mut removed = Vec::new();
+        {
+            let page = self.doc_mut().page_mut();
+            let Some(layer_ref) = page.layers.get_mut(layer_idx) else {
+                return;
+            };
+            if !layer_ref.visible || layer_ref.locked {
+                return;
+            }
+            for i in (0..layer_ref.objects.len()).rev() {
+                let is_empty_hit = {
+                    let obj = &layer_ref.objects[i];
+                    if obj.locked || !obj.visible {
+                        false
+                    } else if let Shape::Bitmap { pixels, .. } = &obj.kind {
+                        let hit = obj.bounds().is_some_and(|(lo, hi)| {
+                            path.iter().any(|p| {
+                                p.x >= lo.x - radius
+                                    && p.x <= hi.x + radius
+                                    && p.y >= lo.y - radius
+                                    && p.y <= hi.y + radius
+                            })
+                        });
+                        hit && !pixels.is_empty()
+                            && pixels.as_chunks::<4>().0.iter().all(|px| px[3] == 0)
+                    } else {
+                        false
+                    }
+                };
+                if is_empty_hit {
+                    layer_ref.objects.remove(i);
+                    removed.push(i);
+                }
+            }
+            if !removed.is_empty() {
+                page.sync_state();
+            }
+        }
+        if removed.is_empty() {
+            return;
+        }
+        // `removed` is in descending order, so applying adjustments sequentially stays exact.
+        for rem in removed {
+            if let Some(sel) = self.selected {
+                if sel == rem {
+                    self.selected = None;
+                } else if sel > rem {
+                    self.selected = Some(sel - 1);
+                }
+            }
+            self.selected_set.retain(|&idx| idx != rem);
+            for idx in &mut self.selected_set {
+                if *idx > rem {
+                    *idx -= 1;
+                }
+            }
+            self.selected_extra_layers
+                .retain(|&(l, idx)| !(l == layer_idx && idx == rem));
+            for (l, idx) in &mut self.selected_extra_layers {
+                if *l == layer_idx && *idx > rem {
+                    *idx -= 1;
+                }
+            }
+        }
+        if self.selected.is_none() {
+            self.selected = self.selected_set.first().copied();
+        }
+        self.status = "Erased empty bitmap removed".to_string();
+    }
+
     fn ensure_bitmap_target_at(&mut self, doc_pos: Vec2) {
         let Some(layer_idx) = self.resolve_paint_layer_index() else {
             return;
@@ -6933,135 +6272,12 @@ impl FireCraft {
                 });
             }
             DragKind::Move => {
-                let delta = doc_pos - drag.current;
-                drag.current = doc_pos;
-                let locations = selected_locations;
-                {
-                    let page = self.sessions[self.active_session].doc.page_mut();
-                    for &(layer, index) in &locations {
-                        if let Some(obj) = page
-                            .layers
-                            .get_mut(layer)
-                            .and_then(|l| l.objects.get_mut(index))
-                        {
-                            obj.translate(delta);
-                        }
-                    }
-                    page.sync_state();
-                }
-                self.smart_guides_lines.clear();
-                if self.snap_to_guides || self.snap_to_objects {
-                    let selected_bounds: Option<(Vec2, Vec2)> = {
-                        let page = self.sessions[self.active_session].doc.page();
-                        locations
-                            .iter()
-                            .filter_map(|&(layer, index)| {
-                                page.layers
-                                    .get(layer)
-                                    .and_then(|l| l.objects.get(index))
-                                    .and_then(Obj::bounds)
-                            })
-                            .fold(None, |bounds, (lo, hi)| {
-                                Some(match bounds {
-                                    Some((current_lo, current_hi)) => {
-                                        (current_lo.min(lo), current_hi.max(hi))
-                                    }
-                                    None => (lo, hi),
-                                })
-                            })
-                    };
-                    if let Some((lo, hi)) = selected_bounds {
-                        let tol = (8.0 / self.sessions[self.active_session].doc.zoom.max(0.25))
-                            .clamp(5.0, 16.0);
-                        let page_ref = self.sessions[self.active_session].doc.page();
-                        let pw = page_ref.width;
-                        let ph = page_ref.height;
-                        let mut x_targets: Vec<f32> = vec![0.0, pw * 0.5, pw];
-                        let mut y_targets: Vec<f32> = vec![0.0, ph * 0.5, ph];
-                        if self.snap_to_guides {
-                            x_targets.extend(page_ref.guides_v.iter().copied());
-                            y_targets.extend(page_ref.guides_h.iter().copied());
-                        }
-                        if self.snap_to_objects {
-                            for (li, l) in page_ref.layers.iter().enumerate() {
-                                if !l.visible {
-                                    continue;
-                                }
-                                for (oi, other) in l.objects.iter().enumerate() {
-                                    if locations.contains(&(li, oi)) || !other.visible {
-                                        continue;
-                                    }
-                                    if let Some((oa, ob)) = other.bounds() {
-                                        x_targets.extend([oa.x, (oa.x + ob.x) * 0.5, ob.x]);
-                                        y_targets.extend([oa.y, (oa.y + ob.y) * 0.5, ob.y]);
-                                    }
-                                    // Real outline vertices and edge midpoints, so odd
-                                    // shapes snap at their actual corners and edges rather
-                                    // than only at the bounding box.
-                                    let outline = Self::obj_to_polygon_points(other);
-                                    for (index, point) in outline.iter().enumerate() {
-                                        x_targets.push(point.x);
-                                        y_targets.push(point.y);
-                                        if let Some(next) = outline.get((index + 1) % outline.len())
-                                        {
-                                            x_targets.push((point.x + next.x) * 0.5);
-                                            y_targets.push((point.y + next.y) * 0.5);
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        let sel_xs = [lo.x, (lo.x + hi.x) * 0.5, hi.x];
-                        let sel_ys = [lo.y, (lo.y + hi.y) * 0.5, hi.y];
-                        let mut best_dx: Option<(f32, f32)> = None;
-                        for &sx in &sel_xs {
-                            for &tx in &x_targets {
-                                let diff = tx - sx;
-                                if diff.abs() <= tol
-                                    && best_dx.is_none_or(|(bd, _)| diff.abs() < bd.abs())
-                                {
-                                    best_dx = Some((diff, tx));
-                                }
-                            }
-                        }
-                        let mut best_dy: Option<(f32, f32)> = None;
-                        for &sy in &sel_ys {
-                            for &ty in &y_targets {
-                                let diff = ty - sy;
-                                if diff.abs() <= tol
-                                    && best_dy.is_none_or(|(bd, _)| diff.abs() < bd.abs())
-                                {
-                                    best_dy = Some((diff, ty));
-                                }
-                            }
-                        }
-                        let snap_delta = Vec2::new(
-                            best_dx.map_or(0.0, |(d, _)| d),
-                            best_dy.map_or(0.0, |(d, _)| d),
-                        );
-                        if snap_delta != Vec2::ZERO {
-                            drag.current += snap_delta;
-                            let page = self.doc_mut().page_mut();
-                            for &(layer, index) in &locations {
-                                if let Some(obj) = page
-                                    .layers
-                                    .get_mut(layer)
-                                    .and_then(|l| l.objects.get_mut(index))
-                                {
-                                    obj.translate(snap_delta);
-                                }
-                            }
-                            page.sync_state();
-                        }
-                        if let Some((_, tx)) = best_dx {
-                            self.smart_guides_lines
-                                .push((Vec2::new(tx, 0.0), Vec2::new(tx, ph)));
-                        }
-                        if let Some((_, ty)) = best_dy {
-                            self.smart_guides_lines
-                                .push((Vec2::new(0.0, ty), Vec2::new(pw, ty)));
-                        }
-                    }
+                let start = drag.start;
+                let mut current = drag.current;
+                let _ = drag;
+                self.apply_move_with_smart_snap(start, &mut current, doc_pos, &selected_locations);
+                if let Some(d) = self.drag.as_mut() {
+                    d.current = current;
                 }
             }
             DragKind::Rotate => {
@@ -7071,11 +6287,11 @@ impl FireCraft {
                     let raw_ang = (raw_doc_pos.y - pivot.y).atan2(raw_doc_pos.x - pivot.x);
                     let mut target_ang = raw_ang;
                     if shift {
+                        // Snap to absolute 15° world increments so rotating freely
+                        // once and then Shift-rotating again lands squarely on true
+                        // 0°/15°/45°/90°/180°/270° angles instead of preserving drift.
                         let step = 15.0_f32.to_radians();
-                        let rel = (raw_ang - self.rotate_start_angle + std::f32::consts::PI)
-                            .rem_euclid(std::f32::consts::TAU)
-                            - std::f32::consts::PI;
-                        target_ang = self.rotate_start_angle + (rel / step).round() * step;
+                        target_ang = (raw_ang / step).round() * step;
                     } else if self.snap_rotation_angles
                         && self.ctx.input(|input| input.has_touch_screen())
                     {
@@ -7311,9 +6527,15 @@ impl FireCraft {
             _ => {
                 let mut cur = doc_pos;
                 if shift {
-                    let d = cur - drag.start;
-                    let side = d.x.abs().max(d.y.abs());
-                    cur = drag.start + Vec2::new(side * d.x.signum(), side * d.y.signum());
+                    if matches!(drag.kind, DragKind::KnifeCut)
+                        || (matches!(drag.kind, DragKind::Create) && self.tool == Tool::Line)
+                    {
+                        cur = crate::geometry::snap_angle_45(drag.start, cur);
+                    } else {
+                        let d = cur - drag.start;
+                        let side = d.x.abs().max(d.y.abs());
+                        cur = drag.start + Vec2::new(side * d.x.signum(), side * d.y.signum());
+                    }
                 }
                 drag.current = cur;
             }
@@ -7389,16 +6611,11 @@ impl FireCraft {
         } else {
             self.snap_pos(raw_doc_pos)
         };
-        if shift && matches!(drag.kind, DragKind::Create) {
-            let d = doc_pos - drag.start;
-            if self.tool == Tool::Line {
-                let len = d.length();
-                if len > 0.01 {
-                    let step = std::f32::consts::FRAC_PI_4;
-                    let ang = (d.y.atan2(d.x) / step).round() * step;
-                    doc_pos = drag.start + Vec2::new(ang.cos() * len, ang.sin() * len);
-                }
+        if shift && matches!(drag.kind, DragKind::Create | DragKind::KnifeCut) {
+            if self.tool == Tool::Line || matches!(drag.kind, DragKind::KnifeCut) {
+                doc_pos = crate::geometry::snap_angle_45(drag.start, doc_pos);
             } else {
+                let d = doc_pos - drag.start;
                 let side = d.x.abs().max(d.y.abs());
                 doc_pos = drag.start + Vec2::new(side * d.x.signum(), side * d.y.signum());
             }
@@ -7606,6 +6823,9 @@ impl FireCraft {
                 let index = self.push_object(obj);
                 self.select_single(Some(index));
                 self.status = format!("{} created", self.tool.name());
+            }
+            DragKind::Paint if self.tool == Tool::Eraser => {
+                self.cleanup_empty_erased_bitmaps(&drag.path);
             }
             DragKind::Paint
                 if drag.path.len() >= 2
@@ -7978,13 +7198,8 @@ impl FireCraft {
     }
 
     pub fn new_document(&mut self, width: f32, height: f32) {
-        self.new_document_with_options(
-            width,
-            height,
-            constants::EXPORT_DEFAULT_DPI,
-            Color32::WHITE,
-            false,
-        );
+        let (bg, tr) = self.app_defaults.resolve_canvas_bg(&self.palette);
+        self.new_document_with_options(width, height, self.app_defaults.doc_dpi, bg, tr);
     }
 
     pub fn new_document_with_options(
@@ -8213,7 +7428,7 @@ impl FireCraft {
     }
 
     pub fn open_preferences_tab(&mut self, tab: usize) {
-        self.prefs_tab = tab.min(4);
+        self.prefs_tab = tab.min(5);
         self.prefs_draft_theme = self.theme_mode;
         self.prefs_draft_grid = self.grid_size;
         self.prefs_draft_grid_subdiv = self.grid_subdivisions;
@@ -8251,6 +7466,7 @@ impl FireCraft {
             "infinite_canvas": self.infinite_canvas,
             "show_edges": self.show_edges,
             "show_tooltips": self.show_tooltips,
+            "defaults": self.app_defaults.to_json_value(),
         });
         serde_json::to_string_pretty(&payload).unwrap_or_else(|_| "{}".to_string())
     }
@@ -8326,35 +7542,15 @@ impl FireCraft {
         if let Some(v) = obj.get("show_tooltips").and_then(|v| v.as_bool()) {
             self.show_tooltips = v;
         }
+        if let Some(d) = obj.get("defaults").and_then(|v| v.as_object()) {
+            self.app_defaults.merge_from_json(d);
+        }
         self.status = "Imported FireCraft preferences".to_string();
         Ok(())
     }
 
     pub fn reset_preferences_defaults(&mut self) {
-        self.set_theme(ThemeMode::System);
-        self.show_rulers = true;
-        self.show_grid = false;
-        self.grid_size = 16.0;
-        self.show_guides = true;
-        self.snap_to_grid = false;
-        self.snap_to_guides = true;
-        self.snap_to_objects = true;
-        self.snap_rotation_angles = true;
-        self.snap_to_canvas_center = true;
-        self.snap_tolerance = 6.0;
-        self.align_to_canvas = false;
-        self.infinite_canvas = false;
-        self.show_edges = true;
-        self.show_tooltips = true;
-        self.prefs_draft_theme = self.theme_mode;
-        self.prefs_draft_grid = self.grid_size;
-        self.prefs_draft_snap_grid = self.snap_to_grid;
-        self.prefs_draft_snap_guides = self.snap_to_guides;
-        self.prefs_draft_snap_objects = self.snap_to_objects;
-        self.prefs_draft_snap_rotation_angles = self.snap_rotation_angles;
-        self.prefs_draft_align_canvas = self.align_to_canvas;
-        self.prefs_import_json = self.export_preferences_json();
-        self.status = "Preferences reset to defaults".to_string();
+        crate::app_defaults::reset_preferences_defaults(self);
     }
 
     /// Resolves the portable `FireCraft.config` path on native (next to the executable,
@@ -11261,15 +10457,104 @@ impl FireCraft {
             }
         }
         if erased > 0 {
+            let trimmed = self.trim_bitmap_transparent(layer, index);
             self.doc_mut().page_mut().sync_state();
             self.textures.clear();
+            let trim_note = trimmed
+                .map(|(ow, oh, nw, nh)| format!(" · trimmed bounds {ow}×{oh} → {nw}×{nh}"))
+                .unwrap_or_default();
             self.status = format!(
-                "Magic Eraser cleared {erased} pixel(s) (tolerance {}, {})",
+                "Magic Eraser cleared {erased} pixel(s) (tolerance {}, {}){trim_note}",
                 self.wand_tolerance,
                 if contiguous { "contiguous" } else { "global" }
             );
         }
         erased
+    }
+
+    /// Crops fully transparent outer rows/columns from the given bitmap object,
+    /// shifting `at` and scaling `size` proportionally so visible pixels stay pinned.
+    pub fn trim_bitmap_transparent(
+        &mut self,
+        layer: usize,
+        index: usize,
+    ) -> Option<(usize, usize, usize, usize)> {
+        let obj = self
+            .doc_mut()
+            .page_mut()
+            .layers
+            .get_mut(layer)
+            .and_then(|l| l.objects.get_mut(index))?;
+        let Shape::Bitmap {
+            at,
+            size,
+            pixel_size,
+            pixels,
+        } = &mut obj.kind
+        else {
+            return None;
+        };
+        let pw = (pixel_size.x.round() as usize).max(1);
+        let ph = (pixel_size.y.round() as usize).max(1);
+        if pixels.len() < pw * ph * 4 {
+            return None;
+        }
+        let mut min_x = pw;
+        let mut min_y = ph;
+        let mut max_x = 0usize;
+        let mut max_y = 0usize;
+        let mut any = false;
+        for y in 0..ph {
+            for x in 0..pw {
+                if pixels[(y * pw + x) * 4 + 3] > 0 {
+                    any = true;
+                    min_x = min_x.min(x);
+                    min_y = min_y.min(y);
+                    max_x = max_x.max(x);
+                    max_y = max_y.max(y);
+                }
+            }
+        }
+        if !any {
+            return None;
+        }
+        let nw = max_x - min_x + 1;
+        let nh = max_y - min_y + 1;
+        if nw == pw && nh == ph {
+            return None;
+        }
+        let mut cropped = vec![0u8; nw * nh * 4];
+        for row in 0..nh {
+            let src_start = ((min_y + row) * pw + min_x) * 4;
+            let dst_start = row * nw * 4;
+            cropped[dst_start..dst_start + nw * 4]
+                .copy_from_slice(&pixels[src_start..src_start + nw * 4]);
+        }
+        let sx = size.x / pw as f32;
+        let sy = size.y / ph as f32;
+        at.x += min_x as f32 * sx;
+        at.y += min_y as f32 * sy;
+        size.x = nw as f32 * sx;
+        size.y = nh as f32 * sy;
+        *pixel_size = Vec2::new(nw as f32, nh as f32);
+        *pixels = cropped.into();
+        Some((pw, ph, nw, nh))
+    }
+
+    /// Trims fully transparent outer margins from the currently selected bitmap.
+    pub fn trim_selected_bitmap_transparent(&mut self) {
+        let Some(index) = self.selected else {
+            return;
+        };
+        let layer = self.selected_layer;
+        self.push_undo("Trim Transparent Bounds");
+        if let Some((ow, oh, nw, nh)) = self.trim_bitmap_transparent(layer, index) {
+            self.doc_mut().page_mut().sync_state();
+            self.textures.clear();
+            self.status = format!("Trimmed transparent bounds: {ow}×{oh} → {nw}×{nh}");
+        } else {
+            self.status = "No transparent outer margins to trim".to_string();
+        }
     }
 
     /// Magic Eraser preview: highlights pixels that would be erased without actually erasing them.

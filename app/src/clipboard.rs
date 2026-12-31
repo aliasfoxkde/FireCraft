@@ -445,6 +445,7 @@ fn valid_live_effect(effect: &crate::doc::LiveEffect) -> bool {
         } => [brightness, contrast, saturation]
             .iter()
             .all(|v| v.is_finite()),
+        LiveEffect::ColorFill { opacity, .. } => opacity.is_finite(),
         LiveEffect::Levels {
             black,
             white,
@@ -530,6 +531,30 @@ mod tests {
     fn structured_clipboard_rejects_wrong_version_and_oversized_input() {
         assert!(decode(br#"{"version":2,"objects":[],"symbols":[]}"#).is_none());
         assert!(decode(&vec![b' '; MAX_PAYLOAD_BYTES + 1]).is_none());
+    }
+
+    #[test]
+    fn structured_clipboard_preserves_rotation_rad() {
+        let mut object = Obj::new(
+            crate::doc::Shape::Bitmap {
+                at: egui::Vec2::new(100.0, 100.0),
+                size: egui::Vec2::new(200.0, 100.0),
+                pixel_size: egui::Vec2::new(2.0, 1.0),
+                pixels: vec![255u8; 8].into(),
+            },
+            None,
+            None,
+        );
+        object.rotation_rad = std::f32::consts::FRAC_PI_4;
+        let bytes = encode(&[object.clone()], &[]).expect("small payload serializes");
+        let (objects, _) = decode(&bytes).expect("valid payload decodes");
+        assert_eq!(objects.len(), 1);
+        assert!(
+            (objects[0].rotation_rad - std::f32::consts::FRAC_PI_4).abs() < 0.001,
+            "rotation_rad not preserved: expected {}, got {}",
+            std::f32::consts::FRAC_PI_4,
+            objects[0].rotation_rad
+        );
     }
 
     #[cfg(not(target_arch = "wasm32"))]

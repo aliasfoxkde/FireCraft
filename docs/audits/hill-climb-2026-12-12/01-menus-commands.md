@@ -3,7 +3,7 @@
 **Repo:** `C:\Repos\FireCraft` · local `app` crate v0.3.19 (`app/Cargo.toml:3`) · branch `plan/two-tree-editor-consolidation-2026-12` · commit `4bce3c3`. Deployed web app is v0.3.18; any behavior that depends on a 0.3.19-only change is flagged "verify against deployed build".
 
 **Files read in full:** `app/src/menus.rs`, `app/src/commands.rs`, `app/src/layout/shortcuts.rs`.
-**Traced dispatch targets in:** `app/src/app.rs`, `app/src/app/edit.rs`, `app/src/app/arrange.rs`, `app/src/app/object.rs`, `app/src/app/files.rs`, `app/src/layout.rs`, `app/src/dialogs/*`.
+**Traced dispatch targets in:** `app/src/app.rs`, `app/src/app/edit.rs`, `app/src/app/arrange.rs`, `app/src/app/object/`, `app/src/app/files.rs`, `app/src/layout.rs`, `app/src/dialogs/*`.
 
 ## Architecture note (affects the whole audit)
 

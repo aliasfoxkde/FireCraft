@@ -1,0 +1,830 @@
+//! Markdown editor split-pane and rendering helpers.
+
+use super::*;
+
+pub fn markdown_split_pane(ui: &mut Ui, app: &mut FireCraft) {
+    let p = app.palette;
+
+    // Header bar
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(6.0, 0.0);
+        ui.label(RichText::new("Markdown").strong().color(p.text));
+        ui.add(
+            TextEdit::singleline(&mut app.code_workspace.markdown.title)
+                .desired_width(140.0)
+                .font(egui::TextStyle::Small),
+        );
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
+            if ui
+                .small_button("×")
+                .on_hover_text("Close Markdown Editor")
+                .clicked()
+            {
+                app.code_workspace.split_pane = CodeSplitPane::None;
+            }
+            for (mode, lbl) in [
+                (MarkdownViewMode::Preview, "Preview"),
+                (MarkdownViewMode::Split, "Split"),
+                (MarkdownViewMode::Edit, "Edit"),
+            ] {
+                let selected = app.code_workspace.markdown.view_mode == mode;
+                if ui.selectable_label(selected, lbl).clicked() {
+                    app.code_workspace.markdown.view_mode = mode;
+                }
+            }
+        });
+    });
+
+    ui.add_space(3.0);
+
+    // Structured Edit / Insert / Actions menus + compact formatting toolbar
+    let mut insert_snippet: Option<&'static str> = None;
+    let mut insert_on_canvas = false;
+    let mut clear_doc = false;
+    Frame::new()
+        .fill(p.panel_alt)
+        .stroke(Stroke::new(1.0, p.stroke))
+        .corner_radius(3.0)
+        .inner_margin(egui::Margin::symmetric(6, 4))
+        .show(ui, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(4.0, 2.0);
+                // Rich Text / Markdown Editor comprehensive formatting toolbar
+                let undo_id = egui::Id::unique("md_editor_undo_stack");
+                let redo_id = egui::Id::unique("md_editor_redo_stack");
+                let mut undo_stack: Vec<String> =
+                    ui.ctx().data(|d| d.get_temp(undo_id).unwrap_or_default());
+                let mut redo_stack: Vec<String> =
+                    ui.ctx().data(|d| d.get_temp(redo_id).unwrap_or_default());
+                fn push_md_undo(
+                    undo_stack: &mut Vec<String>,
+                    redo_stack: &mut Vec<String>,
+                    current: &str,
+                ) {
+                    if undo_stack.last().map(String::as_str) != Some(current) {
+                        undo_stack.push(current.to_owned());
+                        if undo_stack.len() > 50 {
+                            undo_stack.remove(0);
+                        }
+                        redo_stack.clear();
+                    }
+                }
+                let mut custom_snippet: Option<String> = None;
+
+                // 1. Export / Download dropdown
+                ui.menu_button("⬇", |ui| {
+                    ui.set_min_width(168.0);
+                    let fname = if app.code_workspace.markdown.title.trim().is_empty() {
+                        "document.md".to_string()
+                    } else {
+                        app.code_workspace.markdown.title.trim().to_string()
+                    };
+                    if ui.button(format!("Download {fname}")).clicked() {
+                        let content = app.code_workspace.markdown.content.clone();
+                        #[cfg(target_arch = "wasm32")]
+                        {
+                            match crate::download_browser_file(
+                                &fname,
+                                content.as_bytes(),
+                                "text/plain;charset=utf-8",
+                            ) {
+                                Ok(()) => app.status = format!("Downloaded {fname}"),
+                                Err(e) => app.status = format!("Download failed: {e}"),
+                            }
+                        }
+                        #[cfg(not(target_arch = "wasm32"))]
+                        {
+                            let out = std::env::temp_dir().join(&fname);
+                            match std::fs::write(&out, content.as_bytes()) {
+                                Ok(()) => app.status = format!("Saved {fname} to {}", out.display()),
+                                Err(e) => app.status = format!("Save failed: {e}"),
+                            }
+                        }
+                        ui.close();
+                    }
+                    if ui.button("Copy Source").clicked() {
+                        app.ctx
+                            .copy_text(app.code_workspace.markdown.content.clone());
+                        app.status = "Copied document text to clipboard".to_string();
+                        ui.close();
+                    }
+                    ui.separator();
+                    if ui.button("Insert on Canvas").clicked() {
+                        insert_on_canvas = true;
+                        ui.close();
+                    }
+                })
+                .response
+                .on_hover_text("Export / Download document");
+
+                ui.separator();
+
+                // 2. Heading level dropdown
+                ui.menu_button("Heading ▾", |ui| {
+                    for (lbl, snip) in [
+                        ("Paragraph", "\n"),
+                        ("Heading 1", "\n# Heading 1\n"),
+                        ("Heading 2", "\n## Heading 2\n"),
+                        ("Heading 3", "\n### Heading 3\n"),
+                        ("Heading 4", "\n#### Heading 4\n"),
+                        ("Heading 5", "\n##### Heading 5\n"),
+                        ("Heading 6", "\n###### Heading 6\n"),
+                    ] {
+                        if ui.button(lbl).clicked() {
+                            insert_snippet = Some(snip);
+                            ui.close();
+                        }
+                    }
+                })
+                .response
+                .on_hover_text("Heading / Paragraph style");
+
+                // 3. Font size & family controls
+                ui.menu_button(
+                    format!("{:.0}px ▾", app.code_workspace.markdown.font_size),
+                    |ui| {
+                        for sz in [11.0_f32, 12.5, 14.0, 16.0, 18.0, 20.0] {
+                            let active = (app.code_workspace.markdown.font_size - sz).abs() < 0.3;
+                            if ui.selectable_label(active, format!("{sz:.1} px")).clicked() {
+                                app.code_workspace.markdown.font_size = sz;
+                                ui.close();
+                            }
+                        }
+                        ui.separator();
+                        let font_lbl = if app.code_workspace.markdown.monospace {
+                            "Switch to Sans-Serif"
+                        } else {
+                            "Switch to Monospace"
+                        };
+                        if ui.button(font_lbl).clicked() {
+                            app.code_workspace.markdown.monospace =
+                                !app.code_workspace.markdown.monospace;
+                            ui.close();
+                        }
+                    },
+                )
+                .response
+                .on_hover_text("Font size & family");
+
+                // 4. Text Color & Highlight Color dropdowns
+                ui.menu_button("A ▾", |ui| {
+                    ui.label(RichText::new("Text Color").small().color(p.text_dim));
+                    ui.horizontal_wrapped(|ui| {
+                        for (name, hex) in [
+                            ("White", "#FFFFFF"),
+                            ("Red", "#EF4444"),
+                            ("Orange", "#F97316"),
+                            ("Amber", "#F59E0B"),
+                            ("Green", "#22C55E"),
+                            ("Blue", "#3B82F6"),
+                            ("Purple", "#A855F7"),
+                            ("Muted", "#9CA3AF"),
+                        ] {
+                            if ui.small_button(name).clicked() {
+                                custom_snippet =
+                                    Some(format!("<span style=\"color:{hex}\">text</span>"));
+                                ui.close();
+                            }
+                        }
+                    });
+                })
+                .response
+                .on_hover_text("Insert colored text span");
+
+                ui.menu_button("🖍 ▾", |ui| {
+                    ui.label(RichText::new("Highlight Color").small().color(p.text_dim));
+                    ui.horizontal_wrapped(|ui| {
+                        for (name, hex) in [
+                            ("Yellow", "#FEF08A"),
+                            ("Green", "#BBF7D0"),
+                            ("Blue", "#BFDBFE"),
+                            ("Pink", "#FBCFE8"),
+                            ("Orange", "#FED7AA"),
+                        ] {
+                            if ui.small_button(name).clicked() {
+                                custom_snippet =
+                                    Some(format!("<mark style=\"background:{hex}\">highlight</mark>"));
+                                ui.close();
+                            }
+                        }
+                    });
+                })
+                .response
+                .on_hover_text("Insert highlighted text");
+
+                ui.separator();
+
+                // 5. Inline formatting: Bold, Italic, Underline, Strikethrough, Code
+                if ui
+                    .small_button(RichText::new("B").strong())
+                    .on_hover_text("Bold (**text**)")
+                    .clicked()
+                {
+                    insert_snippet = Some("**bold**");
+                }
+                if ui
+                    .small_button(RichText::new("I").italics())
+                    .on_hover_text("Italic (*text*)")
+                    .clicked()
+                {
+                    insert_snippet = Some("*italic*");
+                }
+                if ui
+                    .small_button(RichText::new("U").underline())
+                    .on_hover_text("Underline (<u>text</u>)")
+                    .clicked()
+                {
+                    insert_snippet = Some("<u>underline</u>");
+                }
+                if ui
+                    .small_button(RichText::new("S").strikethrough())
+                    .on_hover_text("Strikethrough (~~text~~)")
+                    .clicked()
+                {
+                    insert_snippet = Some("~~strikethrough~~");
+                }
+                if ui
+                    .small_button("</>")
+                    .on_hover_text("Inline Code (`code`)")
+                    .clicked()
+                {
+                    insert_snippet = Some("`code`");
+                }
+
+                ui.separator();
+
+                // 6. Alignment, Lists & Indentation
+                ui.menu_button("≡ ▾", |ui| {
+                    for (lbl, align) in [
+                        ("Align Left", "left"),
+                        ("Align Center", "center"),
+                        ("Align Right", "right"),
+                    ] {
+                        if ui.button(lbl).clicked() {
+                            custom_snippet =
+                                Some(format!("\n<div align=\"{align}\">text</div>\n"));
+                            ui.close();
+                        }
+                    }
+                })
+                .response
+                .on_hover_text("Text alignment");
+
+                if ui
+                    .small_button("1.")
+                    .on_hover_text("Numbered List")
+                    .clicked()
+                {
+                    insert_snippet = Some("\n1. First item\n2. Second item");
+                }
+                if ui
+                    .small_button("•")
+                    .on_hover_text("Bullet List")
+                    .clicked()
+                {
+                    insert_snippet = Some("\n- List item");
+                }
+                if ui
+                    .small_button("☑")
+                    .on_hover_text("Task Checklist")
+                    .clicked()
+                {
+                    insert_snippet = Some("\n- [ ] Task item");
+                }
+                if ui
+                    .small_button("⇥")
+                    .on_hover_text("Indent last line")
+                    .clicked()
+                {
+                    push_md_undo(&mut undo_stack, &mut redo_stack, &app.code_workspace.markdown.content);
+                    if let Some(pos) = app.code_workspace.markdown.content.rfind('\n') {
+                        app.code_workspace.markdown.content.insert_str(pos + 1, "  ");
+                    } else {
+                        app.code_workspace.markdown.content.insert_str(0, "  ");
+                    }
+                }
+                if ui
+                    .small_button("⇤")
+                    .on_hover_text("Outdent last line")
+                    .clicked()
+                {
+                    push_md_undo(&mut undo_stack, &mut redo_stack, &app.code_workspace.markdown.content);
+                    let start = app
+                        .code_workspace
+                        .markdown
+                        .content
+                        .rfind('\n')
+                        .map(|i| i + 1)
+                        .unwrap_or(0);
+                    if app.code_workspace.markdown.content[start..].starts_with("  ") {
+                        app.code_workspace
+                            .markdown
+                            .content
+                            .replace_range(start..start + 2, "");
+                    }
+                }
+
+                ui.separator();
+
+                // 7. Rich Inserts: Emoji, Special Chars, Link, Blockquote, Image, Table, Divider
+                ui.menu_button("☺", |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        for em in [
+                            "😀", "🔥", "✨", "✅", "⚠", "💡", "📌", "🎯", "🚀", "❤", "👍", "🎉",
+                        ] {
+                            if ui.small_button(em).clicked() {
+                                custom_snippet = Some(em.to_owned());
+                                ui.close();
+                            }
+                        }
+                    });
+                })
+                .response
+                .on_hover_text("Insert Emoji");
+
+                ui.menu_button("Ω", |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        for sym in [
+                            "©", "®", "™", "—", "…", "±", "×", "÷", "→", "←", "✓", "★", "§", "°",
+                        ] {
+                            if ui.small_button(sym).clicked() {
+                                custom_snippet = Some(sym.to_owned());
+                                ui.close();
+                            }
+                        }
+                    });
+                })
+                .response
+                .on_hover_text("Insert Special Character");
+
+                if ui
+                    .small_button("🔗")
+                    .on_hover_text("Insert Link ([Label](url))")
+                    .clicked()
+                {
+                    insert_snippet = Some("[Label](https://example.com)");
+                }
+                if ui
+                    .small_button("❝")
+                    .on_hover_text("Insert Blockquote")
+                    .clicked()
+                {
+                    insert_snippet = Some("\n> Blockquote text\n");
+                }
+                if ui
+                    .small_button("🖼")
+                    .on_hover_text("Insert Image (![alt](url))")
+                    .clicked()
+                {
+                    insert_snippet = Some("\n![Image description](https://example.com/image.png)\n");
+                }
+                ui.menu_button("⊞ ▾", |ui| {
+                    for (lbl, tbl) in [
+                        (
+                            "Table 2×2",
+                            "\n| Column A | Column B |\n| --- | --- |\n| Value 1 | Value 2 |\n",
+                        ),
+                        (
+                            "Table 3×3",
+                            "\n| Col 1 | Col 2 | Col 3 |\n| --- | --- | --- |\n| A1 | B1 | C1 |\n| A2 | B2 | C2 |\n",
+                        ),
+                        (
+                            "Table 4×3",
+                            "\n| Col 1 | Col 2 | Col 3 | Col 4 |\n| --- | --- | --- | --- |\n| A1 | B1 | C1 | D1 |\n| A2 | B2 | C2 | D2 |\n",
+                        ),
+                    ] {
+                        if ui.button(lbl).clicked() {
+                            insert_snippet = Some(tbl);
+                            ui.close();
+                        }
+                    }
+                })
+                .response
+                .on_hover_text("Insert Markdown Table");
+
+                if ui
+                    .small_button("―")
+                    .on_hover_text("Insert Horizontal Rule (---)")
+                    .clicked()
+                {
+                    insert_snippet = Some("\n---\n");
+                }
+
+                ui.separator();
+
+                // 8. Undo / Redo + More options (⋮)
+                if ui
+                    .add_enabled(!undo_stack.is_empty(), egui::Button::new("↶").small())
+                    .on_hover_text("Undo last editor formatting action")
+                    .clicked()
+                    && let Some(prev) = undo_stack.pop()
+                {
+                    redo_stack.push(app.code_workspace.markdown.content.clone());
+                    app.code_workspace.markdown.content = prev;
+                }
+                if ui
+                    .add_enabled(!redo_stack.is_empty(), egui::Button::new("↷").small())
+                    .on_hover_text("Redo editor formatting action")
+                    .clicked()
+                    && let Some(next) = redo_stack.pop()
+                {
+                    undo_stack.push(app.code_workspace.markdown.content.clone());
+                    app.code_workspace.markdown.content = next;
+                }
+                ui.menu_button("⋮", |ui| {
+                    if ui.button("Fenced Code Block").clicked() {
+                        insert_snippet = Some("\n```\n// code here\n```\n");
+                        ui.close();
+                    }
+                    if ui.button("Insert on Canvas").clicked() {
+                        insert_on_canvas = true;
+                        ui.close();
+                    }
+                    ui.separator();
+                    if ui.button("Clear Document").clicked() {
+                        push_md_undo(&mut undo_stack, &mut redo_stack, &app.code_workspace.markdown.content);
+                        clear_doc = true;
+                        ui.close();
+                    }
+                })
+                .response
+                .on_hover_text("More editor actions");
+
+                if let Some(snippet) = insert_snippet {
+                    push_md_undo(&mut undo_stack, &mut redo_stack, &app.code_workspace.markdown.content);
+                    app.code_workspace.markdown.content.push_str(snippet);
+                    insert_snippet = None;
+                }
+                if let Some(snippet) = custom_snippet {
+                    push_md_undo(&mut undo_stack, &mut redo_stack, &app.code_workspace.markdown.content);
+                    app.code_workspace.markdown.content.push_str(&snippet);
+                }
+                ui.ctx().data_mut(|d| {
+                    d.insert_temp(undo_id, undo_stack);
+                    d.insert_temp(redo_id, redo_stack);
+                });
+            });
+        });
+    if let Some(snippet) = insert_snippet {
+        app.code_workspace.markdown.content.push_str(snippet);
+    }
+    if clear_doc {
+        app.code_workspace.markdown.content.clear();
+        app.status = "Cleared Markdown editor".to_string();
+    }
+    if insert_on_canvas {
+        let plain = app.code_workspace.markdown.content.clone();
+        app.push_undo("Insert Markdown Text");
+        let idx = app.push_object(Obj::new(
+            Shape::Text {
+                at: Vec2::new(40.0, 60.0),
+                text: plain,
+                size: app.code_workspace.markdown.font_size.max(12.0),
+                bold: false,
+                italic: false,
+                font_family: if app.code_workspace.markdown.monospace {
+                    "Monospace".to_string()
+                } else {
+                    "Sans-Serif".to_string()
+                },
+            },
+            Some(app.fill),
+            None,
+        ));
+        app.select_single(Some(idx));
+        app.status = "Inserted Markdown text onto canvas".to_string();
+    }
+
+    ui.add_space(4.0);
+
+    let font_id = if app.code_workspace.markdown.monospace {
+        FontId::monospace(app.code_workspace.markdown.font_size)
+    } else {
+        FontId::proportional(app.code_workspace.markdown.font_size)
+    };
+    let mode = app.code_workspace.markdown.view_mode;
+    let footer_h = 24.0;
+    let body_h = (ui.available_height() - footer_h).max(200.0);
+    let body_w = ui.available_width().max(200.0);
+
+    if matches!(mode, MarkdownViewMode::Edit | MarkdownViewMode::Split) {
+        let edit_h = if mode == MarkdownViewMode::Split {
+            (body_h * 0.54).max(160.0)
+        } else {
+            body_h
+        };
+        Frame::new()
+            .fill(p.well)
+            .stroke(Stroke::new(1.0, p.stroke))
+            .corner_radius(3.0)
+            .inner_margin(egui::Margin::same(6))
+            .show(ui, |ui| {
+                egui::ScrollArea::vertical()
+                    .id_salt("md_editor_scroll")
+                    .max_height((edit_h - 14.0).max(120.0))
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        let min_edit_h = (edit_h - 20.0).max(140.0);
+                        ui.add(
+                            TextEdit::multiline(&mut app.code_workspace.markdown.content)
+                                .id_salt("md_main_editor")
+                                .font(font_id.clone())
+                                .desired_width(f32::INFINITY)
+                                .min_size(Vec2::new((body_w - 20.0).max(160.0), min_edit_h))
+                                .frame(egui::Frame::NONE),
+                        );
+                    });
+            });
+    }
+
+    if mode == MarkdownViewMode::Split {
+        ui.add_space(4.0);
+    }
+
+    if matches!(mode, MarkdownViewMode::Preview | MarkdownViewMode::Split) {
+        let base_sz = app.code_workspace.markdown.font_size;
+        let prev_h = if mode == MarkdownViewMode::Split {
+            (body_h * 0.44).max(120.0)
+        } else {
+            body_h
+        };
+        Frame::new()
+            .fill(p.panel_alt)
+            .stroke(Stroke::new(1.0, p.stroke))
+            .corner_radius(3.0)
+            .inner_margin(egui::Margin::same(8))
+            .show(ui, |ui| {
+                egui::ScrollArea::vertical()
+                    .id_salt("md_preview_scroll")
+                    .max_height((prev_h - 16.0).max(100.0))
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        render_markdown_preview(
+                            ui,
+                            &app.code_workspace.markdown.content,
+                            base_sz,
+                            p,
+                        );
+                    });
+            });
+    }
+
+    // Live document metrics footer
+    let src = &app.code_workspace.markdown.content;
+    let lines = src.lines().count().max(1);
+    let words = src.split_whitespace().count();
+    let chars = src.chars().count();
+    let font_name = if app.code_workspace.markdown.monospace {
+        "Monospace"
+    } else {
+        "Sans-Serif"
+    };
+    ui.add_space(2.0);
+    ui.horizontal(|ui| {
+        ui.label(
+            RichText::new(format!(
+                "{lines} lines · {words} words · {chars} chars · {font_name} {:.0}px",
+                app.code_workspace.markdown.font_size
+            ))
+            .small()
+            .color(p.text_dim),
+        );
+    });
+}
+
+/// Parse inline markdown (`**bold**`, `*italic*`, `~~strike~~`, `` `code` ``)
+/// into a [`LayoutJob`], stripping the markup markers.
+///
+/// Extracted from [`render_markdown_inline`] so heading lines (MD-01) and the
+/// list/paragraph path share one parser, and so marker-stripping is unit-testable
+/// without a `Ui`.
+fn markdown_inline_job(
+    line: &str,
+    base_size: f32,
+    p: crate::theme::Palette,
+    text_color: Color32,
+) -> egui::text::LayoutJob {
+    let mut job = egui::text::LayoutJob::default();
+    let base_font = FontId::proportional(base_size);
+    let mono_font = FontId::monospace((base_size - 1.0).max(10.0));
+    let mut chars = line.char_indices().peekable();
+    let mut buf = String::new();
+    let flush = |job: &mut egui::text::LayoutJob, buf: &mut String, fmt: egui::TextFormat| {
+        if !buf.is_empty() {
+            job.append(buf, 0.0, fmt);
+            buf.clear();
+        }
+    };
+    let mut bold = false;
+    let mut italic = false;
+    let mut strike = false;
+    let mut code = false;
+    let cur_fmt = |b: bool, i: bool, s: bool, c: bool| -> egui::TextFormat {
+        if c {
+            egui::TextFormat {
+                font_id: mono_font.clone(),
+                color: p.accent,
+                background: p.well,
+                ..Default::default()
+            }
+        } else {
+            egui::TextFormat {
+                font_id: base_font.clone(),
+                color: if s { p.text_dim } else { text_color },
+                italics: i,
+                strikethrough: if s {
+                    Stroke::new(1.0, p.text_dim)
+                } else {
+                    Stroke::NONE
+                },
+                underline: if b {
+                    Stroke::new(0.0, Color32::TRANSPARENT)
+                } else {
+                    Stroke::NONE
+                },
+                ..Default::default()
+            }
+        }
+    };
+
+    while let Some((idx, ch)) = chars.next() {
+        if !code && ch == '*' && line[idx..].starts_with("**") {
+            flush(&mut job, &mut buf, cur_fmt(bold, italic, strike, code));
+            bold = !bold;
+            chars.next();
+            continue;
+        }
+        if !code && ch == '~' && line[idx..].starts_with("~~") {
+            flush(&mut job, &mut buf, cur_fmt(bold, italic, strike, code));
+            strike = !strike;
+            chars.next();
+            continue;
+        }
+        if ch == '`' {
+            flush(&mut job, &mut buf, cur_fmt(bold, italic, strike, code));
+            code = !code;
+            continue;
+        }
+        if !code && ch == '*' {
+            flush(&mut job, &mut buf, cur_fmt(bold, italic, strike, code));
+            italic = !italic;
+            continue;
+        }
+        buf.push(ch);
+    }
+    flush(&mut job, &mut buf, cur_fmt(bold, italic, strike, code));
+    job
+}
+fn render_markdown_inline(
+    ui: &mut Ui,
+    line: &str,
+    base_size: f32,
+    p: crate::theme::Palette,
+    text_color: Color32,
+) {
+    let job = markdown_inline_job(line, base_size, p, text_color);
+    ui.label(job);
+}
+
+/// Classify a trimmed markdown line as a heading, returning `(level, text)`.
+///
+/// Extracted so the heading routing in [`render_markdown_preview`] is
+/// unit-testable: MD-01 requires every heading level to hand its text to the
+/// shared inline parser, and this pins which lines count as headings.
+fn markdown_heading_line(trimmed: &str) -> Option<(u8, &str)> {
+    // Longest prefix first so `#### deep` is not misread as `### ` + `# deep`.
+    if let Some(text) = trimmed.strip_prefix("### ") {
+        Some((3, text))
+    } else if let Some(text) = trimmed.strip_prefix("## ") {
+        Some((2, text))
+    } else if let Some(text) = trimmed.strip_prefix("# ") {
+        Some((1, text))
+    } else {
+        None
+    }
+}
+
+fn render_markdown_preview(ui: &mut Ui, src: &str, base_size: f32, p: crate::theme::Palette) {
+    let mut in_code_block = false;
+    let mut code_buf: Vec<&str> = Vec::new();
+    for line in src.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with("```") {
+            if in_code_block {
+                Frame::new()
+                    .fill(p.well)
+                    .stroke(Stroke::new(1.0, p.stroke))
+                    .corner_radius(3.0)
+                    .inner_margin(egui::Margin::symmetric(8, 6))
+                    .show(ui, |ui| {
+                        for code_line in code_buf.drain(..) {
+                            ui.label(
+                                RichText::new(code_line)
+                                    .monospace()
+                                    .size((base_size - 1.0).max(10.0))
+                                    .color(p.accent),
+                            );
+                        }
+                    });
+                ui.add_space(4.0);
+                in_code_block = false;
+            } else {
+                in_code_block = true;
+            }
+            continue;
+        }
+        if in_code_block {
+            code_buf.push(line);
+            continue;
+        }
+        if trimmed == "---" || trimmed == "***" {
+            ui.add_space(3.0);
+            ui.separator();
+            ui.add_space(3.0);
+        } else if let Some((level, text)) = markdown_heading_line(trimmed) {
+            // MD-01: route heading text through the shared inline parser so
+            // `**bold**`/`*italic*`/`` `code` `` inside a heading render as
+            // formatting instead of literal markers.
+            match level {
+                1 => {
+                    render_markdown_inline(ui, text, base_size + 6.5, p, p.text);
+                    ui.separator();
+                }
+                2 => {
+                    ui.add_space(3.0);
+                    render_markdown_inline(ui, text, base_size + 3.5, p, p.text);
+                }
+                _ => {
+                    ui.add_space(2.0);
+                    render_markdown_inline(ui, text, base_size + 1.5, p, p.accent);
+                }
+            }
+        } else if let Some(q) = trimmed.strip_prefix("> ") {
+            let resp = Frame::new()
+                .fill(p.well)
+                .corner_radius(2.0)
+                .inner_margin(egui::Margin {
+                    left: 10,
+                    right: 8,
+                    top: 4,
+                    bottom: 4,
+                })
+                .show(ui, |ui| {
+                    ui.label(RichText::new(q).italics().size(base_size).color(p.text_dim));
+                });
+            let r = resp.response.rect;
+            ui.painter().rect_filled(
+                Rect::from_min_max(r.left_top(), pos2(r.left() + 3.0, r.bottom())),
+                1.0,
+                p.accent,
+            );
+        } else if let Some(task) = trimmed
+            .strip_prefix("- [x] ")
+            .or_else(|| trimmed.strip_prefix("- [X] "))
+        {
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new("☑")
+                        .size(base_size)
+                        .color(Color32::from_rgb(72, 187, 120)),
+                );
+                render_markdown_inline(ui, task, base_size, p, p.text);
+            });
+        } else if let Some(task) = trimmed.strip_prefix("- [ ] ") {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("☐").size(base_size).color(p.text_dim));
+                render_markdown_inline(ui, task, base_size, p, p.text);
+            });
+        } else if let Some(item) = trimmed
+            .strip_prefix("- ")
+            .or_else(|| trimmed.strip_prefix("* "))
+        {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("•").size(base_size).color(p.accent));
+                render_markdown_inline(ui, item, base_size, p, p.text);
+            });
+        } else if trimmed.is_empty() {
+            ui.add_space(5.0);
+        } else {
+            render_markdown_inline(ui, trimmed, base_size, p, p.text);
+        }
+    }
+    if in_code_block && !code_buf.is_empty() {
+        Frame::new()
+            .fill(p.well)
+            .stroke(Stroke::new(1.0, p.stroke))
+            .corner_radius(3.0)
+            .inner_margin(egui::Margin::symmetric(8, 6))
+            .show(ui, |ui| {
+                for code_line in code_buf {
+                    ui.label(
+                        RichText::new(code_line)
+                            .monospace()
+                            .size((base_size - 1.0).max(10.0))
+                            .color(p.accent),
+                    );
+                }
+            });
+    }
+}

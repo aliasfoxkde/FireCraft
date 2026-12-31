@@ -825,11 +825,13 @@ impl Obj {
                 Some((lo, hi))
             }
             Shape::Text { at, text, size, .. } => {
-                // Multi-line text occupies one line height per line, and its width comes from
-                // the longest line — counting the newline itself made selection boxes too wide
-                // and made multi-line bodies look like they overflowed their cards.
-                let lines = text.split('\n').count().max(1) as f32;
-                let w = text_width(text, *size);
+                // Multi-line and word-wrapped text occupy one line height per line.
+                let wrapped = wrap_text_lines(text, *size, self.text_style.wrap_width);
+                let lines = wrapped.len().max(1) as f32;
+                let w = match self.text_style.wrap_width {
+                    Some(max_w) if max_w.is_finite() && max_w > 0.0 => max_w.max(*size * 0.5),
+                    _ => text_width(text, *size),
+                };
                 let (x0, x1) = match self.text_style.align {
                     TextAlign::Left => (at.x, at.x + w),
                     TextAlign::Center => (at.x - w * 0.5, at.x + w * 0.5),
@@ -926,13 +928,38 @@ impl Obj {
 
     /// Resize the object's bounding box to `(new_lo, new_hi)`.
     pub fn set_bounds(&mut self, new_lo: Vec2, new_hi: Vec2) {
-        let lo = new_lo.min(new_hi);
-        let hi = new_lo.max(new_hi);
+        let mut lo = new_lo.min(new_hi);
+        let mut hi = new_lo.max(new_hi);
+        let prev_unrotated = self.unrotated_bounds();
+        // For objects stored axis-aligned with a separate `rotation_rad`
+        // (`Bitmap`, `Text`, `SymbolInstance`, `Gradient`, `Slice`), `bounds()`
+        // returns the expanded rotated AABB. Map the resized AABB back into
+        // unrotated local coordinates so dragging a handle never turns a
+        // rotated graphic into a square or swaps axes wrong.
+        if self.rotation_rad.abs() > 1e-6
+            && let (Some((old_ulo, old_uhi)), Some((old_rlo, old_rhi))) =
+                (prev_unrotated, self.bounds())
+        {
+            let old_usize = (old_uhi - old_ulo).max(Vec2::splat(f32::EPSILON));
+            let old_rsize = (old_rhi - old_rlo).max(Vec2::splat(f32::EPSILON));
+            let new_rsize = (hi - lo).max(Vec2::splat(f32::EPSILON));
+            let sx_aabb = new_rsize.x / old_rsize.x;
+            let sy_aabb = new_rsize.y / old_rsize.y;
+            let (sin_a, cos_a) = self.rotation_rad.sin_cos();
+            let c2 = cos_a * cos_a;
+            let s2 = sin_a * sin_a;
+            let local_sx = (sx_aabb * c2 + sy_aabb * s2).max(f32::EPSILON);
+            let local_sy = (sx_aabb * s2 + sy_aabb * c2).max(f32::EPSILON);
+            let new_usize = Vec2::new(old_usize.x * local_sx, old_usize.y * local_sy);
+            let new_center = (lo + hi) * 0.5;
+            lo = new_center - new_usize * 0.5;
+            hi = new_center + new_usize * 0.5;
+        }
         // Preserve deliberate sub-pixel sizes. A one-unit floor makes an
         // aggregate resize expand small objects independently, so they no
         // longer scale with the rest of the selection.
         let new_size = (hi - lo).max(Vec2::splat(f32::EPSILON));
-        let prev_bounds = self.bounds();
+        let prev_bounds = prev_unrotated;
         let nine_slice = self.nine_slice;
         if let (Shape::Rect { corner_radius, .. }, Some((old_lo, old_hi))) =
             (&self.kind, prev_bounds)
@@ -1078,22 +1105,21 @@ impl Obj {
                     }
                 }
             }
-            Shape::Text { at, size, .. } => {
-                // Scale the font by the axis that changed most, so horizontal
-                // handle drags scale the text too (not just vertical ones).
-                if let Some((old_lo, old_hi)) = prev_bounds {
-                    let old_size = (old_hi - old_lo).max(Vec2::splat(1.0));
-                    let scale = (new_size.x / old_size.x).max(new_size.y / old_size.y);
-                    *size = (*size * scale).clamp(6.0, 240.0);
-                } else {
-                    *size = (new_size.y / 1.2).clamp(6.0, 240.0);
-                }
+            Shape::Text { at, text, size, .. } => {
+                // Resize the text box width and reflow wrapped lines instead of scaling
+                // the font size or sliding single-line text left/right.
+                let min_w = (*size * 1.5).max(16.0);
+                let wrap_w = new_size.x.max(min_w);
+                self.text_style.wrap_width = Some(wrap_w);
+                let lines = wrap_text_lines(text, *size, Some(wrap_w)).len().max(1) as f32;
+
                 let anchor_x = match self.text_style.align {
                     TextAlign::Left => lo.x,
                     TextAlign::Center => (lo.x + hi.x) * 0.5,
                     TextAlign::Right => hi.x,
                 };
-                *at = Vec2::new(anchor_x, hi.y);
+                // Keep the top edge pinned so shrinking horizontally wraps downward naturally.
+                *at = Vec2::new(anchor_x, lo.y + *size * 1.2 * lines);
             }
             Shape::Bitmap {
                 at,
