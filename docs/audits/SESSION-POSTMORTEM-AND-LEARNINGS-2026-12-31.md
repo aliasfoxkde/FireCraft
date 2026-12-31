@@ -1,27 +1,29 @@
 # Session Postmortem and Learnings — 2026-12-31
 
-**Status:** audit updated at 2026-12-31 10:06 UTC. PRs #474 and #443 still have one required check running each. PR #490 has a failed Aegis gate and two checks pending. This report records observed results only; refresh after those PRs reach terminal dispositions.
+**Status:** audit updated at 2026-12-31 10:31 UTC. PR #474 merged; PR #443 has been integrated with its merge commit and is pending a fresh push/check run. The owner continues updating #490 after the earlier Aegis failure; latest observed head `fe9bad4c` has 3 passed checks, 3 skipped checks, and 5 running. This report records observed results only.
 
 ## Verified progress
 
 - PR #439's Aegis false positives came from numeric source-line ranges in prose. Removing those ranges preserved the evidence and let the local Aegis and docs checks pass. PR #439 merged at `43208eab`.
 - PR #483 was merged at `f9df0f21` after its exact head `957d73af` reached 10 passed checks, 3 skipped checks and no failures. Its two-file canvas extraction stayed isolated.
-- The live GitHub Pages and Cloudflare Pages build markers both report FireCraft 0.4.10 from `f9df0f21`. GitHub's latest release API still reports published, non-prerelease v0.4.10, published at `2026-12-31T02:05:15Z`, with desktop, web, CLI, package, checksum, SBOM, provenance and manifest assets. No new release was made for consolidation changes.
+- PR #474 merged at exact head `376e00300adcd5003941dcaaf71f98b038ec0b40` as `f4a4c151`. Its terminal checks were 11 passed, 3 skipped, no failures or pending checks. The local #474 branch and GitForge ref were deleted after its clean worktree was removed.
+- The live GitHub Pages and Cloudflare Pages build markers both report FireCraft 0.4.10 from `f4a4c151`. GitHub's latest release API still reports published, non-prerelease v0.4.10, published at `2026-12-31T02:05:15Z`, with desktop, web, CLI, package, checksum, SBOM, provenance and manifest assets. No new release was made for consolidation changes.
 - PR #474 was reconciled onto current `main`. The Help menu and component-catalog test conflicted because the branch carried older labels and menu row numbers. The current #487 menu and its row positions were kept. Local Clippy caught a duplicated lint attribute introduced by the merge; it was removed.
 - PR #474 local validation passed: app Clippy with warnings denied; 871 unit tests passed and 2 were ignored; 12 CLI, 5 hygiene and 10 MCP tests passed; docs links passed across 652 files; module-size reported no regressions; the standalone WASM target built.
 - Chromium verified Preferences → Defaults, the Extensions panel, Marketplace cards and filters, the version switcher, and the update dialog. The dialog reported v0.4.10 both installed and latest. Captures are in `visual/extension-settings-marketplace-2026-12-31/`.
 - PR #443's local PWA lifecycle capture passed reload recovery, profile reopen, dirty-page protection and simulated quota-failure preservation with no page errors. Local Aegis and docs-link checks passed after reconciling its changelog with current `main`.
-- The version menu had stale v0.4.9 labels and its historical navigation callback had been dropped. PR #474 updates the release list, restores navigation, routes the current release to `/app/`, and keeps older releases on `/app/versions/<tag>/`. Local browser verification is recorded above; the new menu state has not been reverified against the live deployment.
+- The version menu had stale v0.4.9 labels and its historical navigation callback had been dropped. PR #474 updates the release list, restores navigation, routes the current release to `/app/`, and keeps older releases on `/app/versions/<tag>/`. Live browser interaction after #474's deploy verified both routes and the updater against build `f4a4c151`; captures are in `visual/live-release-switcher-2026-12-31/`.
+- After merging current `main` into #443, local all-target Clippy passed, the standalone app suite passed (871 unit tests, 2 ignored; 12 CLI; 5 hygiene; 10 MCP), the standalone wasm32 build passed, docs links passed across 653 files, and Aegis passed.
 
 ## Current remote state at audit refresh
 
 | PR | Exact head | Current evidence | Disposition |
 |---|---|---|---|
-| #474 | `376e00300adcd5003941dcaaf71f98b038ec0b40` | 10 checks passed, 3 skipped, 1 required gate still running; local app Clippy, app suites, WASM build, docs links, module-size check and browser captures passed | Do not merge until the gate is terminal green |
-| #443 | `1c7e8a910143a9c7dcef581c83fbbef53efc5e84` before this documentation update | 10 checks passed, 3 skipped, 1 required gate still running; local PWA lifecycle, Aegis and docs links passed | Reconcile with latest main after #474; this update supersedes its current check run |
-| #490 | `868696382b2036640d3fae78f2933f3c4978b788` | 9 checks passed, 2 skipped, 1 required check pending, and the `gate` failed. Aegis found an email-address pattern in `app/src/panels/cs6_panels.rs:453` and one stale baseline key | Owner must resolve the finding and rerun the gate; this audit did not edit its worktree |
+| #474 | `376e00300adcd5003941dcaaf71f98b038ec0b40` | Merged as `f4a4c151`; 11 passed, 3 skipped, no failures or pending checks | MERGED; branch and clean worktree removed |
+| #443 | Local candidate `448f6a01` after merging `origin/main` `f4a4c151`; remote head is still `7a7dc29d` | Combined local Clippy, app tests, WASM build, docs check and Aegis passed; latest main merged without conflicts | Push exact candidate to GitForge then origin; wait for its exact-head checks |
+| #490 | `fe9bad4c2483cd5d3e369f9682be6d58ea61c00a` | The earlier head `86869638` failed Aegis on an email-address pattern and stale baseline key. The owner has pushed subsequent revisions; this latest observed head has 3 passed, 3 skipped, and 5 running checks, with no reported failure | Wait for terminal checks; do not edit its worktree |
 
-GitHub `main` is `f9df0f21`. GitForge `main` is `dd8d5ca3` (2026-12-03); the refs share ancestor `fdc0e282` (2026-11-27), with 63 GitForge-only and 261 origin-only commits. Feature refs for #474 and #443 are present on GitForge. The default branch histories are divergent, so no merge or force update was attempted.
+GitHub `main` is `f4a4c151`. GitForge `main` is `dd8d5ca3` (2026-12-03); the refs share ancestor `fdc0e282` (2026-11-27), with 63 GitForge-only and 262 origin-only commits. The #474 branch was deleted from GitForge after merge; the #443 feature ref is present. The default branch histories are divergent, so no merge or force update was attempted.
 
 ## Failures and near misses
 
@@ -51,6 +53,6 @@ GitHub `main` is `f9df0f21`. GitForge `main` is `dd8d5ca3` (2026-12-03); the ref
 
 ## Remaining work at this checkpoint
 
-- PR #474 and #443 still need terminal green checks and merge disposition. PR #490 is blocked on the Aegis finding. PR #483 and #439 are merged. The current open PR set is #474, #443 and #490.
+- PR #443 still needs its refreshed exact-head checks and merge disposition. PR #490's replacement head needs terminal checks. PRs #439, #474 and #483 are merged. The current open PR set is #443 and #490.
 - The session ledger's hardening work remains: restore 24 deleted `edit.rs` tests; identify and remove 13 orphan duplicate files with a CI guard; inspect the missing `pending_version_nav` behavior; and finish live verification of remaining ledger items.
-- The `pending_version_nav` behavior is restored in #474 but awaits merge and live verification. Independent branches and worktrees still need triage, including the quality audit, mobile/responsive, SVG, Orbit, IDE, SimpleSculpt3D and dirty whiteboard work. Do not delete unique work until its owner and intended disposition are established.
+- The `pending_version_nav` behavior is restored in #474 and its live current/previous routes were verified. Independent branches and worktrees still need triage, including the quality audit, mobile/responsive, SVG, Orbit, IDE, SimpleSculpt3D and dirty whiteboard work. Do not delete unique work until its owner and intended disposition are established.
