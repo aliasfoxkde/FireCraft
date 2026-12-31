@@ -301,11 +301,61 @@ fn layer_context_menu(
 }
 
 fn object_context_menu(ui: &mut Ui, app: &mut FireCraft, layer_index: usize, object_index: usize) {
+    let kind_flags = app
+        .doc()
+        .page()
+        .layers
+        .get(layer_index)
+        .and_then(|l| l.objects.get(object_index))
+        .map(|o| {
+            (
+                matches!(o.kind, crate::doc::Shape::Bitmap { .. }),
+                matches!(o.kind, crate::doc::Shape::Text { .. }),
+                matches!(o.kind, crate::doc::Shape::Path { .. }),
+            )
+        })
+        .unwrap_or((false, false, false));
+    let (is_bitmap, is_text, is_path) = kind_flags;
+
+    if ui.button("Properties…").clicked() {
+        select_object_row(app, layer_index, object_index, false, true);
+        app.show_bottom_inspector = true;
+        app.bottom_collapsed = false;
+        app.bottom_tab = 0;
+        ui.close();
+    }
+    ui.separator();
     if ui.button("Duplicate Object").clicked() {
         select_object_row(app, layer_index, object_index, false, true);
         app.duplicate_selected();
         ui.close();
     }
+    if is_bitmap && ui.button("Trim Transparent Bounds").clicked() {
+        select_object_row(app, layer_index, object_index, false, true);
+        app.trim_selected_bitmap_transparent();
+        ui.close();
+    }
+    if is_text && ui.button("Convert to Paths (Outlines)").clicked() {
+        select_object_row(app, layer_index, object_index, false, true);
+        app.convert_selected_text_to_outlines();
+        ui.close();
+    } else if !is_bitmap && !is_text && !is_path && ui.button("Convert to Path").clicked() {
+        select_object_row(app, layer_index, object_index, false, true);
+        app.convert_selected_to_path();
+        ui.close();
+    }
+    ui.separator();
+    if ui.button("Bring to Front").clicked() {
+        select_object_row(app, layer_index, object_index, false, true);
+        app.reorder_selected(true);
+        ui.close();
+    }
+    if ui.button("Send to Back").clicked() {
+        select_object_row(app, layer_index, object_index, false, true);
+        app.reorder_selected(false);
+        ui.close();
+    }
+    ui.separator();
     if ui.button("Delete Object").clicked() {
         select_object_row(app, layer_index, object_index, false, true);
         app.delete_selected_object();

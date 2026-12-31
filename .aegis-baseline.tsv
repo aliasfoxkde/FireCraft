@@ -81,7 +81,6 @@ bearer-token-url	./docs/audits/hill-climb-2026-12-12/04-files-formats-mcp-api.md
 bearer-token-url	./docs/audits/hill-climb-2026-12-12/04-files-formats-mcp-api.md	eeff72104c0172f8834927867afa4f2cf0ce615f85c53cbc5e9001c2593cfeb8	1
 bearer-token-url	./docs/features/API-MCP-SDK-REFERENCE.md	95c851ecf3309911750fc10cfd949b121ec1d1b4b3694b8ecfc8cf7aa2f3afec	1
 bearer-token-url	./docs/planning/V0.4-ROADMAP-AND-AUDIT-PLAN.md	61a13d093293e1149fe52351f796af3d0512e6079c58db66014ca0c1340f5512	1
-bearer-token-url	./docs/planning/firecraft-finish-handoff/planning/FINISH-PROGRAM-SPEC-2026-12-29.md	0063f0d1147604f6ef4939d76884d546fb4d0d94c48f9e92f6b2b38296f1432c	1
 bearer-token-url	./docs/standards/APP-INTEGRATION-SPEC-2026-12.md	4518c16b2fb06da9850cffd7293dd59a4606c6467cf9392a08bbe01cc240d8fa	1
 bearer-token-url	./docs/standards/APP-INTEGRATION-SPEC-2026-12.md	61a13d093293e1149fe52351f796af3d0512e6079c58db66014ca0c1340f5512	1
 bearer-token-url	./docs/standards/APP-INTEGRATION-SPEC-2026-12.md	b22ac30e61f624d5d9ecfaec62edc932976e15d2f1599809297f5422ed3b396b	2
@@ -432,6 +431,7 @@ ssrf-localhost	./app/src/api_server.rs	49960de5880e8c687434170f6476605b8fe4aeb9a
 ssrf-localhost	./app/src/dialogs/ai.rs	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	2
 ssrf-localhost	./app/src/dialogs/mcp_cli.rs	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	2
 ssrf-localhost	./app/src/dialogs/mcp_cli.rs	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	2
+ssrf-localhost	./app/src/dialogs/setup/print.rs	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
 ssrf-localhost	./app/src/panels/bodies_intelligence.rs	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
 ssrf-localhost	./app/src/panels/bodies_intelligence.rs	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
 ssrf-localhost	./app/src/persistence.rs	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
@@ -546,11 +546,10 @@ zip-code	./app/src/app.rs	8597f1e3043654da36e26467d59c6c6bbc9c44d498cc15ab2f91fc
 zip-code	./app/src/dialogs/ai.rs	6c370f5d4c81f6890cb7ed824f7dd2f95ba213642a532d2c080ad1fe6ba9c936	1
 zip-code	./app/src/dialogs/setup/canvas_size.rs	39e5b4830d4d9c14db7368a95b65d5463ea3d09520373723430c03a5a453b5df	1
 zip-code	./app/src/dialogs/setup/image_size.rs	39e5b4830d4d9c14db7368a95b65d5463ea3d09520373723430c03a5a453b5df	2
-zip-code	./app/src/dialogs/setup/new_document.rs	ca902d4a8acbdea132ada81a004081f51c5c9279d409cee414de5a39a139fab6	2
+zip-code	./app/src/dialogs/setup/new_document.rs	ca902d4a8acbdea132ada81a004081f51c5c9279d409cee414de5a39a139fab6	5
 zip-code	./app/src/mcp.rs	0e5c81ceee464db1c0cb9ed801d134fab0dd2a28c0dc62e35aa21a8e13ff0ebc	1
 zip-code	./app/src/mcp.rs	20d70708103e5223b6f2fb00f00947832fb93d12ebef11eb10bc5599efefe184	1
 zip-code	./app/src/mcp.rs	5c812cd1578df0ae5bb0a76d1f1e68a81db12570ca3541b08771d0102758f8aa	1
-zip-code	./app/src/panels/bodies.rs	ca902d4a8acbdea132ada81a004081f51c5c9279d409cee414de5a39a139fab6	2
 zip-code	./app/src/panels/bodies_intelligence.rs	f2f89ede8e7d4b3d2243dea1ca96b8ece56f793811d9708b4a0181bf81a50011	1
 zip-code	./app/src/panels/code_workspace/terminal.rs	f2f89ede8e7d4b3d2243dea1ca96b8ece56f793811d9708b4a0181bf81a50011	3
 zip-code	./app/src/panels/properties.rs	ca902d4a8acbdea132ada81a004081f51c5c9279d409cee414de5a39a139fab6	2
@@ -1339,6 +1338,7 @@ zip-code	./xtask/src/aegis.rs	8f0287fed25004a3261c7953e4c8286dd2f639c21b55323b7c
 zip-code	./xtask/src/aegis.rs	b3cb7d030fce5d1824bae203e63a8455fbf0b817f8b5d9a2174c704179204471	1
 zip-code	./xtask/src/aegis.rs	d55d01d0341ed0ba2cd99b322e8c5b609254f47d10c7cd12b99b4922effeba44	1
 zip-code	./xtask/src/aegis.rs	f2f89ede8e7d4b3d2243dea1ca96b8ece56f793811d9708b4a0181bf81a50011	1
+zip-code	./xtask/src/coverage.rs	0098a9cc52d27e1339bdeb5fff8fe1e06a8995b8ac0b1dfd06efced24655dd90	1
 zip-code	./xtask/src/dist.rs	6f21ec723dd82aa7bd36bc81cc4008e4f6359fe8ce68f793af23b7123bdbf3a6	1
 zip-code	./xtask/src/dist.rs	d55d01d0341ed0ba2cd99b322e8c5b609254f47d10c7cd12b99b4922effeba44	1
 zip-code	./xtask/src/perf.rs	0eaa217986d49cd21dd15615c9531ffa6e1fe7e4f3a869748f4810aadb3d5ba9	1

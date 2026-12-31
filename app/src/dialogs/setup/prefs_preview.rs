@@ -31,6 +31,7 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                     (2, "Grid"),
                     (3, "Rulers & Guides"),
                     (4, "Import / Export"),
+                    (5, "Defaults"),
                 ] {
                     if ui.selectable_label(app.prefs_tab == idx, lbl).clicked() {
                         app.prefs_tab = idx;
@@ -44,6 +45,9 @@ pub fn preferences_dialog(app: &mut FireCraft) {
             ui.add_space(4.0);
 
             match app.prefs_tab {
+                5 => {
+                    crate::app_defaults::render_defaults_tab(app, ui);
+                }
                 1 => {
                     // Snapping tab
                     ui.checkbox(&mut app.prefs_draft_snap_grid, "Snap to Grid");
@@ -220,11 +224,12 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                         .id_salt("prefs_json_scroll")
                         .max_height(140.0)
                         .show(ui, |ui| {
+                            let json_w = ui.available_width().clamp(240.0, 500.0);
                             ui.add(
                                 egui::TextEdit::multiline(&mut app.prefs_import_json)
                                     .font(egui::FontId::monospace(11.0))
                                     .desired_rows(8)
-                                    .desired_width(f32::INFINITY)
+                                    .desired_width(json_w)
                                     .code_editor(),
                             );
                         });
@@ -319,6 +324,7 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                         app.snap_to_guides = app.prefs_draft_snap_guides;
                         app.snap_to_objects = app.prefs_draft_snap_objects;
                         app.align_to_canvas = app.prefs_draft_align_canvas;
+                        crate::app_defaults::AppDefaults::apply_to_new_doc_draft(app);
                         let _ = app.save_portable_config();
                         app.status = "Preferences saved to FireCraft.config".to_string();
                         close_now = true;

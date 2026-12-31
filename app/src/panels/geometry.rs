@@ -5,6 +5,17 @@
 
 use eframe::egui::{Pos2, Rect, Vec2};
 
+/// Clamps the panel tab hit area between the leading chevron and right-side controls.
+pub fn panel_tabs_clip_rect(header_rect: Rect, chevron_rect: Rect, controls_width: f32) -> Rect {
+    Rect::from_min_max(
+        Pos2::new(chevron_rect.right(), header_rect.top()),
+        Pos2::new(
+            (header_rect.right() - controls_width).max(chevron_rect.right()),
+            header_rect.bottom(),
+        ),
+    )
+}
+
 /// Keeps an anchored popover inside the visible workspace while honoring its preferred side.
 pub fn bounded_popover_rect(
     anchor: Pos2,
@@ -115,12 +126,144 @@ pub fn shifted_for_window_above(target_pos: Pos2, child_height: f32) -> Pos2 {
     target_pos + Vec2::new(0.0, child_height + STACK_GAP)
 }
 
+/// Renders a miniature silhouette of `obj` (recursing into `Shape::Group`) inside `doc_thumb`.
+pub fn paint_doc_thumb_obj(
+    painter: &eframe::egui::Painter,
+    obj: &crate::doc::Obj,
+    doc_thumb: Rect,
+    scale: f32,
+) {
+    paint_doc_thumb_obj_depth(painter, obj, doc_thumb, scale, 0);
+}
+
+fn paint_doc_thumb_obj_depth(
+    painter: &eframe::egui::Painter,
+    obj: &crate::doc::Obj,
+    doc_thumb: Rect,
+    scale: f32,
+    depth: u8,
+) {
+    use crate::doc::Shape;
+    use eframe::egui::{Color32, Shape as EShape, Stroke, pos2};
+
+    if !obj.visible || depth > 12 {
+        return;
+    }
+    let map = |v: Vec2| {
+        pos2(
+            doc_thumb.left() + v.x * scale,
+            doc_thumb.top() + v.y * scale,
+        )
+    };
+    let fill_col = obj.gradient.as_ref().map(|g| g.sample_t(0.5)).or(obj.fill);
+    let stroke = obj.stroke.map(|c| Stroke::new(0.8, c));
+    match &obj.kind {
+        Shape::Group { children } => {
+            for child in children {
+                paint_doc_thumb_obj_depth(painter, child, doc_thumb, scale, depth + 1);
+            }
+        }
+        Shape::Ellipse { center, radius, .. } => {
+            let c = map(*center);
+            let r = Vec2::new((radius.x * scale).abs(), (radius.y * scale).abs());
+            if let Some(f) = fill_col {
+                painter.add(EShape::ellipse_filled(c, r, f));
+            }
+            if let Some(s) = stroke {
+                painter.add(EShape::ellipse_stroke(c, r, s));
+            }
+        }
+        Shape::Line { a, b } => {
+            if let Some(s) = stroke {
+                painter.line_segment([map(*a), map(*b)], s);
+            }
+        }
+        Shape::Path { points, closed, .. } if points.len() >= 2 => {
+            let pts: Vec<Pos2> = points.iter().map(|&pt| map(pt)).collect();
+            if *closed && let Some(f) = fill_col {
+                painter.add(EShape::convex_polygon(pts.clone(), f, Stroke::NONE));
+            }
+            if let Some(s) = stroke {
+                painter.add(if *closed {
+                    EShape::closed_line(pts, s)
+                } else {
+                    EShape::line(pts, s)
+                });
+            }
+        }
+        Shape::Polygon {
+            center,
+            radius,
+            sides,
+            star_inner,
+            angle_rad,
+        } => {
+            let pts: Vec<Pos2> = crate::doc::Obj::polygon_vertices(
+                *center,
+                *radius,
+                *sides,
+                *star_inner,
+                *angle_rad,
+            )
+            .into_iter()
+            .map(map)
+            .collect();
+            if let Some(f) = fill_col {
+                painter.add(EShape::convex_polygon(pts.clone(), f, Stroke::NONE));
+            }
+            if let Some(s) = stroke {
+                painter.add(EShape::closed_line(pts, s));
+            }
+        }
+        Shape::Rect {
+            min,
+            max,
+            corner_radius,
+            ..
+        } => {
+            let r = Rect::from_min_max(map(*min), map(*max));
+            let cr = (*corner_radius * scale).max(0.0);
+            if let Some(f) = fill_col {
+                painter.rect_filled(r, cr, f);
+            }
+            if let Some(s) = stroke {
+                painter.rect_stroke(r, cr, s, eframe::egui::StrokeKind::Inside);
+            }
+        }
+        _ => {
+            if let Some((lo, hi)) = obj.bounds() {
+                let r = Rect::from_min_max(map(lo), map(hi));
+                let fallback_fill =
+                    fill_col.unwrap_or(Color32::from_rgba_unmultiplied(128, 128, 128, 96));
+                if matches!(obj.kind, Shape::Bitmap { .. }) || fill_col.is_some() {
+                    painter.rect_filled(r, 0.0, fallback_fill);
+                }
+                if let Some(s) = stroke {
+                    painter.rect_stroke(r, 0.0, s, eframe::egui::StrokeKind::Inside);
+                }
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn bounds() -> Rect {
         Rect::from_min_size(Pos2::ZERO, Vec2::new(1400.0, 900.0))
+    }
+
+    #[test]
+    fn panel_tabs_clip_ends_before_right_side_controls() {
+        let header = Rect::from_min_size(Pos2::new(10.0, 20.0), Vec2::new(100.0, 24.0));
+        let chevron = Rect::from_min_size(Pos2::new(10.0, 20.0), Vec2::new(18.0, 24.0));
+
+        let clip = panel_tabs_clip_rect(header, chevron, 40.0);
+
+        assert_eq!(clip.left(), 28.0);
+        assert_eq!(clip.right(), 70.0);
+        assert!(clip.right() <= header.right() - 40.0);
     }
 
     #[test]

@@ -578,12 +578,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     // Pen anchors are placed on press. Dragging from the anchor pulls a
                     // symmetric Bézier handle; Shift constrains to 45°/90° from the last anchor.
                     let target = if shift && let Some(prev) = app.pen_nodes.last().copied() {
-                        let d = doc_pos - prev;
-                        let angle = d.y.atan2(d.x);
-                        let snapped = (angle / std::f32::consts::FRAC_PI_4).round()
-                            * std::f32::consts::FRAC_PI_4;
-                        let len = d.length();
-                        prev + Vec2::new(snapped.cos() * len, snapped.sin() * len)
+                        crate::geometry::snap_angle_45(prev, doc_pos)
                     } else {
                         doc_pos
                     };
@@ -1137,11 +1132,8 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                         .map(|p| to_screen(origin, zoom, *p))
                         .collect();
                     if app.tool == Tool::Eraser {
-                        let preview_color = Color32::from_rgba_unmultiplied(245, 245, 245, 110);
-                        clip.add(egui::Shape::line(
-                            pts,
-                            Stroke::new((app.brush_size * zoom).max(1.0), preview_color),
-                        ));
+                        // Bitmap erasing runs live in `erase_segment`; draw only the
+                        // brush outline so acute reversals never produce white miter spikes.
                         if let Some(cur) = drag.path.last() {
                             let c = to_screen(origin, zoom, *cur);
                             let r = (app.brush_size * 0.5 * zoom).max(2.0);
@@ -1399,7 +1391,20 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         let hovering_close =
             spts.len() >= 3 && cursor_screen.is_some_and(|cp| (cp - spts[0]).length() <= 12.0);
         if let (Some(&last), Some(cp)) = (spts.last(), cursor_screen) {
-            let target = if hovering_close { spts[0] } else { cp };
+            let target = if hovering_close {
+                spts[0]
+            } else if ui.input(|i| i.modifiers.shift) {
+                to_screen(
+                    origin,
+                    zoom,
+                    crate::geometry::snap_angle_45(
+                        *app.polygon_lasso_nodes.last().unwrap_or(&Vec2::ZERO),
+                        (cp.to_vec2() - origin) / zoom.max(0.01),
+                    ),
+                )
+            } else {
+                cp
+            };
             painter.add(egui::Shape::dashed_line(
                 &[last, target],
                 Stroke::new(1.4, app.palette.selection),
@@ -1442,10 +1447,15 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     // In-progress Pen contour: placed anchors, rubber-band segment to the pointer, and a
     // highlighted first anchor that closes the path when clicked.
     if app.tool == Tool::Path && !app.pen_nodes.is_empty() {
-        let preview_points = pen_preview_points(
+        let pen_cursor = crate::geometry::snap_optional_45(
+            app.pen_nodes.last().copied(),
+            app.cursor_doc_pos,
+            ui.input(|i| i.modifiers.shift),
+        );
+        let preview_points = crate::geometry::pen_preview_points(
             &app.pen_nodes,
             &app.pen_handles,
-            app.cursor_doc_pos,
+            pen_cursor,
             0.5 / zoom.max(0.01),
         );
         if preview_points.len() > 1 {
@@ -1585,96 +1595,6 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     let _ = cursor_overlay;
 }
 
-fn pen_preview_points(
-    nodes: &[Vec2],
-    handles: &[crate::doc::PathHandles],
-    cursor: Option<Vec2>,
-    tolerance: f32,
-) -> Vec<Vec2> {
-    let Some(cursor) = cursor else {
-        return crate::geometry::flatten_path(nodes, handles, false, tolerance);
-    };
-
-    let mut preview_nodes = nodes.to_vec();
-    preview_nodes.push(cursor);
-    let mut preview_handles: Vec<_> = handles.iter().take(nodes.len()).copied().collect();
-    preview_handles.resize(preview_nodes.len(), crate::doc::PathHandles::default());
-    crate::geometry::flatten_path(&preview_nodes, &preview_handles, false, tolerance)
-}
-
-/// Lightweight built-in spell-check & duplicate-word scanner for the floating Text toolbar.
-fn find_text_spelling_issues(text: &str) -> Vec<(String, String)> {
-    const COMMON_TYPOS: &[(&str, &str)] = &[
-        ("teh", "the"),
-        ("recieve", "receive"),
-        ("seperate", "separate"),
-        ("occured", "occurred"),
-        ("untill", "until"),
-        ("wich", "which"),
-        ("thier", "their"),
-        ("definately", "definitely"),
-        ("accomodate", "accommodate"),
-        ("wierd", "weird"),
-        ("alot", "a lot"),
-        ("dont", "don't"),
-        ("cant", "can't"),
-        ("wont", "won't"),
-        ("didnt", "didn't"),
-        ("doesnt", "doesn't"),
-        ("isnt", "isn't"),
-        ("arent", "aren't"),
-        ("wasnt", "wasn't"),
-        ("werent", "werent"),
-        ("shouldnt", "shouldn't"),
-        ("wouldnt", "wouldn't"),
-        ("couldnt", "couldn't"),
-        ("havent", "haven't"),
-        ("hasnt", "hasn't"),
-        ("youre", "you're"),
-        ("theyre", "they're"),
-        ("adress", "address"),
-        ("becuase", "because"),
-        ("beleive", "believe"),
-        ("calender", "calendar"),
-        ("commited", "committed"),
-        ("concious", "conscious"),
-        ("enviroment", "environment"),
-        ("goverment", "government"),
-        ("independant", "independent"),
-        ("neccessary", "necessary"),
-        ("occurence", "occurrence"),
-        ("persistant", "persistent"),
-        ("publically", "publicly"),
-        ("recomend", "recommend"),
-        ("refered", "referred"),
-        ("sucessful", "successful"),
-        ("tommorow", "tomorrow"),
-        ("truely", "truly"),
-    ];
-    let mut issues = Vec::new();
-    let mut prev_lower = String::new();
-    for raw in text.split_whitespace() {
-        let word = raw.trim_matches(|c: char| !c.is_alphabetic() && c != '\'');
-        if word.is_empty() {
-            continue;
-        }
-        let lower = word.to_ascii_lowercase();
-        if !prev_lower.is_empty() && lower == prev_lower {
-            let dup = format!("{word} {word}");
-            if !issues.iter().any(|(w, _)| w == &dup) {
-                issues.push((dup, word.to_string()));
-            }
-        }
-        for &(typo, fix) in COMMON_TYPOS {
-            if lower == typo && fix != typo && !issues.iter().any(|(w, _)| w == word) {
-                issues.push((word.to_string(), fix.to_string()));
-            }
-        }
-        prev_lower = lower;
-    }
-    issues
-}
-
 fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom: f32) {
     let inline_active = app.inline_text_edit_obj.is_some();
     let obj_idx = if let Some(i) = app.inline_text_edit_obj {
@@ -1739,7 +1659,17 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
     };
 
     let p = app.palette;
-    let text_h = (size * zoom).clamp(11.0, 72.0);
+    let text_h = (size * zoom).clamp(11.0, 240.0);
+    let obj_wrap_w = app
+        .doc()
+        .page()
+        .layers
+        .get(layer)
+        .and_then(|l| l.objects.get(obj_idx))
+        .and_then(|o| o.text_style.wrap_width);
+    let editor_w = obj_wrap_w
+        .map(|w| (w * zoom).max(60.0))
+        .unwrap_or_else(|| (text_h * 4.5).clamp(240.0, 640.0));
     let line_count = text.split('\n').count().max(1);
     let screen_pos = to_screen(origin, zoom, at);
     let area_pos = pos2(screen_pos.x, screen_pos.y - text_h * line_count as f32);
@@ -1761,9 +1691,11 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
             (screen.bottom() - 42.0).max(screen.top() + 28.0),
         ),
     );
-    let issues = find_text_spelling_issues(&text);
+    let issues = text::find_text_spelling_issues(&text);
     let mut fix_single: Option<(String, String)> = None;
     let mut fix_all = false;
+    let mut move_delta = Vec2::ZERO;
+    let mut extra_action: Option<u8> = None;
     let toolbar_resp = egui::Area::new(ui.make_persistent_id(("floating_text_toolbar", obj_idx)))
         .fixed_pos(bar_pos)
         .order(egui::Order::Foreground)
@@ -1782,6 +1714,7 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+                        move_delta = text::draw_toolbar_move_grip(ui, p, zoom);
                         egui::ComboBox::from_id_salt(("flt_text_font", obj_idx))
                             .width(86.0)
                             .selected_text(font.clone())
@@ -1883,6 +1816,24 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
                                 }
                             }
                         });
+                        ui.menu_button(egui::RichText::new("⋯").small(), |ui| {
+                            for (code, lbl) in [
+                                (1u8, "UPPERCASE"),
+                                (2, "lowercase"),
+                                (3, "Title Case"),
+                                (4, "Convert to Paths"),
+                                (5, "Duplicate"),
+                                (6, "Delete"),
+                            ] {
+                                if code == 4 {
+                                    ui.separator();
+                                }
+                                if ui.button(lbl).clicked() {
+                                    extra_action = Some(code);
+                                    ui.close();
+                                }
+                            }
+                        });
                         if inline_active && ui.small_button("Done").clicked() {
                             finish = true;
                         }
@@ -1896,6 +1847,17 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
         for (bad, good) in &issues {
             text = text.replace(bad, good);
         }
+    }
+    text::apply_text_case_action(&mut text, extra_action);
+    if move_delta.length_sq() > 1e-4
+        && let Some(obj) = app
+            .doc_mut()
+            .page_mut()
+            .layers
+            .get_mut(layer)
+            .and_then(|l| l.objects.get_mut(obj_idx))
+    {
+        obj.translate(move_delta);
     }
 
     let just_opened = app.inline_text_edit_just_opened;
@@ -1914,13 +1876,27 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
                         } else {
                             FontId::proportional(text_h)
                         };
+                        let mut layouter =
+                            |ui: &egui::Ui, buf: &dyn egui::TextBuffer, wrap_width: f32| {
+                                let job = text::inline_text_layout_job(
+                                    buf.as_str(),
+                                    font_id.clone(),
+                                    bold,
+                                    italic,
+                                    underline,
+                                    align,
+                                    fill,
+                                    wrap_width,
+                                );
+                                ui.fonts_mut(|f| f.layout_job(job))
+                            };
                         let te = egui::TextEdit::multiline(&mut text)
-                            .font(font_id)
                             .text_color(fill)
                             .hint_text("Type text…")
                             .frame(egui::Frame::NONE)
-                            .desired_width(260.0)
-                            .desired_rows(1);
+                            .desired_width(editor_w)
+                            .desired_rows(1)
+                            .layouter(&mut layouter);
                         let resp = ui.add(te);
                         resp.widget_info(|| {
                             egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Canvas text")
@@ -1980,6 +1956,17 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
         if !text.trim().is_empty() {
             obj.name = text.clone();
         }
+    }
+    if matches!(extra_action, Some(4..=6)) {
+        app.inline_text_edit_obj = None;
+        app.select_single(Some(obj_idx));
+        match extra_action {
+            Some(4) => app.convert_selected_to_path(),
+            Some(5) => app.duplicate_selected(),
+            Some(6) => app.delete_selected(),
+            _ => {}
+        }
+        return;
     }
 
     if inline_active {
@@ -2270,6 +2257,10 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                 }
                 if ctx_menu_row(ui, p, true, "Crop Bitmap to Selection", "") {
                     app.crop_selected_bitmap();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Trim Transparent Bounds", "") {
+                    app.trim_selected_bitmap_transparent();
                     close_menu = true;
                 }
             } else if is_tool_crop {
@@ -2626,14 +2617,14 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                         app.crop_selected_bitmap();
                         close_menu = true;
                     }
+                    if ctx_menu_row(ui, p, true, "Bitmap Options (Resize / DPI)…", "") {
+                        app.open_image_size_dialog();
+                        close_menu = true;
+                    }
                 }
                 ui.separator();
                 if is_path && ctx_menu_row(ui, p, true, "Edit Path Points (Subselect)", "A") {
                     app.set_tool(Tool::Subselect);
-                    close_menu = true;
-                }
-                if !is_bitmap && ctx_menu_row(ui, p, !is_path, "Convert to Path", "") {
-                    app.convert_selected_to_path();
                     close_menu = true;
                 }
                 if multi_sel || is_path {
@@ -2670,14 +2661,36 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                         }
                     }
                 });
-                if ctx_menu_row(ui, p, true, "Flatten Selection", "Ctrl+Alt+Shift+Z") {
-                    app.flatten_selected_to_bitmap();
-                    close_menu = true;
-                }
-                if ctx_menu_row(ui, p, true, "Convert to Symbol…", "F8") {
-                    app.convert_selection_to_symbol();
-                    close_menu = true;
-                }
+                ui.menu_button("  Convert to…", |ui| {
+                    if is_text {
+                        if ctx_submenu_row(ui, p, true, "Path (Text Outlines)", "Ctrl+Shift+P") {
+                            app.convert_selected_text_to_outlines();
+                            close_menu = true;
+                            ui.close();
+                        }
+                    } else if !is_bitmap && ctx_submenu_row(ui, p, !is_path, "Path", "Ctrl+Shift+P")
+                    {
+                        app.convert_selected_to_path();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(
+                        ui,
+                        p,
+                        true,
+                        "Bitmap (Flatten Selection)",
+                        "Ctrl+Alt+Shift+Z",
+                    ) {
+                        app.flatten_selected_to_bitmap();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(ui, p, true, "Symbol…", "F8") {
+                        app.convert_selection_to_symbol();
+                        close_menu = true;
+                        ui.close();
+                    }
+                });
                 ui.menu_button("  Symbol / Slice / Export", |ui| {
                     if ctx_submenu_row(ui, p, true, "Snap To Pixel", "") {
                         app.snap_selected_to_pixel();
@@ -3700,6 +3713,8 @@ fn paint_silhouette(
                 .contains_key(font_family.as_str())
             {
                 egui::FontFamily::Name(std::sync::Arc::from(font_family.as_str()))
+            } else if font_family.eq_ignore_ascii_case("Monospace") {
+                egui::FontFamily::Monospace
             } else {
                 egui::FontFamily::Proportional
             };
@@ -3844,11 +3859,11 @@ fn paint_gradient_mesh(
         || gradient.has_opacity_variation();
     let levels = if !needs_subdivision {
         0
-    } else if triangles.len() <= 8 {
+    } else if triangles.len() <= 16 {
         3
-    } else if triangles.len() <= 32 {
+    } else if triangles.len() <= 64 {
         2
-    } else if triangles.len() <= 96 {
+    } else if triangles.len() <= 256 {
         1
     } else {
         0
@@ -4240,73 +4255,7 @@ fn draw_obj(
     single_selection: bool,
 ) {
     let (layer_index, obj_index) = key;
-    let adjust_color = |mut c: Color32| -> Color32 {
-        for eff in &obj.effects {
-            if let LiveEffect::ColorAdjust {
-                brightness,
-                contrast,
-                saturation,
-                enabled: true,
-            } = eff
-            {
-                let mut r = c.r() as f32 / 255.0;
-                let mut g = c.g() as f32 / 255.0;
-                let mut b = c.b() as f32 / 255.0;
-                let lum = 0.299 * r + 0.587 * g + 0.114 * b;
-                let sat = (1.0 + *saturation).max(0.0);
-                r = lum + (r - lum) * sat;
-                g = lum + (g - lum) * sat;
-                b = lum + (b - lum) * sat;
-                let con = (1.0 + *contrast).max(0.05);
-                r = (r - 0.5) * con + 0.5 + *brightness;
-                g = (g - 0.5) * con + 0.5 + *brightness;
-                b = (b - 0.5) * con + 0.5 + *brightness;
-                c = Color32::from_rgba_unmultiplied(
-                    (r.clamp(0.0, 1.0) * 255.0).round() as u8,
-                    (g.clamp(0.0, 1.0) * 255.0).round() as u8,
-                    (b.clamp(0.0, 1.0) * 255.0).round() as u8,
-                    c.a(),
-                );
-            }
-            if let LiveEffect::Levels {
-                black,
-                white,
-                gamma,
-                enabled: true,
-            } = eff
-            {
-                c = Color32::from_rgba_unmultiplied(
-                    LiveEffect::apply_levels_channel(c.r(), *black, *white, *gamma),
-                    LiveEffect::apply_levels_channel(c.g(), *black, *white, *gamma),
-                    LiveEffect::apply_levels_channel(c.b(), *black, *white, *gamma),
-                    c.a(),
-                );
-            }
-            if let LiveEffect::Curves {
-                points,
-                enabled: true,
-            } = eff
-            {
-                let lut = LiveEffect::curves_lut(points);
-                c = Color32::from_rgba_unmultiplied(
-                    lut[c.r() as usize],
-                    lut[c.g() as usize],
-                    lut[c.b() as usize],
-                    c.a(),
-                );
-            }
-            if let LiveEffect::ConvertToAlpha { enabled: true } = eff {
-                // Preview parity with the raster path: dark becomes opaque
-                // black. (Noise/sharpen/find-edges/motion are raster-only
-                // kernels; they apply in export and bitmap flattening.)
-                let lum =
-                    0.299 * f32::from(c.r()) + 0.587 * f32::from(c.g()) + 0.114 * f32::from(c.b());
-                let a = ((255.0 - lum) * f32::from(c.a()) / 255.0).round() as u8;
-                c = Color32::from_rgba_unmultiplied(0, 0, 0, a);
-            }
-        }
-        c
-    };
+    let adjust_color = |c: Color32| crate::doc::adjust_color_for_effects(c, &obj.effects);
     let fill = obj.fill.map(|c| adjust_color(c).gamma_multiply(alpha));
     let stroke = obj
         .stroke
@@ -4390,7 +4339,12 @@ fn draw_obj(
                         let w_sum: f32 = weights.iter().sum::<f32>().max(0.001);
                         let rect_ext = if solid_exts.len() == 1 {
                             match &obj.kind {
-                                Shape::Rect { min, max, .. } => {
+                                Shape::Rect {
+                                    min,
+                                    max,
+                                    corner_radius,
+                                    ..
+                                } if *corner_radius <= 0.5 => {
                                     let a = to_screen(origin, zoom, *min) + offset;
                                     let b = to_screen(origin, zoom, *max) + offset;
                                     Some((Rect::from_min_max(a.min(b), a.max(b)), solid_exts[0]))
@@ -4897,17 +4851,6 @@ fn draw_obj(
                             obj.stroke_style,
                             obj.stroke_edge,
                         );
-                    }
-                    if obj.stroke.is_some() && obj.width > 0.0 {
-                        paint_styled_polyline(
-                            painter,
-                            &pts,
-                            true,
-                            sw,
-                            stroke,
-                            obj.stroke_style,
-                            obj.stroke_edge,
-                        );
                         for hole in &obj.path_holes {
                             if hole.len() > 2 {
                                 let hpts: Vec<Pos2> =
@@ -4951,6 +4894,8 @@ fn draw_obj(
                 .contains_key(font_family.as_str())
             {
                 egui::FontFamily::Name(std::sync::Arc::from(font_family.as_str()))
+            } else if font_family.eq_ignore_ascii_case("Monospace") {
+                egui::FontFamily::Monospace
             } else {
                 egui::FontFamily::Proportional
             };

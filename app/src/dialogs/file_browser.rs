@@ -504,9 +504,9 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                 Vec2::new(96.0, 20.0),
                 egui::Label::new(RichText::new("File name:").small().strong().color(p.text)),
             );
-            let name_edit = ui.add(
-                egui::TextEdit::singleline(&mut app.file_dialog_name).desired_width(f32::INFINITY),
-            );
+            let w = ui.available_width().clamp(140.0, 460.0);
+            let name_edit =
+                ui.add(egui::TextEdit::singleline(&mut app.file_dialog_name).desired_width(w));
             if name_edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                 confirm_now = true;
             }

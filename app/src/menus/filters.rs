@@ -79,6 +79,13 @@ pub fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
                     enabled: true,
                 });
             }
+            if nav.row(ui, p, true, "Color Fill", "") {
+                app.add_live_effect(LiveEffect::ColorFill {
+                    color: Color32::from_rgb(235, 64, 52),
+                    opacity: 1.0,
+                    enabled: true,
+                });
+            }
             if nav.row(ui, p, true, "Curves", "") {
                 app.add_live_effect(LiveEffect::Curves {
                     points: vec![(0.0, 0.0), (0.5, 0.5), (1.0, 1.0)],

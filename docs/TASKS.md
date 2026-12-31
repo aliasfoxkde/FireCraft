@@ -2,12 +2,14 @@
 
 This is the repository-wide task index. CS6 feature-parity tasks live in [AUDIT-AND-ATOMIC-TASKS.md](AUDIT-AND-ATOMIC-TASKS.md); large workstreams keep their scoped atomic ledgers linked below and from [docs/README.md](README.md).
 
-## Current Execution Queue (Updated 2026-12-30 — `origin/main` `e09f02f1`)
+## Current Execution Queue (Updated 2026-12-30 — `origin/main` `21c9875d`)
 
+> **Session Audit & Regression Ledger:** See [SESSION-AUDIT-AND-REGRESSION-LEDGER-2026-12-30.md](audits/SESSION-AUDIT-AND-REGRESSION-LEDGER-2026-12-30.md) for the verified 9-PR matrix, `PR #447`/`#448`/`#452` split-regression findings (24 deleted `edit.rs` tests, 14 orphan files, 4 reverted header fixes), and P0–P3 hardening checklist.  
 > **Handoff & Branch Audit:** See [AGENT-HANDOFF-2026-12-29.md](history/AGENT-HANDOFF-2026-12-29.md) and [BRANCH-AND-WORKTREE-AUDIT-2026-12-29.md](audits/BRANCH-AND-WORKTREE-AUDIT-2026-12-29.md).
 
 | ID | Status | Next action |
 |---|---|---|
+| **AUD-30** | IN PROGRESS | Complete P0 merges (`#442`, `#479`, `#480`), verify live Pages rebuild, then land P1 hardening PR (restore 24 deleted `edit.rs` tests, remove 13 orphan duplicates, add `scripts/check_orphans.py` to CI, restore `pending_version_nav`, fix `snap_selected_to_pixel`, clamp 4 `desired_width(f32::INFINITY)` dialogs). Full ledger: [SESSION-AUDIT-AND-REGRESSION-LEDGER-2026-12-30.md](audits/SESSION-AUDIT-AND-REGRESSION-LEDGER-2026-12-30.md). |
 | **SE-01** | IN PROGRESS | Systematic enhancement integration is underway on isolated branch `work/systematic-enhancements-2026-12-28`, based on `817c5f3e99e345a880c3457d3551793e36b7beaf`. Follow the [ordered integration plan](planning/SYSTEMATIC-ENHANCEMENTS-PLAN-2026-12-28.md) and [atomic ledger](tasks/SYSTEMATIC-ENHANCEMENTS-TASKS-2026-12-28.md). Mobile, extension, IDE/Hybrid, Whiteboard, SimpleSculpt3D and Diagram Studio acceptance stays open until exact-SHA evidence is attached. |
 | **RLS-48** | RESOLVED | `docs/releases/v0.4.8.md` is tracked on `origin/main` and both `v0.4.8` and `v0.4.9` GitHub releases are published. |
 | **RLS-49B** | RESOLVED | `v0.4.10` released: PR #477 squash-merged (`e09f02f1`), annotated tag `v0.4.10` cut and pushed; release workflow (desktop + web artifacts) running. Version stamped (19 manifests), changelog regenerated (145 entries), release notes at `docs/releases/v0.4.10.md`. |
