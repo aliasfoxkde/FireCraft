@@ -9,7 +9,6 @@
 
 use crate::app::{FileMode, FireCraft, PanelId, Tool};
 use crate::colors;
-use crate::constants;
 use crate::doc::{AutoShapeKind, BlendMode, GradientFill, LiveEffect, Obj, Shape};
 use crate::icons;
 
