@@ -3,6 +3,7 @@
 ## Current systematic integration
 - [Systematic Enhancements Plan — 2026-12-28](planning/SYSTEMATIC-ENHANCEMENTS-PLAN-2026-12-28.md) — branch-isolated execution order and cross-workstream acceptance gates for mobile, extensions, Diagram Studio and release certification.
 - [Systematic Enhancements Task Ledger — 2026-12-28](tasks/SYSTEMATIC-ENHANCEMENTS-TASKS-2026-12-28.md) — atomic status and exact-SHA evidence receipts.
+- [Session Postmortem and Learnings — 2026-12-31](audits/SESSION-POSTMORTEM-AND-LEARNINGS-2026-12-31.md) — exact merge/check receipts, worktree and release findings, and process changes from the current consolidation.
 - [Whiteboard Extension POC Design — 2026-12-29](planning/WHITEBOARD-POC-IMPLEMENTATION-2026-12-29.md) — minimal integration over canonical tools, document, and history.
 - [Hybrid Editor Extension POC Design — 2026-12-29](planning/HYBRID-EDITOR-POC-IMPLEMENTATION-2026-12-29.md) — one persisted note source across Notepad, Markdown, and supported formatted preview modes.
 - [Agentic IDE Extension POC Design — 2026-12-29](planning/AGENTIC-IDE-POC-IMPLEMENTATION-2026-12-29.md) — local Monaco bundle, browser host bridge, settings, and preview boundary.
