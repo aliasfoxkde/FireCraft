@@ -9726,6 +9726,7 @@ impl FireCraft {
         }
     }
 
+    #[allow(dead_code)] // Only used in wasm32 builds
     pub fn apply_pwa_update(&mut self) {
         #[cfg(target_arch = "wasm32")]
         {
