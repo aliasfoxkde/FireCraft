@@ -5001,17 +5001,6 @@ fn draw_obj(
                             obj.stroke_style,
                             obj.stroke_edge,
                         );
-                    }
-                    if obj.stroke.is_some() && obj.width > 0.0 {
-                        paint_styled_polyline(
-                            painter,
-                            &pts,
-                            true,
-                            sw,
-                            stroke,
-                            obj.stroke_style,
-                            obj.stroke_edge,
-                        );
                         for hole in &obj.path_holes {
                             if hole.len() > 2 {
                                 let hpts: Vec<Pos2> =
