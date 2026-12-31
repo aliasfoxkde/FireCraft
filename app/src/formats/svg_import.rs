@@ -400,7 +400,7 @@ fn resolve_gradient_defs(
                 let cx = r.cx.unwrap_or(0.5);
                 let cy = r.cy.unwrap_or(0.5);
                 let rad = r.r.unwrap_or(0.5);
-                (cx, cy, cx + rad, cy)
+                (cx - rad, cy, cx + rad, cy)
             } else {
                 (
                     r.x1.unwrap_or(0.0),

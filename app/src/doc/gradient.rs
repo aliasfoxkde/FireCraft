@@ -591,7 +591,7 @@ impl GradientFill {
 
         let raw = match self.kind {
             GradientKind::Linear => rel.dot(axis) / length_sq,
-            GradientKind::Radial => rel.length() / len,
+            GradientKind::Radial => from_center.length() / half_len,
             GradientKind::Rectangle => {
                 let u = from_center.dot(dir).abs() / half_len;
                 let v = from_center.dot(perp_dir).abs() / half_len;
@@ -654,7 +654,7 @@ impl GradientFill {
                 let t = (rel.dot(axis) / length_sq).clamp(0.0, 1.0);
                 (t * 2.0 - 1.0).abs()
             }
-            GradientKind::Diamond => (rel.x.abs() + rel.y.abs()) / len,
+            GradientKind::Diamond => (from_center.x.abs() + from_center.y.abs()) / half_len,
         };
         if raw.is_finite() {
             raw.clamp(0.0, 1.0)

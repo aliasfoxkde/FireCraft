@@ -1,4 +1,5 @@
 use super::*;
+use crate::geometry::pen_preview_points;
 use crate::canvas::render::paint_gradient;
 use crate::doc::{Document, GradientFill, Layer, Page, PathHandles};
 

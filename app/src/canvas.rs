@@ -3838,11 +3838,11 @@ fn paint_gradient_mesh(
         || gradient.has_opacity_variation();
     let levels = if !needs_subdivision {
         0
-    } else if triangles.len() <= 8 {
+    } else if triangles.len() <= 16 {
         3
-    } else if triangles.len() <= 32 {
+    } else if triangles.len() <= 64 {
         2
-    } else if triangles.len() <= 96 {
+    } else if triangles.len() <= 256 {
         1
     } else {
         0
