@@ -2615,28 +2615,14 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                         app.crop_selected_bitmap();
                         close_menu = true;
                     }
+                    if ctx_menu_row(ui, p, true, "Bitmap Options (Resize / DPI)…", "") {
+                        app.open_image_size_dialog();
+                        close_menu = true;
+                    }
                 }
                 ui.separator();
                 if is_path && ctx_menu_row(ui, p, true, "Edit Path Points (Subselect)", "A") {
                     app.set_tool(Tool::Subselect);
-                    close_menu = true;
-                }
-                if is_text
-                    && ctx_menu_row(
-                        ui,
-                        p,
-                        true,
-                        "Convert to Paths (Text Outlines)",
-                        "Ctrl+Shift+P",
-                    )
-                {
-                    app.convert_selected_text_to_outlines();
-                    close_menu = true;
-                } else if !is_bitmap
-                    && !is_text
-                    && ctx_menu_row(ui, p, !is_path, "Convert to Path", "Ctrl+Shift+P")
-                {
-                    app.convert_selected_to_path();
                     close_menu = true;
                 }
                 if multi_sel || is_path {
@@ -2673,14 +2659,36 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                         }
                     }
                 });
-                if ctx_menu_row(ui, p, true, "Flatten Selection", "Ctrl+Alt+Shift+Z") {
-                    app.flatten_selected_to_bitmap();
-                    close_menu = true;
-                }
-                if ctx_menu_row(ui, p, true, "Convert to Symbol…", "F8") {
-                    app.convert_selection_to_symbol();
-                    close_menu = true;
-                }
+                ui.menu_button("  Convert to…", |ui| {
+                    if is_text {
+                        if ctx_submenu_row(ui, p, true, "Path (Text Outlines)", "Ctrl+Shift+P") {
+                            app.convert_selected_text_to_outlines();
+                            close_menu = true;
+                            ui.close();
+                        }
+                    } else if !is_bitmap && ctx_submenu_row(ui, p, !is_path, "Path", "Ctrl+Shift+P")
+                    {
+                        app.convert_selected_to_path();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(
+                        ui,
+                        p,
+                        true,
+                        "Bitmap (Flatten Selection)",
+                        "Ctrl+Alt+Shift+Z",
+                    ) {
+                        app.flatten_selected_to_bitmap();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(ui, p, true, "Symbol…", "F8") {
+                        app.convert_selection_to_symbol();
+                        close_menu = true;
+                        ui.close();
+                    }
+                });
                 ui.menu_button("  Symbol / Slice / Export", |ui| {
                     if ctx_submenu_row(ui, p, true, "Snap To Pixel", "") {
                         app.snap_selected_to_pixel();

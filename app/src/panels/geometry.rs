@@ -5,6 +5,17 @@
 
 use eframe::egui::{Pos2, Rect, Vec2};
 
+/// Clamps the panel tab hit area between the leading chevron and right-side controls.
+pub fn panel_tabs_clip_rect(header_rect: Rect, chevron_rect: Rect, controls_width: f32) -> Rect {
+    Rect::from_min_max(
+        Pos2::new(chevron_rect.right(), header_rect.top()),
+        Pos2::new(
+            (header_rect.right() - controls_width).max(chevron_rect.right()),
+            header_rect.bottom(),
+        ),
+    )
+}
+
 /// Keeps an anchored popover inside the visible workspace while honoring its preferred side.
 pub fn bounded_popover_rect(
     anchor: Pos2,
@@ -241,6 +252,18 @@ mod tests {
 
     fn bounds() -> Rect {
         Rect::from_min_size(Pos2::ZERO, Vec2::new(1400.0, 900.0))
+    }
+
+    #[test]
+    fn panel_tabs_clip_ends_before_right_side_controls() {
+        let header = Rect::from_min_size(Pos2::new(10.0, 20.0), Vec2::new(100.0, 24.0));
+        let chevron = Rect::from_min_size(Pos2::new(10.0, 20.0), Vec2::new(18.0, 24.0));
+
+        let clip = panel_tabs_clip_rect(header, chevron, 40.0);
+
+        assert_eq!(clip.left(), 28.0);
+        assert_eq!(clip.right(), 70.0);
+        assert!(clip.right() <= header.right() - 40.0);
     }
 
     #[test]

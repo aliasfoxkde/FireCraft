@@ -443,6 +443,20 @@ pub fn file_info_body(ui: &mut egui::Ui, app: &mut FireCraft) -> bool {
             app.ctx.copy_text(lines.join("\n"));
             app.status = "Copied File Info summary to clipboard".to_string();
         }
+        if ui
+            .small_button("Image Preview…")
+            .on_hover_text("Open Image Preview & Export (Ctrl+Shift+X)")
+            .clicked()
+        {
+            app.open_image_preview_dialog();
+        }
+        if ui
+            .small_button("Canvas Size…")
+            .on_hover_text("Resize the document canvas")
+            .clicked()
+        {
+            app.open_canvas_size_dialog();
+        }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui.button("Close").clicked() {
                 close_requested = true;
