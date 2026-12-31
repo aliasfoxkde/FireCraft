@@ -576,12 +576,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     // Pen anchors are placed on press. Dragging from the anchor pulls a
                     // symmetric Bézier handle; Shift constrains to 45°/90° from the last anchor.
                     let target = if shift && let Some(prev) = app.pen_nodes.last().copied() {
-                        let d = doc_pos - prev;
-                        let angle = d.y.atan2(d.x);
-                        let snapped = (angle / std::f32::consts::FRAC_PI_4).round()
-                            * std::f32::consts::FRAC_PI_4;
-                        let len = d.length();
-                        prev + Vec2::new(snapped.cos() * len, snapped.sin() * len)
+                        crate::geometry::snap_angle_45(prev, doc_pos)
                     } else {
                         doc_pos
                     };
@@ -1394,7 +1389,20 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         let hovering_close =
             spts.len() >= 3 && cursor_screen.is_some_and(|cp| (cp - spts[0]).length() <= 12.0);
         if let (Some(&last), Some(cp)) = (spts.last(), cursor_screen) {
-            let target = if hovering_close { spts[0] } else { cp };
+            let target = if hovering_close {
+                spts[0]
+            } else if ui.input(|i| i.modifiers.shift) {
+                to_screen(
+                    origin,
+                    zoom,
+                    crate::geometry::snap_angle_45(
+                        *app.polygon_lasso_nodes.last().unwrap_or(&Vec2::ZERO),
+                        (cp.to_vec2() - origin) / zoom.max(0.01),
+                    ),
+                )
+            } else {
+                cp
+            };
             painter.add(egui::Shape::dashed_line(
                 &[last, target],
                 Stroke::new(1.4, app.palette.selection),
@@ -1437,10 +1445,15 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     // In-progress Pen contour: placed anchors, rubber-band segment to the pointer, and a
     // highlighted first anchor that closes the path when clicked.
     if app.tool == Tool::Path && !app.pen_nodes.is_empty() {
-        let preview_points = pen_preview_points(
+        let pen_cursor = crate::geometry::snap_optional_45(
+            app.pen_nodes.last().copied(),
+            app.cursor_doc_pos,
+            ui.input(|i| i.modifiers.shift),
+        );
+        let preview_points = crate::geometry::pen_preview_points(
             &app.pen_nodes,
             &app.pen_handles,
-            app.cursor_doc_pos,
+            pen_cursor,
             0.5 / zoom.max(0.01),
         );
         if preview_points.len() > 1 {
@@ -1580,96 +1593,6 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     let _ = cursor_overlay;
 }
 
-fn pen_preview_points(
-    nodes: &[Vec2],
-    handles: &[crate::doc::PathHandles],
-    cursor: Option<Vec2>,
-    tolerance: f32,
-) -> Vec<Vec2> {
-    let Some(cursor) = cursor else {
-        return crate::geometry::flatten_path(nodes, handles, false, tolerance);
-    };
-
-    let mut preview_nodes = nodes.to_vec();
-    preview_nodes.push(cursor);
-    let mut preview_handles: Vec<_> = handles.iter().take(nodes.len()).copied().collect();
-    preview_handles.resize(preview_nodes.len(), crate::doc::PathHandles::default());
-    crate::geometry::flatten_path(&preview_nodes, &preview_handles, false, tolerance)
-}
-
-/// Lightweight built-in spell-check & duplicate-word scanner for the floating Text toolbar.
-fn find_text_spelling_issues(text: &str) -> Vec<(String, String)> {
-    const COMMON_TYPOS: &[(&str, &str)] = &[
-        ("teh", "the"),
-        ("recieve", "receive"),
-        ("seperate", "separate"),
-        ("occured", "occurred"),
-        ("untill", "until"),
-        ("wich", "which"),
-        ("thier", "their"),
-        ("definately", "definitely"),
-        ("accomodate", "accommodate"),
-        ("wierd", "weird"),
-        ("alot", "a lot"),
-        ("dont", "don't"),
-        ("cant", "can't"),
-        ("wont", "won't"),
-        ("didnt", "didn't"),
-        ("doesnt", "doesn't"),
-        ("isnt", "isn't"),
-        ("arent", "aren't"),
-        ("wasnt", "wasn't"),
-        ("werent", "werent"),
-        ("shouldnt", "shouldn't"),
-        ("wouldnt", "wouldn't"),
-        ("couldnt", "couldn't"),
-        ("havent", "haven't"),
-        ("hasnt", "hasn't"),
-        ("youre", "you're"),
-        ("theyre", "they're"),
-        ("adress", "address"),
-        ("becuase", "because"),
-        ("beleive", "believe"),
-        ("calender", "calendar"),
-        ("commited", "committed"),
-        ("concious", "conscious"),
-        ("enviroment", "environment"),
-        ("goverment", "government"),
-        ("independant", "independent"),
-        ("neccessary", "necessary"),
-        ("occurence", "occurrence"),
-        ("persistant", "persistent"),
-        ("publically", "publicly"),
-        ("recomend", "recommend"),
-        ("refered", "referred"),
-        ("sucessful", "successful"),
-        ("tommorow", "tomorrow"),
-        ("truely", "truly"),
-    ];
-    let mut issues = Vec::new();
-    let mut prev_lower = String::new();
-    for raw in text.split_whitespace() {
-        let word = raw.trim_matches(|c: char| !c.is_alphabetic() && c != '\'');
-        if word.is_empty() {
-            continue;
-        }
-        let lower = word.to_ascii_lowercase();
-        if !prev_lower.is_empty() && lower == prev_lower {
-            let dup = format!("{word} {word}");
-            if !issues.iter().any(|(w, _)| w == &dup) {
-                issues.push((dup, word.to_string()));
-            }
-        }
-        for &(typo, fix) in COMMON_TYPOS {
-            if lower == typo && fix != typo && !issues.iter().any(|(w, _)| w == word) {
-                issues.push((word.to_string(), fix.to_string()));
-            }
-        }
-        prev_lower = lower;
-    }
-    issues
-}
-
 fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom: f32) {
     let inline_active = app.inline_text_edit_obj.is_some();
     let obj_idx = if let Some(i) = app.inline_text_edit_obj {
@@ -1734,7 +1657,17 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
     };
 
     let p = app.palette;
-    let text_h = (size * zoom).clamp(11.0, 72.0);
+    let text_h = (size * zoom).clamp(11.0, 240.0);
+    let obj_wrap_w = app
+        .doc()
+        .page()
+        .layers
+        .get(layer)
+        .and_then(|l| l.objects.get(obj_idx))
+        .and_then(|o| o.text_style.wrap_width);
+    let editor_w = obj_wrap_w
+        .map(|w| (w * zoom).max(60.0))
+        .unwrap_or_else(|| (text_h * 4.5).clamp(240.0, 640.0));
     let line_count = text.split('\n').count().max(1);
     let screen_pos = to_screen(origin, zoom, at);
     let area_pos = pos2(screen_pos.x, screen_pos.y - text_h * line_count as f32);
@@ -1756,7 +1689,7 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
             (screen.bottom() - 42.0).max(screen.top() + 28.0),
         ),
     );
-    let issues = find_text_spelling_issues(&text);
+    let issues = text::find_text_spelling_issues(&text);
     let mut fix_single: Option<(String, String)> = None;
     let mut fix_all = false;
     let toolbar_resp = egui::Area::new(ui.make_persistent_id(("floating_text_toolbar", obj_idx)))
@@ -1909,13 +1842,27 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
                         } else {
                             FontId::proportional(text_h)
                         };
+                        let mut layouter =
+                            |ui: &egui::Ui, buf: &dyn egui::TextBuffer, wrap_width: f32| {
+                                let job = text::inline_text_layout_job(
+                                    buf.as_str(),
+                                    font_id.clone(),
+                                    bold,
+                                    italic,
+                                    underline,
+                                    align,
+                                    fill,
+                                    wrap_width,
+                                );
+                                ui.fonts_mut(|f| f.layout_job(job))
+                            };
                         let te = egui::TextEdit::multiline(&mut text)
-                            .font(font_id)
                             .text_color(fill)
                             .hint_text("Type text…")
                             .frame(egui::Frame::NONE)
-                            .desired_width(260.0)
-                            .desired_rows(1);
+                            .desired_width(editor_w)
+                            .desired_rows(1)
+                            .layouter(&mut layouter);
                         let resp = ui.add(te);
                         resp.widget_info(|| {
                             egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Canvas text")
@@ -3713,6 +3660,8 @@ fn paint_silhouette(
                 .contains_key(font_family.as_str())
             {
                 egui::FontFamily::Name(std::sync::Arc::from(font_family.as_str()))
+            } else if font_family.eq_ignore_ascii_case("Monospace") {
+                egui::FontFamily::Monospace
             } else {
                 egui::FontFamily::Proportional
             };
@@ -3857,11 +3806,11 @@ fn paint_gradient_mesh(
         || gradient.has_opacity_variation();
     let levels = if !needs_subdivision {
         0
-    } else if triangles.len() <= 8 {
+    } else if triangles.len() <= 16 {
         3
-    } else if triangles.len() <= 32 {
+    } else if triangles.len() <= 64 {
         2
-    } else if triangles.len() <= 96 {
+    } else if triangles.len() <= 256 {
         1
     } else {
         0
@@ -5064,6 +5013,8 @@ fn draw_obj(
                 .contains_key(font_family.as_str())
             {
                 egui::FontFamily::Name(std::sync::Arc::from(font_family.as_str()))
+            } else if font_family.eq_ignore_ascii_case("Monospace") {
+                egui::FontFamily::Monospace
             } else {
                 egui::FontFamily::Proportional
             };

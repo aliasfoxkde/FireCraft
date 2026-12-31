@@ -1276,6 +1276,7 @@ pub struct FireCraft {
     pub canvas_preset_name_draft: String,
     pub new_doc_bg: [f32; 3],
     pub new_doc_transparent: bool,
+    pub app_defaults: crate::app_defaults::AppDefaults,
     pub show_file_dialog: bool,
     pub file_dialog_needs_position: bool,
     pub file_dialog_last_viewport_size: Option<Vec2>,
@@ -1671,6 +1672,7 @@ impl FireCraft {
             canvas_preset_name_draft: String::new(),
             new_doc_bg: [1.0, 1.0, 1.0],
             new_doc_transparent: false,
+            app_defaults: crate::app_defaults::AppDefaults::default(),
             show_file_dialog: false,
             file_dialog_needs_position: true,
             file_dialog_last_viewport_size: None,
@@ -2523,16 +2525,12 @@ impl FireCraft {
 
     pub fn set_selected_fill(&mut self, color: Option<Color32>) {
         self.push_undo("Edit Fill");
-        self.with_selection_mut(|obj| {
-            obj.fill = color;
-            // Editing the solid Fill swatch switches the object back to a flat fill.
-            obj.gradient = None;
-        });
+        self.with_selection_mut(|obj| Self::apply_fill_recursive(obj, color));
     }
 
     pub fn set_selected_stroke(&mut self, color: Option<Color32>) {
         self.push_undo("Edit Stroke");
-        self.with_selection_mut(|obj| obj.stroke = color);
+        self.with_selection_mut(|obj| Self::apply_stroke_recursive(obj, color));
     }
 
     pub fn set_selected_width(&mut self, width: f32) {
@@ -6529,9 +6527,15 @@ impl FireCraft {
             _ => {
                 let mut cur = doc_pos;
                 if shift {
-                    let d = cur - drag.start;
-                    let side = d.x.abs().max(d.y.abs());
-                    cur = drag.start + Vec2::new(side * d.x.signum(), side * d.y.signum());
+                    if matches!(drag.kind, DragKind::KnifeCut)
+                        || (matches!(drag.kind, DragKind::Create) && self.tool == Tool::Line)
+                    {
+                        cur = crate::geometry::snap_angle_45(drag.start, cur);
+                    } else {
+                        let d = cur - drag.start;
+                        let side = d.x.abs().max(d.y.abs());
+                        cur = drag.start + Vec2::new(side * d.x.signum(), side * d.y.signum());
+                    }
                 }
                 drag.current = cur;
             }
@@ -6608,15 +6612,10 @@ impl FireCraft {
             self.snap_pos(raw_doc_pos)
         };
         if shift && matches!(drag.kind, DragKind::Create | DragKind::KnifeCut) {
-            let d = doc_pos - drag.start;
             if self.tool == Tool::Line || matches!(drag.kind, DragKind::KnifeCut) {
-                let len = d.length();
-                if len > 0.01 {
-                    let step = std::f32::consts::FRAC_PI_4;
-                    let ang = (d.y.atan2(d.x) / step).round() * step;
-                    doc_pos = drag.start + Vec2::new(ang.cos() * len, ang.sin() * len);
-                }
+                doc_pos = crate::geometry::snap_angle_45(drag.start, doc_pos);
             } else {
+                let d = doc_pos - drag.start;
                 let side = d.x.abs().max(d.y.abs());
                 doc_pos = drag.start + Vec2::new(side * d.x.signum(), side * d.y.signum());
             }
@@ -7199,13 +7198,8 @@ impl FireCraft {
     }
 
     pub fn new_document(&mut self, width: f32, height: f32) {
-        self.new_document_with_options(
-            width,
-            height,
-            constants::EXPORT_DEFAULT_DPI,
-            Color32::WHITE,
-            false,
-        );
+        let (bg, tr) = self.app_defaults.resolve_canvas_bg(&self.palette);
+        self.new_document_with_options(width, height, self.app_defaults.doc_dpi, bg, tr);
     }
 
     pub fn new_document_with_options(
@@ -7434,7 +7428,7 @@ impl FireCraft {
     }
 
     pub fn open_preferences_tab(&mut self, tab: usize) {
-        self.prefs_tab = tab.min(4);
+        self.prefs_tab = tab.min(5);
         self.prefs_draft_theme = self.theme_mode;
         self.prefs_draft_grid = self.grid_size;
         self.prefs_draft_grid_subdiv = self.grid_subdivisions;
@@ -7472,6 +7466,7 @@ impl FireCraft {
             "infinite_canvas": self.infinite_canvas,
             "show_edges": self.show_edges,
             "show_tooltips": self.show_tooltips,
+            "defaults": self.app_defaults.to_json_value(),
         });
         serde_json::to_string_pretty(&payload).unwrap_or_else(|_| "{}".to_string())
     }
@@ -7547,35 +7542,15 @@ impl FireCraft {
         if let Some(v) = obj.get("show_tooltips").and_then(|v| v.as_bool()) {
             self.show_tooltips = v;
         }
+        if let Some(d) = obj.get("defaults").and_then(|v| v.as_object()) {
+            self.app_defaults.merge_from_json(d);
+        }
         self.status = "Imported FireCraft preferences".to_string();
         Ok(())
     }
 
     pub fn reset_preferences_defaults(&mut self) {
-        self.set_theme(ThemeMode::System);
-        self.show_rulers = true;
-        self.show_grid = false;
-        self.grid_size = 16.0;
-        self.show_guides = true;
-        self.snap_to_grid = false;
-        self.snap_to_guides = true;
-        self.snap_to_objects = true;
-        self.snap_rotation_angles = true;
-        self.snap_to_canvas_center = true;
-        self.snap_tolerance = 6.0;
-        self.align_to_canvas = false;
-        self.infinite_canvas = false;
-        self.show_edges = true;
-        self.show_tooltips = true;
-        self.prefs_draft_theme = self.theme_mode;
-        self.prefs_draft_grid = self.grid_size;
-        self.prefs_draft_snap_grid = self.snap_to_grid;
-        self.prefs_draft_snap_guides = self.snap_to_guides;
-        self.prefs_draft_snap_objects = self.snap_to_objects;
-        self.prefs_draft_snap_rotation_angles = self.snap_rotation_angles;
-        self.prefs_draft_align_canvas = self.align_to_canvas;
-        self.prefs_import_json = self.export_preferences_json();
-        self.status = "Preferences reset to defaults".to_string();
+        crate::app_defaults::reset_preferences_defaults(self);
     }
 
     /// Resolves the portable `FireCraft.config` path on native (next to the executable,

@@ -19,6 +19,7 @@ impl FireCraft {
     /// Used by the Layers context menu's explicit "Delete Object" command.
     pub fn delete_selected_object(&mut self) {
         self.bitmap_selection = None;
+        self.selected_group_path.clear();
         self.delete_selected();
     }
 
@@ -30,6 +31,70 @@ impl FireCraft {
                 self.status = "Nothing to delete inside marquee selection".to_string();
             }
             return;
+        }
+        // When Subselection targets a child inside a Group, delete only that child
+        // instead of destroying the entire parent group.
+        if let Some(top_idx) = self.selected
+            && !self.selected_group_path.is_empty()
+            && self.selected_set.len() <= 1
+            && self.selected_extra_layers.is_empty()
+        {
+            let path = self.selected_group_path.clone();
+            let layer = self.selected_layer;
+            self.push_undo("Delete Group Member");
+            fn remove_group_child(obj: &mut Obj, path: &[usize]) -> bool {
+                let Some((&idx, rest)) = path.split_first() else {
+                    return false;
+                };
+                let Shape::Group { children } = &mut obj.kind else {
+                    return false;
+                };
+                if idx >= children.len() {
+                    return false;
+                }
+                if rest.is_empty() {
+                    children.remove(idx);
+                    true
+                } else {
+                    remove_group_child(&mut children[idx], rest)
+                }
+            }
+            let (removed, top_emptied) = {
+                let page = self.doc_mut().page_mut();
+                let mut removed = false;
+                let mut top_emptied = false;
+                if let Some(top_obj) = page
+                    .layers
+                    .get_mut(layer)
+                    .and_then(|l| l.objects.get_mut(top_idx))
+                {
+                    removed = remove_group_child(top_obj, &path);
+                    top_emptied =
+                        matches!(&top_obj.kind, Shape::Group { children } if children.is_empty());
+                }
+                if removed {
+                    if top_emptied
+                        && let Some(l) = page.layers.get_mut(layer)
+                        && top_idx < l.objects.len()
+                    {
+                        l.objects.remove(top_idx);
+                    }
+                    page.sync_state();
+                }
+                (removed, top_emptied)
+            };
+            if removed {
+                if top_emptied {
+                    self.clear_selection();
+                } else {
+                    self.selected_group_path.clear();
+                    self.selected_path_nodes.clear();
+                }
+                self.textures.clear();
+                self.status = "Deleted object inside group".to_string();
+                return;
+            }
+            self.discard_gesture_snapshot();
         }
         let mut indices = self.selected_set.clone();
         if let Some(s) = self.selected

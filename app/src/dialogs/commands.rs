@@ -53,9 +53,10 @@ pub fn saved_commands_dialog(app: &mut FireCraft) {
             ui.add_space(4.0);
             ui.horizontal(|ui| {
                 ui.label("New command:");
+                let w = ui.available_width().clamp(120.0, 360.0);
                 ui.add(
                     egui::TextEdit::singleline(&mut app.new_command_name)
-                        .desired_width(f32::INFINITY)
+                        .desired_width(w)
                         .hint_text("Name this command"),
                 );
             });

@@ -1504,7 +1504,7 @@ pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
                 app.align_selected_to_canvas(mode);
             }
         }
-        let gap = ((ui.available_width() - 88.0).clamp(16.0, 44.0)).round();
+        let gap = (ui.available_width() - 84.0).max(8.0).round();
         ui.add_space(gap);
         for (icon, mode, tip) in [
             (icons::AlignIcon::AlignTop, "top", "Align Top Edge"),
@@ -1547,7 +1547,7 @@ pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
                 app.distribute_selected(mode);
             }
         }
-        let gap = ((ui.available_width() - 88.0).clamp(16.0, 44.0)).round();
+        let gap = (ui.available_width() - 84.0).max(8.0).round();
         ui.add_space(gap);
         for (icon, mode, tip) in [
             (
@@ -1622,7 +1622,7 @@ pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
             });
         });
 
-        ui.add_space(8.0);
+        ui.add_space((ui.available_width() - 150.0).max(8.0).round());
 
         ui.vertical(|ui| {
             ui.label(RichText::new("Space:").small().color(p.text_dim));
