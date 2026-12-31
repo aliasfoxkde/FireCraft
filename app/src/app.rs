@@ -6140,6 +6140,81 @@ impl FireCraft {
         }
     }
 
+    fn cleanup_empty_erased_bitmaps(&mut self, path: &[Vec2]) {
+        self.eraser_stroke_orig_alpha.clear();
+        self.eraser_stroke_max_strength.clear();
+        let radius = (self.brush_size / 2.0).max(0.5);
+        let layer_idx = self.selected_layer;
+        let mut removed = Vec::new();
+        {
+            let page = self.doc_mut().page_mut();
+            let Some(layer_ref) = page.layers.get_mut(layer_idx) else {
+                return;
+            };
+            if !layer_ref.visible || layer_ref.locked {
+                return;
+            }
+            for i in (0..layer_ref.objects.len()).rev() {
+                let is_empty_hit = {
+                    let obj = &layer_ref.objects[i];
+                    if obj.locked || !obj.visible {
+                        false
+                    } else if let Shape::Bitmap { pixels, .. } = &obj.kind {
+                        let hit = obj.bounds().is_some_and(|(lo, hi)| {
+                            path.iter().any(|p| {
+                                p.x >= lo.x - radius
+                                    && p.x <= hi.x + radius
+                                    && p.y >= lo.y - radius
+                                    && p.y <= hi.y + radius
+                            })
+                        });
+                        hit && !pixels.is_empty()
+                            && pixels.as_chunks::<4>().0.iter().all(|px| px[3] == 0)
+                    } else {
+                        false
+                    }
+                };
+                if is_empty_hit {
+                    layer_ref.objects.remove(i);
+                    removed.push(i);
+                }
+            }
+            if !removed.is_empty() {
+                page.sync_state();
+            }
+        }
+        if removed.is_empty() {
+            return;
+        }
+        // `removed` is in descending order, so applying adjustments sequentially stays exact.
+        for rem in removed {
+            if let Some(sel) = self.selected {
+                if sel == rem {
+                    self.selected = None;
+                } else if sel > rem {
+                    self.selected = Some(sel - 1);
+                }
+            }
+            self.selected_set.retain(|&idx| idx != rem);
+            for idx in &mut self.selected_set {
+                if *idx > rem {
+                    *idx -= 1;
+                }
+            }
+            self.selected_extra_layers
+                .retain(|&(l, idx)| !(l == layer_idx && idx == rem));
+            for (l, idx) in &mut self.selected_extra_layers {
+                if *l == layer_idx && *idx > rem {
+                    *idx -= 1;
+                }
+            }
+        }
+        if self.selected.is_none() {
+            self.selected = self.selected_set.first().copied();
+        }
+        self.status = "Erased empty bitmap removed".to_string();
+    }
+
     fn ensure_bitmap_target_at(&mut self, doc_pos: Vec2) {
         let Some(layer_idx) = self.resolve_paint_layer_index() else {
             return;
@@ -7518,6 +7593,9 @@ impl FireCraft {
                 let index = self.push_object(obj);
                 self.select_single(Some(index));
                 self.status = format!("{} created", self.tool.name());
+            }
+            DragKind::Paint if self.tool == Tool::Eraser => {
+                self.cleanup_empty_erased_bitmaps(&drag.path);
             }
             DragKind::Paint
                 if drag.path.len() >= 2

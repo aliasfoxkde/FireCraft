@@ -1407,6 +1407,39 @@ mod tests {
     }
 
     #[test]
+    fn erasing_entire_bitmap_removes_empty_object_on_pointer_up() {
+        let mut app = FireCraft::new(None);
+        let index = app.push_object(Obj::new(
+            Shape::Bitmap {
+                at: Vec2::new(10.0, 10.0),
+                size: Vec2::new(4.0, 4.0),
+                pixels: vec![
+                    255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255,
+                ]
+                .into(),
+                pixel_size: Vec2::new(2.0, 2.0),
+            },
+            None,
+            None,
+        ));
+        app.select_single(Some(index));
+        app.brush_size = 20.0;
+        app.eraser_feather = 0.0;
+        app.set_tool(Tool::Eraser);
+
+        app.on_pointer_down(Vec2::new(12.0, 12.0), Vec2::ZERO, false, false, false);
+        app.on_pointer_up(Vec2::new(12.0, 12.0), false);
+
+        assert!(
+            app.doc().page().layers[app.selected_layer]
+                .objects
+                .is_empty(),
+            "fully erased transparent bitmap should be removed instead of leaving a ghost box"
+        );
+        assert_eq!(app.selected, None);
+    }
+
+    #[test]
     fn flipping_bitmap_mirrors_pixel_rows_and_columns() {
         let mut app = FireCraft::new(None);
         let index = app.push_object(Obj::new(
