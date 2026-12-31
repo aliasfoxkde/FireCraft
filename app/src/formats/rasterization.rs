@@ -323,15 +323,34 @@ pub fn draw_obj_content(
         ))
     };
     match &obj.kind {
-        Shape::Rect { min, max, .. } => {
+        Shape::Rect {
+            min,
+            max,
+            corner_radius,
+            ..
+        } => {
             let (x0, y0) = to_px(*min);
             let (x1, y1) = to_px(*max);
             let lo_x = x0.min(x1);
             let lo_y = y0.min(y1);
             let hi_x = x0.max(x1);
             let hi_y = y0.max(y1);
+            let w = (hi_x - lo_x).max(0) as f32;
+            let h = (hi_y - lo_y).max(0) as f32;
+            let r = corner_radius.clamp(0.0, w.min(h) * 0.5);
             for y in lo_y.max(0)..=hi_y.min(img.height() as i32 - 1) {
                 for x in lo_x.max(0)..=hi_x.min(img.width() as i32 - 1) {
+                    if r > 0.5 {
+                        let dx = (lo_x as f32 + r - x as f32)
+                            .max(x as f32 - (hi_x as f32 - r))
+                            .max(0.0);
+                        let dy = (lo_y as f32 + r - y as f32)
+                            .max(y as f32 - (hi_y as f32 - r))
+                            .max(0.0);
+                        if dx * dx + dy * dy > r * r {
+                            continue;
+                        }
+                    }
                     let color = fill_pixel_at(x, y);
                     let old = img.get_pixel(x as u32, y as u32);
                     img.put_pixel(x as u32, y as u32, blend(*old, color));

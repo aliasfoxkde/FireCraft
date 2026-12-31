@@ -4494,7 +4494,12 @@ fn draw_obj(
                         let w_sum: f32 = weights.iter().sum::<f32>().max(0.001);
                         let rect_ext = if solid_exts.len() == 1 {
                             match &obj.kind {
-                                Shape::Rect { min, max, .. } => {
+                                Shape::Rect {
+                                    min,
+                                    max,
+                                    corner_radius,
+                                    ..
+                                } if *corner_radius <= 0.5 => {
                                     let a = to_screen(origin, zoom, *min) + offset;
                                     let b = to_screen(origin, zoom, *max) + offset;
                                     Some((Rect::from_min_max(a.min(b), a.max(b)), solid_exts[0]))
