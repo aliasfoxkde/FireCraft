@@ -55,6 +55,8 @@
 - [ ] **`Image Size` dialog swap button & alignment** (`IN PR #487` — added `⇅` Width ↔ Height swap button next to lock, fixed `LABEL_W=64`, `VAL_W=82`, `UNIT_W=136`, equal `BOX_W=360` frames; `NOT VERIFIED LIVE`).
 - [ ] **Context menu `Convert to…` submenu** (`IN PR #487` — combines `Path` / `Path (Text Outlines)`, `Bitmap (Flatten Selection)`, and `Symbol…`; `NOT VERIFIED LIVE`).
 - [ ] **Smart/dynamic `Bitmap Options (Resize / DPI)…` right-click option** when a raster image is selected (`IN PR #487` — opens `open_image_size_dialog()`; `NOT VERIFIED LIVE`; per-object bitmap-only DPI/resampling override remains a future enhancement if needed separately from document Image Size).
+- [ ] **Bottom/new panel group header `⧉` / `≡` buttons clipped at right edge** (e.g., `Chars | Doc Lib | URL | Props` and newly created panel groups — `OPEN`, not yet fixed; inspect `app/src/panels/mod.rs:1563-1645`, reserve `ctrl_w` width before laying out tabs and clip tabs before `pop_r`).
+- [ ] **Layers panel footer action buttons cut off when resizing shorter** (`▲`/`▼`/`Merge`/`…`/folder/mask/crop/delete clipped instead of turning the layer list into a scrollable region first — `OPEN`, not yet fixed; reserve footer row height in `app/src/panels/bodies.rs` Layers body and clamp the layer list `ScrollArea` max height to `ui.available_height() - footer_h`).
 
 ### P1 — Hardening PR (Restore Dropped Tests, Orphans & Verified Code Bugs)
 - [ ] Restore the **24 deleted `edit.rs` unit tests** from `87603b63^:app/src/app/edit.rs` into `app/src/app/edit/tests.rs`.
