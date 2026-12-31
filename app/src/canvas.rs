@@ -1695,6 +1695,8 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
     let issues = text::find_text_spelling_issues(&text);
     let mut fix_single: Option<(String, String)> = None;
     let mut fix_all = false;
+    let mut move_delta = Vec2::ZERO;
+    let mut extra_action: Option<u8> = None;
     let toolbar_resp = egui::Area::new(ui.make_persistent_id(("floating_text_toolbar", obj_idx)))
         .fixed_pos(bar_pos)
         .order(egui::Order::Foreground)
@@ -1713,6 +1715,7 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+                        move_delta = text::draw_toolbar_move_grip(ui, p, zoom);
                         egui::ComboBox::from_id_salt(("flt_text_font", obj_idx))
                             .width(86.0)
                             .selected_text(font.clone())
@@ -1814,6 +1817,24 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
                                 }
                             }
                         });
+                        ui.menu_button(egui::RichText::new("⋯").small(), |ui| {
+                            for (code, lbl) in [
+                                (1u8, "UPPERCASE"),
+                                (2, "lowercase"),
+                                (3, "Title Case"),
+                                (4, "Convert to Paths"),
+                                (5, "Duplicate"),
+                                (6, "Delete"),
+                            ] {
+                                if code == 4 {
+                                    ui.separator();
+                                }
+                                if ui.button(lbl).clicked() {
+                                    extra_action = Some(code);
+                                    ui.close();
+                                }
+                            }
+                        });
                         if inline_active && ui.small_button("Done").clicked() {
                             finish = true;
                         }
@@ -1827,6 +1848,17 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
         for (bad, good) in &issues {
             text = text.replace(bad, good);
         }
+    }
+    text::apply_text_case_action(&mut text, extra_action);
+    if move_delta.length_sq() > 1e-4
+        && let Some(obj) = app
+            .doc_mut()
+            .page_mut()
+            .layers
+            .get_mut(layer)
+            .and_then(|l| l.objects.get_mut(obj_idx))
+    {
+        obj.translate(move_delta);
     }
 
     let just_opened = app.inline_text_edit_just_opened;
@@ -1925,6 +1957,17 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
         if !text.trim().is_empty() {
             obj.name = text.clone();
         }
+    }
+    if matches!(extra_action, Some(4..=6)) {
+        app.inline_text_edit_obj = None;
+        app.select_single(Some(obj_idx));
+        match extra_action {
+            Some(4) => app.convert_selected_to_path(),
+            Some(5) => app.duplicate_selected(),
+            Some(6) => app.delete_selected(),
+            _ => {}
+        }
+        return;
     }
 
     if inline_active {
