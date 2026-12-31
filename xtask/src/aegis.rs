@@ -212,6 +212,8 @@ const CLASS_NOTES: &[(&str, &str)] = &[
          fixed loopback health probes, allowed same-origin hosts, printed \
          preview URL, loopback-only bind, and local WebGL screenshot server \
          that serves FireCraft to its own Firefox review browser. The local \
+         PWA lifecycle harness's fixed loopback preview server and its \
+         documented invocation use the same local-only fixture origin. The \
          API's fixed Host/Origin allowlist and its policy tests also name \
          local-only authorities; they reject arbitrary destinations. No \
          destination is supplied by a user and no request is proxied to \

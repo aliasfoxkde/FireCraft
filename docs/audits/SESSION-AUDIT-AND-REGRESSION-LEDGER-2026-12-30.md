@@ -32,7 +32,7 @@
 | **#448** (`object.rs`) | `0aca8d38` | `+3339 / -3292` | `0` missing functions, **but orphaned `app/src/app/object_tests.rs` (30 tests)** — re-wired in PR `#442`. |
 | **#449** (`tools.rs`) | `f6256f28` | `+2629 / -2717` | `0` missing functions — clean split. |
 | **#450** (`setup.rs`) | `340e3e97` | `+2088 / -2061` | `0` missing functions — clean split. |
-| **#452** (`menus.rs`) | `f1815152` | `+2414 / -3829` | **REGRESSION (MOSTLY IN PR `#480`):** Extracted from a stale pre-`#418` snapshot — reverted `Swap`/`Hand`/`Zoom` `20×20` icons, `77%` zoom `56px .small()`, `Version` dropdown `72px "Version"`, flat borderless `Fullscreen` `.frame(false)` (all 4 restored in PR `#480`), plus dropped `pending_version_nav` and `v0.4.5` link (still open). |
+| **#452** (`menus.rs`) | `f1815152` | `+2414 / -3829` | **REGRESSION (MOSTLY FIXED):** Extracted from a stale pre-`#418` snapshot — reverted `Swap`/`Hand`/`Zoom` `20×20` icons, `77%` zoom `56px .small()`, `Version` dropdown `72px "Version"`, flat borderless `Fullscreen` `.frame(false)` (all 4 restored in PR `#480`). `pending_version_nav` was restored in PR `#474` (`f4a4c151`) and its version switching was live-checked; the explicit `v0.4.5` entry is still absent from `RELEASE_COMPARE_LINKS` and needs an owner decision because the menu now links current v0.4.10 through v0.4.7 plus “Browse All Releases.” |
 | **#453–#471** | 19 commits | `module-size-allow.txt` | **Churn loop:** 19 consecutive commits toggling `code_workspace.rs` ceiling with no code change. |
 
 ## 3. Verified Remaining Work & Hardening Checklist
@@ -66,7 +66,8 @@
   - `app/src/dialogs/setup/drafts.rs`
   - `app/src/panels/properties/{body,document_inspector,gradient,stroke_shape_column,symbol,tool_controls}.rs`
 - [ ] Add `scripts/check_orphans.py` to `main` and wire it into CI so future refactors cannot orphan modules or tests.
-- [ ] Restore **`pending_version_nav`** dropped in PR `#452` (`f1815152`).
+- [x] Restore `pending_version_nav` dropped in PR `#452` (`f1815152`); restored in PR `#474` (`f4a4c151`) and version navigation was live-checked.
+- [ ] Decide whether to restore a direct `v0.4.5` menu entry; the current selector provides v0.4.10 through v0.4.7 and “Browse All Releases.”
 - [x] Fix **`snap_selected_to_pixel`** (`app/src/app/object/path/remaining.rs:269`): replaced `obj.set_bounds(...)` with `obj.translate(...)` (in PR `#480`).
 - [x] Clamp the **4 remaining `.desired_width(f32::INFINITY)` dialogs** (in PR `#480`):
   - `app/src/dialogs/commands.rs:58`
