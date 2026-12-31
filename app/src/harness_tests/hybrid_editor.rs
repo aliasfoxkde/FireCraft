@@ -29,6 +29,7 @@ fn hybrid_editor_is_opt_in_and_shows_three_modes() {
 }
 
 #[test]
+#[allow(clippy::field_reassign_with_default)]
 fn hybrid_editor_settings_round_trip_through_workspace_preferences() {
     let mut app = crate::app::FireCraft::new(None);
     app.code_workspace
