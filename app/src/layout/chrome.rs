@@ -675,7 +675,8 @@ fn extensions_panel(ui: &mut Ui, app: &mut FireCraft) {
 fn recommended_bottom_tab_height(tab: usize) -> f32 {
     match tab {
         2 => 152.0,     // Extensions: header + 3 equal-height compact cards
-        3..=6 => 210.0, // Intelligence / Notebook / Terminal / Debug
+        3 => 176.0,     // Intelligence: header + 3 compact cards + slight bottom gap
+        4..=6 => 210.0, // Notebook / Terminal / Debug
         _ => 134.0,     // Properties / Symbol Properties
     }
 }
@@ -779,10 +780,19 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
         // genuinely shorter than the viewport; otherwise keep the current height and
         // let the content scroll.
         let alloc_body_h = (app.bottom_height - 36.0).clamp(58.0, (max_bottom_h - 36.0).max(64.0));
-        let desired = if matches!(active_tab, 3..=6) {
-            // Internal-scroll developer panes (Intelligence / Notebook / Terminal / Debug)
+        let desired = if matches!(active_tab, 4..=6) {
+            // Internal-scroll developer panes (Notebook / Terminal / Debug)
             // use a clean viewport-proportional height instead of greedy ScrollArea height.
             (viewport_h * 0.24).clamp(176.0, 260.0)
+        } else if active_tab == 3 && app.intel_subtab != 1 {
+            // Intelligence cards have a known natural height (no inner greedy ScrollArea):
+            // fit tightly to the rendered content + slight bottom breathing gap regardless
+            // of viewport height.
+            if measured_body_h > 0.0 {
+                (measured_body_h + 36.0).clamp(min_bottom_h, max_bottom_h)
+            } else {
+                recommended_bottom_tab_height(active_tab)
+            }
         } else if measured_body_h <= 0.0 {
             recommended_bottom_tab_height(active_tab)
         } else if measured_body_h < alloc_body_h - 1.0 {

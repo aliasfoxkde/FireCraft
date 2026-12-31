@@ -44,12 +44,20 @@ impl FireCraft {
                 }
             }
             Shape::Text { .. } => {
-                self.status = "Text outlines are not available; the text object was left unchanged"
-                    .to_string();
+                self.convert_selected_text_to_outlines();
                 return;
             }
             Shape::Path { .. } => {
-                self.status = "Selection is already an editable Vector Path".to_string();
+                if obj.smart_shape.is_some() {
+                    self.push_undo("Convert Smart Shape to Path");
+                    self.with_selected_mut(|o| {
+                        o.smart_shape = None;
+                    });
+                    self.set_tool(Tool::Subselect);
+                    self.status = "Converted Smart Shape to editable Vector Path".to_string();
+                } else {
+                    self.status = "Selection is already an editable Vector Path".to_string();
+                }
                 return;
             }
             _ => return,

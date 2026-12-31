@@ -2267,6 +2267,10 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     app.crop_selected_bitmap();
                     close_menu = true;
                 }
+                if ctx_menu_row(ui, p, true, "Trim Transparent Bounds", "") {
+                    app.trim_selected_bitmap_transparent();
+                    close_menu = true;
+                }
             } else if is_tool_crop {
                 ui.label(
                     egui::RichText::new("  Crop Tool")
@@ -2627,7 +2631,21 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     app.set_tool(Tool::Subselect);
                     close_menu = true;
                 }
-                if !is_bitmap && ctx_menu_row(ui, p, !is_path, "Convert to Path", "") {
+                if is_text
+                    && ctx_menu_row(
+                        ui,
+                        p,
+                        true,
+                        "Convert to Paths (Text Outlines)",
+                        "Ctrl+Shift+P",
+                    )
+                {
+                    app.convert_selected_text_to_outlines();
+                    close_menu = true;
+                } else if !is_bitmap
+                    && !is_text
+                    && ctx_menu_row(ui, p, !is_path, "Convert to Path", "Ctrl+Shift+P")
+                {
                     app.convert_selected_to_path();
                     close_menu = true;
                 }

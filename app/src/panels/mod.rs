@@ -24,7 +24,7 @@ use bodies::{
     image_editing_tab, info_panel, layers_tab, optimize_panel, pages_tab, paths_panel,
     special_chars_tab, states_tab, styles_panel, swatches_panel,
 };
-pub use bodies::{intelligence_panel, start_panel};
+pub use bodies::{builtin_knowledge_entries, intelligence_panel, start_panel};
 pub use brush_studio::brush_studio_window;
 pub mod agentic_ide;
 pub mod code_workspace;

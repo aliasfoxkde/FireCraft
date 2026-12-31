@@ -1524,7 +1524,7 @@ impl FireCraft {
             eraser_magic_mode: false,
             wand_tolerance: 32,
             wand_contiguous: true,
-            magic_eraser_preview: true,
+            magic_eraser_preview: false,
             magic_eraser_feather: 0,
             magic_eraser_filter: 0,
             eraser_shape: BrushShape::Round,
@@ -1583,10 +1583,10 @@ impl FireCraft {
             #[cfg(not(target_arch = "wasm32"))]
             api_server: None,
             intel_subtab: 0,
-            rag_enabled: false,
-            rag_knowledge_dir: String::new(),
-            rag_max_snippets: 5,
-            memory_entries: Vec::new(),
+            rag_enabled: true,
+            rag_knowledge_dir: "docs/".to_string(),
+            rag_max_snippets: 10,
+            memory_entries: crate::panels::builtin_knowledge_entries(),
             memory_draft: String::new(),
             mcp_third_party_servers: Vec::new(),
             mcp_name_draft: String::new(),
@@ -11251,15 +11251,104 @@ impl FireCraft {
             }
         }
         if erased > 0 {
+            let trimmed = self.trim_bitmap_transparent(layer, index);
             self.doc_mut().page_mut().sync_state();
             self.textures.clear();
+            let trim_note = trimmed
+                .map(|(ow, oh, nw, nh)| format!(" · trimmed bounds {ow}×{oh} → {nw}×{nh}"))
+                .unwrap_or_default();
             self.status = format!(
-                "Magic Eraser cleared {erased} pixel(s) (tolerance {}, {})",
+                "Magic Eraser cleared {erased} pixel(s) (tolerance {}, {}){trim_note}",
                 self.wand_tolerance,
                 if contiguous { "contiguous" } else { "global" }
             );
         }
         erased
+    }
+
+    /// Crops fully transparent outer rows/columns from the given bitmap object,
+    /// shifting `at` and scaling `size` proportionally so visible pixels stay pinned.
+    pub fn trim_bitmap_transparent(
+        &mut self,
+        layer: usize,
+        index: usize,
+    ) -> Option<(usize, usize, usize, usize)> {
+        let obj = self
+            .doc_mut()
+            .page_mut()
+            .layers
+            .get_mut(layer)
+            .and_then(|l| l.objects.get_mut(index))?;
+        let Shape::Bitmap {
+            at,
+            size,
+            pixel_size,
+            pixels,
+        } = &mut obj.kind
+        else {
+            return None;
+        };
+        let pw = (pixel_size.x.round() as usize).max(1);
+        let ph = (pixel_size.y.round() as usize).max(1);
+        if pixels.len() < pw * ph * 4 {
+            return None;
+        }
+        let mut min_x = pw;
+        let mut min_y = ph;
+        let mut max_x = 0usize;
+        let mut max_y = 0usize;
+        let mut any = false;
+        for y in 0..ph {
+            for x in 0..pw {
+                if pixels[(y * pw + x) * 4 + 3] > 0 {
+                    any = true;
+                    min_x = min_x.min(x);
+                    min_y = min_y.min(y);
+                    max_x = max_x.max(x);
+                    max_y = max_y.max(y);
+                }
+            }
+        }
+        if !any {
+            return None;
+        }
+        let nw = max_x - min_x + 1;
+        let nh = max_y - min_y + 1;
+        if nw == pw && nh == ph {
+            return None;
+        }
+        let mut cropped = vec![0u8; nw * nh * 4];
+        for row in 0..nh {
+            let src_start = ((min_y + row) * pw + min_x) * 4;
+            let dst_start = row * nw * 4;
+            cropped[dst_start..dst_start + nw * 4]
+                .copy_from_slice(&pixels[src_start..src_start + nw * 4]);
+        }
+        let sx = size.x / pw as f32;
+        let sy = size.y / ph as f32;
+        at.x += min_x as f32 * sx;
+        at.y += min_y as f32 * sy;
+        size.x = nw as f32 * sx;
+        size.y = nh as f32 * sy;
+        *pixel_size = Vec2::new(nw as f32, nh as f32);
+        *pixels = cropped.into();
+        Some((pw, ph, nw, nh))
+    }
+
+    /// Trims fully transparent outer margins from the currently selected bitmap.
+    pub fn trim_selected_bitmap_transparent(&mut self) {
+        let Some(index) = self.selected else {
+            return;
+        };
+        let layer = self.selected_layer;
+        self.push_undo("Trim Transparent Bounds");
+        if let Some((ow, oh, nw, nh)) = self.trim_bitmap_transparent(layer, index) {
+            self.doc_mut().page_mut().sync_state();
+            self.textures.clear();
+            self.status = format!("Trimmed transparent bounds: {ow}×{oh} → {nw}×{nh}");
+        } else {
+            self.status = "No transparent outer margins to trim".to_string();
+        }
     }
 
     /// Magic Eraser preview: highlights pixels that would be erased without actually erasing them.

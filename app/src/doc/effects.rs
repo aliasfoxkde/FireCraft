@@ -45,6 +45,12 @@ pub enum LiveEffect {
         saturation: f32,
         enabled: bool,
     },
+    /// Fireworks CS6-style Color Fill overlay: tints opaque pixels toward `color` by `opacity` (0..=1).
+    ColorFill {
+        color: Color32,
+        opacity: f32,
+        enabled: bool,
+    },
     Levels {
         black: f32,
         white: f32,
@@ -149,6 +155,7 @@ impl LiveEffect {
                     "Brightness/Contrast"
                 }
             }
+            LiveEffect::ColorFill { .. } => "Color Fill",
             LiveEffect::Levels {
                 black,
                 white,
@@ -204,6 +211,7 @@ impl LiveEffect {
             | LiveEffect::Bevel { enabled, .. }
             | LiveEffect::GaussianBlur { enabled, .. }
             | LiveEffect::ColorAdjust { enabled, .. }
+            | LiveEffect::ColorFill { enabled, .. }
             | LiveEffect::Levels { enabled, .. }
             | LiveEffect::Curves { enabled, .. }
             | LiveEffect::AddNoise { enabled, .. }
@@ -226,6 +234,7 @@ impl LiveEffect {
             | LiveEffect::Bevel { enabled, .. }
             | LiveEffect::GaussianBlur { enabled, .. }
             | LiveEffect::ColorAdjust { enabled, .. }
+            | LiveEffect::ColorFill { enabled, .. }
             | LiveEffect::Levels { enabled, .. }
             | LiveEffect::Curves { enabled, .. }
             | LiveEffect::AddNoise { enabled, .. }
@@ -247,6 +256,7 @@ impl LiveEffect {
             self,
             LiveEffect::GaussianBlur { .. }
                 | LiveEffect::ColorAdjust { .. }
+                | LiveEffect::ColorFill { .. }
                 | LiveEffect::Levels { .. }
                 | LiveEffect::Curves { .. }
                 | LiveEffect::AddNoise { .. }
@@ -527,6 +537,24 @@ impl LiveEffect {
                         px[2] = (b.clamp(0.0, 1.0) * 255.0).round() as u8;
                     }
                 }
+                LiveEffect::ColorFill { color, opacity, .. } => {
+                    let t = opacity.clamp(0.0, 1.0);
+                    let [tr, tg, tb, _] = color.to_srgba_unmultiplied();
+                    for px in pixels.as_chunks_mut::<4>().0 {
+                        if px[3] == 0 {
+                            continue;
+                        }
+                        px[0] = (px[0] as f32 * (1.0 - t) + tr as f32 * t)
+                            .round()
+                            .clamp(0.0, 255.0) as u8;
+                        px[1] = (px[1] as f32 * (1.0 - t) + tg as f32 * t)
+                            .round()
+                            .clamp(0.0, 255.0) as u8;
+                        px[2] = (px[2] as f32 * (1.0 - t) + tb as f32 * t)
+                            .round()
+                            .clamp(0.0, 255.0) as u8;
+                    }
+                }
                 LiveEffect::Levels {
                     black,
                     white,
@@ -622,6 +650,11 @@ impl LiveEffect {
                 saturation,
                 ..
             } => format!("B {brightness:+.0} · C {contrast:+.0} · S {saturation:+.0}"),
+            LiveEffect::ColorFill { color, opacity, .. } => format!(
+                "{} · {:.0}%",
+                crate::colors::hex_of(*color),
+                opacity * 100.0
+            ),
             LiveEffect::AddNoise { amount, .. } => format!("amount {:.0}%", amount * 100.0),
             LiveEffect::Median { .. } => "3×3 median".to_string(),
             LiveEffect::Sharpen { amount, .. } => format!("amount {amount:.2}"),
@@ -769,6 +802,20 @@ mod tests {
         LiveEffect::apply_motion_blur(&mut buf, 4, 1.0, 0.0);
         assert_eq!(buf, orig);
     }
+
+    #[test]
+    fn color_fill_tints_opaque_pixels_and_preserves_alpha() {
+        let eff = LiveEffect::ColorFill {
+            color: Color32::from_rgb(220, 40, 20),
+            opacity: 1.0,
+            enabled: true,
+        };
+        assert_eq!(eff.label(), "Color Fill");
+        assert!(eff.is_pixel_kernel());
+        let mut buf = vec![10, 20, 30, 255, 10, 20, 30, 0];
+        LiveEffect::apply_pixel_effects(&mut buf, 2, &[eff]);
+        assert_eq!(buf, vec![220, 40, 20, 255, 10, 20, 30, 0]);
+    }
 }
 
 /// Apply vector-preview color LiveEffects (`ColorAdjust`, `Levels`, `Curves`,
@@ -799,6 +846,27 @@ pub fn adjust_color_for_effects(mut c: Color32, effects: &[LiveEffect]) -> Color
                 (r.clamp(0.0, 1.0) * 255.0).round() as u8,
                 (g.clamp(0.0, 1.0) * 255.0).round() as u8,
                 (b.clamp(0.0, 1.0) * 255.0).round() as u8,
+                c.a(),
+            );
+        }
+        if let LiveEffect::ColorFill {
+            color,
+            opacity,
+            enabled: true,
+        } = eff
+        {
+            let t = opacity.clamp(0.0, 1.0);
+            let [tr, tg, tb, _] = color.to_srgba_unmultiplied();
+            c = Color32::from_rgba_unmultiplied(
+                (c.r() as f32 * (1.0 - t) + tr as f32 * t)
+                    .round()
+                    .clamp(0.0, 255.0) as u8,
+                (c.g() as f32 * (1.0 - t) + tg as f32 * t)
+                    .round()
+                    .clamp(0.0, 255.0) as u8,
+                (c.b() as f32 * (1.0 - t) + tb as f32 * t)
+                    .round()
+                    .clamp(0.0, 255.0) as u8,
                 c.a(),
             );
         }

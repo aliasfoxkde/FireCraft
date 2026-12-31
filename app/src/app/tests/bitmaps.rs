@@ -624,24 +624,41 @@ fn magic_eraser_clears_matching_color_and_respects_contiguous() {
     app.wand_tolerance = 16;
     app.wand_contiguous = true;
 
-    // Contiguous erase on left red band clears 40 pixels, leaving right red band intact.
+    // Contiguous erase on left red band clears 40 pixels and trims outer transparent
+    // columns (10x10 -> 6x10), leaving green middle band and right red band intact.
     let erased = app.magic_erase_at(Vec2::new(1.5, 5.5));
     assert_eq!(erased, 40);
-    if let Shape::Bitmap { pixels, .. } = &app.doc().page().layers[0].objects[idx].kind {
-        assert_eq!(pixels[(5 * 10 + 1) * 4 + 3], 0);
-        assert_eq!(pixels[(5 * 10 + 5) * 4 + 3], 255);
-        assert_eq!(pixels[(5 * 10 + 8) * 4 + 3], 255);
+    if let Shape::Bitmap {
+        at,
+        pixel_size,
+        pixels,
+        ..
+    } = &app.doc().page().layers[0].objects[idx].kind
+    {
+        assert!((at.x - 4.0).abs() < 0.01);
+        assert_eq!(*pixel_size, Vec2::new(6.0, 10.0));
+        // Column 0 of trimmed 6x10 bitmap is former column 4 (green), column 4 is former col 8 (red).
+        assert_eq!(pixels[(5 * 6) * 4 + 3], 255);
+        assert_eq!(pixels[(5 * 6 + 4) * 4 + 3], 255);
     }
 
-    // Undo and erase with contiguous = false clears both red bands (80 pixels).
+    // Undo and erase with contiguous = false clears both red bands (80 pixels)
+    // and trims both outer transparent bands (10x10 -> 2x10 green middle band).
     app.undo_action();
     app.wand_contiguous = false;
     let erased_global = app.magic_erase_at(Vec2::new(1.5, 5.5));
     assert_eq!(erased_global, 80);
-    if let Shape::Bitmap { pixels, .. } = &app.doc().page().layers[0].objects[idx].kind {
-        assert_eq!(pixels[(5 * 10 + 1) * 4 + 3], 0);
-        assert_eq!(pixels[(5 * 10 + 5) * 4 + 3], 255);
-        assert_eq!(pixels[(5 * 10 + 8) * 4 + 3], 0);
+    if let Shape::Bitmap {
+        at,
+        pixel_size,
+        pixels,
+        ..
+    } = &app.doc().page().layers[0].objects[idx].kind
+    {
+        assert!((at.x - 4.0).abs() < 0.01);
+        assert_eq!(*pixel_size, Vec2::new(2.0, 10.0));
+        assert_eq!(pixels[(5 * 2) * 4 + 3], 255);
+        assert_eq!(pixels[(5 * 2 + 1) * 4 + 3], 255);
     }
 }
 

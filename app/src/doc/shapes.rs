@@ -74,10 +74,11 @@ pub enum AutoShapeKind {
     Burst,
     Lightning,
     SpeechOval,
+    Infinity,
 }
 
 impl AutoShapeKind {
-    pub const ALL: [AutoShapeKind; 35] = [
+    pub const ALL: [AutoShapeKind; 36] = [
         AutoShapeKind::Arrow,
         AutoShapeKind::ArrowLine,
         AutoShapeKind::BeveledRect,
@@ -96,6 +97,7 @@ impl AutoShapeKind {
         AutoShapeKind::Frame,
         AutoShapeKind::Gear,
         AutoShapeKind::Heart,
+        AutoShapeKind::Infinity,
         AutoShapeKind::LShape,
         AutoShapeKind::Lightning,
         AutoShapeKind::MeasureTool,
@@ -140,6 +142,7 @@ impl AutoShapeKind {
             | Self::Shield
             | Self::Heart
             | Self::Fire
+            | Self::Infinity
             | Self::Lightning
             | Self::Crescent
             | Self::Pinwheel => AutoShapeCategory::Badges,
@@ -193,6 +196,7 @@ impl AutoShapeKind {
             AutoShapeKind::Cube => "3D Cube",
             AutoShapeKind::Cylinder => "Cylinder",
             AutoShapeKind::Fire => "Fire",
+            AutoShapeKind::Infinity => "Infinity",
             AutoShapeKind::Frame => "Frame",
             AutoShapeKind::Pinwheel => "Pinwheel",
             AutoShapeKind::Wave => "Wave",
@@ -342,6 +346,13 @@ impl SmartShapeParams {
                 center,
                 half_size: Vec2::new(52.0, 66.0),
                 param1: 0.0,
+                param2: 0.0,
+            },
+            AutoShapeKind::Infinity => Self {
+                kind,
+                center,
+                half_size: Vec2::new(72.0, 36.0),
+                param1: 0.24,
                 param2: 0.0,
             },
             AutoShapeKind::Cube => Self {
@@ -522,6 +533,10 @@ impl SmartShapeParams {
                 Vec2::new(c.x - hs.x + arm, c.y + hs.y - arm)
             }
             AutoShapeKind::Fire => Vec2::new(c.x + hs.x * self.param1.clamp(-0.4, 0.4), c.y - hs.y),
+            AutoShapeKind::Infinity => {
+                let t = self.param1.clamp(0.08, 0.42);
+                Vec2::new(c.x + hs.x * (1.0 - t * 0.5), c.y)
+            }
             AutoShapeKind::Wave => {
                 let frac = ((self.param1.clamp(1.0, 6.0) - 1.0) / 5.0).clamp(0.0, 1.0);
                 let amp = self.param2.clamp(0.2, 1.0);
@@ -662,6 +677,11 @@ impl SmartShapeParams {
             AutoShapeKind::Fire => {
                 self.param1 = ((doc_pos.x - c.x) / hs.x.max(1.0)).clamp(-0.4, 0.4);
                 format!("Flame Sway: {:+.0}%", self.param1 * 100.0)
+            }
+            AutoShapeKind::Infinity => {
+                let frac = ((c.x + hs.x - doc_pos.x) / (hs.x * 0.5).max(1.0)).clamp(0.08, 0.42);
+                self.param1 = frac;
+                format!("Infinity Thickness: {:.0}%", frac * 100.0)
             }
             AutoShapeKind::Wave => {
                 let frac =
@@ -1029,6 +1049,25 @@ impl SmartShapeParams {
                         c + Vec2::new((nx + sway * lift * lift) * hs.x, ny * hs.y)
                     })
                     .collect();
+                Shape::Path {
+                    points: pts,
+                    closed: true,
+                    handles: vec![],
+                }
+            }
+            AutoShapeKind::Infinity => {
+                let _thick = self.param1.clamp(0.08, 0.42);
+                let steps = 96usize;
+                let mut pts = Vec::with_capacity(steps);
+                for i in 0..steps {
+                    let theta = (i as f32 / steps as f32) * std::f32::consts::TAU;
+                    let sin_t = theta.sin();
+                    let cos_t = theta.cos();
+                    let denom = 1.0 + sin_t * sin_t;
+                    let nx = cos_t / denom;
+                    let ny = (sin_t * cos_t) / denom * (1.55 + _thick * 0.9);
+                    pts.push(c + Vec2::new(nx * hs.x, ny * hs.y));
+                }
                 Shape::Path {
                     points: pts,
                     closed: true,
@@ -1466,6 +1505,7 @@ mod smart_shape_audit_tests {
                 AutoShapeKind::Pie => center + Vec2::new(40.0, 10.0),
                 AutoShapeKind::Clock => center + Vec2::new(0.0, 40.0),
                 AutoShapeKind::Fire => center + Vec2::new(20.0, -66.0),
+                AutoShapeKind::Infinity => center + Vec2::new(40.0, 0.0),
                 AutoShapeKind::Diamond => center + Vec2::new(0.0, 25.0),
                 AutoShapeKind::Shield => center + Vec2::new(54.0, 25.0),
                 AutoShapeKind::Capsule => h - Vec2::new(14.0, 0.0),
