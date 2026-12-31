@@ -119,5 +119,6 @@ The first full #487 app test run reported one failure in `help_menu_opens_the_co
 - Built the reconciled app for `wasm32-unknown-unknown`, generated a local `wasm-bindgen` bundle, and opened it in headless Chromium. At 1360×860 the canvas initialized with no startup error or page exception.
 - Clicked Help and visually checked the four grouped, alphabetized sections and `Review UI Components…` entry.
 - Clicked the Optimize panel’s renamed `Image Preview…` action; the Image Preview & Export dialog opened. Switched to Mixer and confirmed inline hex values plus the Dec toggle, then opened the shared CS6 Stroke Color popup.
+- Opened Image Size from Properties and visually confirmed the Width/Height swap control is placed between the two dimension rows.
 - At 1360×700 the Layers footer row remained visible. At 1360×520 the app switched to its compact responsive workspace, so that viewport is not evidence for the desktop Layers footer clipping case.
 - These are local build receipts only. The live GitHub Pages build and the remaining ledger items have not been verified here.

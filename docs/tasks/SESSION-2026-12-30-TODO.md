@@ -124,7 +124,7 @@
 | **MERGED** | Merge PR `#480` (`ab357e6d`) after its gate was green | Merged as `0a4d16be` |
 | **MERGED** | Merge PR `#485` | Merged as `d1e9e049`; gate later passed, but early auto-merge violated the green-before-merge rule |
 | **MERGED** | Reconcile color popup branch onto current main | Merged as `f24c1568`; required checks passed and branches/worktree cleaned |
-| **IN PR #487** | Reconcile UI polish branch and refresh session records | Includes #486 and #488; fmt/module-size, Clippy, full app tests, and wasm check pass; local Chromium checked Help, Image Preview, Mixer, and CS6 popup; push exact head and wait for checks |
+| **IN PR #487** | Reconcile UI polish branch and refresh session records | Includes #486 and #488; fmt/module-size, Clippy, full app tests, and wasm check pass; local Chromium checked Help, Image Preview, Mixer, CS6 popup, Image Size swap placement, and 700px footer visibility; latest docs commit needs exact-head checks |
 | **OPEN** | Delete merged branches/worktrees after preserving needed user data | Verify branch/worktree ownership before cleanup |
 | **OPEN** | Verify live GitHub Pages (`BUILD-INFO.txt`) & run real `computer-use` / browser audit on every `IN PR` item above | Mark `[x]` only with live evidence |
 | **OPEN** | Delete **13 dead pre-split orphan duplicate files** (~7,500 lines) & add `scripts/check_orphans.py` to CI | Listed in `SESSION-AUDIT-AND-REGRESSION-LEDGER-2026-12-30.md` |
