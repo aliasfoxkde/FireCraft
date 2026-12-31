@@ -409,6 +409,11 @@ impl FireCraft {
     }
 
     pub fn rotate_ccw_90(&mut self) {
+        // Web slices should not be rotated
+        if self.selected_object().is_some_and(|o| matches!(o.kind, Shape::Slice { .. })) {
+            self.status = "Web slices cannot be rotated".to_string();
+            return;
+        }
         let Some((lo, hi)) = self.selected_object().and_then(|o| o.bounds()) else {
             return;
         };
@@ -752,6 +757,11 @@ impl FireCraft {
     }
 
     pub fn rotate_90(&mut self) {
+        // Web slices should not be rotated
+        if self.selected_object().is_some_and(|o| matches!(o.kind, Shape::Slice { .. })) {
+            self.status = "Web slices cannot be rotated".to_string();
+            return;
+        }
         let Some((lo, hi)) = self.selected_object().and_then(|o| o.bounds()) else {
             return;
         };
