@@ -576,12 +576,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     // Pen anchors are placed on press. Dragging from the anchor pulls a
                     // symmetric Bézier handle; Shift constrains to 45°/90° from the last anchor.
                     let target = if shift && let Some(prev) = app.pen_nodes.last().copied() {
-                        let d = doc_pos - prev;
-                        let angle = d.y.atan2(d.x);
-                        let snapped = (angle / std::f32::consts::FRAC_PI_4).round()
-                            * std::f32::consts::FRAC_PI_4;
-                        let len = d.length();
-                        prev + Vec2::new(snapped.cos() * len, snapped.sin() * len)
+                        crate::geometry::snap_angle_45(prev, doc_pos)
                     } else {
                         doc_pos
                     };
@@ -1397,7 +1392,20 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         let hovering_close =
             spts.len() >= 3 && cursor_screen.is_some_and(|cp| (cp - spts[0]).length() <= 12.0);
         if let (Some(&last), Some(cp)) = (spts.last(), cursor_screen) {
-            let target = if hovering_close { spts[0] } else { cp };
+            let target = if hovering_close {
+                spts[0]
+            } else if ui.input(|i| i.modifiers.shift) {
+                to_screen(
+                    origin,
+                    zoom,
+                    crate::geometry::snap_angle_45(
+                        *app.polygon_lasso_nodes.last().unwrap_or(&Vec2::ZERO),
+                        (cp.to_vec2() - origin) / zoom.max(0.01),
+                    ),
+                )
+            } else {
+                cp
+            };
             painter.add(egui::Shape::dashed_line(
                 &[last, target],
                 Stroke::new(1.4, app.palette.selection),
@@ -1440,10 +1448,15 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     // In-progress Pen contour: placed anchors, rubber-band segment to the pointer, and a
     // highlighted first anchor that closes the path when clicked.
     if app.tool == Tool::Path && !app.pen_nodes.is_empty() {
-        let preview_points = pen_preview_points(
+        let pen_cursor = crate::geometry::snap_optional_45(
+            app.pen_nodes.last().copied(),
+            app.cursor_doc_pos,
+            ui.input(|i| i.modifiers.shift),
+        );
+        let preview_points = crate::geometry::pen_preview_points(
             &app.pen_nodes,
             &app.pen_handles,
-            app.cursor_doc_pos,
+            pen_cursor,
             0.5 / zoom.max(0.01),
         );
         if preview_points.len() > 1 {
@@ -1581,23 +1594,6 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
 
     #[cfg(not(target_arch = "wasm32"))]
     let _ = cursor_overlay;
-}
-
-fn pen_preview_points(
-    nodes: &[Vec2],
-    handles: &[crate::doc::PathHandles],
-    cursor: Option<Vec2>,
-    tolerance: f32,
-) -> Vec<Vec2> {
-    let Some(cursor) = cursor else {
-        return crate::geometry::flatten_path(nodes, handles, false, tolerance);
-    };
-
-    let mut preview_nodes = nodes.to_vec();
-    preview_nodes.push(cursor);
-    let mut preview_handles: Vec<_> = handles.iter().take(nodes.len()).copied().collect();
-    preview_handles.resize(preview_nodes.len(), crate::doc::PathHandles::default());
-    crate::geometry::flatten_path(&preview_nodes, &preview_handles, false, tolerance)
 }
 
 /// Lightweight built-in spell-check & duplicate-word scanner for the floating Text toolbar.

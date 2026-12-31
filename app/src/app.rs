@@ -7347,9 +7347,15 @@ impl FireCraft {
             _ => {
                 let mut cur = doc_pos;
                 if shift {
-                    let d = cur - drag.start;
-                    let side = d.x.abs().max(d.y.abs());
-                    cur = drag.start + Vec2::new(side * d.x.signum(), side * d.y.signum());
+                    if matches!(drag.kind, DragKind::KnifeCut)
+                        || (matches!(drag.kind, DragKind::Create) && self.tool == Tool::Line)
+                    {
+                        cur = crate::geometry::snap_angle_45(drag.start, cur);
+                    } else {
+                        let d = cur - drag.start;
+                        let side = d.x.abs().max(d.y.abs());
+                        cur = drag.start + Vec2::new(side * d.x.signum(), side * d.y.signum());
+                    }
                 }
                 drag.current = cur;
             }
@@ -7426,15 +7432,10 @@ impl FireCraft {
             self.snap_pos(raw_doc_pos)
         };
         if shift && matches!(drag.kind, DragKind::Create) {
-            let d = doc_pos - drag.start;
             if self.tool == Tool::Line {
-                let len = d.length();
-                if len > 0.01 {
-                    let step = std::f32::consts::FRAC_PI_4;
-                    let ang = (d.y.atan2(d.x) / step).round() * step;
-                    doc_pos = drag.start + Vec2::new(ang.cos() * len, ang.sin() * len);
-                }
+                doc_pos = crate::geometry::snap_angle_45(drag.start, doc_pos);
             } else {
+                let d = doc_pos - drag.start;
                 let side = d.x.abs().max(d.y.abs());
                 doc_pos = drag.start + Vec2::new(side * d.x.signum(), side * d.y.signum());
             }
