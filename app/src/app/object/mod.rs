@@ -134,3 +134,7 @@ pub fn polygon_boolean(a: &[Vec2], b: &[Vec2], op: &str) -> Option<Vec<Vec2>> {
         None
     }
 }
+
+#[cfg(test)]
+#[path = "../object_tests.rs"]
+mod tests;
