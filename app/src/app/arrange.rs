@@ -56,7 +56,10 @@ impl FireCraft {
                         ),
                         _ => lo,
                     };
-                    obj.set_bounds(new_lo, new_lo + size);
+                    let delta = new_lo - lo;
+                    if delta != Vec2::ZERO {
+                        obj.translate(delta);
+                    }
                 }
             }
         }
@@ -218,7 +221,10 @@ impl FireCraft {
                     _ => Vec2::new(target - size.x, lo.y),
                 };
                 if let Some(obj) = l.objects.get_mut(idx) {
-                    obj.set_bounds(new_lo, new_lo + size);
+                    let delta = new_lo - lo;
+                    if delta != Vec2::ZERO {
+                        obj.translate(delta);
+                    }
                 }
             }
         }
@@ -343,7 +349,10 @@ impl FireCraft {
                     Vec2::new(lo.x, cursor)
                 };
                 if let Some(obj) = l.objects.get_mut(idx) {
-                    obj.set_bounds(new_lo, new_lo + size);
+                    let delta = new_lo - lo;
+                    if delta != Vec2::ZERO {
+                        obj.translate(delta);
+                    }
                 }
                 cursor += if horizontal { size.x } else { size.y } + gap;
             }
@@ -1395,6 +1404,39 @@ mod tests {
             pixels[3], 0,
             "erasing at the scaled visual center should edit the corresponding source pixel"
         );
+    }
+
+    #[test]
+    fn erasing_entire_bitmap_removes_empty_object_on_pointer_up() {
+        let mut app = FireCraft::new(None);
+        let index = app.push_object(Obj::new(
+            Shape::Bitmap {
+                at: Vec2::new(10.0, 10.0),
+                size: Vec2::new(4.0, 4.0),
+                pixels: vec![
+                    255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255,
+                ]
+                .into(),
+                pixel_size: Vec2::new(2.0, 2.0),
+            },
+            None,
+            None,
+        ));
+        app.select_single(Some(index));
+        app.brush_size = 20.0;
+        app.eraser_feather = 0.0;
+        app.set_tool(Tool::Eraser);
+
+        app.on_pointer_down(Vec2::new(12.0, 12.0), Vec2::ZERO, false, false, false);
+        app.on_pointer_up(Vec2::new(12.0, 12.0), false);
+
+        assert!(
+            app.doc().page().layers[app.selected_layer]
+                .objects
+                .is_empty(),
+            "fully erased transparent bitmap should be removed instead of leaving a ghost box"
+        );
+        assert_eq!(app.selected, None);
     }
 
     #[test]

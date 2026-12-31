@@ -1130,11 +1130,8 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                         .map(|p| to_screen(origin, zoom, *p))
                         .collect();
                     if app.tool == Tool::Eraser {
-                        let preview_color = Color32::from_rgba_unmultiplied(245, 245, 245, 110);
-                        clip.add(egui::Shape::line(
-                            pts,
-                            Stroke::new((app.brush_size * zoom).max(1.0), preview_color),
-                        ));
+                        // Bitmap erasing runs live in `erase_segment`; draw only the
+                        // brush outline so acute reversals never produce white miter spikes.
                         if let Some(cur) = drag.path.last() {
                             let c = to_screen(origin, zoom, *cur);
                             let r = (app.brush_size * 0.5 * zoom).max(2.0);
@@ -4377,94 +4374,7 @@ fn draw_obj(
     single_selection: bool,
 ) {
     let (layer_index, obj_index) = key;
-    let adjust_color = |mut c: Color32| -> Color32 {
-        for eff in &obj.effects {
-            if let LiveEffect::ColorAdjust {
-                brightness,
-                contrast,
-                saturation,
-                enabled: true,
-            } = eff
-            {
-                let mut r = c.r() as f32 / 255.0;
-                let mut g = c.g() as f32 / 255.0;
-                let mut b = c.b() as f32 / 255.0;
-                let lum = 0.299 * r + 0.587 * g + 0.114 * b;
-                let sat = (1.0 + *saturation).max(0.0);
-                r = lum + (r - lum) * sat;
-                g = lum + (g - lum) * sat;
-                b = lum + (b - lum) * sat;
-                let con = (1.0 + *contrast).max(0.05);
-                r = (r - 0.5) * con + 0.5 + *brightness;
-                g = (g - 0.5) * con + 0.5 + *brightness;
-                b = (b - 0.5) * con + 0.5 + *brightness;
-                c = Color32::from_rgba_unmultiplied(
-                    (r.clamp(0.0, 1.0) * 255.0).round() as u8,
-                    (g.clamp(0.0, 1.0) * 255.0).round() as u8,
-                    (b.clamp(0.0, 1.0) * 255.0).round() as u8,
-                    c.a(),
-                );
-            }
-            if let LiveEffect::ColorFill {
-                color,
-                opacity,
-                enabled: true,
-            } = eff
-            {
-                let t = opacity.clamp(0.0, 1.0);
-                let [tr, tg, tb, _] = color.to_srgba_unmultiplied();
-                c = Color32::from_rgba_unmultiplied(
-                    (c.r() as f32 * (1.0 - t) + tr as f32 * t)
-                        .round()
-                        .clamp(0.0, 255.0) as u8,
-                    (c.g() as f32 * (1.0 - t) + tg as f32 * t)
-                        .round()
-                        .clamp(0.0, 255.0) as u8,
-                    (c.b() as f32 * (1.0 - t) + tb as f32 * t)
-                        .round()
-                        .clamp(0.0, 255.0) as u8,
-                    c.a(),
-                );
-            }
-            if let LiveEffect::Levels {
-                black,
-                white,
-                gamma,
-                enabled: true,
-            } = eff
-            {
-                c = Color32::from_rgba_unmultiplied(
-                    LiveEffect::apply_levels_channel(c.r(), *black, *white, *gamma),
-                    LiveEffect::apply_levels_channel(c.g(), *black, *white, *gamma),
-                    LiveEffect::apply_levels_channel(c.b(), *black, *white, *gamma),
-                    c.a(),
-                );
-            }
-            if let LiveEffect::Curves {
-                points,
-                enabled: true,
-            } = eff
-            {
-                let lut = LiveEffect::curves_lut(points);
-                c = Color32::from_rgba_unmultiplied(
-                    lut[c.r() as usize],
-                    lut[c.g() as usize],
-                    lut[c.b() as usize],
-                    c.a(),
-                );
-            }
-            if let LiveEffect::ConvertToAlpha { enabled: true } = eff {
-                // Preview parity with the raster path: dark becomes opaque
-                // black. (Noise/sharpen/find-edges/motion are raster-only
-                // kernels; they apply in export and bitmap flattening.)
-                let lum =
-                    0.299 * f32::from(c.r()) + 0.587 * f32::from(c.g()) + 0.114 * f32::from(c.b());
-                let a = ((255.0 - lum) * f32::from(c.a()) / 255.0).round() as u8;
-                c = Color32::from_rgba_unmultiplied(0, 0, 0, a);
-            }
-        }
-        c
-    };
+    let adjust_color = |c: Color32| crate::doc::adjust_color_for_effects(c, &obj.effects);
     let fill = obj.fill.map(|c| adjust_color(c).gamma_multiply(alpha));
     let stroke = obj
         .stroke
@@ -4548,7 +4458,12 @@ fn draw_obj(
                         let w_sum: f32 = weights.iter().sum::<f32>().max(0.001);
                         let rect_ext = if solid_exts.len() == 1 {
                             match &obj.kind {
-                                Shape::Rect { min, max, .. } => {
+                                Shape::Rect {
+                                    min,
+                                    max,
+                                    corner_radius,
+                                    ..
+                                } if *corner_radius <= 0.5 => {
                                     let a = to_screen(origin, zoom, *min) + offset;
                                     let b = to_screen(origin, zoom, *max) + offset;
                                     Some((Rect::from_min_max(a.min(b), a.max(b)), solid_exts[0]))
@@ -5044,17 +4959,6 @@ fn draw_obj(
                                 painter, origin, zoom, &mpts, &triangles, obj, alpha,
                             );
                         }
-                    }
-                    if obj.stroke.is_some() && obj.width > 0.0 {
-                        paint_styled_polyline(
-                            painter,
-                            &pts,
-                            true,
-                            sw,
-                            stroke,
-                            obj.stroke_style,
-                            obj.stroke_edge,
-                        );
                     }
                     if obj.stroke.is_some() && obj.width > 0.0 {
                         paint_styled_polyline(
