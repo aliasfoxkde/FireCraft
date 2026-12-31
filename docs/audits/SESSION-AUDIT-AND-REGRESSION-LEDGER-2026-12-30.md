@@ -53,8 +53,8 @@
   - `app/src/panels/properties/{body,document_inspector,gradient,stroke_shape_column,symbol,tool_controls}.rs`
 - [ ] Add `scripts/check_orphans.py` to `main` and wire it into CI so future refactors cannot orphan modules or tests.
 - [ ] Restore **`pending_version_nav`** dropped in PR `#452` (`f1815152`).
-- [ ] Fix **`snap_selected_to_pixel`** (`app/src/app/object/path/remaining.rs:269`): replace `obj.set_bounds(...)` with `obj.translate(...)`.
-- [ ] Clamp the **4 remaining `.desired_width(f32::INFINITY)` dialogs**:
+- [x] Fix **`snap_selected_to_pixel`** (`app/src/app/object/path/remaining.rs:269`): replaced `obj.set_bounds(...)` with `obj.translate(...)` (in PR `#480`).
+- [x] Clamp the **4 remaining `.desired_width(f32::INFINITY)` dialogs** (in PR `#480`):
   - `app/src/dialogs/commands.rs:58`
   - `app/src/dialogs/file_browser.rs:508`
   - `app/src/dialogs/mcp_cli.rs:201`

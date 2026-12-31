@@ -224,11 +224,12 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                         .id_salt("prefs_json_scroll")
                         .max_height(140.0)
                         .show(ui, |ui| {
+                            let json_w = ui.available_width().clamp(240.0, 500.0);
                             ui.add(
                                 egui::TextEdit::multiline(&mut app.prefs_import_json)
                                     .font(egui::FontId::monospace(11.0))
                                     .desired_rows(8)
-                                    .desired_width(f32::INFINITY)
+                                    .desired_width(json_w)
                                     .code_editor(),
                             );
                         });
