@@ -9953,7 +9953,41 @@ impl FireCraft {
 
     /// Samples the visible color at `doc_pos` from bitmaps, gradients, vector fills/strokes,
     /// or the page background, returning `(color, hit_layer_and_index)`.
+    /// When clicking outside the canvas or on transparent areas, returns the actual visual color
+    /// (canvas_pad surround, checkerboard light/dark, or page background).
     pub fn sample_color_at(&self, doc_pos: Vec2) -> (Color32, Option<(usize, usize)>) {
+        let page = self.doc().page();
+        
+        // Calculate page bounds in document space
+        let page_size = Vec2::new(page.width, page.height);
+        let page_rect = egui::Rect::from_min_size(egui::Pos2::ZERO, page_size);
+        
+        // Check if click is outside the page bounds
+        if !page_rect.contains(doc_pos.to_pos2()) {
+            // Outside canvas: return the canvas_pad surround color
+            return (self.palette.canvas_pad, None);
+        }
+        
+        // Check if page is transparent and we're clicking on it
+        if page.transparent_bg {
+            // Calculate checkerboard pattern position
+            let tile = 12.0_f32;
+            let tx = (doc_pos.x / tile).floor() as i32;
+            let ty = (doc_pos.y / tile).floor() as i32;
+            
+            // Checkerboard: light (245,245,245) and dark (212,212,212)
+            let checker_color = if (tx + ty) % 2 == 0 {
+                Color32::from_rgb(245, 245, 245)
+            } else {
+                Color32::from_rgb(212, 212, 212)
+            };
+            
+            // If no object is hit, return the checkerboard color
+            if canvas::hit_test(self, doc_pos).is_none() {
+                return (checker_color, None);
+            }
+        }
+        
         if let Some((layer, index)) = canvas::hit_test(self, doc_pos) {
             let obj = &self.doc().page().layers[layer].objects[index];
             if let Shape::Bitmap {
@@ -9985,6 +10019,18 @@ impl FireCraft {
                             Some((layer, index)),
                         );
                     }
+                    // Transparent pixel on bitmap: fall through to checkerboard or bg
+                    if page.transparent_bg {
+                        let tile = 12.0_f32;
+                        let tx = (doc_pos.x / tile).floor() as i32;
+                        let ty = (doc_pos.y / tile).floor() as i32;
+                        let checker_color = if (tx + ty) % 2 == 0 {
+                            Color32::from_rgb(245, 245, 245)
+                        } else {
+                            Color32::from_rgb(212, 212, 212)
+                        };
+                        return (checker_color, Some((layer, index)));
+                    }
                 }
             }
             if let Some(g) = obj.gradient.as_ref()
@@ -10007,9 +10053,34 @@ impl FireCraft {
             if let Some(c) = obj.fill.or(obj.stroke) {
                 return (c, Some((layer, index)));
             }
-            return (self.doc().page().bg_color, Some((layer, index)));
+            // Object has no fill/stroke: return checkerboard or bg
+            if page.transparent_bg {
+                let tile = 12.0_f32;
+                let tx = (doc_pos.x / tile).floor() as i32;
+                let ty = (doc_pos.y / tile).floor() as i32;
+                let checker_color = if (tx + ty) % 2 == 0 {
+                    Color32::from_rgb(245, 245, 245)
+                } else {
+                    Color32::from_rgb(212, 212, 212)
+                };
+                return (checker_color, Some((layer, index)));
+            }
+            return (page.bg_color, Some((layer, index)));
         }
-        (self.doc().page().bg_color, None)
+        
+        // No object hit: return checkerboard or bg
+        if page.transparent_bg {
+            let tile = 12.0_f32;
+            let tx = (doc_pos.x / tile).floor() as i32;
+            let ty = (doc_pos.y / tile).floor() as i32;
+            let checker_color = if (tx + ty) % 2 == 0 {
+                Color32::from_rgb(245, 245, 245)
+            } else {
+                Color32::from_rgb(212, 212, 212)
+            };
+            return (checker_color, None);
+        }
+        (page.bg_color, None)
     }
 
     /// Flood-fills matching pixels in a bitmap object at `raw_doc_pos` using `wand_tolerance`
