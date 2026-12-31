@@ -38,11 +38,23 @@
 ## 3. Verified Remaining Work & Hardening Checklist
 
 ### P0 — Merge & Deploy In-Flight Fixes
-- [ ] Merge PR **`#442`** (`561f7826`) once `gate` completes green.
-- [ ] Merge PR **`#479`** (`a33bdfd4`) once all checks complete green.
-- [ ] Merge PR **`#480`** (`c2d4f7ec`) once all checks complete green.
-- [ ] Verify GitHub Pages rebuilds on the merged `main` SHA (`BUILD-INFO.txt`) and visually check header icons, `Version` dropdown, Extensions cards, Radial gradient, Gradient stops, Document thumbnail, Align/Mixer panels.
-- [ ] Coordinate/rebase external PRs **`#481`**, **`#482`**, and **`#483`** after `#479` and `#480` land.
+- [x] Merge PR **`#442`** (`f1829da6`) — Uno card fixes, `ColorFill`, `Infinity`, Magic Eraser trim, print units, `object_tests.rs` (30 tests).
+- [x] Merge PR **`#479`** (`db71031e`) — 15 fixes + `simple.png` golden + empty erased bitmap cleanup.
+- [ ] Merge PR **`#480`** (`2388e0ab`) once `gate` completes green.
+- [ ] Retarget & merge stacked PRs **`#485`** (`e5976841`), **`#486`** (`867c59ba`), and **`#487`** (`fix/ui-polish-menus-info-wasm`) after `#480` merges.
+- [ ] Verify GitHub Pages rebuilds on the merged `main` SHA (`BUILD-INFO.txt`) and run a **real computer-use / browser visual audit** covering every item below (`NOT VERIFIED LIVE` until rebuilt and inspected).
+- [x] External PR **`#482`** (`75e5ff99`) merged; rebase/coordinate **`#481`**, **`#483`**, **`#474`**, **`#443`**, **`#439`**.
+
+### P0.5 — Evening 2026-12-30 User Requests (Tracked Until Verified Live)
+- [ ] **Right-side `⧉` / `≡` button alignment** across toolbar, document tab strip, and bottom dock tab strip (`IN PR #487` — `BAR_ICON_W`/`BAR_ICON_H`/`BAR_ICON_GAP`/`BAR_RIGHT_INSET`, centered `≡`; `NOT VERIFIED LIVE`).
+- [ ] **Header regressions (`Swap`/`Hand`/`Zoom` `20×20`, zoom combo `56px .small()`, `Version` label, flat `Fullscreen`)** (`IN PR #480` — `NOT VERIFIED LIVE`; live site still on `75e5ff99` / `#482`).
+- [ ] **Unify Optimize panel `Export Now…` with `File → Image Preview…`** (`IN PR #487` — opens `open_image_preview_dialog()`; `NOT VERIFIED LIVE`).
+- [ ] **Web/WASM `File → Preview in Browser` & `File → Exit`** (`EXISTING WASM HANDLERS` — `open_browser_html_preview` & `close_all_tabs_on_web_exit`; note browsers may block `window.open` inside `requestAnimationFrame` and fall back to downloading `firecraft_preview.html`; `NOT VERIFIED LIVE`).
+- [ ] **`Help` menu cleanup** (`IN PR #487` — removed `"FireCraft"` except `About FireCraft…`, grouped into 4 categories, alphabetized per group; `NOT VERIFIED LIVE`).
+- [ ] **Link `Info` panel ↔ `File Info…`** (`IN PR #487` — live dimension/metadata summary + `File Info…` button in `Info` panel, `Image Preview…` + `Canvas Size…` buttons in `File Info`; `NOT VERIFIED LIVE`).
+- [ ] **`Image Size` dialog swap button & alignment** (`IN PR #487` — added `⇅` Width ↔ Height swap button next to lock, fixed `LABEL_W=64`, `VAL_W=82`, `UNIT_W=136`, equal `BOX_W=360` frames; `NOT VERIFIED LIVE`).
+- [ ] **Context menu `Convert to…` submenu** (`IN PR #487` — combines `Path` / `Path (Text Outlines)`, `Bitmap (Flatten Selection)`, and `Symbol…`; `NOT VERIFIED LIVE`).
+- [ ] **Smart/dynamic `Bitmap Options (Resize / DPI)…` right-click option** when a raster image is selected (`IN PR #487` — opens `open_image_size_dialog()`; `NOT VERIFIED LIVE`; per-object bitmap-only DPI/resampling override remains a future enhancement if needed separately from document Image Size).
 
 ### P1 — Hardening PR (Restore Dropped Tests, Orphans & Verified Code Bugs)
 - [ ] Restore the **24 deleted `edit.rs` unit tests** from `87603b63^:app/src/app/edit.rs` into `app/src/app/edit/tests.rs`.
