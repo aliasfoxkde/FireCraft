@@ -1274,6 +1274,7 @@ pub struct FireCraft {
     pub canvas_preset_name_draft: String,
     pub new_doc_bg: [f32; 3],
     pub new_doc_transparent: bool,
+    pub app_defaults: crate::app_defaults::AppDefaults,
     pub show_file_dialog: bool,
     pub file_dialog_needs_position: bool,
     pub file_dialog_last_viewport_size: Option<Vec2>,
@@ -1669,6 +1670,7 @@ impl FireCraft {
             canvas_preset_name_draft: String::new(),
             new_doc_bg: [1.0, 1.0, 1.0],
             new_doc_transparent: false,
+            app_defaults: crate::app_defaults::AppDefaults::default(),
             show_file_dialog: false,
             file_dialog_needs_position: true,
             file_dialog_last_viewport_size: None,
@@ -7991,6 +7993,7 @@ impl FireCraft {
     /// Open the New Document dialog, pre-sizing it to the clipboard image when one
     /// is available. The caller should show the dialog after this returns.
     pub fn open_new_document_dialog(&mut self) {
+        crate::app_defaults::AppDefaults::apply_to_new_doc_draft(self);
         let clipboard_size = self.clipboard_image_size();
         if let Some((w, h)) = clipboard_size {
             self.new_doc_width = w.round().max(1.0);
@@ -8012,13 +8015,8 @@ impl FireCraft {
     }
 
     pub fn new_document(&mut self, width: f32, height: f32) {
-        self.new_document_with_options(
-            width,
-            height,
-            constants::EXPORT_DEFAULT_DPI,
-            Color32::WHITE,
-            false,
-        );
+        let (bg, tr) = self.app_defaults.resolve_canvas_bg(&self.palette);
+        self.new_document_with_options(width, height, self.app_defaults.doc_dpi, bg, tr);
     }
 
     pub fn new_document_with_options(
@@ -8247,7 +8245,7 @@ impl FireCraft {
     }
 
     pub fn open_preferences_tab(&mut self, tab: usize) {
-        self.prefs_tab = tab.min(4);
+        self.prefs_tab = tab.min(5);
         self.prefs_draft_theme = self.theme_mode;
         self.prefs_draft_grid = self.grid_size;
         self.prefs_draft_grid_subdiv = self.grid_subdivisions;
@@ -8285,6 +8283,7 @@ impl FireCraft {
             "infinite_canvas": self.infinite_canvas,
             "show_edges": self.show_edges,
             "show_tooltips": self.show_tooltips,
+            "defaults": self.app_defaults.to_json_value(),
         });
         serde_json::to_string_pretty(&payload).unwrap_or_else(|_| "{}".to_string())
     }
@@ -8360,35 +8359,15 @@ impl FireCraft {
         if let Some(v) = obj.get("show_tooltips").and_then(|v| v.as_bool()) {
             self.show_tooltips = v;
         }
+        if let Some(d) = obj.get("defaults").and_then(|v| v.as_object()) {
+            self.app_defaults.merge_from_json(d);
+        }
         self.status = "Imported FireCraft preferences".to_string();
         Ok(())
     }
 
     pub fn reset_preferences_defaults(&mut self) {
-        self.set_theme(ThemeMode::System);
-        self.show_rulers = true;
-        self.show_grid = false;
-        self.grid_size = 16.0;
-        self.show_guides = true;
-        self.snap_to_grid = false;
-        self.snap_to_guides = true;
-        self.snap_to_objects = true;
-        self.snap_rotation_angles = true;
-        self.snap_to_canvas_center = true;
-        self.snap_tolerance = 6.0;
-        self.align_to_canvas = false;
-        self.infinite_canvas = false;
-        self.show_edges = true;
-        self.show_tooltips = true;
-        self.prefs_draft_theme = self.theme_mode;
-        self.prefs_draft_grid = self.grid_size;
-        self.prefs_draft_snap_grid = self.snap_to_grid;
-        self.prefs_draft_snap_guides = self.snap_to_guides;
-        self.prefs_draft_snap_objects = self.snap_to_objects;
-        self.prefs_draft_snap_rotation_angles = self.snap_rotation_angles;
-        self.prefs_draft_align_canvas = self.align_to_canvas;
-        self.prefs_import_json = self.export_preferences_json();
-        self.status = "Preferences reset to defaults".to_string();
+        crate::app_defaults::reset_preferences_defaults(self);
     }
 
     /// Resolves the portable `FireCraft.config` path on native (next to the executable,

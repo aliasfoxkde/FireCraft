@@ -674,9 +674,9 @@ fn extensions_panel(ui: &mut Ui, app: &mut FireCraft) {
 
 fn recommended_bottom_tab_height(tab: usize) -> f32 {
     match tab {
-        2 => 152.0,     // Extensions: header + 3 equal-height compact cards
+        2 => 168.0,     // Extensions: header + 3 equal-height cards + clean bottom gap
         3..=6 => 210.0, // Intelligence / Notebook / Terminal / Debug
-        _ => 134.0,     // Properties / Symbol Properties
+        _ => 138.0,     // Properties / Symbol Properties with subtle bottom breathing room
     }
 }
 
@@ -737,7 +737,6 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
     }
 
     let tab_before_body = app.bottom_tab;
-    let mut measured_body_h = 0.0_f32;
     let (toggle, collapse_rect) = panels::panel_collapsible(
         ui,
         "Properties",
@@ -754,43 +753,26 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
             Some((app.bottom_height - 36.0).clamp(58.0, (max_bottom_h - 36.0).max(64.0)))
         },
         collapsed,
-        |ui| {
-            let body_start_y = ui.cursor().top();
-            match active_tab {
-                1 => panels::symbol_properties_panel(ui, app),
-                2 => extensions_panel(ui, app),
-                3 => panels::intelligence_panel(ui, app),
-                4 => panels::notebook_bottom_panel(ui, app),
-                5 => panels::terminal_panel(ui, app),
-                6 => panels::debug_terminal_panel(ui, app),
-                _ => panels::properties_panel(ui, app),
-            }
-            measured_body_h = (ui.cursor().top() - body_start_y).max(0.0);
+        |ui| match active_tab {
+            1 => panels::symbol_properties_panel(ui, app),
+            2 => extensions_panel(ui, app),
+            3 => panels::intelligence_panel(ui, app),
+            4 => panels::notebook_bottom_panel(ui, app),
+            5 => panels::terminal_panel(ui, app),
+            6 => panels::debug_terminal_panel(ui, app),
+            _ => panels::properties_panel(ui, app),
         },
     );
     // Only auto-fit when explicitly requested (tab switch or double-click reset) and
-    // never mid-drag, so selecting/drawing objects never shifts the canvas vertically.
+    // never mid-drag. Always snap to deterministic per-tab heights so greedy ScrollAreas
+    // can never cause height creep or leave a tab stuck at the previous tab's height.
     if fit_pending && !collapsed && !app.bottom_floating && app.drag.is_none() {
-        // `panel_impl` wraps the body in a greedy ScrollArea, and the Properties /
-        // Symbol Properties bodies add their own greedy ScrollArea on top. A greedy
-        // body therefore reports the container height back instead of its natural
-        // content height; trusting that measurement grows the dock +4px on every tab
-        // switch (the height ratchet). Only trust the measurement when the content is
-        // genuinely shorter than the viewport; otherwise keep the current height and
-        // let the content scroll.
-        let alloc_body_h = (app.bottom_height - 36.0).clamp(58.0, (max_bottom_h - 36.0).max(64.0));
         let desired = if matches!(active_tab, 3..=6) {
-            // Internal-scroll developer panes (Intelligence / Notebook / Terminal / Debug)
-            // use a clean viewport-proportional height instead of greedy ScrollArea height.
             (viewport_h * 0.24).clamp(176.0, 260.0)
-        } else if measured_body_h <= 0.0 {
-            recommended_bottom_tab_height(active_tab)
-        } else if measured_body_h < alloc_body_h - 1.0 {
-            (measured_body_h + 36.0).clamp(min_bottom_h, max_bottom_h)
         } else {
-            app.bottom_height
+            recommended_bottom_tab_height(active_tab).clamp(min_bottom_h, max_bottom_h)
         };
-        if (desired - app.bottom_height).abs() > 2.0 {
+        if (desired - app.bottom_height).abs() > 1.0 {
             app.bottom_height = desired;
             ui.ctx().request_repaint();
         }

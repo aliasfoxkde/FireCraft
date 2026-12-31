@@ -708,7 +708,33 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
 
         if !compact_header {
             ui.separator();
-            if crate::canvas::tool_button(
+            let menu_icon_btn =
+                |ui: &mut Ui, icon: crate::icons::Icon, active: bool, tip: &str| {
+                    let size = Vec2::splat(20.0);
+                    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+                    if ui.is_rect_visible(rect) {
+                        let painter = ui.painter();
+                        if active {
+                            painter.rect_filled(rect, 2.0, ui.visuals().widgets.active.bg_fill);
+                            painter.rect_stroke(
+                                rect,
+                                2.0,
+                                Stroke::new(1.0, ui.visuals().selection.stroke.color),
+                                egui::StrokeKind::Middle,
+                            );
+                        } else if response.hovered() {
+                            painter.rect_filled(rect, 2.0, ui.visuals().widgets.hovered.bg_fill);
+                        }
+                        let color = if active {
+                            Color32::WHITE
+                        } else {
+                            ui.visuals().text_color()
+                        };
+                        crate::icons::draw(painter, rect.shrink(1.0), icon, color, 1.1);
+                    }
+                    response.on_hover_text(tip)
+                };
+            if menu_icon_btn(
                 ui,
                 crate::icons::Icon::Swap,
                 false,
@@ -719,7 +745,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                 ui.ctx()
                     .data_mut(|d| d.insert_temp(egui::Id::unique("app_bridge_popup"), true));
             }
-            if crate::canvas::tool_button(
+            if menu_icon_btn(
                 ui,
                 crate::icons::Icon::Hand,
                 app.tool == Tool::Hand,
@@ -729,7 +755,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
             {
                 app.set_tool(Tool::Hand);
             }
-            if crate::canvas::tool_button(
+            if menu_icon_btn(
                 ui,
                 crate::icons::Icon::Zoom,
                 app.tool == Tool::Zoom,
@@ -741,9 +767,11 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
             }
 
             egui::ComboBox::from_id_salt("header_zoom_combo")
-                .width(68.0)
+                .width(56.0)
                 .height(520.0)
-                .selected_text(format!("{:.0}%", app.doc().zoom * 100.0))
+                .selected_text(
+                    egui::RichText::new(format!("{:.0}%", app.doc().zoom * 100.0)).small(),
+                )
                 .show_ui(ui, |ui| {
                     ui.label(
                         egui::RichText::new("Zoom Level")
@@ -1248,9 +1276,9 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
 
             let cur_ver = crate::product_copy::display_version();
             egui::ComboBox::from_id_salt("web_version_selector")
-                .width(108.0)
+                .width(72.0)
                 .height(360.0)
-                .selected_text(format!("Version: v{cur_ver}"))
+                .selected_text("Version")
                 .show_ui(ui, |ui| {
                     ui.set_min_width(235.0);
                     ui.label(
