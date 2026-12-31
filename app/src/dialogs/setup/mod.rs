@@ -13,6 +13,7 @@ mod html_setup;
 mod new_document;
 mod page_print;
 mod prefs_preview;
+mod print;
 
 #[path = "image_size.rs"]
 mod image_size;
@@ -24,6 +25,6 @@ pub use html_setup::html_setup_dialog;
 pub use image_size::image_size_dialog;
 pub use new_document::new_document_dialog;
 pub use page_print::page_setup_dialog;
-pub use page_print::print_dialog;
 pub use prefs_preview::image_preview_dialog;
 pub use prefs_preview::preferences_dialog;
+pub use print::print_dialog;

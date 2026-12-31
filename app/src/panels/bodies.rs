@@ -2181,7 +2181,7 @@ pub(in crate::panels) use bodies_styles::styles_panel;
 
 #[path = "bodies_intelligence.rs"]
 mod bodies_intelligence;
-pub use bodies_intelligence::intelligence_panel;
+pub use bodies_intelligence::{builtin_knowledge_entries, intelligence_panel};
 
 #[cfg(test)]
 #[path = "bodies_tests.rs"]
