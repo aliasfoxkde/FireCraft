@@ -557,7 +557,6 @@ zip-code	./app/src/mcp.rs	5c812cd1578df0ae5bb0a76d1f1e68a81db12570ca3541b08771d0
 zip-code	./app/src/panels/bodies_intelligence.rs	f2f89ede8e7d4b3d2243dea1ca96b8ece56f793811d9708b4a0181bf81a50011	1
 zip-code	./app/src/panels/code_workspace/terminal.rs	f2f89ede8e7d4b3d2243dea1ca96b8ece56f793811d9708b4a0181bf81a50011	3
 zip-code	./app/src/panels/properties.rs	ca902d4a8acbdea132ada81a004081f51c5c9279d409cee414de5a39a139fab6	2
-zip-code	./app/src/panels/properties/body.rs	ca902d4a8acbdea132ada81a004081f51c5c9279d409cee414de5a39a139fab6	2
 zip-code	./app/src/persistence.rs	d05e8ff14e2462fd192884d8815661cdc07e355459a8480d3bc1e4f421d1154e	2
 zip-code	./app/tests/e2e/responsive_capture.py	39e5b4830d4d9c14db7368a95b65d5463ea3d09520373723430c03a5a453b5df	1
 zip-code	./app/tests/mcp.rs	0e5c81ceee464db1c0cb9ed801d134fab0dd2a28c0dc62e35aa21a8e13ff0ebc	1

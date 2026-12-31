@@ -26,8 +26,8 @@
 | **MERGED** | Restore PR `#452` `Version` dropdown label (`"Version"`, `.width(72.0)`, drop version suffix) | PR `#480`, merged as `0a4d16be` |
 | **MERGED** | Restore PR `#452` flat borderless `Fullscreen` button (`.frame(false)`) | PR `#480`, merged as `0a4d16be` |
 | **MERGED** | Restore `pending_version_nav` dropped in PR `#452` (`f1815152`) | PR `#474` (`f4a4c151`); live version switching verified |
-| **OPEN** | Decide whether to restore a direct `v0.4.5` menu entry | Current selector links v0.4.10 through v0.4.7 and “Browse All Releases” |
-| **OPEN** | Restore **24 deleted `edit.rs` unit tests** dropped in PR `#447` (`87603b63`) | From `87603b63^:app/src/app/edit.rs` → `app/src/app/edit/tests.rs` |
+| **VERIFIED LOCAL** | Restore the direct `v0.4.5` menu entry | URL test passes; local WASM menu visibly shows “v0.4.5 — Archived release”; archive BUILD-INFO returned HTTP 200. Current Pages has not received this branch. |
+| **VERIFIED LOCAL** | Restore the **22 verified missing `edit.rs` unit tests** dropped in PR `#447` (`87603b63`) | Restored from `87603b63^:app/src/app/edit.rs` → `app/src/app/edit/tests.rs`; 22 targeted and full app tests pass |
 | **MERGED** | Re-wire orphaned `app/src/app/object_tests.rs` (30 tests) from PR `#448` (`0aca8d38`) | PR `#442` (`f1829da6`) |
 | **MERGED** | Fix `pages.yml` deploy regression (`ide/index.js`, `grep -Fq`) | PR `#473` (`21505a55`) |
 
@@ -73,7 +73,7 @@
 | **OPEN** | Subselect selection/editing for **internal vertices of `obj.path_holes`** (punched paths) | Not implemented |
 | **OPEN** | Fast-stroke brush/pencil lag & Krita-style stabilizer | Deferred; audit default smoothing |
 | **OPEN** | Web/WASM `File → Preview in Browser` & `File → Exit` live verification | Handlers exist (`open_browser_html_preview`, `close_all_tabs_on_web_exit`); browsers may block `window.open` from `requestAnimationFrame` and fall back to download |
-| **OPEN** | Verify `Check for Updates` against the published `v0.4.10` release | Release is live; validate displayed latest version and comparison behavior |
+| **VERIFIED LIVE** | Verify `Check for Updates` against the published `v0.4.10` release | Updater dialog reported latest release v0.4.10 on Pages build `f4a4c151` |
 | **PLATFORM LIMIT** | Local AI over plain HTTP from HTTPS PWA | Mixed Content/CORS browser limit; requires HTTPS proxy, tunnel, or native desktop build |
 
 ---
@@ -128,12 +128,12 @@
 | **MERGED** | PR `#487` UI polish and panel clipping fixes | Merged in the subsequent panel extraction/current-main history; its Help, Image Preview, Mixer, color popup, Image Size, group-header and Layers footer evidence is recorded in the postmortem and live receipts |
 | **OPEN** | Delete merged branches/worktrees after preserving needed user data | Verify branch/worktree ownership before cleanup |
 | **OPEN** | Verify live GitHub Pages (`BUILD-INFO.txt`) & run real `computer-use` / browser audit on every `IN PR` item above | Mark `[x]` only with live evidence |
-| **OPEN** | Delete **13 dead pre-split orphan duplicate files** (~7,500 lines) & add `scripts/check_orphans.py` to CI | Listed in `SESSION-AUDIT-AND-REGRESSION-LEDGER-2026-12-30.md` |
+| **VERIFIED LOCAL** | Delete 12 verified dead pre-split duplicate files and add `scripts/check_orphans.py` to CI | Files removed; active `panels/properties/symbol.rs` retained; script and two self-tests wired into GitHub and GitForge CI; local guard tests pass, combined exact-head gate pending |
 | **MERGED** | PR `#488` Shapes tab extraction | Merged as `4d7f262b`; 10 checks passed |
 | **MERGED** | PR `#481` coverage floor and Clippy fix | Merged as `8aabddc0`; #487 has the merge locally |
 | **MERGED** | PR `#483` canvas transform-box extraction | Merged to `main` as `f9df0f21` |
 | **MERGED** | Resolve PR `#439` Aegis scan findings | Removed source line-number ranges that triggered eight false `zip-code` findings; merged as `43208eab` |
-| **IN PR #443** | Reconcile systematic-enhancements PR with current `main` and refresh session records | Local merge commit `e8ab6ce2` includes current main `b385d548`; doc link check passed (655 files), local fmt/Clippy/app tests previously passed after #490 integration; full xtask gate remains incomplete because quick fuzz exceeded practical runtime |
+| **MERGED** | Reconcile and merge systematic-enhancements PR | PR `#443` merged as `cce1324c` after all required exact-head checks passed; feature branch and worktree are being closed out |
 | **OPEN** | Complete PCA browser/computer-use validation on `audit/product-completeness-e2e-2026-12-29` | Preserve worktree |
 | **EXTERNAL ISSUE** | `#289` Decoding Fireworks PNGs errors | Do not close |
 | **EXTERNAL ISSUE** | `#254` Windows: Two minor bugs and a request | Do not close |

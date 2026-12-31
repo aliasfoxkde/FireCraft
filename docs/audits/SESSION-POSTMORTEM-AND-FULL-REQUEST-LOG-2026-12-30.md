@@ -12,9 +12,9 @@
      - `web_version_selector` from `.width(72.0)` `"Version"` back to `.width(108.0)` `"Version: v0.4.10.1"`
      - `Fullscreen` button from flat borderless `.frame(false)` back to a bordered box `.corner_radius(0.0)`
      - Also dropped `pending_version_nav` and `v0.4.5` release link.
-2. **PR `#447` (`87603b63`, `edit.rs` split) silently deleted 24 unit tests:**
-   - PR description claimed *"Preserves all functionality, imports, and test coverage"*, while replacing `2,305` lines with `892` lines and dropping 24 tests (delete/marquee/group/undo/redo + 15 clipboard/paste tests).
-3. **PR `#448` (`0aca8d38`, `object.rs` split) orphaned `app/src/app/object_tests.rs` (30 tests)** and left 13 dead pre-split duplicate files on disk (~7,500 lines) with no `scripts/check_orphans.py` CI check.
+2. **PR `#447` (`87603b63`, `edit.rs` split) silently deleted unit tests:**
+   - PR description claimed *"Preserves all functionality, imports, and test coverage"*, while replacing `2,305` lines with `892` lines. Recounting the exact parent source shows **22** `#[test]` functions (not the 24 stated in the first audit), and all 22 names were absent from current `app/src` before this recovery.
+3. **PR `#448` (`0aca8d38`, `object.rs` split) orphaned `app/src/app/object_tests.rs` (30 tests)** and left 12 dead pre-split duplicate files on disk (9,022 lines) with no `scripts/check_orphans.py` CI check. The initial 13-path list incorrectly included the active `app/src/panels/properties/symbol.rs` module.
 4. **PR `#453`–`#471` churn loop:** 19 consecutive commits blindly toggled `code_workspace.rs` in `module-size-allow.txt` with no feature progress.
 5. **Extensions card height & bottom dock height failed repeatedly before root-cause fix:**
    - Prior attempts used `ui.cursor().top()` + `ui.add_space(...)` (which drifted due to trailing `item_spacing` differences across `horizontal_wrapped`, `checkbox`, and `label`) and measured `measured_body_h` inside a greedy `ScrollArea` (causing the dock to stick at the wrong height on tab switch and leaving zero bottom gap).
@@ -66,8 +66,8 @@
 - [ ] Merge PR **`#442`**, **`#479`**, and **`#480`** once CI hits 100% terminal green; verify GitHub Pages `BUILD-INFO.txt` and live UI screenshots.
 - [ ] Fix `use` import order in `app/src/canvas/tests.rs` on PR `#480` if `fmt` flags it (already fixed on this backup branch).
 - [ ] Rebase/coordinate external PRs **`#481`**, **`#482`**, **`#483`** after `#479` and `#480` merge; triage draft PRs **`#474`**, **`#443`**, and **`#439`**.
-- [ ] Restore the **24 deleted `edit.rs` unit tests** from `87603b63^:app/src/app/edit.rs`.
-- [ ] Delete the **13 dead pre-split orphan duplicate files** and add **`scripts/check_orphans.py`** to CI.
+- [x] Restore the **22 verified missing `edit.rs` unit tests** from `87603b63^:app/src/app/edit.rs`; focused/full app validation is being completed in the hardening branch.
+- [~] Delete the **12 verified dead pre-split duplicate files** and add **`scripts/check_orphans.py`** with self-tests to GitHub and GitForge CI; focused script tests pass, full code validation pending.
 - [ ] Restore **`pending_version_nav`** dropped in PR `#452` (`f1815152`).
 - [ ] Add Subselect editing/selection for internal vertices of **`obj.path_holes`** (punched paths).
 - [ ] Implement **#8 Procedural Pattern, Spiral & Texture Generator** extension.
@@ -108,7 +108,7 @@ This section is the current status record. The matrices above are preserved as t
 - Reconcile and locally validate PR `#487`, update this record and the TODO against exact remote heads, then wait for its required checks before merging.
 - Refresh PR `#487` on top of the new #486 merge, then wait for its exact-head required checks before merging. Remove merged branches/worktrees only after preserving untracked user data.
 - Triage PRs `#488`, `#481`, `#483`, `#474`, `#443`, and `#439` by preserving unique changes and checking live status before rebasing, closing, or deleting anything.
-- Complete the `edit.rs` 24-test recovery, 13 orphan-file cleanup and guard, `pending_version_nav` recovery, and the remaining feature/issue work listed above.
+- Complete validation of the 22-test recovery and orphan-file guard; `pending_version_nav` was restored in PR `#474`. Continue with the remaining feature/issue work listed above.
 - Validate the current merged UI locally and in a real browser session. Do not mark web items verified from source or native tests alone; no live Pages receipt is claimed here.
 
 ### Validation correction — 2026-12-31
@@ -144,4 +144,10 @@ This later receipt supersedes the PR snapshot above where they conflict. It reco
 - **Performance learning for the harness:** the label “quick” did not match the measured debug fuzz cost. Before asking agents to repeat the full gate, benchmark `panic_hunt` with optimized build settings and inspect its seed/time budget; make a deterministic, bounded smoke check the local default and reserve the broader campaign for a dedicated job. Preserve the current evidence and do not silently lower coverage or skip other checks.
 - **Records drifted behind reality again:** the session TODO still showed merged #480 and #487 work as “IN PR,” and `docs/TASKS.md` still showed #490 open after it had merged. Keep historical snapshots intact, but require every milestone update to reconcile status tables against `gh pr list`, exact merge SHAs, worktree status, and release data. Make “merged,” “locally validated,” and “live visually verified” separate fields so one cannot be mistaken for another.
 - **AAK/system handoff:** the AAK checkout’s `python3 aak.py status` reported no assigned step (`planning done: []`) and had pre-existing changes in `aak/climb.py`, `tests/test_climb.py`, and untracked `aak/languages.py`. Per that repo’s operating rules, it was left untouched. Transfer the harness timing and milestone-ledger lessons through an explicitly assigned AAK step; do not edit around its active ownership boundary.
-- **Current next actions:** local Aegis and docs validation passed; the audit/TASKS/TODO refresh is committed and pushed to both remotes as `4ecfc213`. PR `#443` was marked ready and checks for that exact head are running. Do not merge while a required check is pending. Remaining hardening includes the 24 dropped `edit.rs` tests, 13 orphan duplicates, a decision on the direct `v0.4.5` menu entry, and all remaining ledger items; preserve other worktrees until their ownership and unique changes are resolved.
+- **Current next actions (superseded by the following hardening milestone):** PR `#443` merged as `cce1324c` after its exact-head checks passed. The original audit count of 24 missing `edit.rs` tests was corrected to 22 from the exact parent source; those tests, the 12-file orphan guard, and the direct v0.4.5 release link are now in the hardening branch. Other worktrees remain until their ownership and unique changes are resolved.
+
+## Current reconciliation — 2026-12-31 after PR #491
+
+- #491 merged as `833aff50`, #490 as `b385d548`, and #443 as `cce1324c`; GitHub has no open PRs. v0.4.10 is still the latest release. No deployment or new release was created for the local hardening batch.
+- The app hardening batch restores 22 source-backed tests, removes 12 verified orphan duplicates while retaining the active symbol properties module, guards the orphan list in GitHub and GitForge CI, and restores the v0.4.5 version menu item with URL coverage. Combined local app suite passed after #491 (893 unit, 2 ignored; 12 CLI; 5 hygiene; 10 MCP). Strict Clippy passed before #491; its combined rerun was stopped while waiting for an unrelated img2svg build. Formatting, documentation, script, module-size and full WASM/browser startup checks passed after it. Chromium visibly showed the v0.4.5 item in the local WASM build. Aegis passed; baseline refresh removed one stale entry for deleted `panels/properties/body.rs`, and post-refresh Aegis passed.
+- Existing dirty baseline and whiteboard worktrees were preserved. Clean unique feature branches were not deleted without determining whether their work is merged, superseded, or still intended. AAK is currently clean on `main`, has no assigned `YOUR STEP` (`python3 aak.py status` reports `planning done: []`), and its `AGENTS.md` prohibits autonomous edits outside an explicitly assigned step. Record these learnings in FireCraft's session log; do not mutate AAK's guarded tree without a driver-assigned step.

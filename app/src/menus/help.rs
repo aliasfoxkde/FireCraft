@@ -77,6 +77,7 @@ mod tests {
                 ("v0.4.9", "Previous release"),
                 ("v0.4.8", "Prior release"),
                 ("v0.4.7", "Legacy baseline"),
+                ("v0.4.5", "Archived release"),
             ],
         );
         assert_eq!(
@@ -86,6 +87,10 @@ mod tests {
         assert_eq!(
             version_switch_url("v0.4.9"),
             "https://aliasfoxkde.github.io/FireCraft/app/versions/v0.4.9/"
+        );
+        assert_eq!(
+            version_switch_url("v0.4.5"),
+            "https://aliasfoxkde.github.io/FireCraft/app/versions/v0.4.5/"
         );
     }
 

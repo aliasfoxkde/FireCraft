@@ -204,6 +204,10 @@ jobs:
         run: cargo fmt --manifest-path app/Cargo.toml --all -- --check
       - name: Check app module size baselines
         run: bash scripts/module-size.sh
+      - name: Check retired duplicate source files
+        run: |
+          python3 scripts/check_orphans.py
+          python3 scripts/test_check_orphans.py
       - name: Check all Cargo lockfiles are current
         run: bash scripts/check-lockfiles.sh
 

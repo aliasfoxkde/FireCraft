@@ -223,6 +223,10 @@ jobs:
         run: cargo fmt --manifest-path app/Cargo.toml -- --check
       - name: Whitespace/conflict-marker check
         run: git diff --check origin/main...HEAD
+      - name: Retired duplicate source guard
+        run: |
+          python3 scripts/check_orphans.py
+          python3 scripts/test_check_orphans.py
     timeout: 20m
 
   - name: app-gate

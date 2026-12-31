@@ -2,6 +2,10 @@
 
 use super::*;
 
+#[cfg(test)]
+#[path = "tests.rs"]
+mod tests;
+
 impl FireCraft {
     pub fn nudge_selected(&mut self, delta: Vec2) {
         if self.selected.is_none() && self.selected_set.is_empty() {

@@ -82,11 +82,12 @@ pub const MENU_MIN_WIDTH: f32 = 220.0;
 pub const SUBMENU_MIN_WIDTH: f32 = 176.0;
 pub const MENU_FRAME_MARGIN_X: f32 = 3.0;
 pub const MENU_FRAME_MARGIN_Y: f32 = 4.0;
-pub const RELEASE_COMPARE_LINKS: [(&str, &str); 4] = [
+pub const RELEASE_COMPARE_LINKS: [(&str, &str); 5] = [
     ("v0.4.10", "Current stable release"),
     ("v0.4.9", "Previous release"),
     ("v0.4.8", "Prior release"),
     ("v0.4.7", "Legacy baseline"),
+    ("v0.4.5", "Archived release"),
 ];
 
 pub fn version_switch_url(tag: &str) -> String {

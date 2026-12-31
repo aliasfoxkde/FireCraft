@@ -28,7 +28,7 @@
 
 | PR | SHA | Line Delta | Verified Finding |
 |---|---|---|---|
-| **#447** (`edit.rs`) | `87603b63` | `+892 / -2314` | **REGRESSION (OPEN):** Silently dropped **24 unit tests** (delete/marquee/group/undo/redo + 15 clipboard/paste tests) while claiming to preserve all test coverage. |
+| **#447** (`edit.rs`) | `87603b63` | `+892 / -2314` | **REGRESSION (RECOVERED; VALIDATION PENDING):** Silently dropped **22 unit tests** (delete/marquee/group/undo/redo + clipboard/paste cases) while claiming to preserve all test coverage. The earlier count of 24 was an audit miscount: the exact parent source has 22 `#[test]` functions, and all 22 were absent from current `app/src`. |
 | **#448** (`object.rs`) | `0aca8d38` | `+3339 / -3292` | `0` missing functions, **but orphaned `app/src/app/object_tests.rs` (30 tests)** — re-wired in PR `#442`. |
 | **#449** (`tools.rs`) | `f6256f28` | `+2629 / -2717` | `0` missing functions — clean split. |
 | **#450** (`setup.rs`) | `340e3e97` | `+2088 / -2061` | `0` missing functions — clean split. |
@@ -59,15 +59,17 @@
 - [ ] **Layers panel footer action buttons cut off when resizing shorter** (`▲`/`▼`/`Merge`/`…`/folder/mask/crop/delete — fix in PR `#487`: reserve 38px for the footer and let the layer list scroll area shrink to the remaining height; `NOT VERIFIED LIVE`).
 
 ### P1 — Hardening PR (Restore Dropped Tests, Orphans & Verified Code Bugs)
-- [ ] Restore the **24 deleted `edit.rs` unit tests** from `87603b63^:app/src/app/edit.rs` into `app/src/app/edit/tests.rs`.
-- [ ] Delete the **13 dead pre-split orphan duplicate files** (~7,500 lines) verified on disk:
+- [x] Restore the **22 deleted `edit.rs` unit tests** from `87603b63^:app/src/app/edit.rs` into `app/src/app/edit/tests.rs`; targeted tests and the full standalone app suite pass locally.
+- [x] Delete the **12 verified dead pre-split duplicate files** (~9,022 lines) and add `scripts/check_orphans.py` plus self-tests to GitHub and GitForge CI; local checks pass.
+- [ ] Revalidate restored edit tests and orphan guard in the hardening PR's exact-head checks before merge.
+The 12 removed duplicate paths were:
   - `app/src/app/object/{boolean,layer_management,path_editing,path_operations}.rs`
   - `app/src/canvas/{context_menu,draw_obj}.rs`
   - `app/src/dialogs/setup/drafts.rs`
-  - `app/src/panels/properties/{body,document_inspector,gradient,stroke_shape_column,symbol,tool_controls}.rs`
-- [ ] Add `scripts/check_orphans.py` to `main` and wire it into CI so future refactors cannot orphan modules or tests.
+  - `app/src/panels/properties/{body,document_inspector,gradient,stroke_shape_column,tool_controls}.rs`
+- [x] Add `scripts/check_orphans.py` and two self-tests to GitHub and GitForge CI; local self-tests pass, exact-head CI remains pending.
 - [x] Restore `pending_version_nav` dropped in PR `#452` (`f1815152`); restored in PR `#474` (`f4a4c151`) and version navigation was live-checked.
-- [ ] Decide whether to restore a direct `v0.4.5` menu entry; the current selector provides v0.4.10 through v0.4.7 and “Browse All Releases.”
+- [~] Restore the direct `v0.4.5` menu entry; the archive path is live, and code plus URL coverage are in the hardening branch. Full app/browser validation remains pending.
 - [x] Fix **`snap_selected_to_pixel`** (`app/src/app/object/path/remaining.rs:269`): replaced `obj.set_bounds(...)` with `obj.translate(...)` (in PR `#480`).
 - [x] Clamp the **4 remaining `.desired_width(f32::INFINITY)` dialogs** (in PR `#480`):
   - `app/src/dialogs/commands.rs:58`
@@ -79,7 +81,7 @@
 - [ ] Add Subselect vertex selection/editing for **internal vertices of `obj.path_holes`** (punched paths).
 - [ ] Implement **#8 Procedural Pattern, Spiral & Texture Generator** (planned in `CREATIVE-EXTENSION-LIBRARY-PLAN-2026-12-27.md`).
 - [ ] Audit remaining tools for fast-stroke / zoom-in vector rendering quality gaps (Krita-style stabilizer deferred).
-- [ ] Publish clean **`v0.4.10` / `v0.4.xx` GitHub Release** (or align `Check for Updates` comparison against the latest published tag — currently `v0.4.9`).
+- [x] Confirm the clean **`v0.4.10` GitHub Release** and `Check for Updates` alignment; GitHub lists v0.4.10 as Latest, and the live updater dialog reported latest release v0.4.10 on the recorded `f4a4c151` Pages build.
 - [ ] Local AI over plain HTTP from HTTPS PWA (`<local-lan-endpoint>`) — documented browser Mixed Content/CORS limit (requires HTTPS proxy, SSH tunnel, or native `firecraft.exe`).
 - [ ] Complete PCA browser/computer-use validation on `audit/product-completeness-e2e-2026-12-29` (`C:\Repos\FireCraft-wt-pca`).
 
@@ -111,3 +113,11 @@ The Help menu reorder also required updating the component-catalog keyboard-navi
 The #439 Aegis finding was traced to code line numbers in a documentation sentence, not sensitive values. The branch fix removes those numeric ranges and keeps the file references and behavior summary; local Aegis and docs link checks pass, and the fix is pushed as `198a7ea456162e5b72ab35e49d18ab390aafb6dc` while GitHub checks are pending.
 
 The old #487 head’s gate exposed three Aegis false positives (loopback wording in a mixed-content note and two large dimension bounds). The current branch expresses these without triggering values; local Aegis passes with no uncovered findings. Its read-only report identified one stale key for the pre-extraction panel file; that single row was removed and the rest of the baseline was left unchanged.
+
+### Current status update — 2026-12-31, after #491
+
+- #443 merged as `cce1324c`; #490 merged as `b385d548`; #491 merged at exact head `089e9836cfb8d95f66f7b91ee20ac029cf97472a` as `833aff50`. GitHub currently reports no open PRs. v0.4.10 remains the latest published release; no release/deployment was requested for these hardening changes.
+- The hardening branch is based on `833aff50`. It restores the **22** tests present in `87603b63^:app/src/app/edit.rs` (focused 22/22 and full app suite passed before #491); removes **12** verified unreferenced duplicate files (~9,022 lines), retains active `panels/properties/symbol.rs`, and adds a self-tested orphan guard to GitHub and GitForge CI.
+- The direct v0.4.5 link is restored with a URL unit test. The archive build marker returned HTTP 200, and Chromium on the local WASM build visibly showed the v0.4.5 archived-release menu row. This branch has not been deployed, so do not mark the current Pages route as locally changed/live verified.
+- After incorporating #491, format, docs links (655 files), orphan guard and its tests, GitForge pipeline validation, module-size and whitespace checks passed. Full local WASM GUI build and app startup passed. The combined app suite passed (893 unit, 2 ignored; 12 CLI; 5 hygiene; 10 MCP). Strict Clippy passed on the hardening changes before #491; its combined rerun was stopped while waiting for an unrelated img2svg build. Aegis passed after refreshing away the stale key for deleted `panels/properties/body.rs`. The work is uncommitted and unpushed at this checkpoint.
+- Worktree audit found no other local modifications outside this hardening batch and the preserved dirty v0.4.10 baseline changelog and whiteboard prototype. Those user-owned edits remain untouched. Other clean branches contain unique feature/prototype work; no age-only branch deletion was performed.
