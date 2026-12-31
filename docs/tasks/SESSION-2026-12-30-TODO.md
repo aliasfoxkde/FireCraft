@@ -126,7 +126,7 @@
 | **MERGED** | Merge PR `#485` | Merged as `d1e9e049`; gate later passed, but early auto-merge violated the green-before-merge rule |
 | **MERGED** | Reconcile color popup branch onto current main | Merged as `f24c1568`; required checks passed and branches/worktree cleaned |
 | **MERGED** | PR `#487` UI polish and panel clipping fixes | Merged in the subsequent panel extraction/current-main history; its Help, Image Preview, Mixer, color popup, Image Size, group-header and Layers footer evidence is recorded in the postmortem and live receipts |
-| **OPEN** | Delete merged branches/worktrees after preserving needed user data | Verify branch/worktree ownership before cleanup |
+| **IN PROGRESS** | Delete merged branches/worktrees after preserving needed user data | Closed local merged refs for #472/#491 and a redundant module-size branch; removed duplicate detached Agentic IDE worktree. GitForge has no #480–#491 branch refs. Retain dirty baseline/whiteboard worktrees and triage the remaining unique branches before removal. |
 | **OPEN** | Verify live GitHub Pages (`BUILD-INFO.txt`) & run real `computer-use` / browser audit on every `IN PR` item above | Mark `[x]` only with live evidence |
 | **VERIFIED LOCAL** | Delete 12 verified dead pre-split duplicate files and add `scripts/check_orphans.py` to CI | Files removed; active `panels/properties/symbol.rs` retained; script and two self-tests wired into GitHub and GitForge CI; local guard tests pass, combined exact-head gate pending |
 | **MERGED** | PR `#488` Shapes tab extraction | Merged as `4d7f262b`; 10 checks passed |
