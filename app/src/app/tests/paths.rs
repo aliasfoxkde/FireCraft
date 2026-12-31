@@ -435,6 +435,67 @@ fn delete_selected_with_subselect_group_path_removes_only_child() {
 }
 
 #[test]
+fn group_fill_and_stroke_propagate_to_children_while_group_effects_stay_on_group() {
+    let mut app = FireCraft::new(None);
+    let mut child_a = Obj::new(
+        Shape::Ellipse {
+            center: Vec2::new(50.0, 50.0),
+            radius: Vec2::new(30.0, 30.0),
+            filled: true,
+        },
+        Some(Color32::BLUE),
+        Some(Color32::BLACK),
+    );
+    let shadow = || LiveEffect::DropShadow {
+        distance: 4.0,
+        angle_deg: 45.0,
+        blur: 4.0,
+        color: Color32::BLACK,
+        enabled: true,
+    };
+    child_a.effects.push(shadow());
+    let child_b = Obj::new(
+        Shape::Ellipse {
+            center: Vec2::new(120.0, 50.0),
+            radius: Vec2::new(30.0, 30.0),
+            filled: true,
+        },
+        Some(Color32::BLUE),
+        Some(Color32::BLACK),
+    );
+    let group_idx = app.push_object(Obj::new(
+        Shape::Group {
+            children: vec![child_a, child_b],
+        },
+        None,
+        None,
+    ));
+    app.select_single(Some(group_idx));
+    app.set_selected_fill(Some(Color32::GREEN));
+    app.set_selected_stroke(Some(Color32::RED));
+    app.add_live_effect(shadow());
+
+    let group_obj = &app.doc().page().layers[app.selected_layer].objects[group_idx];
+    assert_eq!(group_obj.effects.len(), 1);
+    let Shape::Group { children } = &group_obj.kind else {
+        panic!("expected group");
+    };
+    assert_eq!(children[0].fill, Some(Color32::GREEN));
+    assert_eq!(children[1].fill, Some(Color32::GREEN));
+    assert_eq!(children[0].stroke, Some(Color32::RED));
+    assert_eq!(children[1].stroke, Some(Color32::RED));
+    assert_eq!(children[0].effects.len(), 1);
+    assert!(children[1].effects.is_empty());
+
+    // Ungroup drops the group's own effect and preserves each child's own pre-grouping effects.
+    app.ungroup_selected();
+    let objs = &app.doc().page().layers[app.selected_layer].objects;
+    assert_eq!(objs.len(), 2);
+    assert_eq!(objs[0].effects.len(), 1);
+    assert!(objs[1].effects.is_empty());
+}
+
+#[test]
 fn knife_cut_rejects_bitmap_and_slice() {
     let mut app = FireCraft::new(None);
     let idx = app.push_object(Obj::new(

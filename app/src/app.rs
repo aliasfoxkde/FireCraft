@@ -3293,16 +3293,12 @@ impl FireCraft {
 
     pub fn set_selected_fill(&mut self, color: Option<Color32>) {
         self.push_undo("Edit Fill");
-        self.with_selection_mut(|obj| {
-            obj.fill = color;
-            // Editing the solid Fill swatch switches the object back to a flat fill.
-            obj.gradient = None;
-        });
+        self.with_selection_mut(|obj| Self::apply_fill_recursive(obj, color));
     }
 
     pub fn set_selected_stroke(&mut self, color: Option<Color32>) {
         self.push_undo("Edit Stroke");
-        self.with_selection_mut(|obj| obj.stroke = color);
+        self.with_selection_mut(|obj| Self::apply_stroke_recursive(obj, color));
     }
 
     pub fn set_selected_width(&mut self, width: f32) {
