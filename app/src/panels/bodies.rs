@@ -4,6 +4,9 @@
 mod library;
 pub(super) use library::library_panel;
 
+#[path = "bodies/shapes_tab.rs"]
+pub mod shapes_tab;
+
 #[path = "bodies/start.rs"]
 mod start;
 pub use start::start_panel;
