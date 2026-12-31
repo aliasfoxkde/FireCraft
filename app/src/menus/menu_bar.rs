@@ -797,9 +797,12 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
             ui.spacing_mut().item_spacing = Vec2::new(if compact_header { 4.0 } else { 6.0 }, 2.0);
             let fs_btn = ui
                 .add_sized(
-                    [22.0, 20.0],
-                    egui::Button::new(if app.window_fullscreen { "⤢" } else { "⛶" })
-                        .corner_radius(0.0),
+                    [20.0, 20.0],
+                    egui::Button::new(
+                        egui::RichText::new(if app.window_fullscreen { "⤢" } else { "⛶" })
+                            .color(p.text_dim),
+                    )
+                    .frame(false),
                 )
                 .on_hover_cursor(egui::CursorIcon::PointingHand)
                 .on_hover_text("Toggle Application Full Screen (F11)");

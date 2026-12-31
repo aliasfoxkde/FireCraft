@@ -386,6 +386,55 @@ fn nested_group_subselection_edits_target_and_clears_on_ungroup() {
 }
 
 #[test]
+fn delete_selected_with_subselect_group_path_removes_only_child() {
+    let mut app = FireCraft::new(None);
+    let a = Obj::new(
+        Shape::Line {
+            a: Vec2::new(0.0, 0.0),
+            b: Vec2::new(50.0, 0.0),
+        },
+        None,
+        Some(Color32::BLACK),
+    );
+    let b = Obj::new(
+        Shape::Line {
+            a: Vec2::new(0.0, 20.0),
+            b: Vec2::new(50.0, 20.0),
+        },
+        None,
+        Some(Color32::RED),
+    );
+    let group_idx = app.push_object(Obj::new(
+        Shape::Group {
+            children: vec![a, b],
+        },
+        None,
+        None,
+    ));
+    app.select_single(Some(group_idx));
+    app.selected_group_path = vec![0];
+
+    app.delete_selected();
+
+    let obj = &app.doc().page().layers[app.selected_layer].objects[group_idx];
+    let Shape::Group { children } = &obj.kind else {
+        panic!("parent group should remain after deleting one child");
+    };
+    assert_eq!(children.len(), 1);
+    assert_eq!(children[0].stroke, Some(Color32::RED));
+    assert!(app.selected_group_path.is_empty());
+
+    // Undo restores the deleted group member.
+    app.undo_action();
+    let Shape::Group { children } =
+        &app.doc().page().layers[app.selected_layer].objects[group_idx].kind
+    else {
+        panic!("parent group should remain after undo");
+    };
+    assert_eq!(children.len(), 2);
+}
+
+#[test]
 fn knife_cut_rejects_bitmap_and_slice() {
     let mut app = FireCraft::new(None);
     let idx = app.push_object(Obj::new(
