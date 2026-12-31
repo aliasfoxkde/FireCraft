@@ -116,15 +116,7 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
                     app.memory_draft.clear();
                     app.status = "Saved note to Intelligence session memory".to_string();
                 }
-                if ui
-                    .add_enabled(
-                        !app.memory_entries.is_empty(),
-                        egui::Button::new("Clear").small(),
-                    )
-                    .clicked()
-                {
-                    app.memory_entries.clear();
-                }
+                memory_clear_and_restore_buttons(ui, app);
                 ui.label(
                     RichText::new(format!("{} note(s)", app.memory_entries.len()))
                         .small()
@@ -493,4 +485,49 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
             });
         }
     }
+}
+
+fn memory_clear_and_restore_buttons(ui: &mut Ui, app: &mut FireCraft) {
+    if ui
+        .add_enabled(
+            !app.memory_entries.is_empty(),
+            egui::Button::new("Clear").small(),
+        )
+        .clicked()
+    {
+        app.memory_entries.clear();
+    }
+    if ui
+        .small_button("Load Built-in Docs")
+        .on_hover_text("Restore built-in FireCraft & extensions reference notes")
+        .clicked()
+    {
+        for entry in builtin_knowledge_entries() {
+            if !app.memory_entries.iter().any(|existing| existing == &entry) {
+                app.memory_entries.push(entry);
+            }
+        }
+        app.rag_enabled = true;
+        app.status = "Loaded built-in FireCraft & extensions knowledge notes".to_string();
+    }
+}
+
+/// Built-in FireCraft, extensions, and integration reference notes pre-loaded into
+/// Memory & RAG so Intelligence works out of the box without manual setup.
+pub fn builtin_knowledge_entries() -> Vec<String> {
+    [
+        "[FireCraft] Clean-room Adobe Fireworks CS6 reimplementation in pure Rust (Apache-2.0) supporting desktop, Web/WASM, CLI, and MCP.",
+        "[Workspace] Shipped GUI/WASM/CLI/MCP app lives in app/. Core L0-L7 engine crates live in crates/. Web builds deploy to /app/ on GitHub Pages.",
+        "[Editing] Tools include Pointer, Subselect, Scale/Transform, Vector Pen/Shapes/AutoShapes, Brush/Pencil/Eraser/Magic Eraser, Text, Slice/Hotspot, and Eyedropper.",
+        "[Layers & Objects] Right-click objects on canvas or in Layers for Convert to Path, Convert to Paths (Text Outlines), Duplicate, Arrange, Group, Mask, and Properties.",
+        "[Live Effects & Filters] Non-destructive Live Effects stack in Properties supports Bevel/Emboss, Blur, Drop/Solid Shadow, Glow, Color Adjust, Levels, Curves, and Sharpen.",
+        "[Optimize & Export] Optimize panel exports PNG/JPEG/GIF/WebP/SVG with live size estimates, palettes, and matte controls. File > Export & Image Preview handle slices/pages.",
+        "[Extensions — Built-in] Bundled opt-in extensions in extensions/bundled/: agentic-ide (embedded Monaco code IDE), diagram-studio, hybrid-editor (Markdown/rich notes), simple-sculpt3d, and whiteboard.",
+        "[Extensions — Core Tabs] Manage optional Intelligence (AI/RAG/MCP/SDK), Notebook, Terminal, and Debug tabs from Extensions tab or the bottom-dock '+' menu.",
+        "[CLI & MCP] FireCraft exposes an MCP server (`firecraft mcp`) with stdio JSON-RPC tooling and an opt-in loopback HTTP API (token auth required) for automation.",
+        "[Local AI & PWA] In HTTPS/PWA builds, browsers block plain-HTTP LAN IPs (mixed content). Use a loopback tunnel, an HTTPS proxy with CORS, or the native desktop binary.",
+    ]
+    .into_iter()
+    .map(str::to_owned)
+    .collect()
 }
