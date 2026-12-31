@@ -6983,11 +6983,11 @@ impl FireCraft {
                     let raw_ang = (raw_doc_pos.y - pivot.y).atan2(raw_doc_pos.x - pivot.x);
                     let mut target_ang = raw_ang;
                     if shift {
+                        // Snap to absolute 15° world increments so rotating freely
+                        // once and then Shift-rotating again lands squarely on true
+                        // 0°/15°/45°/90°/180°/270° angles instead of preserving drift.
                         let step = 15.0_f32.to_radians();
-                        let rel = (raw_ang - self.rotate_start_angle + std::f32::consts::PI)
-                            .rem_euclid(std::f32::consts::TAU)
-                            - std::f32::consts::PI;
-                        target_ang = self.rotate_start_angle + (rel / step).round() * step;
+                        target_ang = (raw_ang / step).round() * step;
                     } else if self.snap_rotation_angles
                         && self.ctx.input(|input| input.has_touch_screen())
                     {
