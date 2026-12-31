@@ -1,8 +1,6 @@
-//! Symbol properties panel for Fireworks CS6 parity.
+//! Symbol properties panel: symbol instance info, name editing, and symbol kind display.
 
-use crate::app::FireCraft;
-use crate::doc::Shape;
-use eframe::egui::{Sense, Stroke, Ui, Vec2, pos2};
+use super::*;
 
 pub fn symbol_properties_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;

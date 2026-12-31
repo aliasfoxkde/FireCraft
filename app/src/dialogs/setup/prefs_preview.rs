@@ -27,15 +27,15 @@ pub fn preferences_dialog(app: &mut FireCraft) {
             ui.horizontal(|ui| {
                 for (idx, lbl) in [
                     (0, "General"),
-                    (1, "Defaults"),
-                    (2, "Snapping"),
-                    (3, "Grid"),
-                    (4, "Rulers & Guides"),
-                    (5, "Import / Export"),
+                    (1, "Snapping"),
+                    (2, "Grid"),
+                    (3, "Rulers & Guides"),
+                    (4, "Import / Export"),
+                    (5, "Defaults"),
                 ] {
                     if ui.selectable_label(app.prefs_tab == idx, lbl).clicked() {
                         app.prefs_tab = idx;
-                        if idx == 5 {
+                        if idx == 4 {
                             app.prefs_import_json = app.export_preferences_json();
                         }
                     }
@@ -45,10 +45,10 @@ pub fn preferences_dialog(app: &mut FireCraft) {
             ui.add_space(4.0);
 
             match app.prefs_tab {
-                1 => {
+                5 => {
                     crate::app_defaults::render_defaults_tab(app, ui);
                 }
-                2 => {
+                1 => {
                     // Snapping tab
                     ui.checkbox(&mut app.prefs_draft_snap_grid, "Snap to Grid");
                     ui.checkbox(&mut app.prefs_draft_snap_guides, "Snap to Guides");
@@ -84,7 +84,7 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                         }
                     });
                 }
-                3 => {
+                2 => {
                     // Grid tab
                     ui.checkbox(&mut app.show_grid, "Show Document Grid");
                     ui.checkbox(&mut app.prefs_draft_snap_grid, "Snap to Grid");
@@ -119,7 +119,7 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                         }
                     });
                 }
-                4 => {
+                3 => {
                     // Rulers & Guides tab
                     ui.checkbox(&mut app.show_rulers, "Show Rulers");
                     ui.checkbox(&mut app.show_guides, "Show Guides");
@@ -155,7 +155,7 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                         }
                     });
                 }
-                5 => {
+                4 => {
                     // Import / Export & Portable FireCraft.config tab
                     let cfg_loc = app.portable_config_location();
                     egui::Frame::new()

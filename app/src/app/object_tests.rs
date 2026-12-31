@@ -102,6 +102,126 @@ fn convert_rounded_rectangle_to_path_preserves_cubic_corners() {
 }
 
 #[test]
+fn magic_eraser_trims_transparent_bounds_and_text_hit_test_respects_align() {
+    let mut app = FireCraft::new(None);
+    // 4x4 bitmap: white border, black 2x2 center
+    let mut px = vec![255u8; 4 * 4 * 4];
+    for y in 1..3 {
+        for x in 1..3 {
+            let off = (y * 4 + x) * 4;
+            px[off] = 0;
+            px[off + 1] = 0;
+            px[off + 2] = 0;
+            px[off + 3] = 255;
+        }
+    }
+    app.push_object(Obj::new(
+        Shape::Bitmap {
+            at: Vec2::new(100.0, 100.0),
+            size: Vec2::new(40.0, 40.0),
+            pixel_size: Vec2::new(4.0, 4.0),
+            pixels: px.into(),
+        },
+        None,
+        None,
+    ));
+    let erased = app.magic_erase_at(Vec2::new(102.0, 102.0));
+    assert_eq!(erased, 12);
+    let trimmed_obj = &app.doc().page().layers[app.selected_layer].objects[0];
+    assert_eq!(
+        trimmed_obj.bounds(),
+        Some((Vec2::new(110.0, 110.0), Vec2::new(130.0, 130.0)))
+    );
+
+    // Center-aligned multi-line text hit test matches obj.bounds()
+    let mut txt = Obj::new(
+        Shape::Text {
+            at: Vec2::new(300.0, 300.0),
+            text: "8\n8".to_string(),
+            size: 40.0,
+            font_family: "Inter".to_string(),
+            bold: true,
+            italic: false,
+        },
+        Some(Color32::BLACK),
+        None,
+    );
+    txt.text_style.align = crate::doc::TextAlign::Center;
+    let (lo, hi) = txt.bounds().expect("text bounds");
+    let center = (lo + hi) * 0.5;
+    app.push_object(txt);
+    assert!(
+        crate::canvas::hit_test(&app, center).is_some(),
+        "center-aligned multi-line text should be selectable at its visual center"
+    );
+    assert!(
+        !app.magic_eraser_preview,
+        "magic_eraser_preview must default to false so clicks erase instead of painting red"
+    );
+}
+
+#[test]
+fn resizing_rotated_bitmap_preserves_aspect_instead_of_squaring() {
+    let mut bmp = Obj::new(
+        Shape::Bitmap {
+            at: Vec2::new(100.0, 100.0),
+            size: Vec2::new(200.0, 100.0),
+            pixel_size: Vec2::new(2.0, 1.0),
+            pixels: vec![255u8; 8].into(),
+        },
+        None,
+        None,
+    );
+    bmp.rotation_rad = std::f32::consts::FRAC_PI_4;
+    let (rlo, rhi) = bmp.bounds().expect("rotated bounds");
+    // Identity resize using the rotated AABB must preserve 200x100 unrotated size (never square!).
+    bmp.set_bounds(rlo, rhi);
+    let (ulo, uhi) = bmp.unrotated_bounds().expect("unrotated after identity");
+    assert!(((uhi.x - ulo.x) - 200.0).abs() < 0.1, "got {:?}", uhi - ulo);
+    assert!(((uhi.y - ulo.y) - 100.0).abs() < 0.1, "got {:?}", uhi - ulo);
+
+    // Uniform 2x resize must scale to 400x200 preserving the 2:1 aspect ratio.
+    let c = (rlo + rhi) * 0.5;
+    let half = (rhi - rlo) * 0.5;
+    bmp.set_bounds(c - half * 2.0, c + half * 2.0);
+    let (ulo2, uhi2) = bmp.unrotated_bounds().expect("unrotated after 2x");
+    assert!(
+        ((uhi2.x - ulo2.x) - 400.0).abs() < 0.2,
+        "got {:?}",
+        uhi2 - ulo2
+    );
+    assert!(
+        ((uhi2.y - ulo2.y) - 200.0).abs() < 0.2,
+        "got {:?}",
+        uhi2 - ulo2
+    );
+}
+
+#[test]
+fn resizing_90deg_rotated_bitmap_swaps_axes_cleanly() {
+    let mut bmp = Obj::new(
+        Shape::Bitmap {
+            at: Vec2::new(100.0, 100.0),
+            size: Vec2::new(200.0, 100.0),
+            pixel_size: Vec2::new(2.0, 1.0),
+            pixels: vec![255u8; 8].into(),
+        },
+        None,
+        None,
+    );
+    bmp.rotation_rad = std::f32::consts::FRAC_PI_2;
+    let (rlo, rhi) = bmp.bounds().expect("rotated bounds");
+    // At 90 deg, visual width is 100 and visual height is 200.
+    assert!(((rhi.x - rlo.x) - 100.0).abs() < 0.1);
+    assert!(((rhi.y - rlo.y) - 200.0).abs() < 0.1);
+    // Widening the visual AABB from 100 -> 150 must grow local height 100 -> 150 and keep width 200.
+    bmp.set_bounds(rlo, Vec2::new(rlo.x + 150.0, rhi.y));
+    let (ulo, uhi) = bmp.unrotated_bounds().expect("unrotated after axis resize");
+    assert!(((uhi.x - ulo.x) - 200.0).abs() < 0.2, "got {:?}", uhi - ulo);
+    assert!(((uhi.y - ulo.y) - 150.0).abs() < 0.2, "got {:?}", uhi - ulo);
+}
+
+#[test]
 fn path_edits_preserve_endpoints_and_snap_fractional_nodes() {
     let mut app = FireCraft::new(None);
     let points = vec![
@@ -1075,65 +1195,4 @@ fn join_and_split_closed_shapes_create_and_restore_clean_composite_paths() {
         4,
         "splitting a 4-edge closed square must preserve all 4 edges"
     );
-}
-
-#[test]
-fn resizing_rotated_bitmap_preserves_aspect_instead_of_squaring() {
-    let mut bmp = Obj::new(
-        Shape::Bitmap {
-            at: Vec2::new(100.0, 100.0),
-            size: Vec2::new(200.0, 100.0),
-            pixel_size: Vec2::new(2.0, 1.0),
-            pixels: vec![255u8; 8].into(),
-        },
-        None,
-        None,
-    );
-    bmp.rotation_rad = std::f32::consts::FRAC_PI_4;
-    let (rlo, rhi) = bmp.bounds().expect("rotated bounds");
-    // Identity resize using the rotated AABB must preserve 200x100 unrotated size (never square!).
-    bmp.set_bounds(rlo, rhi);
-    let (ulo, uhi) = bmp.unrotated_bounds().expect("unrotated after identity");
-    assert!(((uhi.x - ulo.x) - 200.0).abs() < 0.1, "got {:?}", uhi - ulo);
-    assert!(((uhi.y - ulo.y) - 100.0).abs() < 0.1, "got {:?}", uhi - ulo);
-
-    // Uniform 2x resize must scale to 400x200 preserving the 2:1 aspect ratio.
-    let c = (rlo + rhi) * 0.5;
-    let half = (rhi - rlo) * 0.5;
-    bmp.set_bounds(c - half * 2.0, c + half * 2.0);
-    let (ulo2, uhi2) = bmp.unrotated_bounds().expect("unrotated after 2x");
-    assert!(
-        ((uhi2.x - ulo2.x) - 400.0).abs() < 0.2,
-        "got {:?}",
-        uhi2 - ulo2
-    );
-    assert!(
-        ((uhi2.y - ulo2.y) - 200.0).abs() < 0.2,
-        "got {:?}",
-        uhi2 - ulo2
-    );
-}
-
-#[test]
-fn resizing_90deg_rotated_bitmap_swaps_axes_cleanly() {
-    let mut bmp = Obj::new(
-        Shape::Bitmap {
-            at: Vec2::new(100.0, 100.0),
-            size: Vec2::new(200.0, 100.0),
-            pixel_size: Vec2::new(2.0, 1.0),
-            pixels: vec![255u8; 8].into(),
-        },
-        None,
-        None,
-    );
-    bmp.rotation_rad = std::f32::consts::FRAC_PI_2;
-    let (rlo, rhi) = bmp.bounds().expect("rotated bounds");
-    // At 90 deg, visual width is 100 and visual height is 200.
-    assert!(((rhi.x - rlo.x) - 100.0).abs() < 0.1);
-    assert!(((rhi.y - rlo.y) - 200.0).abs() < 0.1);
-    // Widening the visual AABB from 100 -> 150 must grow local height 100 -> 150 and keep width 200.
-    bmp.set_bounds(rlo, Vec2::new(rlo.x + 150.0, rhi.y));
-    let (ulo, uhi) = bmp.unrotated_bounds().expect("unrotated after axis resize");
-    assert!(((uhi.x - ulo.x) - 200.0).abs() < 0.2, "got {:?}", uhi - ulo);
-    assert!(((uhi.y - ulo.y) - 150.0).abs() < 0.2, "got {:?}", uhi - ulo);
 }

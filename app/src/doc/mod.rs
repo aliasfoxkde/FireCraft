@@ -1112,6 +1112,7 @@ impl Obj {
                 let wrap_w = new_size.x.max(min_w);
                 self.text_style.wrap_width = Some(wrap_w);
                 let lines = wrap_text_lines(text, *size, Some(wrap_w)).len().max(1) as f32;
+
                 let anchor_x = match self.text_style.align {
                     TextAlign::Left => lo.x,
                     TextAlign::Center => (lo.x + hi.x) * 0.5,

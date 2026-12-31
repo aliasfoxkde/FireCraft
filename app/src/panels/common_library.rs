@@ -82,6 +82,10 @@ pub(super) fn common_library_panel(ui: &mut Ui, app: &mut FireCraft) {
                 .desired_width(120.0)
                 .hint_text("Filter assets & files…"),
         );
+        if !filter_text.is_empty() && ui.small_button("×").on_hover_text("Clear filter").clicked()
+        {
+            filter_text.clear();
+        }
         if ui
             .small_button("Insert")
             .on_hover_text("Insert selected library component onto canvas")

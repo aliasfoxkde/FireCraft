@@ -6,6 +6,8 @@ use crate::constants;
 use crate::theme::Palette;
 use egui::{Color32, RichText};
 
+const MAX_DOC_DIM: f32 = 16_384.0;
+
 /// How the default canvas background color is determined for new documents.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum DefaultCanvasBgMode {
@@ -192,8 +194,8 @@ impl AppDefaults {
                 self.canvas_bg_rgb[1].clamp(0.0, 1.0),
                 self.canvas_bg_rgb[2].clamp(0.0, 1.0),
             ],
-            "doc_width": self.doc_width.clamp(1.0, 16384.0),
-            "doc_height": self.doc_height.clamp(1.0, 16384.0),
+            "doc_width": self.doc_width.clamp(1.0, MAX_DOC_DIM),
+            "doc_height": self.doc_height.clamp(1.0, MAX_DOC_DIM),
             "doc_dpi": self.doc_dpi.clamp(36, 1200),
             "export_format": self.export_format,
         })
@@ -220,10 +222,10 @@ impl AppDefaults {
             ];
         }
         if let Some(w) = obj.get("doc_width").and_then(|v| v.as_f64()) {
-            self.doc_width = (w as f32).clamp(1.0, 16384.0);
+            self.doc_width = (w as f32).clamp(1.0, MAX_DOC_DIM);
         }
         if let Some(h) = obj.get("doc_height").and_then(|v| v.as_f64()) {
-            self.doc_height = (h as f32).clamp(1.0, 16384.0);
+            self.doc_height = (h as f32).clamp(1.0, MAX_DOC_DIM);
         }
         if let Some(dpi) = obj.get("doc_dpi").and_then(|v| v.as_u64()) {
             self.doc_dpi = u32::try_from(dpi).unwrap_or(72).clamp(36, 1200);
@@ -241,8 +243,8 @@ impl AppDefaults {
     pub fn apply_to_new_doc_draft(app: &mut FireCraft) {
         let d = &app.app_defaults;
         let (w, h, dpi) = (
-            d.doc_width.clamp(1.0, 16384.0),
-            d.doc_height.clamp(1.0, 16384.0),
+            d.doc_width.clamp(1.0, MAX_DOC_DIM),
+            d.doc_height.clamp(1.0, MAX_DOC_DIM),
             d.doc_dpi.clamp(36, 1200),
         );
         let (color, transparent) = d.resolve_canvas_bg(&app.palette);
@@ -272,8 +274,8 @@ impl AppDefaults {
     /// Captures the current `New Document` dialog draft fields as the new app defaults.
     pub fn capture_from_new_doc_draft(app: &mut FireCraft) {
         let (w, h, dpi, tr, bg, ws) = (
-            app.new_doc_width.clamp(1.0, 16384.0),
-            app.new_doc_height.clamp(1.0, 16384.0),
+            app.new_doc_width.clamp(1.0, MAX_DOC_DIM),
+            app.new_doc_height.clamp(1.0, MAX_DOC_DIM),
             app.new_doc_dpi.clamp(36, 1200),
             app.new_doc_transparent,
             app.new_doc_bg,
@@ -447,7 +449,7 @@ pub fn render_defaults_tab(app: &mut FireCraft, ui: &mut egui::Ui) {
                     .add(
                         egui::DragValue::new(&mut app.app_defaults.doc_width)
                             .speed(2.0)
-                            .range(1.0..=16384.0)
+                            .range(1.0..=MAX_DOC_DIM)
                             .suffix(" px"),
                     )
                     .changed()
@@ -459,7 +461,7 @@ pub fn render_defaults_tab(app: &mut FireCraft, ui: &mut egui::Ui) {
                     .add(
                         egui::DragValue::new(&mut app.app_defaults.doc_height)
                             .speed(2.0)
-                            .range(1.0..=16384.0)
+                            .range(1.0..=MAX_DOC_DIM)
                             .suffix(" px"),
                     )
                     .changed()
