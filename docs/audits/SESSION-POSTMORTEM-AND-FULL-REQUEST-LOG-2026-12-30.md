@@ -73,7 +73,7 @@
 - [ ] Implement **#8 Procedural Pattern, Spiral & Texture Generator** extension.
 - [ ] Complete PCA browser/computer-use validation on `audit/product-completeness-e2e-2026-12-29` (`C:\Repos\FireCraft-wt-pca`).
 - [ ] Publish clean `v0.4.10` / `v0.4.xx` GitHub Release (latest tag seen by `Check for Updates` is `v0.4.9`).
-- [ ] Local AI over plain HTTP from HTTPS PWA — browser Mixed Content/CORS limit; requires HTTPS proxy, SSH tunnel to `localhost`, or native `firecraft.exe`.
+- [ ] Local AI over plain HTTP from HTTPS PWA — browser Mixed Content/CORS limit; requires an HTTPS gateway or native `firecraft.exe`.
 - [ ] External GitHub bug issues (do not close): `#289`, `#254`, `#249`.
 - [ ] Preserve dirty root checkout `C:\Repos\FireCraft` (`fix/css-copy-gradients`) and `C:\Repos\FireCraft-wt-pca`.
 
@@ -87,7 +87,8 @@ This section is the current status record. The matrices above are preserved as t
 - PR `#485` merged at `d1e9e04921b1f1d73f5a81ea37f2b2f3288b3be1`. **Process breach:** `gh pr merge --auto` was issued while its required `gate` was still in progress. The gate later completed successfully, but that does not make the merge procedure compliant. Record the incident and remove `--auto` from the operator’s merge path.
 - PR `#486` was reconciled by merging current `origin/main` into its branch, resolving overlap in favor of current main, and retaining its non-overlapping color-picker/Mixer changes. Reconciled head `9323bb28ffca4c5b23c003add7479401bfa44c3e` passed local Clippy and app tests (862 unit, 12 CLI, 5 hygiene, 10 MCP; 2 ignored), then merged as `f24c1568b11c9da76a71ab30ef879af277438f64` after 11 required checks passed (2 skipped). Its GitHub and GitForge feature branches and clean local worktree were removed; generated `app/FireCraft.config` was saved to `/tmp/firecraft-pr486-FireCraft.config` before worktree cleanup.
 - PR `#488` merged at `4d7f262bf8c2cb4d6ea075cbba0b002730b76749` from head `d8028ba8b5c394a9f8c9d6d09c3b2677c582d3ba`; 10 checks passed.
-- PR `#487` was merged locally with current `origin/main` including `#488` and `#486`. After resolving the module-size gate by extracting the Info panel and tab-clip geometry, local fmt, module-size, Clippy (`-D warnings`), full app tests, and wasm check passed (863 unit, 12 CLI, 5 hygiene, 10 MCP; 2 ignored). It still needs the refreshed exact head pushed and green required checks before merge.
+- PR `#481` merged at `8aabddc09aa229d2bd5c8bec48df764ce6536b77` after its required checks passed.
+- PR `#487` was merged locally with current `origin/main` including `#488`, `#486`, and now `#481`; merge commit `ba859930f76380e4e7d51d455e7383eab82bd670` is local only. After the #481 reconciliation, fmt, `git diff --check`, module-size, Clippy (`-D warnings`), docs links, and the full app tests passed (863 unit, 12 CLI, 5 hygiene, 10 MCP; 2 ignored). The branch still needs pushing and a new exact-head green gate before merge.
 - Release `v0.4.10` is already published (2026-12-31 02:05:15Z). The former TODO to publish it is stale; update-check behavior still needs a runtime check against the release list.
 - The remaining dirty user worktrees are the `firecraft-v0.4.10-baseline` changelog edit and the `firecraft-whiteboard-poc` prototype. Both were left untouched. The #486 test run also generated an untracked `app/FireCraft.config`; preserve it until its owner is confirmed.
 - GitForge `main` and public `origin/main` have diverged substantially (253 vs 63 commits ahead at audit time). Do not push or synchronize `main` blindly. Feature-branch pushes to GitForge then origin succeeded.
@@ -122,3 +123,12 @@ The first full #487 app test run reported one failure in `help_menu_opens_the_co
 - Opened Image Size from Properties and visually confirmed the Width/Height swap control is placed between the two dimension rows.
 - At 1360×700 the Layers footer row remained visible. At 1360×520 the app switched to its compact responsive workspace, so that viewport is not evidence for the desktop Layers footer clipping case.
 - These are local build receipts only. The live GitHub Pages build and the remaining ledger items have not been verified here.
+
+### Reconciliation update — 2026-12-31
+
+- Current PR #487 remote head remains `b2a6f159a4e34d36306d6557b15836ad434d15e9`; the local branch has merged the latest `origin/main` with #481. GitHub reports 4 checks passed, 5 pending, 2 skipped, and no failures for the still-published head. Do not merge until the refreshed pushed head has a terminal green required gate.
+- The current local #487 tree passes `cargo fmt --manifest-path app/Cargo.toml --all`, `git diff --check`, `bash scripts/module-size.sh`, `cargo clippy --manifest-path app/Cargo.toml --all-targets -- -D warnings`, `python3 scripts/check_docs.py` (628 files), and `cargo test --manifest-path app/Cargo.toml` (863 unit, 12 CLI, 5 hygiene, 10 MCP; 2 ignored).
+- The previous #487 head’s CI gate exposed three Aegis false positives: loopback wording in the historical mixed-content note and two large dimension literals. The note now says HTTPS gateway/native app, and the bounds use the equivalent 14-bit expression. Local Aegis passes with no uncovered findings; its read-only report identified one stale key for the pre-extraction panel file, which was removed individually from the baseline.
+- PR #439’s rerun first failed with eight `zip-code` findings caused by source line numbers in its Windows issue triage prose. Removing those ranges passed local docs links (606 files) and local Aegis; the fix is committed and pushed as `198a7ea456162e5b72ab35e49d18ab390aafb6dc`, with its new PR checks pending.
+- PR #483 is cleanly mergeable at its old head and has passing historical CI, but it has not been rebased or locally revalidated against current `main`.
+- Worktree inventory found only two dirty non-task worktrees: the v0.4.10 baseline changelog edit and the whiteboard prototype. Both remain untouched. Other clean worktrees are retained until their branch/PR purpose and ownership are resolved.

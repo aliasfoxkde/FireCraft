@@ -1,6 +1,6 @@
 # Session TODO & Status Tracker — 2026-12-30
 
-**Consolidated request ledger**, refreshed 2026-12-31. This status snapshot supersedes the original 2026-12-30 labels where they differ.
+**Consolidated request ledger**, refreshed 2026-12-31 after #481 merged. This status snapshot supersedes the original 2026-12-30 labels where they differ.
 
 **Companion docs:**
 - [SESSION-AUDIT-AND-REGRESSION-LEDGER-2026-12-30.md](../audits/SESSION-AUDIT-AND-REGRESSION-LEDGER-2026-12-30.md)
@@ -72,7 +72,7 @@
 | **OPEN** | Subselect selection/editing for **internal vertices of `obj.path_holes`** (punched paths) | Not implemented |
 | **OPEN** | Fast-stroke brush/pencil lag & Krita-style stabilizer | Deferred; audit default smoothing |
 | **OPEN** | Web/WASM `File → Preview in Browser` & `File → Exit` live verification | Handlers exist (`open_browser_html_preview`, `close_all_tabs_on_web_exit`); browsers may block `window.open` from `requestAnimationFrame` and fall back to download |
-| **OPEN** | `Check for Updates` shows "ahead of latest release `v0.4.9`" | Publish clean `v0.4.10` / `v0.4.xx` GitHub Release or align comparison |
+| **OPEN** | Verify `Check for Updates` against the published `v0.4.10` release | Release is live; validate displayed latest version and comparison behavior |
 | **PLATFORM LIMIT** | Local AI over plain HTTP from HTTPS PWA | Mixed Content/CORS browser limit; requires HTTPS proxy, tunnel, or native desktop build |
 
 ---
@@ -124,12 +124,15 @@
 | **MERGED** | Merge PR `#480` (`ab357e6d`) after its gate was green | Merged as `0a4d16be` |
 | **MERGED** | Merge PR `#485` | Merged as `d1e9e049`; gate later passed, but early auto-merge violated the green-before-merge rule |
 | **MERGED** | Reconcile color popup branch onto current main | Merged as `f24c1568`; required checks passed and branches/worktree cleaned |
-| **IN PR #487** | Reconcile UI polish branch and refresh session records | Includes #486 and #488; fmt/module-size, Clippy, full app tests, and wasm check pass; local Chromium checked Help, Image Preview, Mixer, CS6 popup, Image Size swap placement, and 700px footer visibility; latest docs commit needs exact-head checks |
+| **IN PR #487** | Reconcile UI polish branch and refresh session records | Local branch now includes #481, #486, and #488 via merge commit `ba859930`; fmt/module-size, Clippy, docs links, app tests, and Aegis pass (863 unit, 12 CLI, 5 hygiene, 10 MCP; 2 ignored); removed the one stale Aegis key identified by the read-only report; local Chromium receipts are recorded above; merge requires pushing this head and a terminal green required gate |
 | **OPEN** | Delete merged branches/worktrees after preserving needed user data | Verify branch/worktree ownership before cleanup |
 | **OPEN** | Verify live GitHub Pages (`BUILD-INFO.txt`) & run real `computer-use` / browser audit on every `IN PR` item above | Mark `[x]` only with live evidence |
 | **OPEN** | Delete **13 dead pre-split orphan duplicate files** (~7,500 lines) & add `scripts/check_orphans.py` to CI | Listed in `SESSION-AUDIT-AND-REGRESSION-LEDGER-2026-12-30.md` |
 | **MERGED** | PR `#488` Shapes tab extraction | Merged as `4d7f262b`; 10 checks passed |
-| **OPEN** | Rebase/triage other PRs: `#483`, `#481`, `#474` (draft), `#443` (draft), `#439` | Check current status and preserve unique work before cleanup |
+| **MERGED** | PR `#481` coverage floor and Clippy fix | Merged as `8aabddc0`; #487 has the merge locally |
+| **OPEN** | Rebase and locally validate PR `#483` | Old head is cleanly mergeable and historical checks passed; reconcile current `main` before merge |
+| **IN PR #439** | Resolve PR `#439` Aegis scan findings | Removed source line-number ranges that triggered eight false `zip-code` findings; local Aegis and docs link checks pass; fix pushed as `198a7ea`; PR checks pending |
+| **OPEN** | Triage draft PRs `#474` and `#443` | Preserve unique changes, reconcile current `main`, validate locally, then merge or close with recorded disposition |
 | **OPEN** | Complete PCA browser/computer-use validation on `audit/product-completeness-e2e-2026-12-29` | Preserve worktree |
 | **EXTERNAL ISSUE** | `#289` Decoding Fireworks PNGs errors | Do not close |
 | **EXTERNAL ISSUE** | `#254` Windows: Two minor bugs and a request | Do not close |

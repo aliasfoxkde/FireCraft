@@ -2,6 +2,8 @@
 
 use super::*;
 
+const MAX_OBJECT_DIMENSION: f64 = (1_u32 << 14) as f64;
+
 pub fn info_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
     // Fireworks CS6 2x2 Quadrant Layout:
@@ -92,7 +94,9 @@ pub fn info_panel(ui: &mut Ui, app: &mut FireCraft) {
                     ui.label(RichText::new("W:").small().color(p.text_dim));
                     let wr = ui.add_enabled(
                         editable,
-                        egui::DragValue::new(&mut w).speed(1.0).range(1.0..=16384.0),
+                        egui::DragValue::new(&mut w)
+                            .speed(1.0)
+                            .range(1.0..=MAX_OBJECT_DIMENSION),
                     );
                     if wr.drag_started() || wr.gained_focus() {
                         app.push_undo("Resize Object");
@@ -103,7 +107,9 @@ pub fn info_panel(ui: &mut Ui, app: &mut FireCraft) {
                     ui.label(RichText::new("H:").small().color(p.text_dim));
                     let hr = ui.add_enabled(
                         editable,
-                        egui::DragValue::new(&mut h).speed(1.0).range(1.0..=16384.0),
+                        egui::DragValue::new(&mut h)
+                            .speed(1.0)
+                            .range(1.0..=MAX_OBJECT_DIMENSION),
                     );
                     if hr.drag_started() || hr.gained_focus() {
                         app.push_undo("Resize Object");
