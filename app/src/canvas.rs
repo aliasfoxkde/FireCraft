@@ -1135,11 +1135,8 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                         .map(|p| to_screen(origin, zoom, *p))
                         .collect();
                     if app.tool == Tool::Eraser {
-                        let preview_color = Color32::from_rgba_unmultiplied(245, 245, 245, 110);
-                        clip.add(egui::Shape::line(
-                            pts,
-                            Stroke::new((app.brush_size * zoom).max(1.0), preview_color),
-                        ));
+                        // Bitmap erasing runs live in `erase_segment`; draw only the
+                        // brush outline so acute reversals never produce white miter spikes.
                         if let Some(cur) = drag.path.last() {
                             let c = to_screen(origin, zoom, *cur);
                             let r = (app.brush_size * 0.5 * zoom).max(2.0);
