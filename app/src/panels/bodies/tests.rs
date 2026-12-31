@@ -1,4 +1,5 @@
 use super::*;
+use super::swatches::swatch_cell;
 
 fn render_body(app: &mut FireCraft, mut body: impl FnMut(&mut Ui, &mut FireCraft)) -> usize {
     let ctx = egui::Context::default();
