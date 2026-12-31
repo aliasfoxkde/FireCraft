@@ -365,21 +365,43 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: Palette) {
             {
                 std::mem::swap(&mut app.fill, &mut app.stroke);
             }
-            if action_icon_button(
-                ui,
-                p,
-                icons::Icon::DropSlash,
-                if edit_stroke {
-                    "Set No Stroke on Selection"
+            let (tr_r, tr_resp) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::click());
+            let tp = ui.painter();
+            tp.rect_filled(tr_r, 0.0, Color32::WHITE);
+            tp.line_segment(
+                [
+                    pos2(tr_r.left() + 2.0, tr_r.bottom() - 2.0),
+                    pos2(tr_r.right() - 2.0, tr_r.top() + 2.0),
+                ],
+                Stroke::new(1.6, Color32::from_rgb(220, 38, 38)),
+            );
+            tp.rect_stroke(
+                tr_r,
+                0.0,
+                Stroke::new(
+                    1.0,
+                    if tr_resp.hovered() {
+                        p.accent
+                    } else {
+                        p.stroke
+                    },
+                ),
+                egui::StrokeKind::Middle,
+            );
+            if tr_resp
+                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                .on_hover_text(if edit_stroke {
+                    "Transparent / No Stroke"
                 } else {
-                    "Set No Fill on Selection"
-                },
-            )
-            .clicked()
+                    "Transparent / No Fill"
+                })
+                .clicked()
             {
                 if edit_stroke {
+                    app.stroke = Color32::TRANSPARENT;
                     app.set_selected_stroke(None);
                 } else {
+                    app.fill = Color32::TRANSPARENT;
                     app.set_selected_fill(None);
                 }
             }

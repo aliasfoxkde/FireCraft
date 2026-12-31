@@ -2387,13 +2387,8 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     .selected_text(family.as_str())
                                     .show_ui(ui, |ui| {
                                         ui.horizontal(|ui| {
-                                            ui.add(
-                                                TextEdit::singleline(
-                                                    &mut app.font_catalog.search_query,
-                                                )
-                                                .hint_text("Filter fonts…")
-                                                .desired_width(110.0),
-                                            );
+                                            ui.add(TextEdit::singleline(&mut app.font_catalog.search_query).hint_text("Filter fonts…").desired_width(110.0));
+                                            if !app.font_catalog.search_query.is_empty() && ui.small_button("×").on_hover_text("Clear filter").clicked() { app.font_catalog.search_query.clear(); }
                                             if ui
                                                 .small_button("↻")
                                                 .on_hover_text("Reload OS System Fonts")

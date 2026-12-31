@@ -235,134 +235,126 @@ pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
                 });
             ui.end_row();
 
-            ui.label(RichText::new("Palette:").small().color(p.text_dim));
-            egui::ComboBox::from_id_salt("opt_palette")
-                .width(ctrl_w)
-                .selected_text(&app.doc().optimize.palette)
-                .show_ui(ui, |ui| {
-                    for pal in [
-                        "Adaptive",
-                        "WebSnap Adaptive",
-                        "Web 216",
-                        "Exact",
-                        "Macintosh",
-                        "Windows",
-                        "Grayscale",
-                        "Black & White",
-                        "Uniform",
-                        "Custom",
-                    ] {
-                        if ui
-                            .selectable_label(app.doc().optimize.palette == pal, pal)
-                            .clicked()
-                        {
-                            let opt = &mut app.doc_mut().optimize;
-                            opt.palette = pal.to_string();
-                            match pal {
-                                "Black & White" => opt.colors = 2,
-                                "Web 216" => opt.colors = 216,
-                                "WebSnap Adaptive" if opt.colors > 128 => opt.colors = 128,
-                                _ => {}
-                            }
-                        }
-                    }
-                });
-            ui.end_row();
-
-            ui.label(RichText::new("Colors:").small().color(p.text_dim));
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
-                let cur_colors = app.doc().optimize.colors.clamp(2, 256);
-                egui::ComboBox::from_id_salt("opt_color_steps")
-                    .width((ctrl_w * 0.52).max(56.0))
-                    .selected_text(format!("{cur_colors}"))
+            let (is_indexed, is_lossy, is_svg, has_loss, is_png32) = {
+                let f = app.doc().optimize.format.as_str();
+                (
+                    matches!(f, "GIF" | "PNG8"),
+                    matches!(f, "JPEG" | "WebP" | "AVIF"),
+                    f == "SVG",
+                    matches!(f, "GIF" | "WebP" | "AVIF"),
+                    f == "PNG32",
+                )
+            };
+            if is_indexed {
+                ui.label(RichText::new("Palette:").small().color(p.text_dim));
+                egui::ComboBox::from_id_salt("opt_palette")
+                    .width(ctrl_w)
+                    .selected_text(&app.doc().optimize.palette)
                     .show_ui(ui, |ui| {
-                        for step in [2u16, 4, 8, 16, 32, 64, 128, 216, 256] {
+                        for pal in [
+                            "Adaptive",
+                            "WebSnap Adaptive",
+                            "Web 216",
+                            "Exact",
+                            "Macintosh",
+                            "Windows",
+                            "Grayscale",
+                            "Black & White",
+                            "Uniform",
+                            "Custom",
+                        ] {
                             if ui
-                                .selectable_label(cur_colors == step, format!("{step} colors"))
+                                .selectable_label(app.doc().optimize.palette == pal, pal)
                                 .clicked()
                             {
-                                app.doc_mut().optimize.colors = step;
+                                let opt = &mut app.doc_mut().optimize;
+                                opt.palette = pal.to_string();
+                                match pal {
+                                    "Black & White" => opt.colors = 2,
+                                    "Web 216" => opt.colors = 216,
+                                    "WebSnap Adaptive" if opt.colors > 128 => opt.colors = 128,
+                                    _ => {}
+                                }
                             }
                         }
                     });
-                let mut custom_c = cur_colors;
-                if ui
-                    .add(
-                        egui::DragValue::new(&mut custom_c)
-                            .range(2..=256)
-                            .speed(1.0)
-                            .suffix(" max"),
-                    )
-                    .on_hover_text("Exact palette color range (2–256 colors)")
-                    .changed()
-                {
-                    app.doc_mut().optimize.colors = custom_c.clamp(2, 256);
-                }
-            });
-            ui.end_row();
-
-            let val_box_w = 50.0_f32;
-            let slider_gap = 6.0_f32;
-            let track_w = (ctrl_w - val_box_w - slider_gap).max(52.0);
-
-            ui.label(RichText::new("Quality:").small().color(p.text_dim));
-            let mut q = app.doc().optimize.quality as f32;
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(slider_gap, 0.0);
-                ui.spacing_mut().slider_width = track_w;
-                let mut changed = ui
-                    .add(egui::Slider::new(&mut q, 1.0..=100.0).show_value(false))
-                    .changed();
-                changed |= ui
-                    .add_sized(
-                        [val_box_w, 18.0],
-                        egui::DragValue::new(&mut q)
-                            .range(1.0..=100.0)
-                            .fixed_decimals(1)
-                            .suffix("%"),
-                    )
-                    .changed();
-                if changed {
-                    app.doc_mut().optimize.quality = q.round().clamp(1.0, 100.0) as u8;
-                }
-            });
-            ui.end_row();
-
-            ui.label(RichText::new("Dither:").small().color(p.text_dim));
-            let mut d = app.doc().optimize.dither as f32;
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(slider_gap, 0.0);
-                ui.spacing_mut().slider_width = track_w;
-                let mut changed = ui
-                    .add(egui::Slider::new(&mut d, 0.0..=100.0).show_value(false))
-                    .changed();
-                changed |= ui
-                    .add_sized(
-                        [val_box_w, 18.0],
-                        egui::DragValue::new(&mut d)
-                            .range(0.0..=100.0)
-                            .fixed_decimals(1)
-                            .suffix("%"),
-                    )
-                    .changed();
-                if changed {
-                    app.doc_mut().optimize.dither = d.round().clamp(0.0, 100.0) as u8;
-                }
-            });
-            ui.end_row();
-
-            ui.label(RichText::new("Loss:").small().color(p.text_dim));
-            let mut loss = app.doc().optimize.loss as f32;
-            ui.spacing_mut().slider_width = (ctrl_w - 52.0).max(60.0);
-            if ui
-                .add(egui::Slider::new(&mut loss, 0.0..=100.0).suffix("%"))
-                .on_hover_text("Lossy compression tolerance (GIF / WebP / AVIF)")
-                .changed()
-            {
-                app.doc_mut().optimize.loss = loss as u8;
+                ui.end_row();
+                ui.label(RichText::new("Colors:").small().color(p.text_dim));
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+                    let cur_colors = app.doc().optimize.colors.clamp(2, 256);
+                    egui::ComboBox::from_id_salt("opt_color_steps")
+                        .width((ctrl_w * 0.56).max(58.0))
+                        .selected_text(format!("{cur_colors}"))
+                        .show_ui(ui, |ui| {
+                            for step in [2u16, 4, 8, 16, 32, 64, 128, 216, 256] {
+                                if ui
+                                    .selectable_label(cur_colors == step, format!("{step}"))
+                                    .clicked()
+                                {
+                                    app.doc_mut().optimize.colors = step;
+                                }
+                            }
+                        });
+                    let mut custom_c = cur_colors;
+                    if ui
+                        .add(
+                            egui::DragValue::new(&mut custom_c)
+                                .range(2..=256)
+                                .speed(1.0),
+                        )
+                        .on_hover_text("Exact palette size (2–256 colors)")
+                        .changed()
+                    {
+                        app.doc_mut().optimize.colors = custom_c.clamp(2, 256);
+                    }
+                });
+                ui.end_row();
+            } else if !is_svg {
+                ui.label(RichText::new("Colors:").small().color(p.text_dim));
+                let depth = if is_png32 {
+                    "Millions (32-bit)"
+                } else {
+                    "Millions (24-bit)"
+                };
+                ui.label(RichText::new(depth).small().color(p.text));
+                ui.end_row();
             }
-            ui.end_row();
+            let (val_box_w, slider_gap) = (50.0_f32, 6.0_f32);
+            let track_w = (ctrl_w - val_box_w - slider_gap).max(52.0);
+            let pct_row = |ui: &mut Ui, label: &str, val: &mut u8, min: f32| {
+                ui.label(RichText::new(label).small().color(p.text_dim));
+                let mut f = *val as f32;
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing = Vec2::new(slider_gap, 0.0);
+                    ui.spacing_mut().slider_width = track_w;
+                    let mut ch = ui
+                        .add(egui::Slider::new(&mut f, min..=100.0).show_value(false))
+                        .changed();
+                    ch |= ui
+                        .add_sized(
+                            [val_box_w, 18.0],
+                            egui::DragValue::new(&mut f)
+                                .range(min..=100.0)
+                                .fixed_decimals(1)
+                                .suffix("%"),
+                        )
+                        .changed();
+                    if ch {
+                        *val = f.round().clamp(min, 100.0) as u8;
+                    }
+                });
+                ui.end_row();
+            };
+            if is_lossy {
+                pct_row(ui, "Quality:", &mut app.doc_mut().optimize.quality, 1.0);
+            }
+            if is_indexed {
+                pct_row(ui, "Dither:", &mut app.doc_mut().optimize.dither, 0.0);
+            }
+            if has_loss {
+                pct_row(ui, "Loss:", &mut app.doc_mut().optimize.loss, 0.0);
+            }
         });
 
     ui.horizontal(|ui| {

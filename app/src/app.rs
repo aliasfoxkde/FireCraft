@@ -35,6 +35,7 @@ mod find_replace;
 mod object;
 mod panels;
 mod pointer;
+mod snap;
 pub use object::symbol_union_bounds;
 
 pub use files::FileIntent;
@@ -5370,6 +5371,81 @@ impl FireCraft {
         }
     }
 
+    fn cleanup_empty_erased_bitmaps(&mut self, path: &[Vec2]) {
+        self.eraser_stroke_orig_alpha.clear();
+        self.eraser_stroke_max_strength.clear();
+        let radius = (self.brush_size / 2.0).max(0.5);
+        let layer_idx = self.selected_layer;
+        let mut removed = Vec::new();
+        {
+            let page = self.doc_mut().page_mut();
+            let Some(layer_ref) = page.layers.get_mut(layer_idx) else {
+                return;
+            };
+            if !layer_ref.visible || layer_ref.locked {
+                return;
+            }
+            for i in (0..layer_ref.objects.len()).rev() {
+                let is_empty_hit = {
+                    let obj = &layer_ref.objects[i];
+                    if obj.locked || !obj.visible {
+                        false
+                    } else if let Shape::Bitmap { pixels, .. } = &obj.kind {
+                        let hit = obj.bounds().is_some_and(|(lo, hi)| {
+                            path.iter().any(|p| {
+                                p.x >= lo.x - radius
+                                    && p.x <= hi.x + radius
+                                    && p.y >= lo.y - radius
+                                    && p.y <= hi.y + radius
+                            })
+                        });
+                        hit && !pixels.is_empty()
+                            && pixels.as_chunks::<4>().0.iter().all(|px| px[3] == 0)
+                    } else {
+                        false
+                    }
+                };
+                if is_empty_hit {
+                    layer_ref.objects.remove(i);
+                    removed.push(i);
+                }
+            }
+            if !removed.is_empty() {
+                page.sync_state();
+            }
+        }
+        if removed.is_empty() {
+            return;
+        }
+        // `removed` is in descending order, so applying adjustments sequentially stays exact.
+        for rem in removed {
+            if let Some(sel) = self.selected {
+                if sel == rem {
+                    self.selected = None;
+                } else if sel > rem {
+                    self.selected = Some(sel - 1);
+                }
+            }
+            self.selected_set.retain(|&idx| idx != rem);
+            for idx in &mut self.selected_set {
+                if *idx > rem {
+                    *idx -= 1;
+                }
+            }
+            self.selected_extra_layers
+                .retain(|&(l, idx)| !(l == layer_idx && idx == rem));
+            for (l, idx) in &mut self.selected_extra_layers {
+                if *l == layer_idx && *idx > rem {
+                    *idx -= 1;
+                }
+            }
+        }
+        if self.selected.is_none() {
+            self.selected = self.selected_set.first().copied();
+        }
+        self.status = "Erased empty bitmap removed".to_string();
+    }
+
     fn ensure_bitmap_target_at(&mut self, doc_pos: Vec2) {
         let Some(layer_idx) = self.resolve_paint_layer_index() else {
             return;
@@ -6198,135 +6274,12 @@ impl FireCraft {
                 });
             }
             DragKind::Move => {
-                let delta = doc_pos - drag.current;
-                drag.current = doc_pos;
-                let locations = selected_locations;
-                {
-                    let page = self.sessions[self.active_session].doc.page_mut();
-                    for &(layer, index) in &locations {
-                        if let Some(obj) = page
-                            .layers
-                            .get_mut(layer)
-                            .and_then(|l| l.objects.get_mut(index))
-                        {
-                            obj.translate(delta);
-                        }
-                    }
-                    page.sync_state();
-                }
-                self.smart_guides_lines.clear();
-                if self.snap_to_guides || self.snap_to_objects {
-                    let selected_bounds: Option<(Vec2, Vec2)> = {
-                        let page = self.sessions[self.active_session].doc.page();
-                        locations
-                            .iter()
-                            .filter_map(|&(layer, index)| {
-                                page.layers
-                                    .get(layer)
-                                    .and_then(|l| l.objects.get(index))
-                                    .and_then(Obj::bounds)
-                            })
-                            .fold(None, |bounds, (lo, hi)| {
-                                Some(match bounds {
-                                    Some((current_lo, current_hi)) => {
-                                        (current_lo.min(lo), current_hi.max(hi))
-                                    }
-                                    None => (lo, hi),
-                                })
-                            })
-                    };
-                    if let Some((lo, hi)) = selected_bounds {
-                        let tol = (8.0 / self.sessions[self.active_session].doc.zoom.max(0.25))
-                            .clamp(5.0, 16.0);
-                        let page_ref = self.sessions[self.active_session].doc.page();
-                        let pw = page_ref.width;
-                        let ph = page_ref.height;
-                        let mut x_targets: Vec<f32> = vec![0.0, pw * 0.5, pw];
-                        let mut y_targets: Vec<f32> = vec![0.0, ph * 0.5, ph];
-                        if self.snap_to_guides {
-                            x_targets.extend(page_ref.guides_v.iter().copied());
-                            y_targets.extend(page_ref.guides_h.iter().copied());
-                        }
-                        if self.snap_to_objects {
-                            for (li, l) in page_ref.layers.iter().enumerate() {
-                                if !l.visible {
-                                    continue;
-                                }
-                                for (oi, other) in l.objects.iter().enumerate() {
-                                    if locations.contains(&(li, oi)) || !other.visible {
-                                        continue;
-                                    }
-                                    if let Some((oa, ob)) = other.bounds() {
-                                        x_targets.extend([oa.x, (oa.x + ob.x) * 0.5, ob.x]);
-                                        y_targets.extend([oa.y, (oa.y + ob.y) * 0.5, ob.y]);
-                                    }
-                                    // Real outline vertices and edge midpoints, so odd
-                                    // shapes snap at their actual corners and edges rather
-                                    // than only at the bounding box.
-                                    let outline = Self::obj_to_polygon_points(other);
-                                    for (index, point) in outline.iter().enumerate() {
-                                        x_targets.push(point.x);
-                                        y_targets.push(point.y);
-                                        if let Some(next) = outline.get((index + 1) % outline.len())
-                                        {
-                                            x_targets.push((point.x + next.x) * 0.5);
-                                            y_targets.push((point.y + next.y) * 0.5);
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        let sel_xs = [lo.x, (lo.x + hi.x) * 0.5, hi.x];
-                        let sel_ys = [lo.y, (lo.y + hi.y) * 0.5, hi.y];
-                        let mut best_dx: Option<(f32, f32)> = None;
-                        for &sx in &sel_xs {
-                            for &tx in &x_targets {
-                                let diff = tx - sx;
-                                if diff.abs() <= tol
-                                    && best_dx.is_none_or(|(bd, _)| diff.abs() < bd.abs())
-                                {
-                                    best_dx = Some((diff, tx));
-                                }
-                            }
-                        }
-                        let mut best_dy: Option<(f32, f32)> = None;
-                        for &sy in &sel_ys {
-                            for &ty in &y_targets {
-                                let diff = ty - sy;
-                                if diff.abs() <= tol
-                                    && best_dy.is_none_or(|(bd, _)| diff.abs() < bd.abs())
-                                {
-                                    best_dy = Some((diff, ty));
-                                }
-                            }
-                        }
-                        let snap_delta = Vec2::new(
-                            best_dx.map_or(0.0, |(d, _)| d),
-                            best_dy.map_or(0.0, |(d, _)| d),
-                        );
-                        if snap_delta != Vec2::ZERO {
-                            drag.current += snap_delta;
-                            let page = self.doc_mut().page_mut();
-                            for &(layer, index) in &locations {
-                                if let Some(obj) = page
-                                    .layers
-                                    .get_mut(layer)
-                                    .and_then(|l| l.objects.get_mut(index))
-                                {
-                                    obj.translate(snap_delta);
-                                }
-                            }
-                            page.sync_state();
-                        }
-                        if let Some((_, tx)) = best_dx {
-                            self.smart_guides_lines
-                                .push((Vec2::new(tx, 0.0), Vec2::new(tx, ph)));
-                        }
-                        if let Some((_, ty)) = best_dy {
-                            self.smart_guides_lines
-                                .push((Vec2::new(0.0, ty), Vec2::new(pw, ty)));
-                        }
-                    }
+                let start = drag.start;
+                let mut current = drag.current;
+                let _ = drag;
+                self.apply_move_with_smart_snap(start, &mut current, doc_pos, &selected_locations);
+                if let Some(d) = self.drag.as_mut() {
+                    d.current = current;
                 }
             }
             DragKind::Rotate => {
@@ -6336,11 +6289,11 @@ impl FireCraft {
                     let raw_ang = (raw_doc_pos.y - pivot.y).atan2(raw_doc_pos.x - pivot.x);
                     let mut target_ang = raw_ang;
                     if shift {
+                        // Snap to absolute 15° world increments so rotating freely
+                        // once and then Shift-rotating again lands squarely on true
+                        // 0°/15°/45°/90°/180°/270° angles instead of preserving drift.
                         let step = 15.0_f32.to_radians();
-                        let rel = (raw_ang - self.rotate_start_angle + std::f32::consts::PI)
-                            .rem_euclid(std::f32::consts::TAU)
-                            - std::f32::consts::PI;
-                        target_ang = self.rotate_start_angle + (rel / step).round() * step;
+                        target_ang = (raw_ang / step).round() * step;
                     } else if self.snap_rotation_angles
                         && self.ctx.input(|input| input.has_touch_screen())
                     {
@@ -6654,9 +6607,9 @@ impl FireCraft {
         } else {
             self.snap_pos(raw_doc_pos)
         };
-        if shift && matches!(drag.kind, DragKind::Create) {
+        if shift && matches!(drag.kind, DragKind::Create | DragKind::KnifeCut) {
             let d = doc_pos - drag.start;
-            if self.tool == Tool::Line {
+            if self.tool == Tool::Line || matches!(drag.kind, DragKind::KnifeCut) {
                 let len = d.length();
                 if len > 0.01 {
                     let step = std::f32::consts::FRAC_PI_4;
@@ -6871,6 +6824,9 @@ impl FireCraft {
                 let index = self.push_object(obj);
                 self.select_single(Some(index));
                 self.status = format!("{} created", self.tool.name());
+            }
+            DragKind::Paint if self.tool == Tool::Eraser => {
+                self.cleanup_empty_erased_bitmaps(&drag.path);
             }
             DragKind::Paint
                 if drag.path.len() >= 2
