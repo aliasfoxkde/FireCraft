@@ -1517,6 +1517,151 @@ pub(crate) fn compact_sv_color_popup_ui(
     changed
 }
 
+/// Compact CS6 color-picker popup body shared by the left tool rail and compact
+/// footer wells (replacing raw `egui::color_picker::color_picker_color32`).
+/// Returns `Some(None)` for Transparent, `Some(Some(color))` for a color edit.
+pub(super) fn cs6_color_popup_body(
+    ui: &mut Ui,
+    id_salt: &str,
+    title: &str,
+    p: crate::theme::Palette,
+    color: &mut Color32,
+) -> Option<Option<Color32>> {
+    let mut result: Option<Option<Color32>> = None;
+    let hex_id = ui.make_persistent_id((id_salt, "pop_hex"));
+    let mut hex_buf = ui
+        .ctx()
+        .data(|d| d.get_temp::<String>(hex_id))
+        .unwrap_or_else(|| colors::hex_of(*color));
+    ui.set_width(214.0);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+        ui.label(RichText::new(title).small().strong().color(p.text));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let (tr_r, tr_resp) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::click());
+            ui.painter()
+                .rect_filled(tr_r, 2.0, Color32::from_rgb(248, 248, 248));
+            ui.painter().line_segment(
+                [
+                    pos2(tr_r.left() + 2.0, tr_r.bottom() - 2.0),
+                    pos2(tr_r.right() - 2.0, tr_r.top() + 2.0),
+                ],
+                Stroke::new(1.5, Color32::from_rgb(220, 38, 38)),
+            );
+            ui.painter().rect_stroke(
+                tr_r,
+                2.0,
+                Stroke::new(
+                    1.0,
+                    if tr_resp.hovered() {
+                        p.accent
+                    } else {
+                        p.stroke
+                    },
+                ),
+                egui::StrokeKind::Inside,
+            );
+            if tr_resp.on_hover_text("Transparent / None").clicked() {
+                *color = Color32::TRANSPARENT;
+                result = Some(None);
+            }
+            let hex_resp = ui.add(
+                egui::TextEdit::singleline(&mut hex_buf)
+                    .desired_width(64.0)
+                    .font(FontId::monospace(10.5)),
+            );
+            if hex_resp.changed() {
+                if let Some(parsed) = colors::from_hex(&hex_buf) {
+                    *color = parsed;
+                    result = Some(Some(parsed));
+                }
+                ui.ctx()
+                    .data_mut(|d| d.insert_temp(hex_id, hex_buf.clone()));
+            } else if !hex_resp.has_focus() {
+                ui.ctx().data_mut(|d| d.remove::<String>(hex_id));
+            }
+        });
+    });
+    ui.add_space(4.0);
+    let cols = 16usize;
+    let cell = 12.0_f32;
+    let gap = 1.0_f32;
+    let (grid_r, _) = ui.allocate_exact_size(
+        Vec2::new(cols as f32 * (cell + gap) - gap, 6.0 * (cell + gap) - gap),
+        Sense::hover(),
+    );
+    for row in 0..6usize {
+        for col in 0..cols {
+            let sw: Color32 = if row == 0 {
+                let g = ((col as f32 / (cols - 1) as f32) * 255.0).round() as u8;
+                Color32::from_rgb(g, g, g)
+            } else {
+                let hue = col as f32 / cols as f32;
+                let (sat, val) = match row {
+                    1 => (0.35, 1.0),
+                    2 => (0.7, 1.0),
+                    3 => (1.0, 0.95),
+                    4 => (1.0, 0.7),
+                    _ => (0.95, 0.45),
+                };
+                egui::ecolor::Hsva::new(hue, sat, val, 1.0).into()
+            };
+            let r = Rect::from_min_size(
+                pos2(
+                    grid_r.left() + col as f32 * (cell + gap),
+                    grid_r.top() + row as f32 * (cell + gap),
+                ),
+                Vec2::splat(cell),
+            );
+            let resp = ui.interact(
+                r,
+                ui.make_persistent_id((id_salt, row, col)),
+                Sense::click(),
+            );
+            ui.painter().rect_filled(r, 1.0, sw);
+            if resp.hovered() {
+                ui.painter().rect_stroke(
+                    r,
+                    1.0,
+                    Stroke::new(1.0, Color32::WHITE),
+                    egui::StrokeKind::Inside,
+                );
+            }
+            if resp.clicked() {
+                *color = sw;
+                result = Some(Some(sw));
+            }
+        }
+    }
+    ui.add_space(4.0);
+    let mut r = color.r() as i32;
+    let mut g = color.g() as i32;
+    let mut b = color.b() as i32;
+    let mut a = color.a() as i32;
+    let mut rgba_changed = false;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
+        for (lbl, val) in [("R", &mut r), ("G", &mut g), ("B", &mut b), ("A", &mut a)] {
+            ui.label(RichText::new(lbl).small().color(p.text_dim));
+            if ui
+                .add_sized(
+                    Vec2::new(36.0, 18.0),
+                    egui::DragValue::new(val).range(0..=255),
+                )
+                .changed()
+            {
+                rgba_changed = true;
+            }
+        }
+    });
+    if rgba_changed {
+        let next = Color32::from_rgba_unmultiplied(r as u8, g as u8, b as u8, a as u8);
+        *color = next;
+        result = Some(Some(next));
+    }
+    result
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

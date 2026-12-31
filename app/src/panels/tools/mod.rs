@@ -120,15 +120,15 @@ fn cs6_color_controls_in_rail(ui: &mut Ui, app: &mut FireCraft, p: crate::theme:
     }
     let mut stroke_pop_color = app.stroke;
     egui::Popup::from_toggle_button_response(&stroke_resp).show(|ui| {
-        ui.set_min_width(180.0);
-        ui.label(egui::RichText::new("Stroke Color").small().strong());
-        if egui::color_picker::color_picker_color32(
+        if let Some(choice) = crate::panels::color_tools::cs6_color_popup_body(
             ui,
+            "rail_stroke",
+            "Stroke Color",
+            app.palette,
             &mut stroke_pop_color,
-            egui::color_picker::Alpha::OnlyBlend,
         ) {
             app.stroke = stroke_pop_color;
-            app.set_selected_stroke(Some(stroke_pop_color));
+            app.set_selected_stroke(choice);
         }
     });
 
@@ -144,15 +144,15 @@ fn cs6_color_controls_in_rail(ui: &mut Ui, app: &mut FireCraft, p: crate::theme:
     }
     let mut fill_pop_color = app.fill;
     egui::Popup::from_toggle_button_response(&fill_resp).show(|ui| {
-        ui.set_min_width(180.0);
-        ui.label(egui::RichText::new("Fill Color").small().strong());
-        if egui::color_picker::color_picker_color32(
+        if let Some(choice) = crate::panels::color_tools::cs6_color_popup_body(
             ui,
+            "rail_fill",
+            "Fill Color",
+            app.palette,
             &mut fill_pop_color,
-            egui::color_picker::Alpha::OnlyBlend,
         ) {
             app.fill = fill_pop_color;
-            app.set_selected_fill(Some(fill_pop_color));
+            app.set_selected_fill(choice);
         }
     });
 
