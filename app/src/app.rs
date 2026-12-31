@@ -34,6 +34,7 @@ pub(crate) use files::FileService;
 mod find_replace;
 mod object;
 mod pointer;
+mod snap;
 pub use object::symbol_union_bounds;
 
 pub use files::FileIntent;
@@ -6967,135 +6968,12 @@ impl FireCraft {
                 });
             }
             DragKind::Move => {
-                let delta = doc_pos - drag.current;
-                drag.current = doc_pos;
-                let locations = selected_locations;
-                {
-                    let page = self.sessions[self.active_session].doc.page_mut();
-                    for &(layer, index) in &locations {
-                        if let Some(obj) = page
-                            .layers
-                            .get_mut(layer)
-                            .and_then(|l| l.objects.get_mut(index))
-                        {
-                            obj.translate(delta);
-                        }
-                    }
-                    page.sync_state();
-                }
-                self.smart_guides_lines.clear();
-                if self.snap_to_guides || self.snap_to_objects {
-                    let selected_bounds: Option<(Vec2, Vec2)> = {
-                        let page = self.sessions[self.active_session].doc.page();
-                        locations
-                            .iter()
-                            .filter_map(|&(layer, index)| {
-                                page.layers
-                                    .get(layer)
-                                    .and_then(|l| l.objects.get(index))
-                                    .and_then(Obj::bounds)
-                            })
-                            .fold(None, |bounds, (lo, hi)| {
-                                Some(match bounds {
-                                    Some((current_lo, current_hi)) => {
-                                        (current_lo.min(lo), current_hi.max(hi))
-                                    }
-                                    None => (lo, hi),
-                                })
-                            })
-                    };
-                    if let Some((lo, hi)) = selected_bounds {
-                        let tol = (8.0 / self.sessions[self.active_session].doc.zoom.max(0.25))
-                            .clamp(5.0, 16.0);
-                        let page_ref = self.sessions[self.active_session].doc.page();
-                        let pw = page_ref.width;
-                        let ph = page_ref.height;
-                        let mut x_targets: Vec<f32> = vec![0.0, pw * 0.5, pw];
-                        let mut y_targets: Vec<f32> = vec![0.0, ph * 0.5, ph];
-                        if self.snap_to_guides {
-                            x_targets.extend(page_ref.guides_v.iter().copied());
-                            y_targets.extend(page_ref.guides_h.iter().copied());
-                        }
-                        if self.snap_to_objects {
-                            for (li, l) in page_ref.layers.iter().enumerate() {
-                                if !l.visible {
-                                    continue;
-                                }
-                                for (oi, other) in l.objects.iter().enumerate() {
-                                    if locations.contains(&(li, oi)) || !other.visible {
-                                        continue;
-                                    }
-                                    if let Some((oa, ob)) = other.bounds() {
-                                        x_targets.extend([oa.x, (oa.x + ob.x) * 0.5, ob.x]);
-                                        y_targets.extend([oa.y, (oa.y + ob.y) * 0.5, ob.y]);
-                                    }
-                                    // Real outline vertices and edge midpoints, so odd
-                                    // shapes snap at their actual corners and edges rather
-                                    // than only at the bounding box.
-                                    let outline = Self::obj_to_polygon_points(other);
-                                    for (index, point) in outline.iter().enumerate() {
-                                        x_targets.push(point.x);
-                                        y_targets.push(point.y);
-                                        if let Some(next) = outline.get((index + 1) % outline.len())
-                                        {
-                                            x_targets.push((point.x + next.x) * 0.5);
-                                            y_targets.push((point.y + next.y) * 0.5);
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        let sel_xs = [lo.x, (lo.x + hi.x) * 0.5, hi.x];
-                        let sel_ys = [lo.y, (lo.y + hi.y) * 0.5, hi.y];
-                        let mut best_dx: Option<(f32, f32)> = None;
-                        for &sx in &sel_xs {
-                            for &tx in &x_targets {
-                                let diff = tx - sx;
-                                if diff.abs() <= tol
-                                    && best_dx.is_none_or(|(bd, _)| diff.abs() < bd.abs())
-                                {
-                                    best_dx = Some((diff, tx));
-                                }
-                            }
-                        }
-                        let mut best_dy: Option<(f32, f32)> = None;
-                        for &sy in &sel_ys {
-                            for &ty in &y_targets {
-                                let diff = ty - sy;
-                                if diff.abs() <= tol
-                                    && best_dy.is_none_or(|(bd, _)| diff.abs() < bd.abs())
-                                {
-                                    best_dy = Some((diff, ty));
-                                }
-                            }
-                        }
-                        let snap_delta = Vec2::new(
-                            best_dx.map_or(0.0, |(d, _)| d),
-                            best_dy.map_or(0.0, |(d, _)| d),
-                        );
-                        if snap_delta != Vec2::ZERO {
-                            drag.current += snap_delta;
-                            let page = self.doc_mut().page_mut();
-                            for &(layer, index) in &locations {
-                                if let Some(obj) = page
-                                    .layers
-                                    .get_mut(layer)
-                                    .and_then(|l| l.objects.get_mut(index))
-                                {
-                                    obj.translate(snap_delta);
-                                }
-                            }
-                            page.sync_state();
-                        }
-                        if let Some((_, tx)) = best_dx {
-                            self.smart_guides_lines
-                                .push((Vec2::new(tx, 0.0), Vec2::new(tx, ph)));
-                        }
-                        if let Some((_, ty)) = best_dy {
-                            self.smart_guides_lines
-                                .push((Vec2::new(0.0, ty), Vec2::new(pw, ty)));
-                        }
-                    }
+                let start = drag.start;
+                let mut current = drag.current;
+                let _ = drag;
+                self.apply_move_with_smart_snap(start, &mut current, doc_pos, &selected_locations);
+                if let Some(d) = self.drag.as_mut() {
+                    d.current = current;
                 }
             }
             DragKind::Rotate => {
@@ -7423,9 +7301,9 @@ impl FireCraft {
         } else {
             self.snap_pos(raw_doc_pos)
         };
-        if shift && matches!(drag.kind, DragKind::Create) {
+        if shift && matches!(drag.kind, DragKind::Create | DragKind::KnifeCut) {
             let d = doc_pos - drag.start;
-            if self.tool == Tool::Line {
+            if self.tool == Tool::Line || matches!(drag.kind, DragKind::KnifeCut) {
                 let len = d.length();
                 if len > 0.01 {
                     let step = std::f32::consts::FRAC_PI_4;
