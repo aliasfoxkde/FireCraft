@@ -96,10 +96,12 @@ The prior sections are a point-in-time ledger from 2026-12-30. This update is au
 - **Merged:** `#442` (`f1829da6`), `#479` (`db71031e`), `#482` (`75e5ff99`), `#484` (`8264eee8`), and `#480` (`0a4d16be5e791063e69747ed288649729774f1f2`).
 - **Merged with process breach:** `#485` (`d1e9e04921b1f1d73f5a81ea37f2b2f3288b3be1`). Its required `gate` was still running when auto-merge was requested; the gate later passed. Do not treat the later result as a compliant merge receipt.
 - **Open:** `#486` reconciled at `9323bb28ffca4c5b23c003add7479401bfa44c3e`, pushed to GitForge and origin. Local Clippy and app tests passed; required GitHub checks were pending at last observation.
-- **Open:** `#487` is being reconciled on current `main`; local fmt/Clippy/app tests are in progress. Its exact remote head and required checks must be refreshed before any merge.
-- **Open:** `#488` Shapes tab extraction (`d8028ba8b5c394a9f8c9d6d09c3b2677c582d3ba`) passed local Clippy and app tests; GitHub checks were not all terminal at last observation.
+- **Open:** `#487` is reconciled on current `main` including `#488`; local fmt, Clippy, and full app tests pass. Its reconciled head still needs to be committed/pushed and its required checks must be green before merge.
+- **Merged:** `#488` Shapes tab extraction, head `d8028ba8b5c394a9f8c9d6d09c3b2677c582d3ba`, merge `4d7f262bf8c2cb4d6ea075cbba0b002730b76749`; 10 checks passed.
 - **Still open for triage:** `#481`, `#483`, `#474`, `#443`, and `#439`. Inspect changes and current checks before deciding to merge or close.
 - **Published:** GitHub release `v0.4.10` exists (2026-12-31 02:05:15Z). Validate the updater against the published release list; do not repeat the stale “publish v0.4.10” task.
 - **Dirty worktrees preserved:** `firecraft-v0.4.10-baseline` contains a changelog edit; `firecraft-whiteboard-poc` contains a prototype. The #486 test run generated an untracked `app/FireCraft.config` whose ownership is unconfirmed.
 
 The two panel clipping fixes from commit `0db10b98` are tracked in `app/src/panels/mod.rs` and `app/src/panels/tabs/name_cell.rs`; the earlier TODO had the Layers footer path wrong. Keep these fixes unverified live until a browser build is inspected.
+
+The Help menu reorder also required updating the component-catalog keyboard-navigation test from the old row indices to the new `Load Demo` → `Review UI Components…` positions. The test passed after that correction; no Help menu runtime behavior change was needed.

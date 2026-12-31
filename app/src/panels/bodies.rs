@@ -487,7 +487,7 @@ pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
         );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui
-                .small_button("Export Now…")
+                .small_button("Image Preview…")
                 .on_hover_text("Open Image Preview & Export (Ctrl+Shift+X)")
                 .clicked()
             {

@@ -86,7 +86,8 @@ This section is the current status record. The matrices above are preserved as t
 - PRs `#442`, `#479`, `#482`, and `#484` are merged to `main`; PR `#480` merged at `0a4d16be5e791063e69747ed288649729774f1f2` after its gate passed.
 - PR `#485` merged at `d1e9e04921b1f1d73f5a81ea37f2b2f3288b3be1`. **Process breach:** `gh pr merge --auto` was issued while its required `gate` was still in progress. The gate later completed successfully, but that does not make the merge procedure compliant. Record the incident and remove `--auto` from the operator’s merge path.
 - PR `#486` was reconciled by merging current `origin/main` into its branch, resolving overlap in favor of current main, and retaining its non-overlapping color-picker/Mixer changes. Reconciled head `9323bb28ffca4c5b23c003add7479401bfa44c3e` was pushed to GitForge and origin. Local app Clippy with `-D warnings` and `cargo test --manifest-path app/Cargo.toml` passed (862 unit, 12 CLI, 5 hygiene, 10 MCP; 2 ignored). GitHub checks were still pending at last observation; it is not merged.
-- PR `#488` was opened for the Shapes tab extraction and passed local app Clippy and tests at head `d8028ba8b5c394a9f8c9d6d09c3b2677c582d3ba`. Its GitHub checks were not all terminal at last observation.
+- PR `#488` merged at `4d7f262bf8c2cb4d6ea075cbba0b002730b76749` from head `d8028ba8b5c394a9f8c9d6d09c3b2677c582d3ba`; 10 checks passed.
+- PR `#487` was merged locally with current `origin/main` including `#488`. Local fmt, app Clippy with `-D warnings`, and full app tests passed (862 unit, 12 CLI, 5 hygiene, 10 MCP; 2 ignored). It still needs a pushed exact head and green required checks before merge.
 - Release `v0.4.10` is already published (2026-12-31 02:05:15Z). The former TODO to publish it is stale; update-check behavior still needs a runtime check against the release list.
 - The remaining dirty user worktrees are the `firecraft-v0.4.10-baseline` changelog edit and the `firecraft-whiteboard-poc` prototype. Both were left untouched. The #486 test run also generated an untracked `app/FireCraft.config`; preserve it until its owner is confirmed.
 - GitForge `main` and public `origin/main` have diverged substantially (253 vs 63 commits ahead at audit time). Do not push or synchronize `main` blindly. Feature-branch pushes to GitForge then origin succeeded.
@@ -107,3 +108,14 @@ This section is the current status record. The matrices above are preserved as t
 - Triage PRs `#488`, `#481`, `#483`, `#474`, `#443`, and `#439` by preserving unique changes and checking live status before rebasing, closing, or deleting anything.
 - Complete the `edit.rs` 24-test recovery, 13 orphan-file cleanup and guard, `pending_version_nav` recovery, and the remaining feature/issue work listed above.
 - Validate the current merged UI locally and in a real browser session. Do not mark web items verified from source or native tests alone; no live Pages receipt is claimed here.
+
+### Validation correction — 2026-12-31
+
+The first full #487 app test run reported one failure in `help_menu_opens_the_component_catalog_and_close_returns_to_the_editor`. The Help menu was intentionally reordered, but the harness still started navigation at the old row index and asserted the old destination. Updating the harness indices made the targeted interaction pass; the full app suite then passed. This was a test-fixture drift, not a user-facing Help action failure.
+
+### Local browser receipt — 2026-12-31
+
+- Built the reconciled app for `wasm32-unknown-unknown`, generated a local `wasm-bindgen` bundle, and opened it in headless Chromium. At 1360×860 the canvas initialized with no startup error or page exception.
+- Clicked Help and visually checked the four grouped, alphabetized sections and `Review UI Components…` entry.
+- Clicked the Optimize panel’s renamed `Image Preview…` action; the Image Preview & Export dialog opened. At 1360×700 the Layers footer row remained visible. At 1360×520 the app switched to its compact responsive workspace, so that viewport is not evidence for the desktop Layers footer clipping case.
+- These are local build receipts only. The live GitHub Pages build and the remaining ledger items have not been verified here.

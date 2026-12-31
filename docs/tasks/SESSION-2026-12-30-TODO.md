@@ -92,7 +92,7 @@
 | **IN PR #486** | Replace last 4 raw `egui::color_picker` popups with shared `cs6_color_popup_body` | Local Clippy and app tests passed on reconciled head `9323bb28`; GitHub checks pending |
 | **IN PR #486** | `Mixer` panel mockup match (inline `#HEX` next to swatches + `Dec/Hex` toggle) | Local Clippy and app tests passed on reconciled head `9323bb28`; GitHub checks pending |
 | **IN PR #487** | Align right-side `⧉` / `≡` button pairs across toolbar, document tab strip, and bottom dock | `app/src/layout/toolbar.rs`, `app/src/layout/chrome.rs` |
-| **IN PR #487** | Unify Optimize panel `Export Now…` with `File → Image Preview…` | `app/src/panels/bodies.rs` |
+| **IN PR #487** | Rename Optimize panel action to `Image Preview…` and open `File → Image Preview…` | Verified in a local wasm browser run at 1360×860; live Pages still unverified |
 | **IN PR #487** | `Help` menu cleanup: remove `"FireCraft"` (except `About FireCraft…`), 4 groups, alphabetical per group | `app/src/menus/help.rs` |
 | **IN PR #487** | Link `Info` panel ↔ `File Info…` dialog (`File Info…`, `Image Preview…`, `Canvas Size…`) | `app/src/panels/bodies.rs`, `app/src/panels/bridge_and_info.rs` |
 | **IN PR #487** | `Image Size` dialog: add `⇅` Width ↔ Height swap button & align both boxes/columns | `app/src/dialogs/setup/image_size.rs` |
@@ -124,11 +124,12 @@
 | **MERGED** | Merge PR `#480` (`ab357e6d`) after its gate was green | Merged as `0a4d16be` |
 | **MERGED** | Merge PR `#485` | Merged as `d1e9e049`; gate later passed, but early auto-merge violated the green-before-merge rule |
 | **IN PR #486** | Reconcile color popup branch onto current main | Pushed head `9323bb28`; local Clippy/tests passed, GitHub checks pending |
-| **IN PR #487** | Reconcile UI polish branch and refresh session records | Current work; do not merge until exact-head checks are terminal green |
+| **IN PR #487** | Reconcile UI polish branch and refresh session records | Local fmt, Clippy, and full app tests passed after including merged #488; commit/push and wait for exact-head checks |
 | **OPEN** | Delete merged branches/worktrees after preserving needed user data | Verify branch/worktree ownership before cleanup |
 | **OPEN** | Verify live GitHub Pages (`BUILD-INFO.txt`) & run real `computer-use` / browser audit on every `IN PR` item above | Mark `[x]` only with live evidence |
 | **OPEN** | Delete **13 dead pre-split orphan duplicate files** (~7,500 lines) & add `scripts/check_orphans.py` to CI | Listed in `SESSION-AUDIT-AND-REGRESSION-LEDGER-2026-12-30.md` |
-| **OPEN** | Rebase/triage other PRs: `#488`, `#483`, `#481`, `#474` (draft), `#443` (draft), `#439` | Check current status and preserve unique work before cleanup |
+| **MERGED** | PR `#488` Shapes tab extraction | Merged as `4d7f262b`; 10 checks passed |
+| **OPEN** | Rebase/triage other PRs: `#483`, `#481`, `#474` (draft), `#443` (draft), `#439` | Check current status and preserve unique work before cleanup |
 | **OPEN** | Complete PCA browser/computer-use validation on `audit/product-completeness-e2e-2026-12-29` | Preserve worktree |
 | **EXTERNAL ISSUE** | `#289` Decoding Fireworks PNGs errors | Do not close |
 | **EXTERNAL ISSUE** | `#254` Windows: Two minor bugs and a request | Do not close |
