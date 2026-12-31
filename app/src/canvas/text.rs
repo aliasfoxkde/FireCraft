@@ -217,3 +217,63 @@ pub(super) fn find_text_spelling_issues(text: &str) -> Vec<(String, String)> {
     }
     issues
 }
+
+/// Draws a compact 2×3 drag grip (`⋮⋮`) and returns the doc-space drag delta.
+pub(super) fn draw_toolbar_move_grip(
+    ui: &mut egui::Ui,
+    p: crate::theme::Palette,
+    zoom: f32,
+) -> Vec2 {
+    let (grip_r, grip_resp) = ui.allocate_exact_size(Vec2::new(14.0, 18.0), Sense::drag());
+    for row in 0..3 {
+        for col in 0..2 {
+            ui.painter().circle_filled(
+                pos2(
+                    grip_r.left() + 4.0 + col as f32 * 5.0,
+                    grip_r.top() + 4.0 + row as f32 * 5.0,
+                ),
+                1.1,
+                if grip_resp.hovered() || grip_resp.dragged() {
+                    p.accent
+                } else {
+                    p.text_dim
+                },
+            );
+        }
+    }
+    let dragged = grip_resp.dragged();
+    let delta = if dragged {
+        grip_resp.drag_delta() / zoom.max(0.01)
+    } else {
+        Vec2::ZERO
+    };
+    grip_resp
+        .on_hover_cursor(if dragged {
+            egui::CursorIcon::Grabbing
+        } else {
+            egui::CursorIcon::Grab
+        })
+        .on_hover_text("Drag to move text object");
+    delta
+}
+
+/// Applies text case transformations from the floating text toolbar `⋯` menu.
+pub(super) fn apply_text_case_action(text: &mut String, action: Option<u8>) {
+    match action {
+        Some(1) => *text = text.to_uppercase(),
+        Some(2) => *text = text.to_lowercase(),
+        Some(3) => {
+            *text = text
+                .split_inclusive(char::is_whitespace)
+                .map(|w| {
+                    let mut chars = w.chars();
+                    chars
+                        .next()
+                        .map(|c| c.to_uppercase().collect::<String>() + chars.as_str())
+                        .unwrap_or_default()
+                })
+                .collect();
+        }
+        _ => {}
+    }
+}

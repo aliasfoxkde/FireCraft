@@ -65,7 +65,7 @@
 - [ ] Implement **#8 Procedural Pattern, Spiral & Texture Generator** (planned in `CREATIVE-EXTENSION-LIBRARY-PLAN-2026-12-27.md`).
 - [ ] Audit remaining tools for fast-stroke / zoom-in vector rendering quality gaps (Krita-style stabilizer deferred).
 - [ ] Publish clean **`v0.4.10` / `v0.4.xx` GitHub Release** (or align `Check for Updates` comparison against the latest published tag — currently `v0.4.9`).
-- [ ] Local AI over plain HTTP from HTTPS PWA (`http://192.168.0.202:8082/v1`) — documented browser Mixed Content/CORS limit (requires HTTPS proxy, SSH tunnel to `localhost`, or native `firecraft.exe`).
+- [ ] Local AI over plain HTTP from HTTPS PWA (`<local-lan-endpoint>`) — documented browser Mixed Content/CORS limit (requires HTTPS proxy, SSH tunnel, or native `firecraft.exe`).
 - [ ] Complete PCA browser/computer-use validation on `audit/product-completeness-e2e-2026-12-29` (`C:\Repos\FireCraft-wt-pca`).
 
 ### P3 — External GitHub Bug Issues & Branch Hygiene
