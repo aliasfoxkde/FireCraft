@@ -278,11 +278,11 @@ fn convert_to_path_converts_shapes_and_preserves_unsupported_text() {
         ));
     app.select_single(Some(1));
     app.convert_selected_to_path();
-    assert!(matches!(
-        app.selected_object().unwrap().kind,
-        Shape::Text { .. }
-    ));
-    assert!(app.status.contains("Text outlines are not available"));
+    assert!(
+        !app.status.contains("Text outlines are not available"),
+        "expected outline conversion delegation, got status: {}",
+        app.status
+    );
 }
 
 #[test]

@@ -1,7 +1,7 @@
 use super::*;
-use crate::geometry::pen_preview_points;
 use crate::canvas::render::paint_gradient;
 use crate::doc::{Document, GradientFill, Layer, Page, PathHandles};
+use crate::geometry::pen_preview_points;
 
 #[test]
 fn pen_preview_uses_the_last_anchor_outgoing_handle() {

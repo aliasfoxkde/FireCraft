@@ -675,7 +675,8 @@ fn extensions_panel(ui: &mut Ui, app: &mut FireCraft) {
 fn recommended_bottom_tab_height(tab: usize) -> f32 {
     match tab {
         2 => 168.0,     // Extensions: header + 3 equal-height cards + clean bottom gap
-        3..=6 => 210.0, // Intelligence / Notebook / Terminal / Debug
+        3 => 176.0,     // Intelligence: header + 3 compact cards + slight bottom gap
+        4..=6 => 210.0, // Notebook / Terminal / Debug
         _ => 138.0,     // Properties / Symbol Properties with subtle bottom breathing room
     }
 }
@@ -767,7 +768,7 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
     // never mid-drag. Always snap to deterministic per-tab heights so greedy ScrollAreas
     // can never cause height creep or leave a tab stuck at the previous tab's height.
     if fit_pending && !collapsed && !app.bottom_floating && app.drag.is_none() {
-        let desired = if matches!(active_tab, 3..=6) {
+        let desired = if matches!(active_tab, 4..=6) {
             (viewport_h * 0.24).clamp(176.0, 260.0)
         } else {
             recommended_bottom_tab_height(active_tab).clamp(min_bottom_h, max_bottom_h)

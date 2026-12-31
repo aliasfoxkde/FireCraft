@@ -836,5 +836,20 @@ pub fn draw_auto_shape_preview(
                 st,
             );
         }
+        AutoShapeKind::Infinity => {
+            let hw = rect.width() * 0.44;
+            let hh = rect.height() * 0.40;
+            let steps = 40usize;
+            let pts: Vec<_> = (0..steps)
+                .map(|i| {
+                    let t = (i as f32 / steps as f32) * std::f32::consts::TAU;
+                    let s = t.sin();
+                    let co = t.cos();
+                    let d = 1.0 + s * s;
+                    pos2(c.x + (co / d) * hw, c.y + (s * co / d) * hh * 1.75)
+                })
+                .collect();
+            painter.add(egui::Shape::closed_line(pts, st));
+        }
     }
 }

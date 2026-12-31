@@ -619,6 +619,17 @@ fn edit_live_effect_ui(
                 .add(egui::Slider::new(saturation, -100.0..=100.0).text("Saturation"))
                 .changed();
         }
+        LiveEffect::ColorFill { color, opacity, .. } => {
+            changed |=
+                filter_color_picker_ui(ui, p, "color_fill", "Color:", color, effect_idx, false);
+            changed |= ui
+                .add(
+                    egui::Slider::new(opacity, 0.0..=1.0)
+                        .text("Opacity")
+                        .custom_formatter(|v, _| format!("{:.0}%", v * 100.0)),
+                )
+                .changed();
+        }
     }
     changed
 }
@@ -2847,6 +2858,14 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                         brightness: 8.0,
                                         contrast: 12.0,
                                         saturation: 0.0,
+                                        enabled: true,
+                                    });
+                                    ui.close();
+                                }
+                                if ui.button("Color Fill").clicked() {
+                                    app.add_live_effect(LiveEffect::ColorFill {
+                                        color: Color32::from_rgb(235, 64, 52),
+                                        opacity: 1.0,
                                         enabled: true,
                                     });
                                     ui.close();
@@ -6140,6 +6159,21 @@ pub(super) fn smart_shape_controls_ui(
                 .changed()
             {
                 smart.param1 = (pct / 100.0).clamp(-0.4, 0.4);
+                changed = true;
+            }
+        }
+        AutoShapeKind::Infinity => {
+            ui.label(RichText::new("Loop Height:").small().color(p.text_dim));
+            let mut pct = (smart.param1 * 100.0).clamp(8.0, 42.0);
+            if ui
+                .add(
+                    egui::Slider::new(&mut pct, 8.0..=42.0)
+                        .fixed_decimals(0)
+                        .suffix("%"),
+                )
+                .changed()
+            {
+                smart.param1 = (pct / 100.0).clamp(0.08, 0.42);
                 changed = true;
             }
         }

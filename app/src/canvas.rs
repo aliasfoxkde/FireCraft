@@ -2217,6 +2217,10 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     app.crop_selected_bitmap();
                     close_menu = true;
                 }
+                if ctx_menu_row(ui, p, true, "Trim Transparent Bounds", "") {
+                    app.trim_selected_bitmap_transparent();
+                    close_menu = true;
+                }
             } else if is_tool_crop {
                 ui.label(
                     egui::RichText::new("  Crop Tool")
@@ -2577,7 +2581,21 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     app.set_tool(Tool::Subselect);
                     close_menu = true;
                 }
-                if !is_bitmap && ctx_menu_row(ui, p, !is_path, "Convert to Path", "") {
+                if is_text
+                    && ctx_menu_row(
+                        ui,
+                        p,
+                        true,
+                        "Convert to Paths (Text Outlines)",
+                        "Ctrl+Shift+P",
+                    )
+                {
+                    app.convert_selected_text_to_outlines();
+                    close_menu = true;
+                } else if !is_bitmap
+                    && !is_text
+                    && ctx_menu_row(ui, p, !is_path, "Convert to Path", "Ctrl+Shift+P")
+                {
                     app.convert_selected_to_path();
                     close_menu = true;
                 }
@@ -4384,6 +4402,27 @@ fn draw_obj(
                     (r.clamp(0.0, 1.0) * 255.0).round() as u8,
                     (g.clamp(0.0, 1.0) * 255.0).round() as u8,
                     (b.clamp(0.0, 1.0) * 255.0).round() as u8,
+                    c.a(),
+                );
+            }
+            if let LiveEffect::ColorFill {
+                color,
+                opacity,
+                enabled: true,
+            } = eff
+            {
+                let t = opacity.clamp(0.0, 1.0);
+                let [tr, tg, tb, _] = color.to_srgba_unmultiplied();
+                c = Color32::from_rgba_unmultiplied(
+                    (c.r() as f32 * (1.0 - t) + tr as f32 * t)
+                        .round()
+                        .clamp(0.0, 255.0) as u8,
+                    (c.g() as f32 * (1.0 - t) + tg as f32 * t)
+                        .round()
+                        .clamp(0.0, 255.0) as u8,
+                    (c.b() as f32 * (1.0 - t) + tb as f32 * t)
+                        .round()
+                        .clamp(0.0, 255.0) as u8,
                     c.a(),
                 );
             }

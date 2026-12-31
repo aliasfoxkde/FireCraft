@@ -623,6 +623,10 @@ pub fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     app.crop_selected_bitmap();
                     close_menu = true;
                 }
+                if ctx_menu_row(ui, p, true, "Trim Transparent Bounds", "") {
+                    app.trim_selected_bitmap_transparent();
+                    close_menu = true;
+                }
             } else if is_tool_crop {
                 ui.label(
                     egui::RichText::new("  Crop Tool")
@@ -1009,6 +1013,10 @@ pub fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                             }
                         }
                     });
+                    if ctx_menu_row(ui, p, true, "Trim Transparent Bounds", "") {
+                        app.trim_selected_bitmap_transparent();
+                        close_menu = true;
+                    }
                     if ctx_menu_row(ui, p, true, "Crop Selected Bitmap", "") {
                         app.crop_selected_bitmap();
                         close_menu = true;
