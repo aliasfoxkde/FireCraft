@@ -1725,7 +1725,14 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
             // Draggable Tabs. Narrow dock columns can hold many tabs; never draw labels on top
             // of each other. Fit as many as the minimum width allows, keep the active tab
             // visible, and expose every tab through an overflow menu.
-            let tabs_area_w = (header_rect.width() - 18.0 - ctrl_w).max(40.0);
+            let tabs_area_w = (header_rect.width() - 18.0 - ctrl_w).max(0.0);
+            let tabs_clip_r = Rect::from_min_max(
+                pos2(chev_r.right(), header_rect.top()),
+                pos2(
+                    (header_rect.right() - ctrl_w).max(chev_r.right()),
+                    header_rect.bottom(),
+                ),
+            );
             let max_visible = ((tabs_area_w / 64.0).floor() as usize).max(1);
             let needs_overflow = group.tabs.len() > max_visible;
             let overflow_w = if needs_overflow { 20.0 } else { 0.0 };
@@ -1762,7 +1769,8 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                                     header_rect.top() + 2.0,
                                 ),
                                 Vec2::new(tab_w - 1.0, header_h - 2.0),
-                            );
+                            )
+                            .intersect(tabs_clip_r);
                             tab_rect.contains(origin)
                         });
                         let in_overflow = needs_overflow
@@ -1773,6 +1781,7 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                                 ),
                                 Vec2::new(overflow_w, header_h - 2.0),
                             )
+                            .intersect(tabs_clip_r)
                             .contains(origin);
                         in_chevron || in_right_controls || in_tab || in_overflow
                     })
@@ -1789,7 +1798,8 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                         header_rect.top() + 2.0,
                     ),
                     Vec2::new(tab_w - 1.0, header_h - 2.0),
-                );
+                )
+                .intersect(tabs_clip_r);
                 let is_active = ti == active_idx;
                 let tab_resp = ui
                     .interact(
@@ -1973,7 +1983,8 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                         header_rect.top() + 2.0,
                     ),
                     Vec2::new(overflow_w, header_h - 2.0),
-                );
+                )
+                .intersect(tabs_clip_r);
                 let mut overflow_ui = ui.new_child(egui::UiBuilder::new().max_rect(overflow_r));
                 overflow_ui
                     .menu_button(RichText::new("»").small().color(p.text_dim), |ui| {

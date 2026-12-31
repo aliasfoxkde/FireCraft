@@ -622,6 +622,9 @@ pub fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
             });
             let layers = app.doc().page().layers.clone();
             let mut pending_layer_delete: Option<usize> = None;
+            // Keep the layer list flexible so the action row stays visible in short docks.
+            let layer_footer_h = 38.0;
+            let layer_list_max_h = (ui.available_height() - layer_footer_h).max(0.0);
             egui::Frame::new()
                 .fill(p.well)
                 .stroke(Stroke::new(1.0, p.stroke))
@@ -630,7 +633,7 @@ pub fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                 .show(ui, |ui| {
                     egui::ScrollArea::vertical()
                         .id_salt("layers_tab_scroll")
-                        .max_height((ui.available_height() - 30.0).max(110.0))
+                        .max_height(layer_list_max_h)
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
                             for (li, layer) in layers.iter().enumerate().rev() {
