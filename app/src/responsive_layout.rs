@@ -162,38 +162,6 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) -> bool {
                                     app.pending_fit = true;
                                 }
                             });
-                            ui.horizontal(|ui| {
-                                if ui.button("Extensions…").clicked() {
-                                    app.code_workspace.ext_manager.open = true;
-                                    state.menu_open = false;
-                                }
-                                if app.code_workspace.extension_enabled("core.whiteboard")
-                                    && ui.button("Whiteboard").clicked()
-                                {
-                                    app.code_workspace.whiteboard.open = true;
-                                    state.menu_open = false;
-                                }
-                                if app.code_workspace.extension_enabled("core.hybrid-editor")
-                                    && ui.button("Hybrid Editor").clicked()
-                                {
-                                    app.code_workspace.hybrid_editor.open = true;
-                                    state.menu_open = false;
-                                }
-                                if app.code_workspace.extension_enabled("core.agentic-ide")
-                                    && ui.button("Agentic IDE").clicked()
-                                {
-                                    crate::panels::agentic_ide::open(app);
-                                    state.menu_open = false;
-                                }
-                                if app
-                                    .code_workspace
-                                    .extension_enabled(crate::panels::simple_sculpt3d::EXTENSION_ID)
-                                    && ui.button("SimpleSculpt3D").clicked()
-                                {
-                                    app.code_workspace.simple_sculpt3d_open = true;
-                                    state.menu_open = false;
-                                }
-                            });
                         });
                 });
         });
@@ -568,6 +536,65 @@ fn menu(ui: &mut egui::Ui, app: &mut FireCraft, state: &mut State) {
                                     state.menu_open = false;
                                 }
                             });
+                            ui.separator();
+                            ui.label(
+                                RichText::new("EXTENSIONS")
+                                    .small()
+                                    .strong()
+                                    .color(app.palette.text_dim),
+                            );
+                            if ui
+                                .add_sized([ui.available_width(), 40.0], egui::Button::new("Extensions…"))
+                                .clicked()
+                            {
+                                app.code_workspace.ext_manager.open = true;
+                                app.code_workspace.ext_manager.minimized = false;
+                                state.menu_open = false;
+                            }
+                            if app.code_workspace.extension_enabled("core.whiteboard") {
+                                let button = ui.add_sized(
+                                    [ui.available_width(), 40.0],
+                                    egui::Button::new("Whiteboard"),
+                                );
+                                button.widget_info(|| {
+                                    egui::WidgetInfo::labeled(
+                                        egui::Role::Button,
+                                        true,
+                                        "Open Whiteboard from mobile menu",
+                                    )
+                                });
+                                if button.clicked() {
+                                    app.code_workspace.whiteboard.open = true;
+                                    app.status = "Opened Whiteboard".to_string();
+                                    state.menu_open = false;
+                                }
+                            }
+                            if app.code_workspace.extension_enabled("core.hybrid-editor")
+                                && ui
+                                    .add_sized([ui.available_width(), 40.0], egui::Button::new("Hybrid Editor"))
+                                    .clicked()
+                            {
+                                app.code_workspace.hybrid_editor.open = true;
+                                state.menu_open = false;
+                            }
+                            if app.code_workspace.extension_enabled("core.agentic-ide")
+                                && ui
+                                    .add_sized([ui.available_width(), 40.0], egui::Button::new("Agentic IDE"))
+                                    .clicked()
+                            {
+                                crate::panels::agentic_ide::open(app);
+                                state.menu_open = false;
+                            }
+                            if app
+                                .code_workspace
+                                .extension_enabled(crate::panels::simple_sculpt3d::EXTENSION_ID)
+                                && ui
+                                    .add_sized([ui.available_width(), 40.0], egui::Button::new("SimpleSculpt3D"))
+                                    .clicked()
+                            {
+                                app.code_workspace.simple_sculpt3d_open = true;
+                                state.menu_open = false;
+                            }
                             ui.label(RichText::new("Theme").small().color(app.palette.text_dim));
                             egui::ComboBox::from_id_salt("responsive_theme")
                                 .selected_text(app.theme_mode.label())

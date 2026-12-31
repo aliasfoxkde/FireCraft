@@ -53,11 +53,19 @@ fn default_extensions_global_enabled() -> bool {
 }
 
 fn default_community_manifests_allowed() -> bool {
-    true
+    false
 }
 
 fn default_manifest_verification_required() -> bool {
     true
+}
+
+fn default_marketplace_show_experimental() -> bool {
+    true
+}
+
+fn default_allow_experimental_extensions() -> bool {
+    false
 }
 
 fn default_snap_rotation_angles() -> bool {
@@ -118,7 +126,7 @@ struct WorkspaceSnapshot {
     #[serde(default)]
     mcp_third_party_servers: Vec<(String, String, bool)>,
     #[serde(default)]
-    enabled_extensions: Vec<String>,
+    enabled_extensions: Option<Vec<String>>,
     #[serde(default)]
     extension_settings: std::collections::BTreeMap<String, serde_json::Value>,
     #[serde(default = "default_extensions_global_enabled")]
@@ -127,6 +135,16 @@ struct WorkspaceSnapshot {
     ext_allow_community_manifests: bool,
     #[serde(default = "default_manifest_verification_required")]
     ext_require_manifest_verify: bool,
+    #[serde(default = "default_marketplace_show_experimental")]
+    marketplace_show_experimental: bool,
+    #[serde(default = "default_allow_experimental_extensions")]
+    allow_experimental_extensions: bool,
+    #[serde(default)]
+    marketplace_source_filter: u8,
+    #[serde(default)]
+    img2svg_options: Option<crate::app::vectorize::TraceOptions>,
+    #[serde(default)]
+    img2svg_hide_source: bool,
     #[serde(default)]
     installed_community_extensions: Vec<PersistedCommunityExtension>,
     documents: Vec<Document>,
@@ -248,6 +266,19 @@ fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
         .set_extensions_global_enabled(snap.extensions_global_enabled);
     app.code_workspace.ext_allow_community_manifests = snap.ext_allow_community_manifests;
     app.code_workspace.ext_require_manifest_verify = snap.ext_require_manifest_verify;
+    app.code_workspace.marketplace_show_experimental = snap.marketplace_show_experimental;
+    app.code_workspace
+        .set_allow_experimental_extensions(snap.allow_experimental_extensions);
+    app.code_workspace.marketplace_source_filter = snap.marketplace_source_filter.min(3);
+    if let Some(options) = snap.img2svg_options {
+        app.img2svg_options = crate::app::vectorize::TraceOptions {
+            max_colors: options.max_colors.clamp(2, 32),
+            simplify_tolerance: options.simplify_tolerance.clamp(0.2, 6.0),
+            smooth_curves: options.smooth_curves,
+            min_area_px: options.min_area_px.clamp(1, 64),
+        };
+    }
+    app.img2svg_hide_source = snap.img2svg_hide_source;
     for ce in &snap.installed_community_extensions {
         if !app.code_workspace.extensions.iter().any(|e| e.id == ce.id) {
             app.code_workspace
@@ -266,9 +297,10 @@ fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
                 });
         }
     }
-    for ext in &mut app.code_workspace.extensions {
-        if snap.enabled_extensions.contains(&ext.id) {
-            ext.enabled = true;
+    if let Some(enabled_extensions) = &snap.enabled_extensions {
+        for ext in &mut app.code_workspace.extensions {
+            ext.enabled =
+                enabled_extensions.contains(&ext.id) && !ext.manifest_only && !ext.planned;
         }
     }
     for (id, setting) in &snap.extension_settings {
@@ -289,7 +321,9 @@ fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
         .cloned()
         .map(|doc| {
             let id = app.allocate_session_id();
-            crate::session::DocumentSession::new(id, doc)
+            let mut session = crate::session::DocumentSession::new(id, doc);
+            session.undo_limit = app.undo_history_limit.clamp(20, 500);
+            session
         })
         .collect();
     app.active_session = active;
@@ -346,13 +380,19 @@ fn build_workspace_snapshot(
             .code_workspace
             .extensions
             .iter()
-            .filter(|e| e.enabled)
+            .filter(|e| e.enabled && !e.manifest_only && !e.planned)
             .map(|e| e.id.clone())
-            .collect(),
+            .collect::<Vec<_>>()
+            .into(),
         extension_settings: app.code_workspace.extension_settings.clone(),
         extensions_global_enabled: app.code_workspace.extensions_global_enabled,
         ext_allow_community_manifests: app.code_workspace.ext_allow_community_manifests,
         ext_require_manifest_verify: app.code_workspace.ext_require_manifest_verify,
+        marketplace_show_experimental: app.code_workspace.marketplace_show_experimental,
+        allow_experimental_extensions: app.code_workspace.allow_experimental_extensions,
+        marketplace_source_filter: app.code_workspace.marketplace_source_filter,
+        img2svg_options: Some(app.img2svg_options),
+        img2svg_hide_source: app.img2svg_hide_source,
         installed_community_extensions: app
             .code_workspace
             .extensions
@@ -1034,10 +1074,9 @@ mod tests {
     }
 
     #[test]
-    fn diagram_studio_opt_in_preference_survives_workspace_restart() {
+    fn diagram_studio_default_and_settings_survive_workspace_restart() {
         let mut app = FireCraft::new(None);
-        app.code_workspace
-            .set_extension_enabled("core.diagram-studio", true);
+        assert!(app.code_workspace.extension_enabled("core.diagram-studio"));
         app.code_workspace
             .set_extension_setting(
                 "core.diagram-studio",
@@ -1068,11 +1107,9 @@ mod tests {
     }
 
     #[test]
-    fn simple_sculpt3d_opt_in_preference_survives_workspace_restart() {
+    fn simple_sculpt3d_default_survives_workspace_restart() {
         let mut app = FireCraft::new(None);
-        assert!(!app.code_workspace.extension_enabled("core.simple-sculpt3d"));
-        app.code_workspace
-            .set_extension_enabled("core.simple-sculpt3d", true);
+        assert!(app.code_workspace.extension_enabled("core.simple-sculpt3d"));
         app.code_workspace.simple_sculpt3d_open = true;
 
         let (json, skipped) = serialize_snapshot(&app);
@@ -1091,6 +1128,26 @@ mod tests {
     }
 
     #[test]
+    fn explicit_disable_all_survives_workspace_restart() {
+        let mut app = FireCraft::new(None);
+        for extension in &mut app.code_workspace.extensions {
+            extension.enabled = false;
+        }
+        let (json, skipped) = serialize_snapshot(&app);
+        assert!(!skipped);
+        let snapshot: WorkspaceSnapshot = serde_json::from_str(&json).expect("snapshot parses");
+        let mut restored = FireCraft::new(None);
+        apply(&mut restored, &snapshot);
+        assert!(
+            restored
+                .code_workspace
+                .extensions
+                .iter()
+                .all(|extension| !extension.enabled)
+        );
+    }
+
+    #[test]
     fn extension_settings_change_workspace_signature_without_mutating_document() {
         let mut app = FireCraft::new(None);
         let original_signature = workspace_sig(&app);
@@ -1103,6 +1160,46 @@ mod tests {
         assert_ne!(workspace_sig(&app), original_signature);
         assert!(!app.session().is_dirty());
         assert!(app.session().undo.is_empty());
+    }
+
+    #[test]
+    fn marketplace_maturity_and_source_settings_survive_restart() {
+        let mut app = FireCraft::new(None);
+        app.code_workspace.marketplace_show_experimental = false;
+        app.code_workspace.marketplace_source_filter = 2;
+        app.code_workspace.set_allow_experimental_extensions(true);
+        app.code_workspace.ext_allow_community_manifests = true;
+        app.img2svg_options.max_colors = 18;
+        app.img2svg_options.simplify_tolerance = 2.25;
+        app.img2svg_options.min_area_px = 10;
+        app.img2svg_hide_source = true;
+        let (json, skipped) = serialize_snapshot(&app);
+        assert!(!skipped);
+        let snapshot: WorkspaceSnapshot = serde_json::from_str(&json).expect("snapshot parses");
+        let mut restored = FireCraft::new(None);
+        apply(&mut restored, &snapshot);
+        assert!(!restored.code_workspace.marketplace_show_experimental);
+        assert_eq!(restored.code_workspace.marketplace_source_filter, 2);
+        assert!(restored.code_workspace.allow_experimental_extensions);
+        assert!(restored.code_workspace.ext_allow_community_manifests);
+        assert_eq!(restored.img2svg_options.max_colors, 18);
+        assert_eq!(restored.img2svg_options.simplify_tolerance, 2.25);
+        assert_eq!(restored.img2svg_options.min_area_px, 10);
+        assert!(restored.img2svg_hide_source);
+        let whiteboard = restored
+            .code_workspace
+            .extensions
+            .iter()
+            .find(|entry| entry.id == "core.whiteboard")
+            .expect("bundled entry exists");
+        assert_eq!(
+            whiteboard.maturity(),
+            crate::panels::code_workspace::ExtensionMaturity::Experimental
+        );
+        assert_eq!(
+            whiteboard.source(),
+            crate::panels::code_workspace::ExtensionSource::Bundled
+        );
     }
 
     #[test]
@@ -1225,6 +1322,9 @@ mod tests {
         obj.remove("extensions_global_enabled");
         obj.remove("ext_allow_community_manifests");
         obj.remove("ext_require_manifest_verify");
+        obj.remove("enabled_extensions");
+        obj.remove("marketplace_show_experimental");
+        obj.remove("marketplace_source_filter");
         obj.remove("snap_rotation_angles");
         let v0_json = serde_json::to_string(&val).expect("serialize v0");
 
@@ -1234,8 +1334,19 @@ mod tests {
         assert!(!restored.infinite_canvas);
         assert!(restored.show_guides);
         assert!(restored.code_workspace.extensions_global_enabled);
-        assert!(restored.code_workspace.ext_allow_community_manifests);
+        assert!(!restored.code_workspace.ext_allow_community_manifests);
         assert!(restored.code_workspace.ext_require_manifest_verify);
+        assert!(
+            restored
+                .code_workspace
+                .extension_enabled("core.diagram-studio")
+        );
+        assert!(
+            restored
+                .code_workspace
+                .extension_enabled("core.simple-sculpt3d")
+        );
+        assert!(restored.code_workspace.marketplace_show_experimental);
         assert!(restored.snap_rotation_angles);
     }
 

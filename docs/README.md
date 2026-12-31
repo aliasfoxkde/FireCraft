@@ -11,6 +11,7 @@
 
 ## Active Core
 - [Creative Extension Library Audit](audits/CREATIVE-EXTENSION-LIBRARY-AUDIT-2026-12-27.md) — source-backed assessment of architecture, current gaps, branch divergence and release priorities.
+- [Extension Ecosystem and Settings Audit — 2026-12-30](audits/EXTENSION-ECOSYSTEM-SETTINGS-AUDIT-2026-12-30.md) — current-source inventory, settings ownership, trust constraints and img2svg upstream ambiguity.
 - [Creative Extensions Roadmap](extensions/README.md) — seven planned MVP specifications and capability boundaries.
 - [Creative Extension Plan](planning/CREATIVE-EXTENSION-LIBRARY-PLAN-2026-12-27.md), [atomic tasks](tasks/CREATIVE-EXTENSION-LIBRARY-TASKS-2026-12-27.md) and [agent handoff](history/CREATIVE-EXTENSION-LIBRARY-HANDOFF-2026-12-27.md).
 - [v0.4.9–v0.4.12 Release Roadmap](planning/RELEASE-ROADMAP-v0.4.9-to-v0.5.0-2026-12-27.md) — release themes, sequencing, detailed scope and exit gates.

@@ -133,9 +133,11 @@ fn preferences_export_import_round_trip_and_tab_targeting() {
     app.snap_to_canvas_center = false;
     app.snap_tolerance = 12.0;
     app.show_rulers = false;
+    app.undo_history_limit = 240;
+    app.show_tools_dock = false;
 
     let json = app.export_preferences_json();
-    assert!(json.contains("\"firecraft.preferences.v1\""));
+    assert!(json.contains("\"firecraft.preferences.v2\""));
 
     let mut fresh = FireCraft::new(None);
     fresh
@@ -150,10 +152,31 @@ fn preferences_export_import_round_trip_and_tab_targeting() {
     assert!(!fresh.snap_to_canvas_center);
     assert_eq!(fresh.snap_tolerance, 12.0);
     assert!(!fresh.show_rulers);
+    assert_eq!(fresh.undo_history_limit, 240);
+    assert!(!fresh.show_tools_dock);
+    assert_eq!(fresh.session().undo_limit, 240);
 
     fresh.open_preferences_tab(2);
     assert!(fresh.show_preferences_dialog);
     assert_eq!(fresh.prefs_tab, 2);
+    fresh.open_preferences_tab(5);
+    assert_eq!(fresh.prefs_tab, 5);
+}
+
+#[test]
+fn preferences_import_accepts_v1_and_rejects_unknown_schema_without_changes() {
+    let mut app = FireCraft::new(None);
+    app.show_grid = false;
+    app.import_preferences_json(r#"{"schema":"firecraft.preferences.v1","show_grid":true}"#)
+        .expect("v1 preference documents migrate through optional fields");
+    assert!(app.show_grid);
+    let result =
+        app.import_preferences_json(r#"{"schema":"firecraft.preferences.v99","show_grid":false}"#);
+    assert!(result.is_err());
+    assert!(
+        app.show_grid,
+        "invalid schema must not partially mutate preferences"
+    );
 }
 
 #[test]

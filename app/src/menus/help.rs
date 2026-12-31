@@ -69,15 +69,23 @@ mod tests {
     }
 
     #[test]
-    fn release_menu_marks_v0_4_9_as_current_stable() {
+    fn release_menu_marks_v0_4_10_as_current_stable() {
         assert_eq!(
             RELEASE_COMPARE_LINKS,
             [
-                ("v0.4.9", "Current stable release"),
-                ("v0.4.8", "Previous release"),
-                ("v0.4.7", "Prior release"),
-                ("v0.4.6", "Legacy baseline"),
+                ("v0.4.10", "Current stable release"),
+                ("v0.4.9", "Previous release"),
+                ("v0.4.8", "Prior release"),
+                ("v0.4.7", "Legacy baseline"),
             ],
+        );
+        assert_eq!(
+            version_switch_url("v0.4.10"),
+            "https://aliasfoxkde.github.io/FireCraft/app/"
+        );
+        assert_eq!(
+            version_switch_url("v0.4.9"),
+            "https://aliasfoxkde.github.io/FireCraft/app/versions/v0.4.9/"
         );
     }
 

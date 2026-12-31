@@ -1,4 +1,4 @@
-//! Opt-in launcher for the standalone SimpleSculpt3D companion.
+//! User-initiated launcher for the standalone SimpleSculpt3D companion.
 
 use crate::app::FireCraft;
 use eframe::egui::{self, Color32, Vec2};
@@ -47,7 +47,7 @@ pub fn show_window(ctx: &egui::Context, app: &mut FireCraft) {
             ui.add_space(10.0);
             ui.colored_label(
                 Color32::from_rgb(151, 161, 178),
-                "Bundled and disabled by default. The companion is opened by explicit user action.",
+                "Bundled and enabled in a fresh profile. The companion opens only after you choose the launch link.",
             );
         });
     app.code_workspace.simple_sculpt3d_open = open;

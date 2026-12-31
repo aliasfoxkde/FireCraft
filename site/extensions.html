@@ -283,7 +283,9 @@
             const status = document.createElement("span");
             const planned = ext.status === "planned";
             status.className = planned ? "catalog-status catalog-status-planned" : "catalog-status";
-            status.textContent = planned ? "ROADMAP PREVIEW" : "BUNDLED LISTING";
+            status.textContent = planned
+              ? "ROADMAP PREVIEW"
+              : String(ext.maturity || "stable").toUpperCase() + " · BUNDLED";
             const ver = document.createElement("span");
             ver.className = "catalog-version";
             ver.textContent = "v" + String(ext.version || "");
@@ -313,13 +315,8 @@
             copyBtn.textContent = "Copy ID";
             const actionLink = document.createElement("a");
             actionLink.className = "text-link";
-            if (planned) {
-              actionLink.href = "./documentation/#doc=" + encodeURIComponent(String(ext.docsPath || "docs/extensions/README.md"));
-              actionLink.textContent = "View MVP scope ↗";
-            } else {
-              actionLink.href = "./app/";
-              actionLink.textContent = "Open in App ↗";
-            }
+            actionLink.href = "./documentation/#doc=" + encodeURIComponent(String(ext.docsPath || "docs/extensions/README.md"));
+            actionLink.textContent = planned ? "View MVP scope ↗" : "Extension details ↗";
             actions.append(copyBtn, actionLink);
 
             card.append(top, h3, desc, meta, actions);

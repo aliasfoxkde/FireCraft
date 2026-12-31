@@ -13,3 +13,4 @@ app/src/panels/code_workspace.rs 1757
 app/src/panels/mod.rs 2221
 app/src/panels/properties.rs 6938
 app/src/panels/tools.rs 2783
+app/src/app.rs 1176 5

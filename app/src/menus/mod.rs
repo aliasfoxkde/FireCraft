@@ -83,11 +83,22 @@ pub const SUBMENU_MIN_WIDTH: f32 = 176.0;
 pub const MENU_FRAME_MARGIN_X: f32 = 3.0;
 pub const MENU_FRAME_MARGIN_Y: f32 = 4.0;
 pub const RELEASE_COMPARE_LINKS: [(&str, &str); 4] = [
-    ("v0.4.9", "Current stable release"),
-    ("v0.4.8", "Previous release"),
-    ("v0.4.7", "Prior release"),
-    ("v0.4.6", "Legacy baseline"),
+    ("v0.4.10", "Current stable release"),
+    ("v0.4.9", "Previous release"),
+    ("v0.4.8", "Prior release"),
+    ("v0.4.7", "Legacy baseline"),
 ];
+
+pub fn version_switch_url(tag: &str) -> String {
+    if RELEASE_COMPARE_LINKS
+        .first()
+        .is_some_and(|(latest, _)| *latest == tag)
+    {
+        "https://aliasfoxkde.github.io/FireCraft/app/".to_string()
+    } else {
+        format!("https://aliasfoxkde.github.io/FireCraft/app/versions/{tag}/")
+    }
+}
 
 /// Shared built-in document templates shown in both File > New from Template
 /// and the header Examples menu.

@@ -1,11 +1,14 @@
-//! FireCraft Extension Manager — CS6-inspired manager with Adobe `.mxi` / `.mxp`
-//! package inspection and compatibility support.
+//! FireCraft Extension Manager — CS6-inspired manager with read-only Adobe `.mxi` / `.mxp`
+//! metadata inspection. Imported metadata is never installed or executed.
 //!
 //! Clean-room pure safe Rust parser (no `unsafe`, no extra dependencies, WASM-safe).
 
 use crate::app::FireCraft;
 use egui::{Align, Color32, Frame, Layout, RichText, Sense, Stroke, Vec2};
 use serde::{Deserialize, Serialize};
+
+const MAX_MXI_METADATA_BYTES: usize = 1_048_576;
+const MAX_MXP_METADATA_BYTES: usize = 4_194_304;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MxpProduct {
@@ -20,7 +23,7 @@ pub struct MxpFileEntry {
     pub destination: String,
 }
 
-/// Parsed Adobe/Macromedia Extension Package manifest (`.mxi` / `.mxp` / `.zxp`).
+/// Parsed Adobe/Macromedia Extension Package metadata (`.mxi` / `.mxp` / `.zxp`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MxpPackage {
     pub id: String,
@@ -59,7 +62,7 @@ impl SetFilter {
             Self::All => "Customized Set (All)",
             Self::EnabledOnly => "Enabled Extensions",
             Self::BundledOnly => "FireCraft Bundled",
-            Self::ImportedMxpOnly => "Fireworks CS6 (.mxp)",
+            Self::ImportedMxpOnly => "Imported historical metadata",
         }
     }
 }
@@ -138,6 +141,9 @@ fn extract_opening_tag<'a>(xml: &'a str, tag_name: &str) -> Option<&'a str> {
 
 /// Parse an Adobe/Macromedia `.mxi` XML manifest into a typed [`MxpPackage`].
 pub fn parse_mxi_xml(xml: &str, source_label: &str) -> Result<MxpPackage, String> {
+    if xml.len() > MAX_MXI_METADATA_BYTES {
+        return Err(".mxi metadata exceeds the 1 MiB inspection limit.".to_string());
+    }
     let trimmed = xml.trim();
     if trimmed.is_empty() {
         return Err("Empty .mxi manifest.".to_string());
@@ -211,7 +217,7 @@ pub fn parse_mxi_xml(xml: &str, source_label: &str) -> Result<MxpPackage, String
         ui_access,
         products,
         files,
-        enabled: true,
+        enabled: false,
         source_label: source_label.to_string(),
     })
 }
@@ -223,6 +229,9 @@ pub fn parse_mxi_xml(xml: &str, source_label: &str) -> Result<MxpPackage, String
 /// - Legacy proprietary binary Macromedia `.mxp` wrappers return a clear actionable error.
 #[cfg_attr(any(not(windows), test), allow(dead_code))]
 pub fn parse_mxp_bytes(bytes: &[u8], source_label: &str) -> Result<MxpPackage, String> {
+    if bytes.len() > MAX_MXP_METADATA_BYTES {
+        return Err(".mxp/.zxp metadata exceeds the 4 MiB inspection limit.".to_string());
+    }
     if bytes.is_empty() {
         return Err("File is empty.".to_string());
     }
@@ -273,7 +282,7 @@ pub fn parse_mxp_bytes(bytes: &[u8], source_label: &str) -> Result<MxpPackage, S
         return parse_mxi_xml(text, source_label);
     }
     Err(
-        "Legacy binary Macromedia .mxp container detected. Extract its .mxi manifest file (or paste the .mxi XML) to inspect and register it in FireCraft."
+        "Legacy binary Macromedia .mxp container detected. Extract its .mxi manifest file (or paste the .mxi XML) for metadata inspection only."
             .to_string(),
     )
 }
@@ -282,6 +291,7 @@ pub fn parse_mxp_bytes(bytes: &[u8], source_label: &str) -> Result<MxpPackage, S
 struct DisplayRow {
     key: String,
     is_mxp: bool,
+    experimental_blocked: bool,
     enabled: bool,
     name: String,
     version: String,
@@ -330,14 +340,17 @@ pub fn extension_manager_window(app: &mut FireCraft) {
         // Titlebar quick controls: Minimize / Maximize / Restore + CS6 action bar.
         ui.horizontal(|ui| {
             if ui
-                .button(RichText::new("Install .mxp / .mxi…").small().strong())
-                .on_hover_text("Install an Adobe/Macromedia .mxi or .mxp/.zxp package")
+                .add_enabled(
+                    app.code_workspace.ext_allow_community_manifests,
+                    egui::Button::new(RichText::new("Import .mxp / .mxi Metadata…").small().strong()),
+                )
+                .on_hover_text("Enable third-party metadata imports in Marketplace Settings. Imported code is never installed or executed.")
                 .clicked()
             {
                 #[cfg(all(windows, not(test)))]
                 {
                     if let Ok(Some(path)) =
-                        crate::shell_windows::open_file_dialog("Install Extension (.mxp / .mxi)")
+                        crate::shell_windows::open_file_dialog("Import Extension Metadata (.mxp / .mxi)")
                     {
                         match std::fs::read(&path) {
                             Ok(bytes) => {
@@ -356,8 +369,8 @@ pub fn extension_manager_window(app: &mut FireCraft) {
                                         app.code_workspace.ext_manager.mxp_packages.push(pkg);
                                         app.code_workspace.ext_manager.selected_key = Some(key);
                                         app.code_workspace.ext_manager.install_status =
-                                            format!("Installed '{name}' from {label}");
-                                        app.status = format!("Installed extension '{name}'");
+                                            format!("Imported inert metadata for '{name}' from {label}");
+                                        app.status = format!("Imported extension metadata for '{name}'");
                                     }
                                     Err(err) => {
                                         app.code_workspace.ext_manager.install_drawer_open = true;
@@ -379,9 +392,19 @@ pub fn extension_manager_window(app: &mut FireCraft) {
                         !app.code_workspace.ext_manager.install_drawer_open;
                 }
             }
+            if !app.code_workspace.ext_allow_community_manifests
+                && ui.small_button("Third-party Settings…").clicked()
+            {
+                app.code_workspace.marketplace_open = true;
+                app.code_workspace.marketplace_minimized = false;
+                app.code_workspace.marketplace_settings_open = true;
+            }
             if ui
-                .small_button("Paste .mxi XML")
-                .on_hover_text("Toggle manual .mxi XML paste installer")
+                .add_enabled(
+                    app.code_workspace.ext_allow_community_manifests,
+                    egui::Button::new("Paste .mxi Metadata"),
+                )
+                .on_hover_text("Import an inert manifest after enabling third-party metadata in Marketplace Settings")
                 .clicked()
             {
                 app.code_workspace.ext_manager.install_drawer_open =
@@ -392,8 +415,8 @@ pub fn extension_manager_window(app: &mut FireCraft) {
                 }
             }
             if ui
-                .small_button("Run .jsf")
-                .on_hover_text("Run a Fireworks CS6 .jsf command snippet (fw.getDocumentDOM / dom.*)")
+                .small_button("Inspect .jsf Commands")
+                .on_hover_text("Open the constrained FireCraft command-subset interpreter; no JavaScript engine or imported package code runs")
                 .clicked()
             {
                 app.code_workspace.ext_manager.jsf_drawer_open =
@@ -492,6 +515,11 @@ pub fn extension_manager_window(app: &mut FireCraft) {
                             .small()
                             .strong(),
                     );
+                    ui.label(
+                        RichText::new("Only recognized FireCraft commands are interpreted; JavaScript code is not evaluated. Review the snippet first. Document mutations use the normal undo history.")
+                            .small()
+                            .color(p.text_dim),
+                    );
                     ui.add(
                         egui::TextEdit::multiline(&mut app.code_workspace.ext_manager.jsf_draft)
                             .desired_rows(5)
@@ -500,7 +528,7 @@ pub fn extension_manager_window(app: &mut FireCraft) {
                             .hint_text("var dom = fw.getDocumentDOM();\ndom.addNewPage();\ndom.setFillColor(\"#BE161F\");"),
                     );
                     ui.horizontal(|ui| {
-                        if ui.small_button("Run Script").clicked() {
+                        if ui.small_button("Run Supported Commands").clicked() {
                             let script = app.code_workspace.ext_manager.jsf_draft.clone();
                             let report = crate::jsf_compat::run_jsf_script(app, &script);
                             app.code_workspace.ext_manager.install_status = format!(
@@ -534,7 +562,7 @@ pub fn extension_manager_window(app: &mut FireCraft) {
                     ui.horizontal(|ui| {
                         ui.label(
                             RichText::new(
-                                "Fireworks CS6 Compatibility Catalog (John Dunning · Aaron Beall · Smashing Mag)",
+                                "Historical Fireworks Reference Catalog (John Dunning · Aaron Beall · Smashing Mag)",
                             )
                             .small()
                             .strong(),
@@ -574,7 +602,7 @@ pub fn extension_manager_window(app: &mut FireCraft) {
             ui.add_space(4.0);
         }
 
-        // Optional inline .mxi XML installer drawer
+        // Optional inline .mxi metadata import drawer
         if app.code_workspace.ext_manager.install_drawer_open {
             Frame::new()
                 .fill(p.panel_alt)
@@ -583,7 +611,7 @@ pub fn extension_manager_window(app: &mut FireCraft) {
                 .inner_margin(egui::Margin::symmetric(8, 6))
                 .show(ui, |ui| {
                     ui.label(
-                        RichText::new("Install Adobe / Macromedia .mxi Manifest XML")
+                        RichText::new("Import Adobe / Macromedia .mxi Manifest Metadata")
                             .small()
                             .strong(),
                     );
@@ -595,7 +623,13 @@ pub fn extension_manager_window(app: &mut FireCraft) {
                             .hint_text("<macromedia-extension name=\"Page Commands\" version=\"0.4.1\" type=\"command\">..."),
                     );
                     ui.horizontal(|ui| {
-                        if ui.small_button("Install Manifest").clicked() {
+                        if ui
+                            .add_enabled(
+                                app.code_workspace.ext_allow_community_manifests,
+                                egui::Button::new("Import Metadata"),
+                            )
+                            .clicked()
+                        {
                             let xml = app.code_workspace.ext_manager.mxi_draft.clone();
                             match parse_mxi_xml(&xml, "pasted.mxi") {
                                 Ok(pkg) => {
@@ -608,7 +642,7 @@ pub fn extension_manager_window(app: &mut FireCraft) {
                                     app.code_workspace.ext_manager.mxp_packages.push(pkg);
                                     app.code_workspace.ext_manager.selected_key = Some(key);
                                     app.code_workspace.ext_manager.install_status =
-                                        format!("Installed '{name}'.");
+                                        format!("Imported inert metadata for '{name}'.");
                                     app.code_workspace.ext_manager.mxi_draft.clear();
                                     app.code_workspace.ext_manager.install_drawer_open = false;
                                 }
@@ -647,7 +681,11 @@ pub fn extension_manager_window(app: &mut FireCraft) {
             rows.push(DisplayRow {
                 key: format!("fc:{}", ext.id),
                 is_mxp: false,
-                enabled: ext.enabled,
+                experimental_blocked: ext.is_experimental()
+                    && !app.code_workspace.allow_experimental_extensions
+                    && !crate::panels::code_workspace::DEFAULT_ENABLED_EXTENSIONS
+                        .contains(&ext.id.as_str()),
+                enabled: app.code_workspace.extension_enabled(&ext.id),
                 name: ext.name.clone(),
                 version: ext.version.clone(),
                 author: ext.author.clone(),
@@ -677,6 +715,7 @@ pub fn extension_manager_window(app: &mut FireCraft) {
             rows.push(DisplayRow {
                 key: pkg.id.clone(),
                 is_mxp: true,
+                experimental_blocked: false,
                 enabled: pkg.enabled,
                 name: pkg.name.clone(),
                 version: pkg.version.clone(),
@@ -736,7 +775,7 @@ pub fn extension_manager_window(app: &mut FireCraft) {
                     ui.label(RichText::new("Products").small().strong().color(p.text_dim));
                     ui.separator();
                     for (filter, badge, label, count) in [
-                        (ProductFilter::All, "All", "All Installed", bundled_count + mxp_count),
+                        (ProductFilter::All, "All", "All Entries", bundled_count + mxp_count),
                         (ProductFilter::FireCraft, "Fc", "FireCraft", bundled_count),
                         (ProductFilter::FireworksCs6, "Fw", "Fireworks CS6 (.mxp)", mxp_count),
                     ] {
@@ -831,25 +870,29 @@ pub fn extension_manager_window(app: &mut FireCraft) {
                                         .inner_margin(egui::Margin::symmetric(4, 2))
                                         .show(ui, |ui| {
                                             ui.horizontal(|ui| {
-                                                let mut en = row.enabled;
-                                                if ui.checkbox(&mut en, "").changed() {
-                                                    if row.is_mxp {
-                                                        if let Some(pkg) = app
-                                                            .code_workspace
-                                                            .ext_manager
-                                                            .mxp_packages
-                                                            .iter_mut()
-                                                            .find(|m| m.id == row.key)
-                                                        {
-                                                            pkg.enabled = en;
-                                                        }
-                                                    } else if let Some(ext) = app
-                                                        .code_workspace
-                                                        .extensions
-                                                        .iter_mut()
-                                                        .find(|e| format!("fc:{}", e.id) == row.key)
+                                                if row.is_mxp {
+                                                    ui.label(
+                                                        RichText::new("Metadata only")
+                                                            .small()
+                                                            .color(p.text_dim),
+                                                    );
+                                                } else if row.experimental_blocked {
+                                                    ui.label(
+                                                        RichText::new("Experimental gated")
+                                                            .small()
+                                                            .color(p.text_dim),
+                                                    );
+                                                    if ui.small_button("Settings…").clicked() {
+                                                        app.code_workspace.marketplace_open = true;
+                                                        app.code_workspace.marketplace_minimized = false;
+                                                        app.code_workspace.marketplace_settings_open = true;
+                                                    }
+                                                } else {
+                                                    let mut en = row.enabled;
+                                                    if ui.checkbox(&mut en, "").changed()
+                                                        && let Some(id) = row.key.strip_prefix("fc:")
                                                     {
-                                                        ext.enabled = en;
+                                                        app.code_workspace.set_extension_enabled(id, en);
                                                     }
                                                 }
                                                 let lbl = ui.add(
@@ -1114,6 +1157,15 @@ mod tests {
         assert!(pkg.ui_access.contains("Commands > Pages"));
         assert_eq!(pkg.files.len(), 2);
         assert_eq!(pkg.files[0].source, "New Page.jsf");
+        assert!(!pkg.enabled, "historical metadata must never be activated");
+    }
+
+    #[test]
+    fn metadata_inspection_rejects_oversized_inputs() {
+        let mxi = "x".repeat(MAX_MXI_METADATA_BYTES + 1);
+        assert!(parse_mxi_xml(&mxi, "large.mxi").is_err());
+        let mxp = vec![0u8; MAX_MXP_METADATA_BYTES + 1];
+        assert!(parse_mxp_bytes(&mxp, "large.mxp").is_err());
     }
 
     #[test]

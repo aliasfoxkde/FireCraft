@@ -282,6 +282,37 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
         }
     }
 
+    let selected_bitmap = app
+        .selected
+        .and_then(|index| {
+            app.doc()
+                .page()
+                .layers
+                .get(app.selected_layer)?
+                .objects
+                .get(index)
+        })
+        .is_some_and(|object| matches!(object.kind, crate::doc::Shape::Bitmap { .. }));
+    if app
+        .code_workspace
+        .extension_enabled("org.firecraft.img2svg")
+        && selected_bitmap
+    {
+        ui.separator();
+        ui.label(RichText::new("IMG2SVG").small().strong().color(p.text_dim));
+        if ui
+            .button(if narrow {
+                "Trace"
+            } else {
+                "Trace Selected Bitmap…"
+            })
+            .on_hover_text("Open the local raster-to-vector controls for the selected bitmap")
+            .clicked()
+        {
+            app.show_img2svg_studio = true;
+        }
+    }
+
     ai_tools_section(ui, app, p, compact, narrow, columns);
 
     let opened_now = open_flyout.is_some();

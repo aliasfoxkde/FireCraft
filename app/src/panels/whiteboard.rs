@@ -20,9 +20,14 @@ pub fn show_window(ctx: &egui::Context, app: &mut FireCraft) {
     let viewport = ctx.content_rect();
     let width = viewport.width().min(380.0);
     let x = (viewport.center().x - width * 0.5).max(viewport.left() + 4.0);
+    let top = if viewport.width() <= 520.0 {
+        176.0
+    } else {
+        86.0
+    };
     egui::Window::new("Whiteboard")
         .open(&mut open)
-        .default_pos(egui::pos2(x, viewport.top() + 86.0))
+        .default_pos(egui::pos2(x, viewport.top() + top))
         .default_size(Vec2::new(width, 206.0))
         .min_width(300.0)
         .collapsible(false)
