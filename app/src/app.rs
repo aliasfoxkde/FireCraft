@@ -422,6 +422,35 @@ impl RulerUnit {
         }
     }
 
+    /// Returns a sensible default grid size for this unit at the given DPI.
+    pub fn default_grid_size(self, dpi: f32) -> f32 {
+        match self {
+            RulerUnit::Pixels => 20.0,
+            RulerUnit::Inches => {
+                // 0.25 inches in pixels
+                0.25 * self.px_per_unit(dpi)
+            }
+            RulerUnit::Centimeters => {
+                // 0.5 cm in pixels
+                0.5 * self.px_per_unit(dpi)
+            }
+            RulerUnit::Millimeters => {
+                // 5 mm in pixels
+                5.0 * self.px_per_unit(dpi)
+            }
+        }
+    }
+
+    /// Returns a sensible default grid subdivision count for this unit.
+    pub fn default_grid_subdivisions(self) -> u32 {
+        match self {
+            RulerUnit::Pixels => 4,
+            RulerUnit::Inches => 4,
+            RulerUnit::Centimeters => 5,
+            RulerUnit::Millimeters => 10,
+        }
+    }
+
     pub fn subdivisions(self) -> usize {
         match self {
             RulerUnit::Pixels => 5,
@@ -10697,6 +10726,19 @@ impl FireCraft {
         self.theme_mode = mode;
         self.palette = theme::resolve(mode, &self.custom_palette);
         self.status = format!("Theme: {}", mode.label());
+    }
+
+    /// Sets the ruler unit and dynamically rescales the grid to a sensible
+    /// default for the new unit (px / in / cm / mm), so grid lines always
+    /// match the ruler scale.
+    pub fn set_ruler_unit(&mut self, unit: RulerUnit) {
+        self.ruler_unit = unit;
+        let dpi = self.doc().dpi as f32;
+        self.grid_size = unit.default_grid_size(dpi).clamp(2.0, 256.0);
+        self.grid_subdivisions = unit.default_grid_subdivisions();
+        self.prefs_draft_grid = self.grid_size;
+        self.prefs_draft_grid_subdiv = self.grid_subdivisions;
+        self.status = format!("Ruler units: {}", unit.label());
     }
 
     /// Apply a tweaked custom palette to the app and switch to Custom mode.

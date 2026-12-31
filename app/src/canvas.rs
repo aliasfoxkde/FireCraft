@@ -237,8 +237,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         if corner_resp.clicked() {
             let all = crate::app::RulerUnit::ALL;
             let cur = all.iter().position(|&u| u == app.ruler_unit).unwrap_or(0);
-            app.ruler_unit = all[(cur + 1) % all.len()];
-            app.status = format!("Ruler units: {}", app.ruler_unit.label());
+            app.set_ruler_unit(all[(cur + 1) % all.len()]);
         }
     }
 

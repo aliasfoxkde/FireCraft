@@ -676,8 +676,7 @@ pub(super) fn handle_ruler_and_guide_interactions(
                             for unit in crate::app::RulerUnit::ALL {
                                 let selected = app.ruler_unit == unit;
                                 if ui.selectable_label(selected, unit.short_code()).clicked() {
-                                    app.ruler_unit = unit;
-                                    app.status = format!("Ruler units: {}", unit.label());
+                                    app.set_ruler_unit(unit);
                                     close_menu = true;
                                 }
                             }
