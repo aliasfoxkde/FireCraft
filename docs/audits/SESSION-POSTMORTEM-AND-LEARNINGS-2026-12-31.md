@@ -1,6 +1,6 @@
 # Session Postmortem and Learnings — 2026-12-31
 
-**Status:** audit updated at 2026-12-31 10:31 UTC. PR #474 merged; PR #443 has been integrated with its merge commit and is pending a fresh push/check run. The owner continues updating #490 after the earlier Aegis failure; latest observed head `fe9bad4c` has 3 passed checks, 3 skipped checks, and 5 running. This report records observed results only.
+**Status:** audit updated at 2026-12-31 10:39 UTC. PR #474 merged. PR #443's observed head `1058a649` had 6 passed checks, 3 skipped checks, and 4 pending. PR #490's observed head `fe9bad4c` had 7 passed checks, 3 skipped checks, and 3 pending after the earlier Aegis failure. This report records observed results only.
 
 ## Verified progress
 
@@ -13,6 +13,7 @@
 - Chromium verified Preferences → Defaults, the Extensions panel, Marketplace cards and filters, the version switcher, and the update dialog. The dialog reported v0.4.10 both installed and latest. Captures are in `visual/extension-settings-marketplace-2026-12-31/`.
 - PR #443's local PWA lifecycle capture passed reload recovery, profile reopen, dirty-page protection and simulated quota-failure preservation with no page errors. Local Aegis and docs-link checks passed after reconciling its changelog with current `main`.
 - The version menu had stale v0.4.9 labels and its historical navigation callback had been dropped. PR #474 updates the release list, restores navigation, routes the current release to `/app/`, and keeps older releases on `/app/versions/<tag>/`. Live browser interaction after #474's deploy verified both routes and the updater against build `f4a4c151`; captures are in `visual/live-release-switcher-2026-12-31/`.
+- Live browser checks verified both #487 panel clipping fixes on deployed build `f4a4c151`: at 1360 × 540, a ten-layer list scrolls while its footer remains visible; at 800 × 600, the right panel group controls and layer footer stay inside the viewport edge. Captures are in `visual/live-panel-clipping-2026-12-31/`.
 - After merging current `main` into #443, local all-target Clippy passed, the standalone app suite passed (871 unit tests, 2 ignored; 12 CLI; 5 hygiene; 10 MCP), the standalone wasm32 build passed, docs links passed across 653 files, and Aegis passed.
 
 ## Current remote state at audit refresh
@@ -20,8 +21,8 @@
 | PR | Exact head | Current evidence | Disposition |
 |---|---|---|---|
 | #474 | `376e00300adcd5003941dcaaf71f98b038ec0b40` | Merged as `f4a4c151`; 11 passed, 3 skipped, no failures or pending checks | MERGED; branch and clean worktree removed |
-| #443 | Local candidate `448f6a01` after merging `origin/main` `f4a4c151`; remote head is still `7a7dc29d` | Combined local Clippy, app tests, WASM build, docs check and Aegis passed; latest main merged without conflicts | Push exact candidate to GitForge then origin; wait for its exact-head checks |
-| #490 | `fe9bad4c2483cd5d3e369f9682be6d58ea61c00a` | The earlier head `86869638` failed Aegis on an email-address pattern and stale baseline key. The owner has pushed subsequent revisions; this latest observed head has 3 passed, 3 skipped, and 5 running checks, with no reported failure | Wait for terminal checks; do not edit its worktree |
+| #443 | `1058a649615795957a97de967883fa71ac01c99a` before this visual-evidence update | Combined local Clippy, app tests, WASM build, docs check and Aegis passed; latest main merged without conflicts; 6 passed, 3 skipped, 4 pending | Push this final evidence update to GitForge then origin; wait for exact-head checks |
+| #490 | `fe9bad4c2483cd5d3e369f9682be6d58ea61c00a` | The earlier head `86869638` failed Aegis on an email-address pattern and stale baseline key. Latest observed head has 7 passed, 3 skipped, 3 pending, with no reported failure | Wait for terminal checks; do not edit its worktree |
 
 GitHub `main` is `f4a4c151`. GitForge `main` is `dd8d5ca3` (2026-12-03); the refs share ancestor `fdc0e282` (2026-11-27), with 63 GitForge-only and 262 origin-only commits. The #474 branch was deleted from GitForge after merge; the #443 feature ref is present. The default branch histories are divergent, so no merge or force update was attempted.
 
