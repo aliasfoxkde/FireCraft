@@ -599,13 +599,9 @@ pub fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
             // Top toolbar: Filter, Compact toggle, + Add Selected, Import, Export
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
-                let search_w = (ui.available_width() - 166.0).max(48.0);
-                ui.add(
-                    egui::TextEdit::singleline(&mut app.shapes_search)
-                        .desired_width(search_w)
-                        .hint_text("Search shapes…")
-                        .font(egui::TextStyle::Small),
-                );
+                let search_w = (ui.available_width() - 166.0 - if app.shapes_search.is_empty() { 0.0 } else { 20.0 }).max(48.0);
+                ui.add(egui::TextEdit::singleline(&mut app.shapes_search).desired_width(search_w).hint_text("Search shapes…").font(egui::TextStyle::Small));
+                if !app.shapes_search.is_empty() && ui.small_button("×").on_hover_text("Clear search").clicked() { app.shapes_search.clear(); }
                 if ui
                     .small_button(if compact_grid { "⊞" } else { "⊟" })
                     .on_hover_text(if compact_grid {

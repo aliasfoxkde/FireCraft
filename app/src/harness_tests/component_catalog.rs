@@ -9,9 +9,9 @@ fn help_menu_opens_the_component_catalog_and_close_returns_to_the_editor() {
     harness.app.show_welcome = false;
     harness.frame(W, H, Vec::new());
 
-    // Walk from Help's Load FireCraft Demo row to Review UI Components.
+    // Walk from Help's Load Demo row to Review UI Components.
     harness.app.active_menu = Some(9);
-    harness.app.active_menu_item = 7;
+    harness.app.active_menu_item = 4;
     harness.frame(W, H, Vec::new());
     assert_eq!(harness.app.active_menu, Some(9));
     harness.frame(W, H, Vec::new());

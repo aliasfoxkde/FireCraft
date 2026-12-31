@@ -73,6 +73,37 @@
 - [ ] Implement **#8 Procedural Pattern, Spiral & Texture Generator** extension.
 - [ ] Complete PCA browser/computer-use validation on `audit/product-completeness-e2e-2026-12-29` (`C:\Repos\FireCraft-wt-pca`).
 - [ ] Publish clean `v0.4.10` / `v0.4.xx` GitHub Release (latest tag seen by `Check for Updates` is `v0.4.9`).
-- [ ] Local AI over plain HTTP from HTTPS PWA (`http://192.168.0.202:8082/v1`) — browser Mixed Content/CORS limit; requires HTTPS proxy, SSH tunnel to `localhost`, or native `firecraft.exe`.
+- [ ] Local AI over plain HTTP from HTTPS PWA — browser Mixed Content/CORS limit; requires HTTPS proxy, SSH tunnel to `localhost`, or native `firecraft.exe`.
 - [ ] External GitHub bug issues (do not close): `#289`, `#254`, `#249`.
 - [ ] Preserve dirty root checkout `C:\Repos\FireCraft` (`fix/css-copy-gradients`) and `C:\Repos\FireCraft-wt-pca`.
+
+## 5. Consolidation Audit & Learning Update — 2026-12-31
+
+This section is the current status record. The matrices above are preserved as the original session snapshot; do not use their PR states as current.
+
+### Verified state and receipts
+
+- PRs `#442`, `#479`, `#482`, and `#484` are merged to `main`; PR `#480` merged at `0a4d16be5e791063e69747ed288649729774f1f2` after its gate passed.
+- PR `#485` merged at `d1e9e04921b1f1d73f5a81ea37f2b2f3288b3be1`. **Process breach:** `gh pr merge --auto` was issued while its required `gate` was still in progress. The gate later completed successfully, but that does not make the merge procedure compliant. Record the incident and remove `--auto` from the operator’s merge path.
+- PR `#486` was reconciled by merging current `origin/main` into its branch, resolving overlap in favor of current main, and retaining its non-overlapping color-picker/Mixer changes. Reconciled head `9323bb28ffca4c5b23c003add7479401bfa44c3e` was pushed to GitForge and origin. Local app Clippy with `-D warnings` and `cargo test --manifest-path app/Cargo.toml` passed (862 unit, 12 CLI, 5 hygiene, 10 MCP; 2 ignored). GitHub checks were still pending at last observation; it is not merged.
+- PR `#488` was opened for the Shapes tab extraction and passed local app Clippy and tests at head `d8028ba8b5c394a9f8c9d6d09c3b2677c582d3ba`. Its GitHub checks were not all terminal at last observation.
+- Release `v0.4.10` is already published (2026-12-31 02:05:15Z). The former TODO to publish it is stale; update-check behavior still needs a runtime check against the release list.
+- The remaining dirty user worktrees are the `firecraft-v0.4.10-baseline` changelog edit and the `firecraft-whiteboard-poc` prototype. Both were left untouched. The #486 test run also generated an untracked `app/FireCraft.config`; preserve it until its owner is confirmed.
+- GitForge `main` and public `origin/main` have diverged substantially (253 vs 63 commits ahead at audit time). Do not push or synchronize `main` blindly. Feature-branch pushes to GitForge then origin succeeded.
+
+### Failures and process lessons
+
+1. **The merge gate was bypassed once.** A pending job is not a green gate. The PR #485 merge happened early; the post-merge success is evidence about code, not permission to rewrite the timeline. Future merges must inspect the exact head SHA and all required checks, then use a non-auto merge command with an exact 40-character head match.
+2. **The AAK self-test parallel runner has a race.** `python3 selftest.py --fast` failed while parallel tests copied transient `.mypy_cache` WAL/SHM files. Running `python3 selftest.py --fast --parallel 1` passed 28/28. Keep serial mode as the reliable receipt until the harness is assigned a driver step to fix the race.
+3. **Managed build capacity is path-sensitive.** The host lease rejected `/tmp` and the managed `/home` target because each had less than its 40 GiB reserve, while `/nas` had ample space. Set `CARGO_TARGET_DIR` to the permitted `/nas` target before acquiring the lease; do not bypass the lease.
+4. **Squash merges make ancestry a poor cleanup signal.** Several branches became “gone” or non-ancestor after squash merges despite containing useful changes. Compare patch content and PR history, reconcile with a normal merge, choose current-main versions for overlaps, and retain unique branch changes. Never delete based only on ancestry or upstream status.
+5. **Session records were not refreshed when state changed.** The TODO and audit matrix continued to call merged work open, pointed to the wrong file for the Layers footer fix, and said `v0.4.10` was unpublished. Put an “as of” date and receipts next to status, and refresh docs at each merge milestone.
+6. **Parallel AAK work requires an explicit assigned step.** AAK’s `AGENTS.md` allows one driver-assigned step and forbids edits outside its file allowlist. No `YOUR STEP` was active during this audit, so the AAK checkout was not edited. Findings are recorded here for the next authorized driver step.
+
+### Remaining work at this update
+
+- Reconcile and locally validate PR `#487`, update this record and the TODO against exact remote heads, then wait for its required checks before merging.
+- Finish PR `#486` only after its exact-head required checks are green; then remove merged branches/worktrees only where there is no dirty user data.
+- Triage PRs `#488`, `#481`, `#483`, `#474`, `#443`, and `#439` by preserving unique changes and checking live status before rebasing, closing, or deleting anything.
+- Complete the `edit.rs` 24-test recovery, 13 orphan-file cleanup and guard, `pending_version_nav` recovery, and the remaining feature/issue work listed above.
+- Validate the current merged UI locally and in a real browser session. Do not mark web items verified from source or native tests alone; no live Pages receipt is claimed here.

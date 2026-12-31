@@ -88,3 +88,18 @@
 - [ ] `#249` — File Picker on Windows doesn't like network paths (do not close).
 - [ ] Prune stale merged remote branches (`fix/ai-settings-dialog-width`, `fix/text-wrap-resize`, `fix/text-convert-to-path-2026-12-30`) and temporary worktrees once PRs merge.
 - [ ] Preserve dirty root worktree `C:\Repos\FireCraft` (`fix/css-copy-gradients`) and `C:\Repos\FireCraft-wt-pca`.
+
+## 5. Consolidation Status Update — 2026-12-31
+
+The prior sections are a point-in-time ledger from 2026-12-30. This update is authoritative for current PR and release state; it does not claim live browser verification.
+
+- **Merged:** `#442` (`f1829da6`), `#479` (`db71031e`), `#482` (`75e5ff99`), `#484` (`8264eee8`), and `#480` (`0a4d16be5e791063e69747ed288649729774f1f2`).
+- **Merged with process breach:** `#485` (`d1e9e04921b1f1d73f5a81ea37f2b2f3288b3be1`). Its required `gate` was still running when auto-merge was requested; the gate later passed. Do not treat the later result as a compliant merge receipt.
+- **Open:** `#486` reconciled at `9323bb28ffca4c5b23c003add7479401bfa44c3e`, pushed to GitForge and origin. Local Clippy and app tests passed; required GitHub checks were pending at last observation.
+- **Open:** `#487` is being reconciled on current `main`; local fmt/Clippy/app tests are in progress. Its exact remote head and required checks must be refreshed before any merge.
+- **Open:** `#488` Shapes tab extraction (`d8028ba8b5c394a9f8c9d6d09c3b2677c582d3ba`) passed local Clippy and app tests; GitHub checks were not all terminal at last observation.
+- **Still open for triage:** `#481`, `#483`, `#474`, `#443`, and `#439`. Inspect changes and current checks before deciding to merge or close.
+- **Published:** GitHub release `v0.4.10` exists (2026-12-31 02:05:15Z). Validate the updater against the published release list; do not repeat the stale “publish v0.4.10” task.
+- **Dirty worktrees preserved:** `firecraft-v0.4.10-baseline` contains a changelog edit; `firecraft-whiteboard-poc` contains a prototype. The #486 test run generated an untracked `app/FireCraft.config` whose ownership is unconfirmed.
+
+The two panel clipping fixes from commit `0db10b98` are tracked in `app/src/panels/mod.rs` and `app/src/panels/tabs/name_cell.rs`; the earlier TODO had the Layers footer path wrong. Keep these fixes unverified live until a browser build is inspected.
