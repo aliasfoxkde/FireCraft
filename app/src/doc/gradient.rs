@@ -663,6 +663,35 @@ impl GradientFill {
         }
     }
 
+    /// Returns the index of the stop whose screen X coordinate is within `max_px` of `px`.
+    pub fn nearest_stop_px(&self, left: f32, width: f32, px: f32, max_px: f32) -> Option<usize> {
+        (0..self.active_stop_count())
+            .map(|i| (i, (left + width * self.stop_at(i).offset - px).abs()))
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .filter(|&(_, d)| d <= max_px)
+            .map(|(i, _)| i)
+    }
+
+    /// Returns the index of the opacity stop whose screen X coordinate is within `max_px` of `px`.
+    pub fn nearest_opacity_stop_px(
+        &self,
+        left: f32,
+        width: f32,
+        px: f32,
+        max_px: f32,
+    ) -> Option<usize> {
+        (0..self.active_opacity_stop_count())
+            .map(|i| {
+                (
+                    i,
+                    (left + width * self.opacity_stop_at(i).offset - px).abs(),
+                )
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .filter(|&(_, d)| d <= max_px)
+            .map(|(i, _)| i)
+    }
+
     /// Sample the gradient color at normalized coordinates `normalized_pos` across all stops.
     pub fn sample(&self, normalized_pos: Vec2) -> Color32 {
         self.sample_t(self.t_at(normalized_pos))
