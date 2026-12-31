@@ -6184,6 +6184,17 @@ fn paint_inset_contour(
             }
         }
         Shape::Line { .. } => {}
+        Shape::Group { children } => {
+            for child in children {
+                if let Some((lo, hi)) = child.bounds() {
+                    let child_rect = Rect::from_min_max(
+                        to_screen(origin, zoom, lo),
+                        to_screen(origin, zoom, hi),
+                    );
+                    paint_inset_contour(painter, child, child_rect, origin, zoom, band_w, color);
+                }
+            }
+        }
         _ => {
             painter.rect_stroke(
                 base_rect,

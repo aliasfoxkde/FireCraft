@@ -1397,7 +1397,7 @@ pub fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 (screen.right() - 560.0).max(screen.left() + 24.0),
                                 (screen.bottom() - 370.0).max(screen.top() + 48.0),
                             );
-                            egui::Window::new(format!("{} Properties", cur_eff.label()))
+                            let window_response = egui::Window::new(format!("{} Properties", cur_eff.label()))
                                 .id(ui.make_persistent_id("live_filter_props_window"))
                                 .open(&mut open)
                                 .collapsible(false)
@@ -1426,6 +1426,15 @@ pub fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                         );
                                     });
                                 });
+                            if let Some(response) = window_response {
+                                if ui.ctx().input(|i| i.pointer.primary_pressed()) {
+                                    if let Some(click_pos) = ui.ctx().input(|i| i.pointer.latest_pos()) {
+                                        if !response.inner_rect.contains(click_pos) {
+                                            open = false;
+                                        }
+                                    }
+                                }
+                            }
                             if changed {
                                 app.update_live_effect(dlg_ei, edited);
                             }

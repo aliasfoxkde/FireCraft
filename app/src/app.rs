@@ -1539,7 +1539,7 @@ impl FireCraft {
             stamp_aligned: true,
             grid_size: 20.0,
             grid_subdivisions: 4,
-            grid_color: Color32::from_rgb(138, 146, 160),
+            grid_color: Color32::from_rgb(81, 180, 255),
             eraser_stroke_orig_alpha: Vec::new(),
             eraser_stroke_max_strength: Vec::new(),
             polygon_sides: 5,

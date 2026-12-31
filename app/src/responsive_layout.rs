@@ -538,6 +538,28 @@ fn menu(ui: &mut egui::Ui, app: &mut FireCraft, state: &mut State) {
                             });
                             ui.separator();
                             ui.label(
+                                RichText::new("PANELS")
+                                    .small()
+                                    .strong()
+                                    .color(app.palette.text_dim),
+                            );
+                            egui::ComboBox::from_id_salt("responsive_menu_panels")
+                                .width(ui.available_width())
+                                .selected_text("Select panel…")
+                                .show_ui(ui, |ui| {
+                                    for id in PanelId::ALL {
+                                        if !matches!(
+                                            id,
+                                            PanelId::Layers | PanelId::Pages | PanelId::States
+                                        ) && ui.selectable_label(false, id.title()).clicked()
+                                        {
+                                            state.destination = Destination::Panel(id);
+                                            state.menu_open = false;
+                                        }
+                                    }
+                                });
+                            ui.separator();
+                            ui.label(
                                 RichText::new("EXTENSIONS")
                                     .small()
                                     .strong()

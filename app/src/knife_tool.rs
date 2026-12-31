@@ -183,6 +183,7 @@ impl FireCraft {
             return;
         }
         self.push_undo("Knife Cut");
+        let orig_holes = orig.path_holes.clone();
         let preserved_fill = orig.fill.or(match orig.kind {
             Shape::Gradient { from, .. } => Some(from),
             _ => None,
@@ -207,6 +208,9 @@ impl FireCraft {
             };
             l.objects[idx].path_triangulation_cache =
                 crate::geometry::PathTriangulationCache::default();
+            // All holes stay with the left piece (documented limitation: holes are not split by the cut line)
+            l.objects[idx].path_holes = orig_holes;
+            second.path_holes = vec![];
             l.objects.insert(idx + 1, second);
         }
         self.selected_layer = layer;
