@@ -141,9 +141,81 @@ fn color_mixer_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Pa
             let mut g = active_col.g() as i32;
             let mut b = active_col.b() as i32;
             let mut changed = false;
-            for (label, val) in [("R:", &mut r), ("G:", &mut g), ("B:", &mut b)] {
+            for (ch, label) in [(0usize, "R:"), (1, "G:"), (2, "B:")] {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(label).small().color(p.text_dim));
+                    let slider_w = (ui.available_width() - 56.0).max(40.0);
+                    let (bar_r, bar_resp) =
+                        ui.allocate_exact_size(Vec2::new(slider_w, 14.0), Sense::click_and_drag());
+                    let cur = match ch {
+                        0 => r,
+                        1 => g,
+                        _ => b,
+                    };
+                    let segs = 16usize;
+                    let sw = bar_r.width() / segs as f32;
+                    for s in 0..segs {
+                        let v = ((s as f32 + 0.5) / segs as f32 * 255.0).round() as u8;
+                        let col = match ch {
+                            0 => Color32::from_rgb(v, g as u8, b as u8),
+                            1 => Color32::from_rgb(r as u8, v, b as u8),
+                            _ => Color32::from_rgb(r as u8, g as u8, v),
+                        };
+                        ui.painter().rect_filled(
+                            Rect::from_min_size(
+                                pos2(bar_r.left() + s as f32 * sw, bar_r.top() + 2.0),
+                                Vec2::new(sw + 0.5, 10.0),
+                            ),
+                            0.0,
+                            col,
+                        );
+                    }
+                    ui.painter().rect_stroke(
+                        Rect::from_min_size(
+                            pos2(bar_r.left(), bar_r.top() + 2.0),
+                            Vec2::new(bar_r.width(), 10.0),
+                        ),
+                        1.0,
+                        Stroke::new(1.0, p.stroke),
+                        egui::StrokeKind::Inside,
+                    );
+                    let knob_x = bar_r.left() + (cur.clamp(0, 255) as f32 / 255.0) * bar_r.width();
+                    ui.painter().rect_filled(
+                        Rect::from_center_size(
+                            pos2(knob_x, bar_r.center().y),
+                            Vec2::new(4.0, 14.0),
+                        ),
+                        1.0,
+                        Color32::WHITE,
+                    );
+                    ui.painter().rect_stroke(
+                        Rect::from_center_size(
+                            pos2(knob_x, bar_r.center().y),
+                            Vec2::new(4.0, 14.0),
+                        ),
+                        1.0,
+                        Stroke::new(1.0, Color32::BLACK),
+                        egui::StrokeKind::Outside,
+                    );
+                    if (bar_resp.clicked() || bar_resp.dragged())
+                        && let Some(pos) = bar_resp.interact_pointer_pos()
+                    {
+                        let next = (((pos.x - bar_r.left()) / bar_r.width().max(1.0))
+                            .clamp(0.0, 1.0)
+                            * 255.0)
+                            .round() as i32;
+                        match ch {
+                            0 => r = next,
+                            1 => g = next,
+                            _ => b = next,
+                        }
+                        changed = true;
+                    }
+                    let val = match ch {
+                        0 => &mut r,
+                        1 => &mut g,
+                        _ => &mut b,
+                    };
                     let resp = if hex_mode {
                         ui.add_sized(
                             Vec2::new(48.0, 18.0),
