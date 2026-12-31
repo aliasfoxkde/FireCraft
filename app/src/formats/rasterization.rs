@@ -311,6 +311,7 @@ pub fn draw_obj_content(
             None => obj
                 .fill
                 .map(|c| {
+                    let c = crate::doc::adjust_color_for_effects(c, &obj.effects);
                     let [r, g, b, fa] = c.to_srgba_unmultiplied();
                     let out_a = ((fa as f32 / 255.0) * alpha as f32).round() as u8;
                     [r, g, b, out_a]

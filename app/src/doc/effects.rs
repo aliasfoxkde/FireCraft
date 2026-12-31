@@ -770,3 +770,71 @@ mod tests {
         assert_eq!(buf, orig);
     }
 }
+
+/// Apply vector-preview color LiveEffects (`ColorAdjust`, `Levels`, `Curves`,
+/// `ConvertToAlpha`) to a single color so canvas rendering and raster/clipboard
+/// export produce identical colors.
+pub fn adjust_color_for_effects(mut c: Color32, effects: &[LiveEffect]) -> Color32 {
+    for eff in effects {
+        if let LiveEffect::ColorAdjust {
+            brightness,
+            contrast,
+            saturation,
+            enabled: true,
+        } = eff
+        {
+            let mut r = c.r() as f32 / 255.0;
+            let mut g = c.g() as f32 / 255.0;
+            let mut b = c.b() as f32 / 255.0;
+            let lum = 0.299 * r + 0.587 * g + 0.114 * b;
+            let sat = (1.0 + *saturation).max(0.0);
+            r = lum + (r - lum) * sat;
+            g = lum + (g - lum) * sat;
+            b = lum + (b - lum) * sat;
+            let con = (1.0 + *contrast).max(0.05);
+            r = (r - 0.5) * con + 0.5 + *brightness;
+            g = (g - 0.5) * con + 0.5 + *brightness;
+            b = (b - 0.5) * con + 0.5 + *brightness;
+            c = Color32::from_rgba_unmultiplied(
+                (r.clamp(0.0, 1.0) * 255.0).round() as u8,
+                (g.clamp(0.0, 1.0) * 255.0).round() as u8,
+                (b.clamp(0.0, 1.0) * 255.0).round() as u8,
+                c.a(),
+            );
+        }
+        if let LiveEffect::Levels {
+            black,
+            white,
+            gamma,
+            enabled: true,
+        } = eff
+        {
+            c = Color32::from_rgba_unmultiplied(
+                LiveEffect::apply_levels_channel(c.r(), *black, *white, *gamma),
+                LiveEffect::apply_levels_channel(c.g(), *black, *white, *gamma),
+                LiveEffect::apply_levels_channel(c.b(), *black, *white, *gamma),
+                c.a(),
+            );
+        }
+        if let LiveEffect::Curves {
+            points,
+            enabled: true,
+        } = eff
+        {
+            let lut = LiveEffect::curves_lut(points);
+            c = Color32::from_rgba_unmultiplied(
+                lut[c.r() as usize],
+                lut[c.g() as usize],
+                lut[c.b() as usize],
+                c.a(),
+            );
+        }
+        if let LiveEffect::ConvertToAlpha { enabled: true } = eff {
+            let lum =
+                0.299 * f32::from(c.r()) + 0.587 * f32::from(c.g()) + 0.114 * f32::from(c.b());
+            let a = ((255.0 - lum) * f32::from(c.a()) / 255.0).round() as u8;
+            c = Color32::from_rgba_unmultiplied(0, 0, 0, a);
+        }
+    }
+    c
+}
