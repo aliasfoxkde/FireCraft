@@ -72,7 +72,7 @@
 |---|---|---|
 | **OPEN** | Subselect selection/editing for **internal vertices of `obj.path_holes`** (punched paths) | Not implemented |
 | **OPEN** | Fast-stroke brush/pencil lag & Krita-style stabilizer | Deferred; audit default smoothing |
-| **OPEN** | Web/WASM `File → Preview in Browser` & `File → Exit` live verification | Handlers exist (`open_browser_html_preview`, `close_all_tabs_on_web_exit`); browsers may block `window.open` from `requestAnimationFrame` and fall back to download |
+| **VERIFIED LOCAL** | Web/WASM `File → Preview in Browser` & `File → Exit` | Chromium local WASM: Preview opened a second FireCraft Preview tab for the blank 1920×1080 document; Exit closed the document, returned to Welcome, and reported “close the browser tab to exit.” Zero console errors; this is local, not live Pages evidence. |
 | **VERIFIED LIVE** | Verify `Check for Updates` against the published `v0.4.10` release | Updater dialog reported latest release v0.4.10 on Pages build `f4a4c151` |
 | **PLATFORM LIMIT** | Local AI over plain HTTP from HTTPS PWA | Mixed Content/CORS browser limit; requires HTTPS proxy, tunnel, or native desktop build |
 
