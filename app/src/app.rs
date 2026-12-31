@@ -5554,6 +5554,8 @@ impl FireCraft {
         if pixel_w == 0 || pixel_h == 0 || size.x <= 0.0 || size.y <= 0.0 {
             return false;
         }
+        
+        // Pre-compute values outside the hot loop
         let px_per_doc_x = pixel_w as f32 / size.x;
         let px_per_doc_y = pixel_h as f32 / size.y;
         let center_x = (doc_pos.x - at.x) * px_per_doc_x;
@@ -5563,6 +5565,15 @@ impl FireCraft {
         let src_a = (fill.a() as f32 / 255.0) * opacity * flow;
         let [sr, sg, sb, _] = fill.to_srgba_unmultiplied();
         let old_key = flush.then(|| Self::bitmap_texture_key(pixels, pixel_w, pixel_h));
+        
+        // Pre-compute falloff parameters
+        let inner_radius = if feather > f32::EPSILON {
+            radius * (1.0 - feather)
+        } else {
+            0.0
+        };
+        let radius_range = (radius - inner_radius).max(f32::EPSILON);
+        
         let mut changed = false;
         for y in (center_y.floor() as isize - radius_y).max(0)
             ..=(center_y.ceil() as isize + radius_y).min(pixel_h as isize - 1)
@@ -5584,9 +5595,7 @@ impl FireCraft {
                 let falloff = if feather <= f32::EPSILON {
                     1.0
                 } else {
-                    let inner = radius * (1.0 - feather);
-                    let t =
-                        ((distance - inner) / (radius - inner).max(f32::EPSILON)).clamp(0.0, 1.0);
+                    let t = ((distance - inner_radius) / radius_range).clamp(0.0, 1.0);
                     1.0 - t * t * (3.0 - 2.0 * t)
                 };
                 let sa = (src_a * falloff).clamp(0.0, 1.0);
@@ -5597,14 +5606,17 @@ impl FireCraft {
                 let da = pixels[idx + 3] as f32 / 255.0;
                 let out_a = sa + da * (1.0 - sa);
                 if out_a > 0.0 {
-                    let blend = |s: u8, d: u8| -> u8 {
-                        (((s as f32 * sa) + (d as f32 * da * (1.0 - sa))) / out_a)
-                            .round()
-                            .clamp(0.0, 255.0) as u8
-                    };
-                    pixels[idx] = blend(sr, pixels[idx]);
-                    pixels[idx + 1] = blend(sg, pixels[idx + 1]);
-                    pixels[idx + 2] = blend(sb, pixels[idx + 2]);
+                    let inv_out_a = 1.0 / out_a;
+                    let blend_factor = da * (1.0 - sa);
+                    pixels[idx] = ((sr as f32 * sa + pixels[idx] as f32 * blend_factor) * inv_out_a)
+                        .round()
+                        .clamp(0.0, 255.0) as u8;
+                    pixels[idx + 1] = ((sg as f32 * sa + pixels[idx + 1] as f32 * blend_factor) * inv_out_a)
+                        .round()
+                        .clamp(0.0, 255.0) as u8;
+                    pixels[idx + 2] = ((sb as f32 * sa + pixels[idx + 2] as f32 * blend_factor) * inv_out_a)
+                        .round()
+                        .clamp(0.0, 255.0) as u8;
                     pixels[idx + 3] = (out_a * 255.0).round().clamp(0.0, 255.0) as u8;
                     changed = true;
                 }
@@ -5629,6 +5641,8 @@ impl FireCraft {
         let spacing = (self.brush_size * self.brush_spacing.clamp(0.05, 2.0)).clamp(0.5, 48.0);
         let scatter = self.brush_scatter.clamp(0.0, 2.0) * (self.brush_size * 0.5);
         let steps = (distance / spacing).ceil().max(1.0) as usize;
+        
+        // Cache texture key lookup to avoid repeated layer/object searches
         let old_key = self
             .doc()
             .page()
@@ -5659,10 +5673,15 @@ impl FireCraft {
                     None
                 }
             });
+        
         let mut any_changed = false;
+        // Pre-compute interpolation factors to avoid repeated division
+        let inv_steps = 1.0 / steps as f32;
+        let delta = to - from;
+        
         for step in 1..=steps {
-            let t = step as f32 / steps as f32;
-            let mut pos = from + (to - from) * t;
+            let t = step as f32 * inv_steps;
+            let mut pos = from + delta * t;
             if scatter > 0.01 {
                 // Deterministic pseudo-random offset derived from step & position (no RNG state needed).
                 let h1 = ((pos.x * 12.9898 + pos.y * 78.233 + step as f32 * 37.719).sin()
@@ -5679,11 +5698,14 @@ impl FireCraft {
             }
             any_changed |= self.paint_brush_dab_with_feather(pos, feather_override, false);
         }
+        
         if any_changed {
             self.doc_mut().page_mut().sync_state();
             if let Some(key) = old_key {
                 self.textures.remove(&key);
             }
+            // Request immediate repaint for smooth brush strokes
+            self.ctx.request_repaint();
         }
     }
 

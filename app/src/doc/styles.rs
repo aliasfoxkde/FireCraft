@@ -521,6 +521,22 @@ impl StylePreset {
             ],
             StyleLibrary::ShadowGlow => vec![
                 Self::preset(
+                    "Fire Glow",
+                    Color32::from_rgb(255, 200, 50),
+                    Some(Color32::from_rgb(220, 50, 20)),
+                    Some(Color32::from_rgb(180, 40, 15)),
+                    2.0,
+                    vec![
+                        glow(12.0, Color32::from_rgba_unmultiplied(255, 120, 30, 200), false),
+                        LiveEffect::InnerShadow {
+                            distance: 3.0,
+                            blur: 4.0,
+                            color: Color32::from_rgba_unmultiplied(120, 30, 10, 140),
+                            enabled: true,
+                        },
+                    ],
+                ),
+                Self::preset(
                     "3D Extruded Block",
                     Color32::from_rgb(59, 130, 246),
                     Some(Color32::from_rgb(29, 78, 216)),
