@@ -60,6 +60,26 @@ fn color_mixer_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Pa
                         app.stroke = stroke_c;
                         app.set_selected_stroke(Some(stroke_c));
                     }
+                    let st_hex_id = ui.make_persistent_id("mixer_stroke_hex");
+                    let mut st_hex = ui
+                        .ctx()
+                        .data(|d| d.get_temp::<String>(st_hex_id))
+                        .unwrap_or_else(|| colors::hex_of(app.stroke));
+                    let st_resp = ui.add(
+                        egui::TextEdit::singleline(&mut st_hex)
+                            .desired_width(62.0)
+                            .font(FontId::monospace(10.5)),
+                    );
+                    if st_resp.changed() {
+                        if let Some(c) = colors::from_hex(&st_hex) {
+                            target_fill = false;
+                            app.stroke = c;
+                            app.set_selected_stroke(Some(c));
+                        }
+                        ui.ctx().data_mut(|d| d.insert_temp(st_hex_id, st_hex));
+                    } else if !st_resp.has_focus() {
+                        ui.ctx().data_mut(|d| d.remove::<String>(st_hex_id));
+                    }
                 });
             });
 
@@ -95,6 +115,26 @@ fn color_mixer_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Pa
                         app.fill = fill_c;
                         app.set_selected_fill(Some(fill_c));
                     }
+                    let fl_hex_id = ui.make_persistent_id("mixer_fill_hex");
+                    let mut fl_hex = ui
+                        .ctx()
+                        .data(|d| d.get_temp::<String>(fl_hex_id))
+                        .unwrap_or_else(|| colors::hex_of(app.fill));
+                    let fl_resp = ui.add(
+                        egui::TextEdit::singleline(&mut fl_hex)
+                            .desired_width(62.0)
+                            .font(FontId::monospace(10.5)),
+                    );
+                    if fl_resp.changed() {
+                        if let Some(c) = colors::from_hex(&fl_hex) {
+                            target_fill = true;
+                            app.fill = c;
+                            app.set_selected_fill(Some(c));
+                        }
+                        ui.ctx().data_mut(|d| d.insert_temp(fl_hex_id, fl_hex));
+                    } else if !fl_resp.has_focus() {
+                        ui.ctx().data_mut(|d| d.remove::<String>(fl_hex_id));
+                    }
                 });
             });
 
@@ -129,6 +169,13 @@ fn color_mixer_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Pa
                     std::mem::swap(&mut app.fill, &mut app.stroke);
                     app.set_selected_fill(Some(app.fill));
                     app.set_selected_stroke(Some(app.stroke));
+                }
+                if ui
+                    .small_button(if hex_mode { "Hex" } else { "Dec" })
+                    .on_hover_text("Toggle Hex / Decimal channel display")
+                    .clicked()
+                {
+                    hex_mode = !hex_mode;
                 }
             });
         });
@@ -234,20 +281,6 @@ fn color_mixer_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Pa
                     }
                 });
             }
-            ui.horizontal(|ui| {
-                ui.label(
-                    RichText::new(colors::hex_of(active_col))
-                        .monospace()
-                        .small(),
-                );
-                if ui
-                    .small_button(if hex_mode { "Hex" } else { "Dec" })
-                    .on_hover_text("Toggle Hex / Decimal channel display")
-                    .clicked()
-                {
-                    hex_mode = !hex_mode;
-                }
-            });
             if changed {
                 let c = Color32::from_rgb(r as u8, g as u8, b as u8);
                 if target_fill {

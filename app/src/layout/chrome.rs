@@ -416,11 +416,17 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                     app.floating_doc_tabs.clear();
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
+                    ui.spacing_mut().item_spacing = Vec2::new(BAR_ICON_GAP, 0.0);
+                    ui.spacing_mut().button_padding = Vec2::ZERO;
                     ui.visuals_mut().button_frame = false;
-                    ui.menu_button(
-                        RichText::new("≡").small().color(p.text_dim),
+                    ui.add_space(BAR_RIGHT_INSET);
+                    ui.allocate_ui_with_layout(
+                        Vec2::new(BAR_ICON_W, BAR_ICON_H),
+                        egui::Layout::centered_and_justified(egui::Direction::LeftToRight),
                         |ui| {
+                            ui.menu_button(
+                                RichText::new("≡").small().color(p.text_dim),
+                                |ui| {
                             if ui.button("New Document Tab").clicked() {
                                 app.new_document_tab(
                                     constants::DEFAULT_WIDTH,
@@ -499,17 +505,19 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                                 app.request_close_document_tabs(all);
                                 ui.close();
                             }
+                                },
+                            )
+                            .response
+                            .on_hover_cursor(egui::CursorIcon::PointingHand)
+                            .on_hover_text("Document Tabs Menu");
                         },
-                    )
-                    .response
-                    .on_hover_cursor(egui::CursorIcon::PointingHand)
-                    .on_hover_text("Document Tabs Menu");
+                    );
                     if !app.sessions.is_empty()
                         && !app.floating_doc_tabs.contains(&app.active_session)
                         && ui
                             .add(
                                 egui::Button::new(RichText::new("⧉").small().color(p.text_dim))
-                                    .min_size(Vec2::new(20.0, 18.0))
+                                    .min_size(Vec2::new(BAR_ICON_W, BAR_ICON_H))
                                     .frame(false),
                             )
                             .on_hover_cursor(egui::CursorIcon::PointingHand)
@@ -681,6 +689,11 @@ fn recommended_bottom_tab_height(tab: usize) -> f32 {
     }
 }
 
+pub(super) const BAR_ICON_W: f32 = 20.0;
+pub(super) const BAR_ICON_H: f32 = 18.0;
+pub(super) const BAR_ICON_GAP: f32 = 2.0;
+pub(super) const BAR_RIGHT_INSET: f32 = 4.0;
+
 pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
     // Core Fireworks CS6 bottom dock tabs are always visible; Intelligence, Notebook,
     // Terminal, and Debug appear only when their corresponding extension is enabled.
@@ -792,9 +805,13 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
     // Bottom tab-bar controls: flat "+" to add/open tabs + right-aligned flat "⧉" & "≡"
     if collapse_rect.is_positive() {
         let p = app.palette;
-        let btn_w = if app.bottom_floating { 42.0 } else { 20.0 };
-        let menu_w = 20.0;
-        let btn_h = 18.0;
+        let btn_w = if app.bottom_floating {
+            42.0
+        } else {
+            BAR_ICON_W
+        };
+        let menu_w = BAR_ICON_W;
+        let btn_h = BAR_ICON_H;
 
         // Flat "+" button placed directly after the last rendered tab using its measured end X.
         let tabs_right_exact = ui
@@ -877,14 +894,14 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
 
         let menu_r = egui::Rect::from_min_size(
             egui::pos2(
-                (ui.max_rect().right() - menu_w - 4.0).max(collapse_rect.right() + 6.0),
+                (ui.max_rect().right() - menu_w - BAR_RIGHT_INSET).max(collapse_rect.right() + 6.0),
                 collapse_rect.center().y - btn_h * 0.5,
             ),
             Vec2::new(menu_w, btn_h),
         );
         let btn_r = egui::Rect::from_min_size(
             egui::pos2(
-                (menu_r.left() - btn_w - 2.0).max(collapse_rect.right() + 4.0),
+                (menu_r.left() - btn_w - BAR_ICON_GAP).max(collapse_rect.right() + 4.0),
                 collapse_rect.center().y - btn_h * 0.5,
             ),
             Vec2::new(btn_w, btn_h),
@@ -911,7 +928,10 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
                 app.bottom_collapsed = false;
             }
         }
-        let mut menu_ui = ui.new_child(egui::UiBuilder::new().max_rect(menu_r));
+        let mut menu_ui = ui.new_child(egui::UiBuilder::new().max_rect(menu_r).layout(
+            egui::Layout::centered_and_justified(egui::Direction::LeftToRight),
+        ));
+        menu_ui.spacing_mut().button_padding = Vec2::ZERO;
         menu_ui.visuals_mut().button_frame = false;
         menu_ui.visuals_mut().widgets.inactive.weak_bg_fill = egui::Color32::TRANSPARENT;
         menu_ui

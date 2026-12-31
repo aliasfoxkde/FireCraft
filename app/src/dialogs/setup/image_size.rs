@@ -68,6 +68,11 @@ pub fn image_size_dialog(app: &mut FireCraft) {
                 format!("{:.1} KB", est_bytes / 1024.0)
             };
 
+            const LABEL_W: f32 = 64.0;
+            const VAL_W: f32 = 82.0;
+            const UNIT_W: f32 = 136.0;
+            const BOX_W: f32 = 360.0;
+
             // ── 1. Pixel dimensions framed box ──
             ui.horizontal(|ui| {
                 ui.label(
@@ -86,6 +91,7 @@ pub fn image_size_dialog(app: &mut FireCraft) {
                 .corner_radius(3.0)
                 .inner_margin(egui::Margin::same(10))
                 .show(ui, |ui| {
+                    ui.set_min_width(BOX_W);
                     ui.add_enabled_ui(app.image_size_resample, |ui| {
                         let px_unit_lbl = if px_unit == 0 { "Pixels" } else { "Percent" };
                         let mut disp_w = if px_unit == 0 {
@@ -100,23 +106,29 @@ pub fn image_size_dialog(app: &mut FireCraft) {
                         };
                         let mut w_changed = false;
                         let mut h_changed = false;
+                        let mut swap_clicked = false;
 
                         ui.horizontal(|ui| {
                             egui::Grid::new("img_px_dims_grid")
                                 .num_columns(3)
                                 .spacing([8.0, 6.0])
                                 .show(ui, |ui| {
-                                    ui.label(RichText::new("↔").strong().color(p.text));
+                                    ui.add_sized(
+                                        [LABEL_W, 22.0],
+                                        egui::Label::new(
+                                            RichText::new("Width:").small().color(p.text),
+                                        ),
+                                    );
                                     w_changed = ui
                                         .add_sized(
-                                            [76.0, 22.0],
+                                            [VAL_W, 22.0],
                                             egui::DragValue::new(&mut disp_w)
                                                 .speed(if px_unit == 0 { 1.0 } else { 0.5 })
                                                 .range(1.0..=16_384.0),
                                         )
                                         .changed();
                                     egui::ComboBox::from_id_salt("img_px_unit_w")
-                                        .width(136.0)
+                                        .width(UNIT_W)
                                         .selected_text(px_unit_lbl)
                                         .show_ui(ui, |ui| {
                                             if ui.selectable_label(px_unit == 0, "Pixels").clicked()
@@ -132,17 +144,22 @@ pub fn image_size_dialog(app: &mut FireCraft) {
                                         });
                                     ui.end_row();
 
-                                    ui.label(RichText::new("↕").strong().color(p.text));
+                                    ui.add_sized(
+                                        [LABEL_W, 22.0],
+                                        egui::Label::new(
+                                            RichText::new("Height:").small().color(p.text),
+                                        ),
+                                    );
                                     h_changed = ui
                                         .add_sized(
-                                            [76.0, 22.0],
+                                            [VAL_W, 22.0],
                                             egui::DragValue::new(&mut disp_h)
                                                 .speed(if px_unit == 0 { 1.0 } else { 0.5 })
                                                 .range(1.0..=16_384.0),
                                         )
                                         .changed();
                                     egui::ComboBox::from_id_salt("img_px_unit_h")
-                                        .width(136.0)
+                                        .width(UNIT_W)
                                         .selected_text(px_unit_lbl)
                                         .show_ui(ui, |ui| {
                                             if ui.selectable_label(px_unit == 0, "Pixels").clicked()
@@ -159,26 +176,41 @@ pub fn image_size_dialog(app: &mut FireCraft) {
                                     ui.end_row();
                                 });
 
-                            // Aspect lock toggle button aligned with Width/Height rows (matching CS6)
-                            let lock_label = if app.canvas_constrain {
-                                "🔒"
-                            } else {
-                                "🔓"
-                            };
-                            if ui
-                                .add(
-                                    egui::Button::new(RichText::new(lock_label).small())
-                                        .selected(app.canvas_constrain)
-                                        .min_size(Vec2::new(26.0, 26.0)),
-                                )
-                                .on_hover_text("Toggle Constrain Proportions")
-                                .clicked()
-                            {
-                                app.canvas_constrain = !app.canvas_constrain;
-                            }
+                            // Aspect lock + Swap Width/Height buttons stacked next to W/H rows
+                            ui.vertical(|ui| {
+                                ui.spacing_mut().item_spacing.y = 4.0;
+                                let lock_label = if app.canvas_constrain {
+                                    "🔒"
+                                } else {
+                                    "🔓"
+                                };
+                                if ui
+                                    .add(
+                                        egui::Button::new(RichText::new(lock_label).small())
+                                            .selected(app.canvas_constrain)
+                                            .min_size(Vec2::new(26.0, 22.0)),
+                                    )
+                                    .on_hover_text("Toggle Constrain Proportions")
+                                    .clicked()
+                                {
+                                    app.canvas_constrain = !app.canvas_constrain;
+                                }
+                                if ui
+                                    .add(
+                                        egui::Button::new(RichText::new("⇅").small())
+                                            .min_size(Vec2::new(26.0, 22.0)),
+                                    )
+                                    .on_hover_text("Swap Width and Height")
+                                    .clicked()
+                                {
+                                    swap_clicked = true;
+                                }
+                            });
                         });
 
-                        if w_changed {
+                        if swap_clicked {
+                            std::mem::swap(&mut w, &mut h);
+                        } else if w_changed {
                             w = if px_unit == 0 {
                                 disp_w
                             } else {
@@ -211,6 +243,7 @@ pub fn image_size_dialog(app: &mut FireCraft) {
                 .corner_radius(3.0)
                 .inner_margin(egui::Margin::same(10))
                 .show(ui, |ui| {
+                    ui.set_min_width(BOX_W);
                     let print_factor = match print_unit {
                         1 => 2.54_f32, // cm per inch
                         2 => 25.4_f32, // mm per inch
@@ -237,10 +270,13 @@ pub fn image_size_dialog(app: &mut FireCraft) {
                         .num_columns(3)
                         .spacing([8.0, 6.0])
                         .show(ui, |ui| {
-                            ui.label(RichText::new("↔").strong().color(p.text));
+                            ui.add_sized(
+                                [LABEL_W, 22.0],
+                                egui::Label::new(RichText::new("Width:").small().color(p.text)),
+                            );
                             pw_changed = ui
                                 .add_sized(
-                                    [76.0, 22.0],
+                                    [VAL_W, 22.0],
                                     egui::DragValue::new(&mut pw)
                                         .speed(0.05)
                                         .fixed_decimals(3)
@@ -248,7 +284,7 @@ pub fn image_size_dialog(app: &mut FireCraft) {
                                 )
                                 .changed();
                             egui::ComboBox::from_id_salt("img_print_unit_w")
-                                .width(136.0)
+                                .width(UNIT_W)
                                 .selected_text(print_unit_lbl)
                                 .show_ui(ui, |ui| {
                                     for (idx, lbl) in
@@ -261,10 +297,13 @@ pub fn image_size_dialog(app: &mut FireCraft) {
                                 });
                             ui.end_row();
 
-                            ui.label(RichText::new("↕").strong().color(p.text));
+                            ui.add_sized(
+                                [LABEL_W, 22.0],
+                                egui::Label::new(RichText::new("Height:").small().color(p.text)),
+                            );
                             ph_changed = ui
                                 .add_sized(
-                                    [76.0, 22.0],
+                                    [VAL_W, 22.0],
                                     egui::DragValue::new(&mut ph)
                                         .speed(0.05)
                                         .fixed_decimals(3)
@@ -272,7 +311,7 @@ pub fn image_size_dialog(app: &mut FireCraft) {
                                 )
                                 .changed();
                             egui::ComboBox::from_id_salt("img_print_unit_h")
-                                .width(136.0)
+                                .width(UNIT_W)
                                 .selected_text(print_unit_lbl)
                                 .show_ui(ui, |ui| {
                                     for (idx, lbl) in
@@ -285,17 +324,22 @@ pub fn image_size_dialog(app: &mut FireCraft) {
                                 });
                             ui.end_row();
 
-                            ui.label(RichText::new("Resolution:").small().color(p.text));
+                            ui.add_sized(
+                                [LABEL_W, 22.0],
+                                egui::Label::new(
+                                    RichText::new("Resolution:").small().color(p.text),
+                                ),
+                            );
                             res_changed = ui
                                 .add_sized(
-                                    [76.0, 22.0],
+                                    [VAL_W, 22.0],
                                     egui::DragValue::new(&mut disp_res)
                                         .speed(1.0)
                                         .range(10.0..=1200.0),
                                 )
                                 .changed();
                             egui::ComboBox::from_id_salt("img_res_unit")
-                                .width(136.0)
+                                .width(UNIT_W)
                                 .selected_text(res_unit_lbl)
                                 .show_ui(ui, |ui| {
                                     if ui.selectable_label(res_unit == 0, "Pixels/Inch").clicked() {
