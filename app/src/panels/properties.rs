@@ -3717,32 +3717,12 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         continue;
                     }
                     for obj in &layer.objects {
-                        if !obj.visible {
-                            continue;
-                        }
-                        if let Some((lo, hi)) = obj.bounds() {
-                            let r = Rect::from_min_max(
-                                pos2(
-                                    doc_thumb.left() + lo.x * scale,
-                                    doc_thumb.top() + lo.y * scale,
-                                ),
-                                pos2(
-                                    doc_thumb.left() + hi.x * scale,
-                                    doc_thumb.top() + hi.y * scale,
-                                ),
-                            );
-                            if let Some(fill) = obj.fill {
-                                clip_painter.rect_filled(r, 0.0, fill);
-                            }
-                            if let Some(stroke) = obj.stroke {
-                                clip_painter.rect_stroke(
-                                    r,
-                                    0.0,
-                                    Stroke::new(0.8, stroke),
-                                    egui::StrokeKind::Inside,
-                                );
-                            }
-                        }
+                        crate::panels::geometry::paint_doc_thumb_obj(
+                            &clip_painter,
+                            obj,
+                            doc_thumb,
+                            scale,
+                        );
                     }
                 }
                 painter.rect_stroke(
@@ -4740,8 +4720,14 @@ fn show_gradient_editor_popover(
                                     }
                                 }
                                 col_resp
-                                    .on_hover_cursor(if hit_col.is_some() { egui::CursorIcon::PointingHand } else { egui::CursorIcon::Crosshair })
-                                    .on_hover_text("Click to add · drag pin to move · drag away to delete");
+                                    .on_hover_cursor(if hit_col.is_some() {
+                                        egui::CursorIcon::PointingHand
+                                    } else {
+                                        egui::CursorIcon::Crosshair
+                                    })
+                                    .on_hover_text(
+                                        "Click to add · drag pin to move · drag away to delete",
+                                    );
                             });
 
                             ui.separator();
