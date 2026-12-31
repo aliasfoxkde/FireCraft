@@ -13,6 +13,7 @@ mod ai;
 mod color_management;
 mod commands;
 mod confirm;
+mod error_history;
 mod file_browser;
 mod find_replace;
 mod mcp_cli;
@@ -24,6 +25,7 @@ pub use ai::{ai_chat_widget, ai_settings_dialog, custom_theme_dialog};
 pub use color_management::color_management_dialog;
 pub use commands::{command_palette_dialog, saved_commands_dialog};
 pub use confirm::{quit_confirm_dialog, unsaved_changes_dialog};
+pub use error_history::error_history_dialog;
 pub use file_browser::file_dialog;
 pub use find_replace::find_replace_dialog;
 pub use mcp_cli::mcp_cli_dialog;
@@ -54,11 +56,13 @@ pub fn popup_outside_click_closes(
     }
     let frame = ctx.cumulative_frame_nr();
     let prev = ctx.data_mut(|d| d.get_temp::<u64>(id));
-    ctx.data_mut(|d| d.insert_temp(id, frame));
-    if prev.is_none() {
-        // First frame the popup is visible: the opening click is still active.
+    if prev != Some(frame.saturating_sub(1)) {
+        // Window just opened (either first time or after a previous close):
+        // the opening click is still active, so ignore it on this frame.
+        ctx.data_mut(|d| d.insert_temp(id, frame));
         return;
     }
+    ctx.data_mut(|d| d.insert_temp(id, frame));
     let clicked_outside = ctx.input(|i| {
         i.pointer.any_click()
             && i.pointer
@@ -67,6 +71,9 @@ pub fn popup_outside_click_closes(
     });
     if clicked_outside {
         *open = false;
+        // Clear the tracking frame immediately so the next reopen starts fresh
+        // even when the caller early-returns while closed.
+        ctx.data_mut(|d| d.remove_temp::<u64>(id));
     }
 }
 
@@ -345,4 +352,66 @@ pub(crate) fn dialog_footer_rule(ui: &mut egui::Ui, p: crate::theme::Palette) {
         ui.allocate_exact_size(Vec2::new(ui.available_width(), 1.0), egui::Sense::hover());
     ui.painter().rect_filled(rule, 0.0, p.stroke);
     ui.add_space(7.0);
+}
+
+#[cfg(test)]
+mod popup_tests {
+    use super::*;
+
+    #[test]
+    fn popup_reopens_cleanly_after_outside_click_close() {
+        let ctx = egui::Context::default();
+        let win_rect =
+            egui::Rect::from_min_size(egui::pos2(100.0, 100.0), egui::vec2(200.0, 200.0));
+        let outside_click = || egui::RawInput {
+            events: vec![
+                egui::Event::PointerButton {
+                    pos: egui::pos2(10.0, 10.0),
+                    button: egui::PointerButton::Primary,
+                    pressed: true,
+                    modifiers: egui::Modifiers::NONE,
+                },
+                egui::Event::PointerButton {
+                    pos: egui::pos2(10.0, 10.0),
+                    button: egui::PointerButton::Primary,
+                    pressed: false,
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ],
+            ..Default::default()
+        };
+
+        // Frame 0: popup opens on an outside click — must stay open.
+        let mut open = true;
+        let mut out = ctx.run_ui(outside_click(), |_ui| {
+            popup_outside_click_closes(&ctx, "reopen_test", win_rect, &mut open);
+        });
+        out.textures_delta.clear();
+        assert!(open, "opening click must not immediately close popup");
+
+        // Frame 1: user clicks outside while open — popup closes.
+        let mut out = ctx.run_ui(outside_click(), |_ui| {
+            popup_outside_click_closes(&ctx, "reopen_test", win_rect, &mut open);
+        });
+        out.textures_delta.clear();
+        assert!(
+            !open,
+            "outside click on subsequent frame should close popup"
+        );
+
+        // Frame 2: popup is closed (caller early-returns, does not call helper).
+        let mut out = ctx.run_ui(egui::RawInput::default(), |_ui| {});
+        out.textures_delta.clear();
+
+        // Frame 3: user clicks button outside rect to reopen — must stay open.
+        open = true;
+        let mut out = ctx.run_ui(outside_click(), |_ui| {
+            popup_outside_click_closes(&ctx, "reopen_test", win_rect, &mut open);
+        });
+        out.textures_delta.clear();
+        assert!(
+            open,
+            "reopening popup after outside-click close must not instantly close it"
+        );
+    }
 }

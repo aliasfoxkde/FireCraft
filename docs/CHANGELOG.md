@@ -6,7 +6,7 @@ git log order (newest first). The generation is additive: the
 entries already in this file are kept, because a squash merge
 leaves a branch's own commits unreachable from the log.
 
-Current version: **0.4.9**.
+Current version: **0.4.10**.
 
 ## 0.4.9
 
@@ -2166,14 +2166,174 @@ Current version: **0.4.9**.
 
 ## Unreleased
 
+### Features
+
+- **extensions**: edit persisted extension settings (a044b608)
+- **ext**: add Image Upscaler extension, Application Bridge MVP, enhanced File Info, and movable dialogs (#437) (b0474132)
+- **ui**: Optimize formats/palette range, tab double-click collapse, and zero-ratchet Extensions cards (#434) (63c0787b)
+- **ui**: floating toolbar fix, Scale/Skew/Distort/9-Slice overhaul, img2svg studio & Shapes DnD/IO (#431) (72eb7a08)
+- **ui,web**: CSS panel SVG/download, rich Markdown toolbar, quiet web Copy (#430) (2403301f)
+- **ui**: polish Properties panel blocks and fix bottom tab bar menu/add icons (#428) (e8b08708)
+- **ui**: compact Fill/Stroke popups, HSV wheel custom column, and gradient/auto eyedropper (#429) (91326859)
+- **ui**: sorted emoji categories in Chars + dynamic measure-and-fit sizing (#424) (513d68a3)
+- **extension**: add SimpleSculpt3D companion launcher (e21eb6e0)
+- **extension**: add opt-in Agentic IDE (27abed67)
+- **site**: add drafting ruler, vector selection hero, and guided docs route (#425) (5d9cc212)
+- **extension**: add hybrid note editor POC (00c56ca9)
+- **extension**: add bundled Whiteboard workspace (bab4b267)
+- **mobile**: open canvas menu on touch hold (3af76870)
+- **mobile**: add panel dismissal gesture (fd965085)
+- **mobile**: open panels with edge swipe (5327f8ca)
+- **mobile**: support two-finger canvas navigation (6da27b4f)
+- **mobile**: consolidate mobile app controls (bf4ffdc1)
+- **mobile**: snap touch rotation to common angles (06d929ec)
+- **ui**: UX polish batch — ExtMgr height, Arrange icons, Align/Pages dock, tab reorder, Glyphs (#418) (35d10ce7)
+- **mobile**: add opt-out properties swipe (7df184b9)
+- **extensions**: persist per-extension settings (a8b6b15d)
+
 ### Fixes
 
+- **canvas,app**: text Convert to Paths menu, clipboard rotation test, modal dialog check (#472) (bb9c5f96)
+- **ci**: format all isolated workspace targets (#445) (1340bf8d)
+- **ci**: check ide/index.js and use grep -Fq in pages.yml (#473) (21505a55)
+- **ui**: v0.4.10 phase 0 — ratchet, brush smoothing, extensions gap, hamburger menu (#444) (7b49f8de)
+- **persistence**: preserve extension policies across workspace reloads (#419) (8d2fc0a6)
+- **ci**: overwrite cached llvm cov binary on cache miss (649a5a48)
+- **persistence**: guard pending browser snapshots (efdd8ab8)
+- **formats**: refuse lossy group and slice conversions (26eff1bb)
+- **site**: improve hero mobile fit and legibility (dad4c0f3)
+- **adapter**: refuse lossy path and text conversions (754987f6)
+- **extensions**: bound settings and validate imports (66c10c78)
+- **adapter**: preserve polygon vertex geometry (f49e9088)
+- **shapes**: overhaul Gear/Spiral/Pie/Pinwheel, wire all 35 dynamic handles, expand Shapes panel & UX (#435) (259c5d7c)
+- **ui**: Escape clears active selections immediately and align Optimize percentage boxes (#436) (bc2a367d)
+- **ui**: aspect-matched Document preview orientation & seamless Main Toolbar tear-off drag (#433) (9866489e)
+- **ui**: refine Stroke/Fill swatch borders, inner gutter, carets, and Colors micro-controls (#432) (aa463502)
+- **ui**: Align popup toggle, right-dock isolation, All Glyphs count, and Fire shape (#427) (2d831d1f)
+- **ui**: flat fullscreen icon, main toolbar grip/popout/menu, and bottom + tab button (#426) (68bc14d0)
+- **extension**: flush hybrid editor on shutdown (8e2a5ade)
+- **ui**: polish HSV color wheel, compact filter picker, and Extensions card height (#423) (d011c226)
+- **mobile**: enlarge touch manipulation targets (6141ad07)
+- **site**: point Open App to /FireCraft/app/ and add Home nav link (#421) (73280321)
+- **mobile**: expose undo and redo on blank canvas (420b8451)
+- **ui**: responsive panels, CSS IDE button, version nav (#420) (622a7dad)
+- **mobile**: orient new document defaults to viewport (69a35f0e)
+- **mobile**: compact the unified mobile menu (52816767)
+- **persistence**: preserve browser snapshot on quota overflow (71ed8e7e)
+- **persistence**: atomically replace native workspace snapshots (35f7a025)
+- **persistence**: save extension security preferences (4b4af64f)
+- **canvas,web,tabs**: ruler cursor clip, ruler menu flicker, web version switching, tab menu, Extensions polish (#417) (9533fca3)
+- **ui,tools,print**: fix v0.4.9 regressions from #412 and browser printing (#416) (817c5f3e)
+- **animation**: give titlebar buttons 28x22 hitboxes to prevent misclicks (#402) (b6a52d9d)
 - **ui**: update the stable release selector (e92e8238)
 
 ### Documentation
 
+- **handoff**: update finish task evidence and blockers (#451) (11242535)
+- **handoff**: add FireCraft finish program pack (#446) (5672fab1)
+- **ci**: record post-change gate timings (#441) (aeee8345)
+- refresh generated changelog (983f2551)
+- record current-main size gate validation (4c3c9557)
+- record browser lifecycle persistence guard (1dc73687)
+- record full workspace and exact-head gates (d4de5e9d)
+- record adapter fidelity guards (092c87e9)
+- record landing page mobile polish (f705264e)
+- record fail-closed adapter fidelity (eb458e55)
+- record latest main integration (19322954)
+- record extension settings safety bounds (7eafeeb6)
+- **handoff**: branch audit, roadmap/tasks refresh, and v0.4.10 cleanup playbook (#438) (3fafbbbf)
+- record persistent extension settings editor (fdb0fa70)
+- close updated-main CI evidence (b330fa56)
+- record canonical adapter fidelity slice (78bed580)
+- record latest main integration gates (cdac6d3d)
+- clear Aegis false positives in CI ledger (1dbaec76)
+- record exact-head formatter correction (aeca07a0)
+- record systematic baseline integration gates (630a8fd2)
+- record verified OxyBrush interoperability (7b2e9109)
+- clarify exact-head extension evidence (90880881)
+- record SimpleSculpt3D launcher gates (549e92c6)
+- record Agentic IDE verification (0750972c)
+- record Hybrid Editor shutdown verification (885ba807)
+- record Hybrid Editor verification (919f6034)
+- record Whiteboard local verification (91a1bbec)
+- **mobile**: record touch context menu lifecycle (9f751b17)
+- **mobile**: record touch target verification (193fa8d2)
+- **mobile**: record tablet geometry evidence (c521efa7)
+- **mobile**: record panel gesture evidence (b86f97bd)
+- **mobile**: record edge swipe acceptance evidence (eb0f2bf5)
+- **tasks**: record two-finger navigation evidence (9b1d0b28)
+- **evidence**: round mobile timing samples (2bdf3ee8)
+- **tasks**: record mobile undo evidence (274064f7)
+- **architecture**: map canonical document fidelity gates (dc0b8cf7)
+- **mobile**: record final touch and canvas evidence (3c232536)
+- reconcile stale orphan source report (ad74016c)
+- **mobile**: attach exact-SHA responsive capture evidence (cf10a933)
+- record mobile snapping behavior and evidence (4812acc6)
+- record mobile properties gesture evidence (4dba3a9c)
+- audit canonical app mutation ownership (77cc2d71)
+- record extension settings contract and evidence (3a769937)
+- record browser snapshot safety evidence (8038fad1)
+- record atomic persistence validation (a71bff34)
+- record merged exact-head validation (af0bdda8)
+- record systematic enhancement evidence (1a3f7e68)
+- **release**: add v0.4.8 release notes (#404) (918d7eb0)
 - **release**: align Pages deployment runbook (#400) (aee6b5c2)
+
+### Tests
+
+- **mobile**: verify tablet overlay geometry (96dde48c)
+- **mobile**: isolate responsive gesture coverage (84467907)
+- **mobile**: close notification sheet before setup capture (7225506e)
+- **mobile**: verify portrait new-document setup (c062fd07)
+- **mobile**: capture notification sheet on touch (1b51a5c3)
+- **mobile**: exercise touch navigation in responsive capture (5eaafc74)
+- **extensions**: verify preference autosave tracking (9aef6522)
+
+### Refactoring
+
+- extract menus.rs into cohesive submodules (#452) (f1815152)
+- extract setup.rs into cohesive submodules (#450) (340e3e97)
+- extract tools.rs into cohesive submodules (#449) (f6256f28)
+- extract object.rs into cohesive submodules (#448) (0aca8d38)
+- extract edit.rs into cohesive submodules (#447) (87603b63)
+- **app**: split modules for current CI size gate (537e62ea)
+
+### Style
+
+- **app**: match standalone CI formatting (6070efd7)
+
+### Build
+
+- **deps**: bump base64 from 0.22.1 to 0.23.1 in /app (#422) (91da60e2)
 
 ### Chores
 
+- update code_workspace.rs line count in module-size-allow.txt (#471) (55bd4ecf)
+- update code_workspace.rs line count in module-size-allow.txt (#470) (e9a0e7c3)
+- update code_workspace.rs line count in module-size-allow.txt (#469) (77228453)
+- update code_workspace.rs line count in module-size-allow.txt (#468) (bbcc0540)
+- update code_workspace.rs line count in module-size-allow.txt (#467) (f0daec68)
+- update code_workspace.rs line count in module-size-allow.txt (#466) (d98b8754)
+- update code_workspace.rs line count in module-size-allow.txt (#465) (33f369be)
+- update code_workspace.rs line count in module-size-allow.txt (#464) (7b6be1ca)
+- update code_workspace.rs line count in module-size-allow.txt (#463) (1fce0c51)
+- update code_workspace.rs line count in module-size-allow.txt (#462) (50003fbc)
+- update code_workspace.rs line count in module-size-allow.txt (#461) (17f6c4ad)
+- update code_workspace.rs line count in module-size-allow.txt (#460) (0ccbd06f)
+- update code_workspace.rs line count in module-size-allow.txt (#459) (fe8623dc)
+- update code_workspace.rs line count in module-size-allow.txt (#458) (308d3703)
+- update code_workspace.rs line count in module-size-allow.txt (#457) (a3fb4dea)
+- update code_workspace.rs line count in module-size-allow.txt (#456) (1d29b7b0)
+- update code_workspace.rs line count in module-size-allow.txt (#455) (2ae34de3)
+- update code_workspace.rs line count in module-size-allow.txt (#454) (0d14cc7f)
+- update code_workspace.rs line count in module-size-allow.txt (#453) (2db63314)
+- **ci**: speed up gates and track module size (#440) (049d6bbb)
+- **release**: prepare FireCraft v0.4.9 (#414) (bc281e32)
+- **policy**: add issue-closure guard preventing premature closure of user-reported issues (#415) (970f3fc9)
+- **release**: prepare FireCraft v0.4.8 from current main (#401) (c9591c0e)
+- **release**: fix right dock scrollbar/floating clamp and bump to v0.4.8 (#403) (21827c83)
 - **release**: prepare FireCraft v0.4.8 (c2bd5c76)
+
+### Other
+
+- ui(mobile): include touch angle snapping in status (0aa84cd9)

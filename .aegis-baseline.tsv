@@ -89,8 +89,15 @@ bearer-token-url	./docs/standards/firecraft-openapi-v1.yaml	febfab29d95d37459d9c
 bearer-token-url	./xtask/src/aegis.rs	0063f0d1147604f6ef4939d76884d546fb4d0d94c48f9e92f6b2b38296f1432c	1
 # Individually adjudicated as a false positive; see decision 0074.
 bitcoin-address	./xtask/schema/cyclonedx-bom-1.5.schema.json	16f6ee48f07ca0a2c3f5ebad9e3912853b26412bb37eb0653282afbf3c684fec	1
-# Individually adjudicated as a false positive; see decision 0074.
+# The IDE entry page and preview templates set early CSP meta policies.
+# The scanner matches the policy directive text itself; the policies are
+# active restrictions, not missing protection. Only the current fixed
+# policy literals in the IDE source are baselined.
+content-security-policy	./.github/workflows/pages.yml	8762581123975a661f9bbefd341f741e3fc8f09d4ff8e77f2b0ec15e42ca19f7	1
+content-security-policy	./app/agentic-ide-ui/index.html	8762581123975a661f9bbefd341f741e3fc8f09d4ff8e77f2b0ec15e42ca19f7	1
+content-security-policy	./app/agentic-ide-ui/src/agentic-ide.js	8762581123975a661f9bbefd341f741e3fc8f09d4ff8e77f2b0ec15e42ca19f7	5
 content-security-policy	./site/_headers	8762581123975a661f9bbefd341f741e3fc8f09d4ff8e77f2b0ec15e42ca19f7	1
+content-security-policy	./xtask/src/aegis.rs	2dc4fe8df48a18feb58d6e473331454e6d32b81525482be2a8bde96d29c88465	1
 # Individually adjudicated as a false positive; see decision 0074.
 cors-misconfiguration	./docs/archive/tasks/phase-48-concave-path-geometry-regression.md	4020c19f3a9383a1cdeeae376feb510fa6e405608b74d7765315c836ae7295cd	1
 cors-misconfiguration	./docs/reports/devlog.md	d53b5061136f716466d52975caa07686b97c9c22ee311d3ce4327805f87e3b46	1
@@ -200,9 +207,18 @@ insecure-random	./taste/firecraft-current/annotate.js	70e9d248688717df77bfb739b2
 international-phone	./Cargo.lock	af21a1bff1718128c96522dc5f3a4136e66feeb8aee345e9676fda1199e5378e	1
 international-phone	./app/Cargo.lock	af21a1bff1718128c96522dc5f3a4136e66feeb8aee345e9676fda1199e5378e	1
 international-phone	./xtask/src/aegis.rs	af21a1bff1718128c96522dc5f3a4136e66feeb8aee345e9676fda1199e5378e	1
-# Individually adjudicated as a false positive; see decision 0074.
+# The IDE entry page has an early CSP meta policy for static GitHub
+# Pages, and the Pages workflow emits an IDE-specific response header
+# policy for Cloudflare Pages. This scanner matches policy text but does
+# not see generated edge headers. Only these fixed IDE policy literals
+# are baselined.
+missing-security-headers	./.github/workflows/pages.yml	8762581123975a661f9bbefd341f741e3fc8f09d4ff8e77f2b0ec15e42ca19f7	1
+missing-security-headers	./.github/workflows/pages.yml	9697d0ac11f539825ff0975513363525068f1a1e21d226b6067f7cda6f84e8b1	1
+missing-security-headers	./app/agentic-ide-ui/index.html	8762581123975a661f9bbefd341f741e3fc8f09d4ff8e77f2b0ec15e42ca19f7	1
+missing-security-headers	./app/agentic-ide-ui/src/agentic-ide.js	8762581123975a661f9bbefd341f741e3fc8f09d4ff8e77f2b0ec15e42ca19f7	5
 missing-security-headers	./site/_headers	8762581123975a661f9bbefd341f741e3fc8f09d4ff8e77f2b0ec15e42ca19f7	1
 missing-security-headers	./site/_headers	9697d0ac11f539825ff0975513363525068f1a1e21d226b6067f7cda6f84e8b1	1
+missing-security-headers	./xtask/src/aegis.rs	2dc4fe8df48a18feb58d6e473331454e6d32b81525482be2a8bde96d29c88465	1
 # The vendored annotation library builds and resolves CSS selectors
 # against the browser DOM; these selectors never reach filesystem APIs.
 # The taste session server only serves canonical files whose resolved
@@ -230,11 +246,12 @@ pci-cardholder-data	./.github/CHANGELOG.md	fd92d952db92eff57586865ef7b6ae6289764
 pci-cardholder-data	./app/src/app.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	2
 pci-cardholder-data	./app/src/app.rs	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	3
 pci-cardholder-data	./app/src/app/tests/workspace.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	3
-pci-cardholder-data	./app/src/canvas.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	24
+pci-cardholder-data	./app/src/canvas.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	25
 pci-cardholder-data	./app/src/canvas.rs	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
 pci-cardholder-data	./app/src/dialogs/about.rs	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
 pci-cardholder-data	./app/src/doc/mod.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	2
 pci-cardholder-data	./app/src/harness_tests/at10_tests/tools.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	3
+pci-cardholder-data	./app/src/harness_tests/canvas.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	6
 pci-cardholder-data	./app/src/layout.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
 pci-cardholder-data	./app/src/panels/code_workspace/terminal.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
 pci-cardholder-data	./crates/app/src/canvas.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	15
@@ -328,6 +345,13 @@ security-hardening-path-traversal	./docs/archive/legacy-plans/PLANNING.md	8970fe
 security-hardening-xml-external-entity	./app/assets/logo.svg	7b16906a7de9206c7488979eb86e8393ba62a45c0e769c79cf070a16c1858d49	1
 security-hardening-xml-external-entity	./crates/io/tests/svgimport.rs	f6cfc5faea5abe6ee5bd8667967edfc5cbe43d95f0f04d7a560afb01613823d5	2
 security-hardening-xml-external-entity	./packaging/build-macos-dmg.sh	7b16906a7de9206c7488979eb86e8393ba62a45c0e769c79cf070a16c1858d49	1
+# The match is the pinned npm package-lock integrity SHA-512 for a
+# platform-specific optional build package. It is registry-provided
+# content verification required by npm ci; npm audit reports no
+# dependency vulnerabilities. Only this exact lockfile integrity literal
+# is baselined.
+sox-compliance	./app/agentic-ide-ui/package-lock.json	d4b1569e2e67552f08281ed6b04ca8d5544ad053adb3fe395de0d735af2f6696	1
+sox-compliance	./xtask/src/aegis.rs	8638f57f5a8478b712ac64a7612634419b08ffa4fe2e9ec269c01ae1ee83493e	1
 # The rule's regex is the English phrase "select ... from"; it fires on
 # CS6 Help text quoted in the tool-strip evidence and the session log.
 # This repository runs no SQL.
@@ -407,6 +431,7 @@ ssrf-localhost	./app/src/api_server.rs	49960de5880e8c687434170f6476605b8fe4aeb9a
 ssrf-localhost	./app/src/dialogs/ai.rs	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	2
 ssrf-localhost	./app/src/dialogs/mcp_cli.rs	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	2
 ssrf-localhost	./app/src/dialogs/mcp_cli.rs	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	2
+ssrf-localhost	./app/src/dialogs/setup/print.rs	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
 ssrf-localhost	./app/src/panels/bodies_intelligence.rs	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
 ssrf-localhost	./app/src/panels/bodies_intelligence.rs	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
 ssrf-localhost	./app/src/persistence.rs	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
@@ -483,6 +508,7 @@ stored-xss	./docs/site/site.js	bfd3f0d180099bcd177c13118d4108d98077e5ca5ab9beb8c
 stored-xss	./taste/firecraft-current/annotate.js	627570698f960266d42f009fc33bf3dd3672fef9f4c2f19c39033d95e057a66e	2
 stored-xss	./taste/firecraft-current/canvas.js	bfd3f0d180099bcd177c13118d4108d98077e5ca5ab9beb8c0b893c3a4bc002b	4
 # Individually adjudicated as a false positive; see decision 0074.
+x-content-type-options	./.github/workflows/pages.yml	38f8b78857a9fa6dde973cb9fb80761b979264773e8c0d97b73aed9839a95ad4	1
 x-content-type-options	./site/_headers	38f8b78857a9fa6dde973cb9fb80761b979264773e8c0d97b73aed9839a95ad4	1
 # The SVG importer's entity-expansion fixture, which must declare an
 # external entity so the test can observe the importer refusing it, and
@@ -518,13 +544,12 @@ zip-code	./app/src/ai_models.rs	6c370f5d4c81f6890cb7ed824f7dd2f95ba213642a532d2c
 zip-code	./app/src/api_server.rs	31ca35354082f3060183d0c3432a85c7cc3eea6b63d94c812676c8b15f01da27	1
 zip-code	./app/src/app.rs	8597f1e3043654da36e26467d59c6c6bbc9c44d498cc15ab2f91fc84440bbc35	1
 zip-code	./app/src/dialogs/ai.rs	6c370f5d4c81f6890cb7ed824f7dd2f95ba213642a532d2c080ad1fe6ba9c936	1
-zip-code	./app/src/dialogs/setup.rs	39e5b4830d4d9c14db7368a95b65d5463ea3d09520373723430c03a5a453b5df	1
-zip-code	./app/src/dialogs/setup.rs	ca902d4a8acbdea132ada81a004081f51c5c9279d409cee414de5a39a139fab6	2
+zip-code	./app/src/dialogs/setup/canvas_size.rs	39e5b4830d4d9c14db7368a95b65d5463ea3d09520373723430c03a5a453b5df	1
 zip-code	./app/src/dialogs/setup/image_size.rs	39e5b4830d4d9c14db7368a95b65d5463ea3d09520373723430c03a5a453b5df	2
+zip-code	./app/src/dialogs/setup/new_document.rs	ca902d4a8acbdea132ada81a004081f51c5c9279d409cee414de5a39a139fab6	5
 zip-code	./app/src/mcp.rs	0e5c81ceee464db1c0cb9ed801d134fab0dd2a28c0dc62e35aa21a8e13ff0ebc	1
 zip-code	./app/src/mcp.rs	20d70708103e5223b6f2fb00f00947832fb93d12ebef11eb10bc5599efefe184	1
 zip-code	./app/src/mcp.rs	5c812cd1578df0ae5bb0a76d1f1e68a81db12570ca3541b08771d0102758f8aa	1
-zip-code	./app/src/panels/bodies.rs	ca902d4a8acbdea132ada81a004081f51c5c9279d409cee414de5a39a139fab6	2
 zip-code	./app/src/panels/bodies_intelligence.rs	f2f89ede8e7d4b3d2243dea1ca96b8ece56f793811d9708b4a0181bf81a50011	1
 zip-code	./app/src/panels/code_workspace/terminal.rs	f2f89ede8e7d4b3d2243dea1ca96b8ece56f793811d9708b4a0181bf81a50011	3
 zip-code	./app/src/panels/properties.rs	ca902d4a8acbdea132ada81a004081f51c5c9279d409cee414de5a39a139fab6	2
@@ -1313,6 +1338,7 @@ zip-code	./xtask/src/aegis.rs	8f0287fed25004a3261c7953e4c8286dd2f639c21b55323b7c
 zip-code	./xtask/src/aegis.rs	b3cb7d030fce5d1824bae203e63a8455fbf0b817f8b5d9a2174c704179204471	1
 zip-code	./xtask/src/aegis.rs	d55d01d0341ed0ba2cd99b322e8c5b609254f47d10c7cd12b99b4922effeba44	1
 zip-code	./xtask/src/aegis.rs	f2f89ede8e7d4b3d2243dea1ca96b8ece56f793811d9708b4a0181bf81a50011	1
+zip-code	./xtask/src/coverage.rs	0098a9cc52d27e1339bdeb5fff8fe1e06a8995b8ac0b1dfd06efced24655dd90	1
 zip-code	./xtask/src/dist.rs	6f21ec723dd82aa7bd36bc81cc4008e4f6359fe8ce68f793af23b7123bdbf3a6	1
 zip-code	./xtask/src/dist.rs	d55d01d0341ed0ba2cd99b322e8c5b609254f47d10c7cd12b99b4922effeba44	1
 zip-code	./xtask/src/perf.rs	0eaa217986d49cd21dd15615c9531ffa6e1fe7e4f3a869748f4810aadb3d5ba9	1

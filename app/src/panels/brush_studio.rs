@@ -7,9 +7,9 @@
 
 use super::*;
 
-struct BrushPresetSpec {
-    name: &'static str,
-    desc: &'static str,
+pub struct BrushPresetSpec {
+    pub name: &'static str,
+    pub desc: &'static str,
     size: f32,
     feather: f32,
     opacity: f32,
@@ -22,7 +22,7 @@ struct BrushPresetSpec {
     shape: crate::app::BrushShape,
 }
 
-const BRUSH_PRESETS: &[BrushPresetSpec] = &[
+pub const BRUSH_PRESETS: &[BrushPresetSpec] = &[
     BrushPresetSpec {
         name: "Soft Round",
         desc: "Smooth blended painting",
@@ -34,7 +34,7 @@ const BRUSH_PRESETS: &[BrushPresetSpec] = &[
         scatter: 0.0,
         angle_deg: 0.0,
         roundness: 1.0,
-        smoothing: 0.35,
+        smoothing: 0.0,
         shape: crate::app::BrushShape::Round,
     },
     BrushPresetSpec {
@@ -48,7 +48,7 @@ const BRUSH_PRESETS: &[BrushPresetSpec] = &[
         scatter: 0.0,
         angle_deg: 0.0,
         roundness: 1.0,
-        smoothing: 0.50,
+        smoothing: 0.0,
         shape: crate::app::BrushShape::Round,
     },
     BrushPresetSpec {
@@ -62,7 +62,7 @@ const BRUSH_PRESETS: &[BrushPresetSpec] = &[
         scatter: 0.0,
         angle_deg: 42.0,
         roundness: 0.25,
-        smoothing: 0.55,
+        smoothing: 0.0,
         shape: crate::app::BrushShape::Round,
     },
     BrushPresetSpec {
@@ -76,7 +76,7 @@ const BRUSH_PRESETS: &[BrushPresetSpec] = &[
         scatter: 0.65,
         angle_deg: 15.0,
         roundness: 0.6,
-        smoothing: 0.25,
+        smoothing: 0.0,
         shape: crate::app::BrushShape::Round,
     },
     BrushPresetSpec {
@@ -90,7 +90,7 @@ const BRUSH_PRESETS: &[BrushPresetSpec] = &[
         scatter: 0.35,
         angle_deg: 0.0,
         roundness: 1.0,
-        smoothing: 0.40,
+        smoothing: 0.0,
         shape: crate::app::BrushShape::Round,
     },
     BrushPresetSpec {
@@ -104,7 +104,7 @@ const BRUSH_PRESETS: &[BrushPresetSpec] = &[
         scatter: 0.25,
         angle_deg: 10.0,
         roundness: 0.85,
-        smoothing: 0.45,
+        smoothing: 0.0,
         shape: crate::app::BrushShape::Round,
     },
     BrushPresetSpec {
@@ -118,7 +118,7 @@ const BRUSH_PRESETS: &[BrushPresetSpec] = &[
         scatter: 0.45,
         angle_deg: 25.0,
         roundness: 0.45,
-        smoothing: 0.35,
+        smoothing: 0.0,
         shape: crate::app::BrushShape::Square,
     },
     BrushPresetSpec {
@@ -132,7 +132,7 @@ const BRUSH_PRESETS: &[BrushPresetSpec] = &[
         scatter: 0.30,
         angle_deg: 0.0,
         roundness: 0.95,
-        smoothing: 0.50,
+        smoothing: 0.0,
         shape: crate::app::BrushShape::Round,
     },
     BrushPresetSpec {
@@ -160,12 +160,12 @@ const BRUSH_PRESETS: &[BrushPresetSpec] = &[
         scatter: 0.18,
         angle_deg: 0.0,
         roundness: 0.80,
-        smoothing: 0.40,
+        smoothing: 0.0,
         shape: crate::app::BrushShape::Round,
     },
 ];
 
-fn apply_brush_preset(app: &mut FireCraft, preset: &BrushPresetSpec) {
+pub fn apply_brush_preset(app: &mut FireCraft, preset: &BrushPresetSpec) {
     app.brush_preset_name = preset.name.to_string();
     app.brush_size = preset.size;
     app.brush_feather = preset.feather;

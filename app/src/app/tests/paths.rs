@@ -278,11 +278,11 @@ fn convert_to_path_converts_shapes_and_preserves_unsupported_text() {
         ));
     app.select_single(Some(1));
     app.convert_selected_to_path();
-    assert!(matches!(
-        app.selected_object().unwrap().kind,
-        Shape::Text { .. }
-    ));
-    assert!(app.status.contains("Text outlines are not available"));
+    assert!(
+        !app.status.contains("Text outlines are not available"),
+        "expected outline conversion delegation, got status: {}",
+        app.status
+    );
 }
 
 #[test]
@@ -383,6 +383,116 @@ fn nested_group_subselection_edits_target_and_clears_on_ungroup() {
     app.ungroup_selected();
     assert!(app.selected_group_path.is_empty());
     assert!(app.selected_path_nodes.is_empty());
+}
+
+#[test]
+fn delete_selected_with_subselect_group_path_removes_only_child() {
+    let mut app = FireCraft::new(None);
+    let a = Obj::new(
+        Shape::Line {
+            a: Vec2::new(0.0, 0.0),
+            b: Vec2::new(50.0, 0.0),
+        },
+        None,
+        Some(Color32::BLACK),
+    );
+    let b = Obj::new(
+        Shape::Line {
+            a: Vec2::new(0.0, 20.0),
+            b: Vec2::new(50.0, 20.0),
+        },
+        None,
+        Some(Color32::RED),
+    );
+    let group_idx = app.push_object(Obj::new(
+        Shape::Group {
+            children: vec![a, b],
+        },
+        None,
+        None,
+    ));
+    app.select_single(Some(group_idx));
+    app.selected_group_path = vec![0];
+
+    app.delete_selected();
+
+    let obj = &app.doc().page().layers[app.selected_layer].objects[group_idx];
+    let Shape::Group { children } = &obj.kind else {
+        panic!("parent group should remain after deleting one child");
+    };
+    assert_eq!(children.len(), 1);
+    assert_eq!(children[0].stroke, Some(Color32::RED));
+    assert!(app.selected_group_path.is_empty());
+
+    // Undo restores the deleted group member.
+    app.undo_action();
+    let Shape::Group { children } =
+        &app.doc().page().layers[app.selected_layer].objects[group_idx].kind
+    else {
+        panic!("parent group should remain after undo");
+    };
+    assert_eq!(children.len(), 2);
+}
+
+#[test]
+fn group_fill_and_stroke_propagate_to_children_while_group_effects_stay_on_group() {
+    let mut app = FireCraft::new(None);
+    let mut child_a = Obj::new(
+        Shape::Ellipse {
+            center: Vec2::new(50.0, 50.0),
+            radius: Vec2::new(30.0, 30.0),
+            filled: true,
+        },
+        Some(Color32::BLUE),
+        Some(Color32::BLACK),
+    );
+    let shadow = || LiveEffect::DropShadow {
+        distance: 4.0,
+        angle_deg: 45.0,
+        blur: 4.0,
+        color: Color32::BLACK,
+        enabled: true,
+    };
+    child_a.effects.push(shadow());
+    let child_b = Obj::new(
+        Shape::Ellipse {
+            center: Vec2::new(120.0, 50.0),
+            radius: Vec2::new(30.0, 30.0),
+            filled: true,
+        },
+        Some(Color32::BLUE),
+        Some(Color32::BLACK),
+    );
+    let group_idx = app.push_object(Obj::new(
+        Shape::Group {
+            children: vec![child_a, child_b],
+        },
+        None,
+        None,
+    ));
+    app.select_single(Some(group_idx));
+    app.set_selected_fill(Some(Color32::GREEN));
+    app.set_selected_stroke(Some(Color32::RED));
+    app.add_live_effect(shadow());
+
+    let group_obj = &app.doc().page().layers[app.selected_layer].objects[group_idx];
+    assert_eq!(group_obj.effects.len(), 1);
+    let Shape::Group { children } = &group_obj.kind else {
+        panic!("expected group");
+    };
+    assert_eq!(children[0].fill, Some(Color32::GREEN));
+    assert_eq!(children[1].fill, Some(Color32::GREEN));
+    assert_eq!(children[0].stroke, Some(Color32::RED));
+    assert_eq!(children[1].stroke, Some(Color32::RED));
+    assert_eq!(children[0].effects.len(), 1);
+    assert!(children[1].effects.is_empty());
+
+    // Ungroup drops the group's own effect and preserves each child's own pre-grouping effects.
+    app.ungroup_selected();
+    let objs = &app.doc().page().layers[app.selected_layer].objects;
+    assert_eq!(objs.len(), 2);
+    assert_eq!(objs[0].effects.len(), 1);
+    assert!(objs[1].effects.is_empty());
 }
 
 #[test]
@@ -556,7 +666,7 @@ fn split_selected_path_respects_selected_anchor_nodes() {
 }
 
 #[test]
-fn subselection_anchor_hit_tolerance_stays_constant_in_screen_space_across_zoom() {
+fn subselection_anchor_hit_tolerance_tracks_pointer_type_across_zoom() {
     let mut app = FireCraft::new(None);
     app.doc_mut().page_mut().layers[0].objects.clear();
     let index = app.push_object(Obj::new(
@@ -575,15 +685,27 @@ fn subselection_anchor_hit_tolerance_stays_constant_in_screen_space_across_zoom(
         app.doc_mut().zoom = zoom;
         let first = Vec2::new(10.0, 20.0);
         assert_eq!(
-            app.selected_path_node_at(first + Vec2::new(12.0 / zoom, 0.0)),
+            app.selected_path_node_at_for_pointer(first + Vec2::new(12.0 / zoom, 0.0), false),
             Some(0),
             "12 screen-pixel offset should hit at {:.0}% zoom",
             zoom * 100.0
         );
         assert_eq!(
-            app.selected_path_node_at(first + Vec2::new(15.0 / zoom, 0.0)),
+            app.selected_path_node_at_for_pointer(first + Vec2::new(15.0 / zoom, 0.0), false),
             None,
             "15 screen-pixel offset should miss at {:.0}% zoom",
+            zoom * 100.0
+        );
+        assert_eq!(
+            app.selected_path_node_at_for_pointer(first + Vec2::new(18.0 / zoom, 0.0), true),
+            Some(0),
+            "18 screen-pixel touch offset should hit at {:.0}% zoom",
+            zoom * 100.0
+        );
+        assert_eq!(
+            app.selected_path_node_at_for_pointer(first + Vec2::new(21.0 / zoom, 0.0), true),
+            None,
+            "21 screen-pixel touch offset should miss at {:.0}% zoom",
             zoom * 100.0
         );
     }

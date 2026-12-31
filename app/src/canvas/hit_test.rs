@@ -90,9 +90,17 @@ pub fn gradient_handle_positions(app: &FireCraft) -> Option<(Vec2, Vec2)> {
 }
 
 pub fn hit_test_gradient_handle(app: &FireCraft, doc_pos: Vec2) -> Option<GradientHandle> {
+    hit_test_gradient_handle_for_pointer(app, doc_pos, false)
+}
+
+pub fn hit_test_gradient_handle_for_pointer(
+    app: &FireCraft,
+    doc_pos: Vec2,
+    touch: bool,
+) -> Option<GradientHandle> {
     let (start, end) = gradient_handle_positions(app)?;
     let zoom = app.doc().zoom.max(0.1);
-    let tolerance = 12.0 / zoom;
+    let tolerance = (if touch { 18.0 } else { 12.0 }) / zoom;
     let start_distance = (start - doc_pos).length();
     let end_distance = (end - doc_pos).length();
     let start_hit = start_distance <= tolerance;
@@ -109,7 +117,7 @@ pub fn hit_test_gradient_handle(app: &FireCraft, doc_pos: Vec2) -> Option<Gradie
             if len_sq > f32::EPSILON {
                 let t = ((doc_pos - start).dot(ab) / len_sq).clamp(0.0, 1.0);
                 let proj = start + ab * t;
-                if (doc_pos - proj).length() <= 7.0 / zoom {
+                if (doc_pos - proj).length() <= (if touch { 12.0 } else { 7.0 }) / zoom {
                     return Some(GradientHandle::Bar);
                 }
             }
@@ -120,6 +128,14 @@ pub fn hit_test_gradient_handle(app: &FireCraft, doc_pos: Vec2) -> Option<Gradie
 
 /// Check if `doc_pos` hits the CS6 amber diamond Auto Shape control handle.
 pub fn hit_test_auto_handle(app: &FireCraft, doc_pos: Vec2) -> Option<usize> {
+    hit_test_auto_handle_for_pointer(app, doc_pos, false)
+}
+
+pub fn hit_test_auto_handle_for_pointer(
+    app: &FireCraft,
+    doc_pos: Vec2,
+    touch: bool,
+) -> Option<usize> {
     let idx = app.selected?;
     let obj = app
         .doc()
@@ -128,7 +144,7 @@ pub fn hit_test_auto_handle(app: &FireCraft, doc_pos: Vec2) -> Option<usize> {
         .get(app.selected_layer)
         .and_then(|l| l.objects.get(idx))?;
     let (kind_id, h_pos) = super::auto_handle_for(obj)?;
-    let tol = 9.0 / app.doc().zoom.max(0.1);
+    let tol = (if touch { 16.0 } else { 9.0 }) / app.doc().zoom.max(0.1);
     if (h_pos - doc_pos).length() <= tol {
         Some(kind_id)
     } else {
@@ -139,21 +155,26 @@ pub fn hit_test_auto_handle(app: &FireCraft, doc_pos: Vec2) -> Option<usize> {
 /// Check if `doc_pos` hits the top-center rotation handle or an outer corner rotation zone
 /// of the currently selected object.
 pub fn hit_test_rotate_handle(app: &FireCraft, doc_pos: Vec2) -> bool {
+    hit_test_rotate_handle_for_pointer(app, doc_pos, false)
+}
+
+pub fn hit_test_rotate_handle_for_pointer(app: &FireCraft, doc_pos: Vec2, touch: bool) -> bool {
     let Some((lo, hi)) = app.selected_bounds() else {
         return false;
     };
     let sel = Rect::from_min_max(lo.to_pos2(), hi.to_pos2());
     let zoom = app.doc().zoom.max(0.1);
     let knob = super::rotate_handle_pos(sel, zoom);
-    if (knob.to_vec2() - doc_pos).length() <= 10.0 / zoom {
+    if (knob.to_vec2() - doc_pos).length() <= (if touch { 16.0 } else { 10.0 }) / zoom {
         return true;
     }
     // Corner-hover rotation: hovering just outside any of the 4 selection corners
     // (outside the resize handle square and outside the selection box) activates rotation.
-    if hit_test_handle(app, doc_pos).is_some() || sel.contains(doc_pos.to_pos2()) {
+    if hit_test_handle_for_pointer(app, doc_pos, touch).is_some() || sel.contains(doc_pos.to_pos2())
+    {
         return false;
     }
-    let corner_tol = 18.0 / zoom;
+    let corner_tol = (if touch { 24.0 } else { 18.0 }) / zoom;
     let handles = super::selection_handles(sel);
     [handles[0], handles[2], handles[4], handles[6]]
         .iter()
@@ -162,9 +183,13 @@ pub fn hit_test_rotate_handle(app: &FireCraft, doc_pos: Vec2) -> bool {
 
 /// Check if `doc_pos` hits one of the 8 resize handles of the currently selected object.
 pub fn hit_test_handle(app: &FireCraft, doc_pos: Vec2) -> Option<usize> {
+    hit_test_handle_for_pointer(app, doc_pos, false)
+}
+
+pub fn hit_test_handle_for_pointer(app: &FireCraft, doc_pos: Vec2, touch: bool) -> Option<usize> {
     let (lo, hi) = app.selected_bounds()?;
     let sel = Rect::from_min_max(lo.to_pos2(), hi.to_pos2());
-    let tol = 7.0 / app.doc().zoom.max(0.1);
+    let tol = (if touch { 14.0 } else { 7.0 }) / app.doc().zoom.max(0.1);
     for (i, h) in super::selection_handles(sel).iter().enumerate() {
         if (h.to_vec2() - doc_pos).length() <= tol {
             return Some(i);
@@ -176,6 +201,14 @@ pub fn hit_test_handle(app: &FireCraft, doc_pos: Vec2) -> Option<usize> {
 /// Return the closest editable cubic control handle on the selected path. Incoming handles are
 /// reported as `true`; outgoing handles are `false`.
 pub fn hit_test_path_control_handle(app: &FireCraft, doc_pos: Vec2) -> Option<(usize, bool)> {
+    hit_test_path_control_handle_for_pointer(app, doc_pos, false)
+}
+
+pub fn hit_test_path_control_handle_for_pointer(
+    app: &FireCraft,
+    doc_pos: Vec2,
+    touch: bool,
+) -> Option<(usize, bool)> {
     let obj = app.selected_subselect_object()?;
     let Shape::Path {
         points, handles, ..
@@ -183,7 +216,7 @@ pub fn hit_test_path_control_handle(app: &FireCraft, doc_pos: Vec2) -> Option<(u
     else {
         return None;
     };
-    let tolerance = 9.0 / app.doc().zoom.max(0.1);
+    let tolerance = (if touch { 16.0 } else { 9.0 }) / app.doc().zoom.max(0.1);
     let mut best: Option<(usize, bool, f32)> = None;
     for (index, (anchor, handle)) in points.iter().zip(handles).enumerate() {
         for (incoming, offset) in [(true, handle.incoming), (false, handle.outgoing)] {
@@ -332,10 +365,9 @@ fn hit_obj_with_zoom(obj: &Obj, p: Vec2, zoom: f32) -> bool {
                 .iter()
                 .any(|hole| hit_ring_stroke(hole, true))
         }
-        Shape::Text { at, text, size, .. } => {
-            let w = crate::doc::text_width(text, *size);
-            p.x >= at.x && p.x <= at.x + w && p.y >= at.y - size * 1.2 && p.y <= at.y
-        }
+        Shape::Text { .. } => obj
+            .unrotated_bounds()
+            .is_some_and(|(lo, hi)| p.x >= lo.x && p.x <= hi.x && p.y >= lo.y && p.y <= hi.y),
         Shape::Bitmap {
             at,
             pixels,

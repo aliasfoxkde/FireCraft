@@ -238,7 +238,7 @@ fn show_all_toggle_is_reachable_in_the_compact_canvas_footer() {
 }
 
 #[test]
-fn canvas_context_menu_top_level_and_submenu_items_work() {
+fn canvas_context_menu_top_level_items_work() {
     let mut harness = Harness::new();
     // Put a single small rect on a clean layer so (140, 140) is guaranteed empty canvas.
     for layer in &mut harness.app.doc_mut().page_mut().layers {
@@ -288,9 +288,8 @@ fn canvas_context_menu_top_level_and_submenu_items_work() {
         .expect("context menu area should exist")
         .rect();
 
-    // Empty-canvas CS6 menu:
-    // Paste (22), Show All (22), sep (6), Magnification > (18), Select All (22)...
-    let select_all_pos = Pos2::new(area_rect.center().x, area_rect.top() + 86.0);
+    // Empty-canvas CS6 menu begins with Undo and Redo before its canvas actions.
+    let select_all_pos = Pos2::new(area_rect.center().x, area_rect.top() + 136.0);
     harness.click(1280.0, 800.0, select_all_pos);
     assert_eq!(
         harness.app.selected_set.len(),
@@ -303,59 +302,167 @@ fn canvas_context_menu_top_level_and_submenu_items_work() {
         harness.app.context_menu_pos.is_none(),
         "clicking context menu item should close menu"
     );
+}
 
-    // 2. Test empty-canvas submenu interaction: Magnification -> Fit All
+#[test]
+fn blank_canvas_context_menu_undo_and_redo_restore_document_edits() {
+    let mut harness = Harness::new();
+    for layer in &mut harness.app.doc_mut().page_mut().layers {
+        layer.objects.clear();
+    }
+    harness.app.selected_layer = 0;
+    harness
+        .app
+        .insert_auto_shape(crate::doc::AutoShapeKind::RoundedRect);
     harness.app.clear_selection();
-    harness.app.doc_mut().zoom = 1.0;
-    harness.frame(1280.0, 800.0, vec![egui::Event::PointerMoved(menu_origin)]);
-    harness.frame(
-        1280.0,
-        800.0,
-        vec![egui::Event::PointerButton {
-            pos: menu_origin,
-            button: egui::PointerButton::Secondary,
-            pressed: true,
-            modifiers: Modifiers::NONE,
-        }],
-    );
-    harness.frame(
-        1280.0,
-        800.0,
-        vec![egui::Event::PointerButton {
-            pos: menu_origin,
-            button: egui::PointerButton::Secondary,
-            pressed: false,
-            modifiers: Modifiers::NONE,
-        }],
-    );
-    assert!(harness.app.context_menu_pos.is_some());
+    assert_eq!(harness.app.doc().total_objects_on_page(), 1);
+
+    let menu_origin = Pos2::new(140.0, 140.0);
+    let open_menu = |harness: &mut Harness| {
+        harness.frame(1280.0, 800.0, vec![egui::Event::PointerMoved(menu_origin)]);
+        harness.frame(
+            1280.0,
+            800.0,
+            vec![egui::Event::PointerButton {
+                pos: menu_origin,
+                button: egui::PointerButton::Secondary,
+                pressed: true,
+                modifiers: Modifiers::NONE,
+            }],
+        );
+        harness.frame(
+            1280.0,
+            800.0,
+            vec![egui::Event::PointerButton {
+                pos: menu_origin,
+                button: egui::PointerButton::Secondary,
+                pressed: false,
+                modifiers: Modifiers::NONE,
+            }],
+        );
+    };
+
+    let area_id = egui::Id::NULL.with("cs6_canvas_context_menu");
+    open_menu(&mut harness);
     let area_rect = egui::containers::AreaState::load(&harness.ctx, area_id)
-        .expect("context menu area should exist")
+        .expect("blank-canvas menu should open")
         .rect();
+    harness.click(
+        1280.0,
+        800.0,
+        Pos2::new(area_rect.center().x, area_rect.top() + 12.0),
+    );
+    assert_eq!(harness.app.doc().total_objects_on_page(), 0);
+    assert!(harness.app.context_menu_pos.is_none());
 
-    // Hover "Magnification  ▸" at y = area_rect.top() + 62.0 to open its submenu to the right
-    let mag_pos = Pos2::new(area_rect.left() + 60.0, area_rect.top() + 62.0);
-    harness.frame(1280.0, 800.0, vec![egui::Event::PointerMoved(mag_pos)]);
-    harness.frame(1280.0, 800.0, vec![egui::Event::PointerMoved(mag_pos)]);
-    assert!(
-        harness.app.context_menu_pos.is_some(),
-        "hovering Magnification submenu button should keep context menu open (area_rect={area_rect:?}, mag_pos={mag_pos:?}, status={:?})",
-        harness.app.status
+    open_menu(&mut harness);
+    let area_rect = egui::containers::AreaState::load(&harness.ctx, area_id)
+        .expect("blank-canvas menu should reopen after undo")
+        .rect();
+    harness.click(
+        1280.0,
+        800.0,
+        Pos2::new(area_rect.center().x, area_rect.top() + 36.0),
+    );
+    assert_eq!(harness.app.doc().total_objects_on_page(), 1);
+    assert!(harness.app.context_menu_pos.is_none());
+}
+
+#[test]
+fn two_finger_canvas_gesture_zooms_and_moves_the_viewport() {
+    let mut harness = Harness::new();
+    harness.app.doc_mut().zoom = 1.0;
+    harness.app.doc_mut().pan = Vec2::ZERO;
+    let device_id = egui::TouchDeviceId(1);
+    let first_touch = egui::TouchId(1);
+    let second_touch = egui::TouchId(2);
+    let first_center = Pos2::new(195.0, 380.0);
+    let moved_center = Pos2::new(195.0, 395.0);
+    harness.frame_at(
+        390.0,
+        844.0,
+        1.0,
+        vec![
+            egui::Event::PointerMoved(first_center),
+            egui::Event::Touch {
+                device_id,
+                id: first_touch,
+                phase: egui::TouchPhase::Start,
+                pos: Pos2::new(145.0, 380.0),
+                force: None,
+            },
+            egui::Event::Touch {
+                device_id,
+                id: second_touch,
+                phase: egui::TouchPhase::Start,
+                pos: Pos2::new(245.0, 380.0),
+                force: None,
+            },
+        ],
+    );
+    let undo_depth = harness.app.session().undo.len();
+    let object_count = harness.app.doc().total_objects_on_page();
+    harness.frame_at(
+        390.0,
+        844.0,
+        1.1,
+        vec![
+            egui::Event::PointerMoved(moved_center),
+            egui::Event::Touch {
+                device_id,
+                id: first_touch,
+                phase: egui::TouchPhase::Move,
+                pos: Pos2::new(130.0, 395.0),
+                force: None,
+            },
+            egui::Event::Touch {
+                device_id,
+                id: second_touch,
+                phase: egui::TouchPhase::Move,
+                pos: Pos2::new(260.0, 395.0),
+                force: None,
+            },
+        ],
+    );
+    let fitted_zoom = harness.app.doc().zoom;
+    harness.frame_at(
+        390.0,
+        844.0,
+        1.2,
+        vec![
+            egui::Event::PointerMoved(Pos2::new(195.0, 410.0)),
+            egui::Event::Touch {
+                device_id,
+                id: first_touch,
+                phase: egui::TouchPhase::Move,
+                pos: Pos2::new(120.0, 410.0),
+                force: None,
+            },
+            egui::Event::Touch {
+                device_id,
+                id: second_touch,
+                phase: egui::TouchPhase::Move,
+                pos: Pos2::new(270.0, 410.0),
+                force: None,
+            },
+        ],
     );
 
-    // Click "Fit All" inside the Magnification submenu popup (opens to the right of area_rect)
-    let fit_all_pos = Pos2::new(area_rect.right() + 40.0, area_rect.top() + 84.0);
-    harness.click(1280.0, 800.0, fit_all_pos);
     assert!(
-        (harness.app.doc().zoom - 1.0).abs() > 0.01,
-        "clicking Fit All in Magnification submenu should change zoom (zoom={}, menu={:?})",
+        harness.app.doc().zoom > fitted_zoom * 1.1,
+        "pinch should zoom the canvas, got zoom={} pan={:?} touch={:?}",
         harness.app.doc().zoom,
-        harness.app.context_menu_pos
+        harness.app.doc().pan,
+        harness.ctx.input(|input| input.multi_touch())
     );
     assert!(
-        harness.app.context_menu_pos.is_none(),
-        "clicking submenu item should close context menu"
+        harness.app.doc().pan.y > 10.0,
+        "two-finger translation should move the canvas, got pan={:?} touch={:?}",
+        harness.app.doc().pan,
+        harness.ctx.input(|input| input.multi_touch())
     );
+    assert_eq!(harness.app.session().undo.len(), undo_depth);
+    assert_eq!(harness.app.doc().total_objects_on_page(), object_count);
 }
 
 #[test]

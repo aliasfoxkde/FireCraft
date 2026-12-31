@@ -1,8 +1,8 @@
 # Release roadmap — v0.4.9 through v0.5.0
 
-**Updated:** 2026-12-29  
+**Updated:** 2026-12-30  
 **Starting baseline:** published `v0.4.9` (2026-12-28) + 20 commits on `origin/main` (`b0474132`, live on GitHub Pages)  
-**Status:** `v0.4.8` and `v0.4.9` are published; next SemVer decision is `v0.4.9-patch.2` (or `v0.4.10` Code Quality Refinement & Audit Pass).
+**Status:** `v0.4.8`, `v0.4.9`, and `v0.4.10` are published (tag `v0.4.10` on `e09f02f1`). `v0.5.0` is held until the v0.4.10–v0.4.13 gates pass.
 
 > **SemVer note on `v0.4.9.2`:** Cargo, `xtask stamp`, and `.github/workflows/release.yml` enforce 3-part SemVer (`X.Y.Z`), and `app/src/product_copy.rs` reserves the 4th segment (`.N`) for git-commit patch counts since the last tag. Do not stamp `0.4.9.2` into `Cargo.toml`; use `v0.4.9-patch.2` (pre-release on the `v0.4.9` line) or promote directly to `v0.4.10`.
 
@@ -65,6 +65,8 @@ Source and published release are different states. The tag/source version is not
 ## v0.4.10 — Code Quality Refinement & Audit Pass
 
 **Theme:** Consolidate, reduce risk and improve maintainability after the extension/integration expansion.
+
+**Status (2026-12-30):** Released. PR #477 squash-merged (`e09f02f1`) on exact-head green CI; annotated tag `v0.4.10` cut and pushed; release workflow producing desktop + web artifacts. Version stamped to `0.4.10` across 19 manifests, changelog regenerated (145 entries), release notes at `docs/releases/v0.4.10.md`. Stale branches pruned (`work/application-bridge-foundation-2026-12-26`, `work/mobile-experience-2026-12-26`, `work/orbit-context-menu-extension-2026-12-26`, `work/orbit-context-menu-integration-2026-12-29`).
 
 ### Scope
 

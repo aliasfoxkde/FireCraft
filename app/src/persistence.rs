@@ -2,7 +2,7 @@
 //!
 //! FireCraft keeps the window chrome (panel layout, docks, theme, grid/snap
 //! flags) and the open documents in an automatic snapshot, so a refresh or
-//! restart returns to where the user left off.
+//! restart can return to where the user left off.
 //!
 //! Storage is per-target:
 //! - WASM: `localStorage` key `firecraft:workspace` (survives refresh; the
@@ -13,11 +13,10 @@
 //!   `%APPDATA%\FireCraft\workspace.json` on Windows).
 //!
 //! The snapshot deliberately stores no transient UI state (menus, dialogs,
-//! drags, splash). On WASM, documents larger than [`MAX_DOC_BYTES`] degrade
-//! to a workspace-only snapshot to stay inside localStorage's ~5 MB quota:
-//! a refresh still restores the layout, and the app status line names what
-//! was skipped. Native snapshots are plain files with no quota, so they are
-//! always saved in full.
+//! drags, splash). On WASM, autosave is refused when the snapshot exceeds
+//! [`MAX_DOC_BYTES`], keeping the previous localStorage value intact and
+//! asking the user to export before closing. Native snapshots are plain files
+//! with no quota, so they are always saved in full.
 
 use serde::{Deserialize, Serialize};
 
@@ -27,8 +26,8 @@ use crate::theme::{Palette, ThemeMode};
 
 /// Bump when the snapshot shape changes; older snapshots are discarded.
 pub const SNAPSHOT_VERSION: u32 = 1;
-/// Cap on the JSON size of the documents section before a WASM save degrades
-/// to workspace-only. Keeps us under localStorage's ~5 MB budget with
+/// Cap on the JSON size at which WASM autosave is refused to preserve the
+/// previous snapshot. Keeps us under localStorage's ~5 MB budget with
 /// headroom. Native file storage has no quota and never applies this cap.
 pub const MAX_DOC_BYTES: usize = 4_500_000;
 #[cfg(target_arch = "wasm32")]
@@ -47,6 +46,22 @@ fn default_ai_max_history_turns() -> usize {
 }
 fn default_ai_system_prompt() -> String {
     "You are FireCraft's design assistant. Answer concisely and use the supplied editor context. Never claim to have changed the document.".to_string()
+}
+
+fn default_extensions_global_enabled() -> bool {
+    true
+}
+
+fn default_community_manifests_allowed() -> bool {
+    true
+}
+
+fn default_manifest_verification_required() -> bool {
+    true
+}
+
+fn default_snap_rotation_angles() -> bool {
+    true
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -77,6 +92,8 @@ struct WorkspaceSnapshot {
     show_guides: bool,
     snap_to_grid: bool,
     snap_to_objects: bool,
+    #[serde(default = "default_snap_rotation_angles")]
+    snap_rotation_angles: bool,
     infinite_canvas: bool,
     #[serde(default)]
     ai_base_url: String,
@@ -102,6 +119,14 @@ struct WorkspaceSnapshot {
     mcp_third_party_servers: Vec<(String, String, bool)>,
     #[serde(default)]
     enabled_extensions: Vec<String>,
+    #[serde(default)]
+    extension_settings: std::collections::BTreeMap<String, serde_json::Value>,
+    #[serde(default = "default_extensions_global_enabled")]
+    extensions_global_enabled: bool,
+    #[serde(default = "default_community_manifests_allowed")]
+    ext_allow_community_manifests: bool,
+    #[serde(default = "default_manifest_verification_required")]
+    ext_require_manifest_verify: bool,
     #[serde(default)]
     installed_community_extensions: Vec<PersistedCommunityExtension>,
     documents: Vec<Document>,
@@ -185,6 +210,7 @@ fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
     app.show_guides = snap.show_guides;
     app.snap_to_grid = snap.snap_to_grid;
     app.snap_to_objects = snap.snap_to_objects;
+    app.snap_rotation_angles = snap.snap_rotation_angles;
     app.infinite_canvas = snap.infinite_canvas;
     app.ai_base_url = snap.ai_base_url.clone();
     app.ai_model = snap.ai_model.clone();
@@ -218,6 +244,10 @@ fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
         app.api_config = restored;
     }
     app.mcp_third_party_servers = snap.mcp_third_party_servers.clone();
+    app.code_workspace
+        .set_extensions_global_enabled(snap.extensions_global_enabled);
+    app.code_workspace.ext_allow_community_manifests = snap.ext_allow_community_manifests;
+    app.code_workspace.ext_require_manifest_verify = snap.ext_require_manifest_verify;
     for ce in &snap.installed_community_extensions {
         if !app.code_workspace.extensions.iter().any(|e| e.id == ce.id) {
             app.code_workspace
@@ -241,6 +271,12 @@ fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
             ext.enabled = true;
         }
     }
+    for (id, setting) in &snap.extension_settings {
+        let _ = app
+            .code_workspace
+            .set_extension_setting(id, setting.clone());
+    }
+    crate::panels::code_workspace::restore_hybrid_editor_settings(&mut app.code_workspace);
     app.last_workspace_sig = workspace_sig(app);
     app.last_saved_doc_sig = doc_revision_sig(app);
 
@@ -293,6 +329,7 @@ fn build_workspace_snapshot(
         show_guides: app.show_guides,
         snap_to_grid: app.snap_to_grid,
         snap_to_objects: app.snap_to_objects,
+        snap_rotation_angles: app.snap_rotation_angles,
         infinite_canvas: app.infinite_canvas,
         ai_base_url: app.ai_base_url.clone(),
         ai_model: app.ai_model.clone(),
@@ -312,6 +349,10 @@ fn build_workspace_snapshot(
             .filter(|e| e.enabled)
             .map(|e| e.id.clone())
             .collect(),
+        extension_settings: app.code_workspace.extension_settings.clone(),
+        extensions_global_enabled: app.code_workspace.extensions_global_enabled,
+        ext_allow_community_manifests: app.code_workspace.ext_allow_community_manifests,
+        ext_require_manifest_verify: app.code_workspace.ext_require_manifest_verify,
         installed_community_extensions: app
             .code_workspace
             .extensions
@@ -331,9 +372,10 @@ fn build_workspace_snapshot(
 }
 
 /// Serialized workspace JSON (workspace + documents). On WASM, documents are
-/// dropped when they exceed [`MAX_DOC_BYTES`] so the snapshot stays inside
-/// localStorage's budget; that mode returns `documents_skipped = true`.
-/// Native snapshots are files with no quota and are always saved in full.
+/// dropped when they exceed [`MAX_DOC_BYTES`] so the candidate stays inside
+/// localStorage's budget; `documents_skipped` makes the save adapter refuse
+/// that incomplete candidate. Native snapshots are files with no quota and
+/// are always serialized in full.
 fn serialize_snapshot(app: &FireCraft) -> (String, bool) {
     let docs: Vec<Document> = app.sessions.iter().map(|s| s.doc.clone()).collect();
     let (documents, active_doc) = normalized_documents(&docs, app.active_session);
@@ -475,13 +517,88 @@ fn write_stored(json: &str) -> Result<(), String> {
     }
 }
 
+fn write_snapshot_with(
+    json: &str,
+    documents_skipped: bool,
+    write: impl FnOnce(&str) -> Result<(), String>,
+) -> Result<(), String> {
+    if documents_skipped {
+        return Err(format!(
+            "Document data exceeds the browser autosave limit ({MAX_DOC_BYTES} bytes); the previous snapshot was kept. Export the document before closing."
+        ));
+    }
+    write(json)
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 fn write_stored_to(path: &std::path::Path, json: &str) -> Result<(), String> {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)
-            .map_err(|e| format!("Could not create config directory: {e}"))?;
+    use std::io::Write;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+
+    let parent = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| std::path::Path::new("."));
+    std::fs::create_dir_all(parent)
+        .map_err(|e| format!("Could not create config directory: {e}"))?;
+
+    let name = path
+        .file_name()
+        .map(|name| name.to_string_lossy())
+        .unwrap_or_else(|| std::borrow::Cow::Borrowed("workspace.json"));
+    let mut last_error = None;
+    for _ in 0..16 {
+        let sequence = TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
+        let temporary = parent.join(format!(".{name}.{}.{}.tmp", std::process::id(), sequence));
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let mut file = match options.open(&temporary) {
+            Ok(file) => file,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                last_error = Some(error);
+                continue;
+            }
+            Err(error) => {
+                return Err(format!(
+                    "Could not create temporary workspace snapshot: {error}"
+                ));
+            }
+        };
+
+        let result = file
+            .write_all(json.as_bytes())
+            .and_then(|()| file.sync_all())
+            .and_then(|()| {
+                drop(file);
+                std::fs::rename(&temporary, path)
+            });
+        if let Err(error) = result {
+            let _ = std::fs::remove_file(&temporary);
+            return Err(format!(
+                "Could not atomically replace workspace snapshot: {error}"
+            ));
+        }
+
+        #[cfg(unix)]
+        if let Ok(directory) = std::fs::File::open(parent) {
+            let _ = directory.sync_all();
+        }
+        return Ok(());
     }
-    std::fs::write(path, json).map_err(|e| format!("Could not write workspace snapshot: {e}"))
+
+    Err(format!(
+        "Could not create a unique temporary workspace snapshot: {}",
+        last_error
+            .map(|error| error.to_string())
+            .unwrap_or_else(|| "temporary name attempts exhausted".to_string())
+    ))
 }
 
 /// Browser-side `firecraft:dirty` flag read by the `beforeunload` save prompt.
@@ -594,7 +711,7 @@ pub fn backup_and_migrate_file(
     let raw = std::fs::read_to_string(path)
         .map_err(|e| format!("Could not read snapshot for migration: {e}"))?;
     let bak = path.with_extension("json.bak");
-    std::fs::write(&bak, &raw).map_err(|e| format!("Could not write recoverable backup: {e}"))?;
+    write_stored_to(&bak, &raw).map_err(|e| format!("Could not write recoverable backup: {e}"))?;
     restore_str_with_migration(&raw, app)?;
     let (migrated_json, _) = serialize_snapshot(app);
     write_stored_to(path, &migrated_json)?;
@@ -671,8 +788,12 @@ pub fn doc_revision_sig(app: &FireCraft) -> u64 {
 
 /// Save the snapshot to storage. Returns `true` when a snapshot was written.
 pub fn save(app: &mut FireCraft) -> bool {
+    save_with_writer(app, write_stored)
+}
+
+fn save_with_writer(app: &mut FireCraft, write: impl FnOnce(&str) -> Result<(), String>) -> bool {
     let (json, documents_skipped) = serialize_snapshot(app);
-    match write_stored(&json) {
+    match write_snapshot_with(&json, documents_skipped, write) {
         Ok(()) => {
             if documents_skipped {
                 app.status = format!(
@@ -685,7 +806,10 @@ pub fn save(app: &mut FireCraft) -> bool {
             true
         }
         Err(err) => {
-            app.status = format!("Auto-save failed: {err}");
+            let error_msg = format!("Auto-save failed: {err}");
+            app.status = error_msg.clone();
+            app.log_error(error_msg);
+            set_flag_once(app, true);
             false
         }
     }
@@ -697,7 +821,7 @@ pub fn maybe_persist(app: &mut FireCraft, now: f64) {
     let ws_changed = workspace_sig(app) != app.last_workspace_sig;
     let doc_changed = doc_revision_sig(app) != app.last_saved_doc_sig;
     let docs_dirty = any_docs_dirty(app);
-    set_flag_once(app, docs_dirty);
+    set_flag_once(app, docs_dirty || ws_changed || doc_changed);
     if !ws_changed && !doc_changed {
         return;
     }
@@ -746,6 +870,11 @@ mod tests {
             "http://127.0.0.1:9876".to_string(),
             true,
         )];
+        app.code_workspace
+            .set_extension_enabled("core.diagram-studio", true);
+        app.code_workspace.set_extensions_global_enabled(false);
+        app.code_workspace.ext_allow_community_manifests = false;
+        app.code_workspace.ext_require_manifest_verify = false;
         app.api_config.bearer_token = "test-token-123".to_string();
         app.api_config.port = 17421;
         app.custom_canvas_presets = vec![("Hero".to_string(), 1200.0, 628.0)];
@@ -778,6 +907,14 @@ mod tests {
         );
         assert_eq!(restored.mcp_third_party_servers.len(), 1);
         assert_eq!(restored.mcp_third_party_servers[0].0, "local-tools");
+        assert!(!restored.code_workspace.extensions_global_enabled);
+        assert!(!restored.code_workspace.ext_allow_community_manifests);
+        assert!(!restored.code_workspace.ext_require_manifest_verify);
+        assert!(
+            !restored
+                .code_workspace
+                .extension_enabled("core.diagram-studio")
+        );
         assert_eq!(restored.api_config.bearer_token, "test-token-123");
         assert_eq!(restored.api_config.port, 17421);
         assert_eq!(
@@ -788,10 +925,125 @@ mod tests {
     }
 
     #[test]
+    fn native_snapshot_write_replaces_the_previous_file() {
+        let path = temp_path("atomic-replace");
+        let _ = std::fs::remove_file(&path);
+        write_stored_to(&path, "previous").expect("write initial snapshot");
+        write_stored_to(&path, "replacement").expect("replace snapshot");
+
+        assert_eq!(
+            std::fs::read_to_string(&path).expect("read replacement"),
+            "replacement"
+        );
+        std::fs::remove_file(path).ok();
+    }
+
+    #[test]
+    fn failed_native_snapshot_replace_keeps_destination_and_cleans_temporary_file() {
+        let path = temp_path("atomic-failure");
+        let _ = std::fs::remove_dir_all(&path);
+        std::fs::create_dir_all(&path).expect("create destination directory");
+        let marker = path.join("keep.txt");
+        std::fs::write(&marker, "preserve").expect("write destination marker");
+
+        let error =
+            write_stored_to(&path, "replacement").expect_err("directory cannot be replaced");
+
+        assert!(error.contains("Could not atomically replace workspace snapshot"));
+        assert_eq!(
+            std::fs::read_to_string(&marker).expect("read marker"),
+            "preserve"
+        );
+        let parent = path.parent().expect("temporary directory parent");
+        let prefix = format!(
+            ".{}.{}.",
+            path.file_name()
+                .expect("destination file name")
+                .to_string_lossy(),
+            std::process::id()
+        );
+        assert!(
+            std::fs::read_dir(parent)
+                .expect("read temp directory")
+                .all(|entry| !entry
+                    .expect("read directory entry")
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with(&prefix)),
+            "failed replacement must remove its temporary file"
+        );
+        std::fs::remove_dir_all(path).ok();
+    }
+
+    #[test]
+    fn oversized_browser_snapshot_keeps_previous_storage_value() {
+        let mut wrote = false;
+        let error = write_snapshot_with("workspace-only", true, |_| {
+            wrote = true;
+            Ok(())
+        })
+        .expect_err("oversized document cannot be autosaved without its content");
+
+        assert!(!wrote);
+        assert!(error.contains("previous snapshot was kept"));
+        assert!(error.contains("Export the document before closing"));
+    }
+
+    #[test]
+    fn pending_workspace_change_marks_snapshot_dirty_before_debounce() {
+        let mut app = FireCraft::new(None);
+        app.last_workspace_sig = workspace_sig(&app);
+        app.last_saved_doc_sig = doc_revision_sig(&app);
+        app.last_persist = 0.0;
+        app.show_grid = !app.show_grid;
+
+        maybe_persist(&mut app, 1.0);
+
+        assert!(app.last_dirty_flag);
+        assert!(has_pending_changes(&app, 1.0));
+    }
+
+    #[test]
+    fn failed_workspace_snapshot_keeps_browser_dirty_guard_enabled() {
+        let mut app = FireCraft::new(None);
+        app.last_workspace_sig = workspace_sig(&app);
+        app.last_saved_doc_sig = doc_revision_sig(&app);
+        app.last_dirty_flag = false;
+        app.show_grid = !app.show_grid;
+
+        let saved = save_with_writer(&mut app, |_| Err("storage unavailable".to_string()));
+
+        assert!(!saved);
+        assert!(app.last_dirty_flag);
+        assert!(app.status.contains("storage unavailable"));
+    }
+
+    #[test]
+    fn successful_workspace_snapshot_clears_dirty_guard_without_dirty_documents() {
+        let mut app = FireCraft::new(None);
+        app.last_workspace_sig = workspace_sig(&app);
+        app.last_saved_doc_sig = doc_revision_sig(&app);
+        app.last_dirty_flag = true;
+        app.show_grid = !app.show_grid;
+
+        let saved = save_with_writer(&mut app, |_| Ok(()));
+
+        assert!(saved);
+        assert!(!app.last_dirty_flag);
+        assert_eq!(app.last_workspace_sig, workspace_sig(&app));
+    }
+
+    #[test]
     fn diagram_studio_opt_in_preference_survives_workspace_restart() {
         let mut app = FireCraft::new(None);
         app.code_workspace
             .set_extension_enabled("core.diagram-studio", true);
+        app.code_workspace
+            .set_extension_setting(
+                "core.diagram-studio",
+                serde_json::json!({"snap_angles": [0, 45, 90, 180, 270]}),
+            )
+            .expect("bundled extension accepts settings");
 
         let (json, skipped) = serialize_snapshot(&app);
         assert!(!skipped);
@@ -806,6 +1058,51 @@ mod tests {
                 .extension_enabled("core.diagram-studio")
         );
         assert!(!restored.code_workspace.diagram_studio.open);
+        assert_eq!(
+            restored
+                .code_workspace
+                .extension_settings
+                .get("core.diagram-studio"),
+            Some(&serde_json::json!({"snap_angles": [0, 45, 90, 180, 270]}))
+        );
+    }
+
+    #[test]
+    fn simple_sculpt3d_opt_in_preference_survives_workspace_restart() {
+        let mut app = FireCraft::new(None);
+        assert!(!app.code_workspace.extension_enabled("core.simple-sculpt3d"));
+        app.code_workspace
+            .set_extension_enabled("core.simple-sculpt3d", true);
+        app.code_workspace.simple_sculpt3d_open = true;
+
+        let (json, skipped) = serialize_snapshot(&app);
+        assert!(!skipped);
+        let snapshot: WorkspaceSnapshot =
+            serde_json::from_str(&json).expect("workspace snapshot parses");
+        let mut restored = FireCraft::new(None);
+        apply(&mut restored, &snapshot);
+
+        assert!(
+            restored
+                .code_workspace
+                .extension_enabled("core.simple-sculpt3d")
+        );
+        assert!(!restored.code_workspace.simple_sculpt3d_open);
+    }
+
+    #[test]
+    fn extension_settings_change_workspace_signature_without_mutating_document() {
+        let mut app = FireCraft::new(None);
+        let original_signature = workspace_sig(&app);
+        assert!(!app.session().is_dirty());
+
+        app.code_workspace
+            .set_extension_setting("core.notebook", serde_json::json!({"autosave_minutes": 15}))
+            .expect("installed extension accepts settings");
+
+        assert_ne!(workspace_sig(&app), original_signature);
+        assert!(!app.session().is_dirty());
+        assert!(app.session().undo.is_empty());
     }
 
     #[test]
@@ -840,10 +1137,12 @@ mod tests {
         obj.remove("ai_base_url");
         obj.remove("ai_model");
         obj.remove("ai_style_override");
+        obj.remove("extension_settings");
         let snap: WorkspaceSnapshot =
             serde_json::from_str(&value.to_string()).expect("older snapshots stay readable");
         assert!(snap.ai_base_url.is_empty());
         assert_eq!(snap.ai_style_override, None);
+        assert!(snap.extension_settings.is_empty());
     }
 
     #[test]
@@ -923,6 +1222,10 @@ mod tests {
         obj.insert("version".to_string(), serde_json::Value::from(0u32));
         obj.remove("infinite_canvas");
         obj.remove("show_guides");
+        obj.remove("extensions_global_enabled");
+        obj.remove("ext_allow_community_manifests");
+        obj.remove("ext_require_manifest_verify");
+        obj.remove("snap_rotation_angles");
         let v0_json = serde_json::to_string(&val).expect("serialize v0");
 
         let mut restored = FireCraft::new(None);
@@ -930,6 +1233,10 @@ mod tests {
         assert!(restore_str_with_migration(&v0_json, &mut restored).expect("v0 migrates"));
         assert!(!restored.infinite_canvas);
         assert!(restored.show_guides);
+        assert!(restored.code_workspace.extensions_global_enabled);
+        assert!(restored.code_workspace.ext_allow_community_manifests);
+        assert!(restored.code_workspace.ext_require_manifest_verify);
+        assert!(restored.snap_rotation_angles);
     }
 
     #[test]

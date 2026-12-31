@@ -81,6 +81,9 @@ pub struct ExtensionManagerState {
     pub mxi_draft: String,
     pub install_status: String,
     pub mxp_packages: Vec<MxpPackage>,
+    pub settings_draft_id: Option<String>,
+    pub settings_draft: String,
+    pub settings_status: String,
 }
 
 fn decode_xml_entities(input: &str) -> String {
@@ -464,6 +467,11 @@ pub fn extension_manager_window(app: &mut FireCraft) {
                         .desired_width(170.0)
                         .hint_text("Search here…"),
                 );
+                if !app.code_workspace.ext_manager.search.is_empty()
+                    && ui.small_button("×").on_hover_text("Clear search").clicked()
+                {
+                    app.code_workspace.ext_manager.search.clear();
+                }
             });
         });
 
@@ -915,6 +923,23 @@ pub fn extension_manager_window(app: &mut FireCraft) {
                     .as_deref()
                     .and_then(|k| rows.iter().find(|r| r.key == k))
                     .or_else(|| rows.first());
+                let selected_bundle_id = selected_row
+                    .and_then(|row| row.key.strip_prefix("fc:"))
+                    .map(str::to_owned);
+                if let Some(id) = selected_bundle_id.as_deref()
+                    && app.code_workspace.ext_manager.settings_draft_id.as_deref() != Some(id)
+                {
+                    let current = app
+                        .code_workspace
+                        .extension_settings
+                        .get(id)
+                        .cloned()
+                        .unwrap_or_else(|| serde_json::json!({}));
+                    app.code_workspace.ext_manager.settings_draft =
+                        serde_json::to_string_pretty(&current).unwrap_or_else(|_| "{}".to_string());
+                    app.code_workspace.ext_manager.settings_draft_id = Some(id.to_owned());
+                    app.code_workspace.ext_manager.settings_status.clear();
+                }
                 Frame::new()
                     .fill(p.panel_alt)
                     .stroke(Stroke::new(1.0, p.stroke))
@@ -952,6 +977,69 @@ pub fn extension_manager_window(app: &mut FireCraft) {
                                                 .small()
                                                 .color(p.text_dim),
                                         );
+                                    }
+                                    if let Some(id) = selected_bundle_id.as_deref() {
+                                        ui.add_space(6.0);
+                                        ui.label(
+                                            RichText::new("Extension Settings (JSON data)")
+                                                .small()
+                                                .strong()
+                                                .color(p.text_dim),
+                                        );
+                                        ui.add(
+                                            egui::TextEdit::multiline(
+                                                &mut app.code_workspace.ext_manager.settings_draft,
+                                            )
+                                            .desired_rows(3)
+                                            .desired_width(f32::INFINITY)
+                                            .font(egui::FontId::monospace(10.5))
+                                            .hint_text("{}"),
+                                        );
+                                        if ui.small_button("Save Extension Settings").clicked() {
+                                            let draft = app
+                                                .code_workspace
+                                                .ext_manager
+                                                .settings_draft
+                                                .clone();
+                                            match serde_json::from_str::<serde_json::Value>(&draft) {
+                                                Ok(value) => {
+                                                    match app
+                                                        .code_workspace
+                                                        .set_extension_setting(id, value)
+                                                    {
+                                                        Ok(()) => {
+                                                            app.code_workspace
+                                                                .ext_manager
+                                                                .settings_status =
+                                                                "Settings saved".to_string();
+                                                        }
+                                                        Err(err) => {
+                                                            app.code_workspace
+                                                                .ext_manager
+                                                                .settings_status = err;
+                                                        }
+                                                    }
+                                                }
+                                                Err(err) => {
+                                                    app.code_workspace.ext_manager.settings_status =
+                                                        format!("Invalid JSON: {err}");
+                                                }
+                                            }
+                                        }
+                                        if !app
+                                            .code_workspace
+                                            .ext_manager
+                                            .settings_status
+                                            .is_empty()
+                                        {
+                                            ui.label(
+                                                RichText::new(
+                                                    &app.code_workspace.ext_manager.settings_status,
+                                                )
+                                                .small()
+                                                .color(p.accent),
+                                            );
+                                        }
                                     }
                                     if !row.files.is_empty() {
                                         ui.add_space(3.0);

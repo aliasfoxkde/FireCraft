@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "core.whiteboard",
+  "version": "0.1.0",
+  "api_major": 1,
+  "name": "Whiteboard",
+  "author": "FireCraft Core",
+  "description": "A compact canvas-first whiteboard toolbar for sketching, notes, shapes, and lines.",
+  "bundled": true,
+  "default_enabled": false,
+  "targets": ["native", "wasm"],
+  "capabilities": ["document-read-summary", "document-write-active-layer"]
+}

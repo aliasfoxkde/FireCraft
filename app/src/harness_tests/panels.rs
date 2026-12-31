@@ -408,3 +408,33 @@ fn collapse_chevrons_work_with_a_single_click() {
         "Panels toggle did not expand every group"
     );
 }
+
+#[test]
+fn bottom_dock_tab_round_trips_do_not_ratchet_height() {
+    let mut harness = Harness::new();
+    harness.app.show_welcome = false;
+    harness.frame(1360.0, 860.0, Vec::new());
+    harness.frame(1360.0, 860.0, Vec::new());
+
+    let start = harness.app.bottom_height;
+    let mut heights = vec![start];
+    for _ in 0..10 {
+        let sym = harness
+            .widget_rect("Show Symbol Properties")
+            .expect("Symbol Properties tab is laid out");
+        harness.click(1360.0, 860.0, sym.center());
+        harness.frame(1360.0, 860.0, Vec::new());
+        heights.push(harness.app.bottom_height);
+        let props = harness
+            .widget_rect("Show Properties")
+            .expect("Properties tab is laid out");
+        harness.click(1360.0, 860.0, props.center());
+        harness.frame(1360.0, 860.0, Vec::new());
+        heights.push(harness.app.bottom_height);
+    }
+    let end = *heights.last().expect("heights recorded");
+    assert!(
+        (end - start).abs() <= 0.5,
+        "bottom dock ratcheted {start} -> {end} over 10 round-trips; trace: {heights:?}"
+    );
+}

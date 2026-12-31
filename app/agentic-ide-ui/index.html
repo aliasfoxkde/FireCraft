@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; frame-src 'self'; base-uri 'self'; form-action 'self'" />
+  <title>FireCraft Agentic IDE</title>
+</head>
+<body>
+  <main id="ide-root">
+    <section id="firecraft-agentic-ide" aria-label="FireCraft Agentic IDE">
+      <header class="ide-bar">
+        <strong>FireCraft Agentic IDE</strong>
+        <a class="ide-licenses" href="./licenses/Monaco-ThirdPartyNotices.txt" target="_blank" rel="noopener">Editor licenses</a>
+        <div class="ide-actions">
+          <button type="button" data-action="new">New</button>
+          <button type="button" data-action="open">Open</button>
+          <button type="button" data-action="save">Save</button>
+          <button type="button" data-action="preview">Preview</button>
+          <button type="button" data-action="settings">Settings</button>
+          <span id="ide-save-state" aria-live="polite">Ready</span>
+          <button type="button" data-action="close" aria-label="Close Agentic IDE">Close</button>
+        </div>
+      </header>
+      <nav class="ide-filebar">
+        <input id="ide-filename" aria-label="File name" value="index.html" maxlength="120" />
+        <select id="ide-language" aria-label="Language"></select>
+        <input id="ide-file-input" type="file" hidden />
+      </nav>
+      <main class="ide-main">
+        <div id="ide-editor" class="ide-editor" aria-label="Code editor"></div>
+        <iframe id="ide-preview" class="ide-preview" title="Code preview" sandbox="allow-scripts" hidden></iframe>
+      </main>
+      <dialog id="ide-settings" class="ide-settings">
+        <form method="dialog">
+          <h2>Editor settings</h2>
+          <label>Autosave every
+            <input id="ide-autosave" type="number" min="1" max="120" step="1" value="15" /> minutes
+          </label>
+          <label>Theme
+            <select id="ide-theme"><option value="vs-dark">Dark</option><option value="vs">Light</option></select>
+          </label>
+          <label>Font size
+            <input id="ide-font-size" type="number" min="12" max="24" step="1" value="14" />
+          </label>
+          <label>Tab size
+            <select id="ide-tab-size"><option value="2">2 spaces</option><option value="4">4 spaces</option></select>
+          </label>
+          <label><input id="ide-word-wrap" type="checkbox" /> Wrap long lines</label>
+          <footer><button value="cancel">Close</button><button id="ide-apply-settings" value="default">Apply</button></footer>
+        </form>
+      </dialog>
+    </section>
+  </main>
+  <script type="module" src="/src/agentic-ide.js"></script>
+</body>
+</html>

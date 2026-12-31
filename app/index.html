@@ -70,6 +70,16 @@
         #firecraft-startup-error[hidden] {
             display: none;
         }
+        #firecraft-agentic-ide-frame {
+            position: fixed;
+            z-index: 9000;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            border: 0;
+            background: #1e1e1e;
+        }
+        #firecraft-agentic-ide-frame[hidden] { display: none; }
     </style>
 </head>
 <body>
@@ -80,8 +90,43 @@
     </span>
 </canvas>
 <div id="firecraft-startup-error" role="alert" aria-live="assertive" hidden></div>
+<iframe id="firecraft-agentic-ide-frame" title="FireCraft Agentic IDE" hidden></iframe>
 <script type="module">
     const fcCanvas = document.getElementById('firecraft-canvas');
+    const ideFrame = document.getElementById('firecraft-agentic-ide-frame');
+    let ideOpen = false;
+    const openIde = () => {
+        if (!ideFrame) return;
+        ideOpen = true;
+        ideFrame.hidden = false;
+        if (!ideFrame.hasAttribute('src')) ideFrame.src = './ide/index.html';
+        else ideFrame.contentWindow?.postMessage({ type: 'firecraft-agentic-ide-open' }, location.origin);
+    };
+    window.addEventListener('firecraft-agentic-ide-open', openIde);
+    window.addEventListener('firecraft-agentic-ide-close-request', () => {
+        if (!ideFrame) return;
+        ideOpen = false;
+        if (ideFrame.contentWindow && ideFrame.hasAttribute('src')) {
+            ideFrame.contentWindow.postMessage({ type: 'firecraft-agentic-ide-close-request' }, location.origin);
+            setTimeout(() => { if (!ideOpen) ideFrame.hidden = true; }, 150);
+        } else {
+            ideFrame.hidden = true;
+        }
+    });
+    ideFrame?.addEventListener('load', () => {
+        if (ideOpen) ideFrame.contentWindow?.postMessage({ type: 'firecraft-agentic-ide-open' }, location.origin);
+    });
+    window.addEventListener('message', (event) => {
+        if (event.origin !== location.origin || event.source !== ideFrame?.contentWindow) return;
+        if (event.data?.type === 'firecraft-agentic-ide-ready' && ideOpen) {
+            ideFrame.contentWindow?.postMessage({ type: 'firecraft-agentic-ide-open' }, location.origin);
+            return;
+        }
+        if (event.data?.type === 'firecraft-agentic-ide-close') {
+            ideFrame.hidden = true;
+            ideOpen = false;
+        }
+    });
     if (fcCanvas) {
         fcCanvas.addEventListener('dragstart', (e) => e.preventDefault());
         fcCanvas.addEventListener('selectstart', (e) => e.preventDefault());

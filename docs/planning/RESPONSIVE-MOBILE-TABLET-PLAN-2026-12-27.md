@@ -245,7 +245,7 @@ These are engineering targets to validate and tune after the Phase 0 baseline—
 
 - Add horizontal tool shelf below canvas and a fixed trailing `…` overflow control.
 - Build the shelf from the existing tool registry and active grouped-tool semantics, not hand-maintained parallel tool definitions.
-- Implement persistent Tools/Layers/Pages/States/More bottom nav.
+- Implement persistent Tools/Properties/Layers/Pages/More bottom nav; States remains available from More.
 - Map destinations to existing panel renderers and menu actions; expose all tools/panels in overflow/More.
 - Verify scroll direction, tool activation, selected state, accessibility roles and no gesture conflict with the artboard.
 
@@ -273,6 +273,7 @@ These are engineering targets to validate and tune after the Phase 0 baseline—
 
 - Add pinch zoom/two-finger viewport drag integration with current canvas navigation.
 - Add touch-specific selection tolerance/hit slop while preserving mouse/pen paths.
+- Snap touch rotation drags within a small angular tolerance of 0°, 45°, 90°, 180° and 270°; expose the control in Snap Settings and keep desktop mouse behavior unchanged.
 - Profile the new responsive shell and canvas on the representative workload corpus. Optimize demonstrated hotspots in frame composition, repaint scheduling, layout/allocation, canvas paint/compose, GPU texture upload/cache invalidation, shelf scrolling and panel list rendering.
 - Bound caches/resource use and verify texture eviction/document-close lifecycle; respect GPU texture limits and preserve full-resolution source/export fidelity.
 - Ensure closed panels do not perform expensive work; add virtualization only to measured large lists; keep expensive file/format initialization out of the frame/input path.
@@ -315,7 +316,8 @@ These are engineering targets to validate and tune after the Phase 0 baseline—
 - Phone and tablet both work in portrait and landscape.
 - The canvas has no permanently reserved side dock, document tabs, rulers or inspector in mobile/tablet default mode.
 - Primary tools are in the horizontally scrollable shelf below the canvas; `…` exposes all remaining tools.
-- Bottom navigation is persistent and contains Tools, Layers, Pages, States and More.
+- Bottom navigation is persistent and contains Tools, Properties, Layers, Pages and More; States remains reachable from More.
+- Touch rotation snaps intuitively to the configured common angles without a modifier; users can turn it off in snapping preferences.
 - Panels use responsive overlays/sheets and existing renderers.
 - Layout reclassifies on rotation/resize and preserves document dimensions, session/history, active tool and view state.
 - Desktop workspace and all existing tool/panel functionality remain intact.
