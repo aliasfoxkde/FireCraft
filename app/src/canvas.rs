@@ -5207,7 +5207,7 @@ fn draw_obj(
                     orientation,
                 );
             } else if obj.rotation_rad.abs() > 1e-6 {
-                let galley = painter.layout_no_wrap(text.clone(), font_id, text_col);
+                let galley = text::obj_text_galley(painter, text, font_id, text_col, obj, zoom);
                 let anchor = text_align.anchor_size(p, galley.size()).min;
                 let sc = obj
                     .unrotated_bounds()
@@ -5232,7 +5232,9 @@ fn draw_obj(
                     }
                 }
             } else {
-                let galley = painter.text(p, text_align, text, font_id, text_col);
+                let galley = text::paint_text_box(
+                    painter, p, text_align, text, font_id, text_col, obj, zoom,
+                );
                 if obj.text_style.underline && !text.is_empty() {
                     let y_line = galley.bottom() - (size * zoom * 0.08).max(1.0);
                     let u_stroke = Stroke::new((size * zoom * 0.06).max(1.0), text_col);

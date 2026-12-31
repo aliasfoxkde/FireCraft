@@ -1196,3 +1196,64 @@ fn join_and_split_closed_shapes_create_and_restore_clean_composite_paths() {
         "splitting a 4-edge closed square must preserve all 4 edges"
     );
 }
+
+#[test]
+fn resizing_rotated_bitmap_preserves_aspect_instead_of_squaring() {
+    let mut bmp = Obj::new(
+        Shape::Bitmap {
+            at: Vec2::new(100.0, 100.0),
+            size: Vec2::new(200.0, 100.0),
+            pixel_size: Vec2::new(2.0, 1.0),
+            pixels: vec![255u8; 8].into(),
+        },
+        None,
+        None,
+    );
+    bmp.rotation_rad = std::f32::consts::FRAC_PI_4;
+    let (rlo, rhi) = bmp.bounds().expect("rotated bounds");
+    // Identity resize using the rotated AABB must preserve 200x100 unrotated size (never square!).
+    bmp.set_bounds(rlo, rhi);
+    let (ulo, uhi) = bmp.unrotated_bounds().expect("unrotated after identity");
+    assert!(((uhi.x - ulo.x) - 200.0).abs() < 0.1, "got {:?}", uhi - ulo);
+    assert!(((uhi.y - ulo.y) - 100.0).abs() < 0.1, "got {:?}", uhi - ulo);
+
+    // Uniform 2x resize must scale to 400x200 preserving the 2:1 aspect ratio.
+    let c = (rlo + rhi) * 0.5;
+    let half = (rhi - rlo) * 0.5;
+    bmp.set_bounds(c - half * 2.0, c + half * 2.0);
+    let (ulo2, uhi2) = bmp.unrotated_bounds().expect("unrotated after 2x");
+    assert!(
+        ((uhi2.x - ulo2.x) - 400.0).abs() < 0.2,
+        "got {:?}",
+        uhi2 - ulo2
+    );
+    assert!(
+        ((uhi2.y - ulo2.y) - 200.0).abs() < 0.2,
+        "got {:?}",
+        uhi2 - ulo2
+    );
+}
+
+#[test]
+fn resizing_90deg_rotated_bitmap_swaps_axes_cleanly() {
+    let mut bmp = Obj::new(
+        Shape::Bitmap {
+            at: Vec2::new(100.0, 100.0),
+            size: Vec2::new(200.0, 100.0),
+            pixel_size: Vec2::new(2.0, 1.0),
+            pixels: vec![255u8; 8].into(),
+        },
+        None,
+        None,
+    );
+    bmp.rotation_rad = std::f32::consts::FRAC_PI_2;
+    let (rlo, rhi) = bmp.bounds().expect("rotated bounds");
+    // At 90 deg, visual width is 100 and visual height is 200.
+    assert!(((rhi.x - rlo.x) - 100.0).abs() < 0.1);
+    assert!(((rhi.y - rlo.y) - 200.0).abs() < 0.1);
+    // Widening the visual AABB from 100 -> 150 must grow local height 100 -> 150 and keep width 200.
+    bmp.set_bounds(rlo, Vec2::new(rlo.x + 150.0, rhi.y));
+    let (ulo, uhi) = bmp.unrotated_bounds().expect("unrotated after axis resize");
+    assert!(((uhi.x - ulo.x) - 200.0).abs() < 0.2, "got {:?}", uhi - ulo);
+    assert!(((uhi.y - ulo.y) - 150.0).abs() < 0.2, "got {:?}", uhi - ulo);
+}

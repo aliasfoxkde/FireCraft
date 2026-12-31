@@ -188,6 +188,18 @@ impl SvgAffine {
         let [a, b, c, d, _, _] = self.0;
         Vec2::new(a * v.x + c * v.y, b * v.x + d * v.y)
     }
+
+    /// Extract rotation angle from the affine matrix (assuming uniform scale).
+    /// Returns rotation in radians, or 0.0 if the matrix has no rotation component.
+    fn rotation_rad(self) -> f32 {
+        let [a, b, _, _, _, _] = self.0;
+        // For a rotation matrix: a = cos(θ), b = sin(θ)
+        // For uniform scale + rotation: a = s*cos(θ), b = s*sin(θ)
+        // atan2(b, a) gives us the rotation angle regardless of uniform scale
+        let angle = b.atan2(a);
+        // Only return rotation if it's significant (> 0.001 radians ≈ 0.057 degrees)
+        if angle.abs() > 0.001 { angle } else { 0.0 }
+    }
 }
 
 #[derive(Clone)]
@@ -701,6 +713,12 @@ pub fn parse_svg_str(text: &str) -> Document {
 
                 let mut push_obj = |mut o: Obj| {
                     o.opacity = opacity;
+                    // Extract rotation from the transform matrix and set it on the object.
+                    // This preserves rotation when importing SVG files with transform="rotate(...)".
+                    let rotation = xf.rotation_rad();
+                    if rotation.abs() > 0.001 {
+                        o.rotation_rad = rotation;
+                    }
                     if let Some(mgid) = mask_grad_id.as_ref()
                         && let Some(mgdef) = gradients.get(mgid)
                         && let Some((first_m, last_m)) = mgdef.stops.first().zip(mgdef.stops.last())
@@ -1218,6 +1236,58 @@ mod firecraft_gradient_metadata_tests {
             )
             .expect("valid private opacity ramp")[1],
             (1.0, 0.75)
+        );
+    }
+}
+
+#[cfg(test)]
+mod svg_rotation_tests {
+    use super::*;
+
+    #[test]
+    fn svg_import_preserves_rotation_from_transform() {
+        let svg = r#"<?xml version="1.0"?>
+<svg width="200" height="200" xmlns="http://www.w3.org/2000/svg">
+  <rect x="50" y="50" width="100" height="50" transform="rotate(45 100 75)" fill="red"/>
+</svg>"#;
+        let doc = parse_svg_str(svg);
+        let obj = &doc.page().layers[0].objects[0];
+        // 45 degrees = π/4 radians ≈ 0.785
+        assert!(
+            (obj.rotation_rad - std::f32::consts::FRAC_PI_4).abs() < 0.01,
+            "rotation should be ~45°, got {}°",
+            obj.rotation_rad.to_degrees()
+        );
+    }
+
+    #[test]
+    fn svg_import_preserves_90_degree_rotation() {
+        let svg = r#"<?xml version="1.0"?>
+<svg width="200" height="200" xmlns="http://www.w3.org/2000/svg">
+  <rect x="50" y="50" width="100" height="50" transform="rotate(90 100 75)" fill="blue"/>
+</svg>"#;
+        let doc = parse_svg_str(svg);
+        let obj = &doc.page().layers[0].objects[0];
+        // 90 degrees = π/2 radians ≈ 1.571
+        assert!(
+            (obj.rotation_rad - std::f32::consts::FRAC_PI_2).abs() < 0.01,
+            "rotation should be ~90°, got {}°",
+            obj.rotation_rad.to_degrees()
+        );
+    }
+
+    #[test]
+    fn svg_import_without_rotation_has_zero_rotation() {
+        let svg = r#"<?xml version="1.0"?>
+<svg width="200" height="200" xmlns="http://www.w3.org/2000/svg">
+  <rect x="50" y="50" width="100" height="50" fill="green"/>
+</svg>"#;
+        let doc = parse_svg_str(svg);
+        let obj = &doc.page().layers[0].objects[0];
+        assert!(
+            obj.rotation_rad.abs() < 0.001,
+            "rotation should be ~0°, got {}°",
+            obj.rotation_rad.to_degrees()
         );
     }
 }

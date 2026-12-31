@@ -1240,11 +1240,32 @@ pub(super) fn app_status_bar(ui: &mut Ui, app: &mut FireCraft) {
 
             // Remaining left space: live status message (truncated so it never overflows).
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                ui.add(
+                let status_label = ui.add(
                     egui::Label::new(RichText::new(app.status.clone()).small().color(p.text))
                         .truncate(),
-                )
-                .on_hover_text(app.status.clone());
+                );
+
+                // Show error history button if there are errors.
+                if !app.error_history.is_empty() {
+                    let error_count = app.error_history.len();
+                    let button = egui::Button::new(
+                        RichText::new(format!(
+                            "⚠ {} error{}",
+                            error_count,
+                            if error_count > 1 { "s" } else { "" }
+                        ))
+                        .small()
+                        .color(p.accent),
+                    )
+                    .fill(egui::Color32::TRANSPARENT)
+                    .stroke(egui::Stroke::new(1.0, p.accent));
+
+                    if ui.add(button).clicked() {
+                        app.show_error_history = true;
+                    }
+                }
+
+                status_label.on_hover_text(app.status.clone());
             });
         });
     });

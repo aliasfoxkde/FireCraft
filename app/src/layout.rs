@@ -1380,6 +1380,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     dialogs::unsaved_changes_dialog(app);
     dialogs::file_dialog(app);
     dialogs::welcome_overlay(app);
+    dialogs::error_history_dialog(app);
     app.handle_dropped_files(ui.ctx());
 
     panels::show_extension_windows(&ctx, app);

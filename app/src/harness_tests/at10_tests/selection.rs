@@ -420,9 +420,24 @@ fn at10_dragging_the_side_handle_scales_text() {
     let handle = screen_of(&mut harness, handle_doc, Pos2::new(600.0, 400.0));
     harness.drag(W, H, handle, Pos2::new(handle.x + 40.0, handle.y));
     let size_after = size_of(&harness);
+    let after = object_bounds(&harness);
+    assert_eq!(
+        size_after, size_before,
+        "a horizontal handle drag preserves the font size and resizes the text box"
+    );
     assert!(
-        size_after > size_before + 1.0,
-        "a horizontal handle drag scales the font: {size_before} -> {size_after}"
+        harness
+            .app
+            .selected_object()
+            .and_then(|o| o.text_style.wrap_width)
+            .is_some(),
+        "a horizontal handle drag sets wrap_width on the text box"
+    );
+    assert!(
+        (after.1.x - after.0.x) > (before.1.x - before.0.x) + 30.0,
+        "a horizontal handle drag widens the text box: {:?} -> {:?}",
+        before,
+        after
     );
 }
 

@@ -50,6 +50,13 @@ pub struct BridgeTransferItem {
     pub bytes: usize,
 }
 
+/// A single error entry for the error history log.
+#[derive(Clone, Debug)]
+pub struct ErrorEntry {
+    pub timestamp: String,
+    pub message: String,
+}
+
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct CustomShapeItem {
     pub id: u64,
@@ -949,6 +956,10 @@ pub struct FireCraft {
     /// Last URL the app asked the host to open (test-visible; set by `open_external_url`).
     pub last_open_url: std::cell::Cell<Option<String>>,
     pub status: String,
+    /// Recent error messages for debugging (most recent first, capped at 50).
+    pub error_history: Vec<ErrorEntry>,
+    /// Whether the error history dialog is open.
+    pub show_error_history: bool,
 
     pub layers_tab: usize,
 
@@ -1383,6 +1394,8 @@ impl FireCraft {
             rotate_last_angle: 0.0,
             last_open_url: std::cell::Cell::new(None),
             status: "Ready — FireCraft".to_string(),
+            error_history: Vec::new(),
+            show_error_history: false,
 
             layers_tab: 2,
 
@@ -2682,6 +2695,7 @@ impl FireCraft {
             || self.show_commands_dialog
             || self.show_mcp_dialog
             || self.show_about_dialog
+            || self.show_support_ticket_dialog
             || self.show_update_dialog
             || self.show_pwa_install_dialog
             || self.show_brush_studio
@@ -2691,7 +2705,27 @@ impl FireCraft {
             || self.show_quit_confirm
             || self.pending_close_tab.is_some()
             || self.show_file_dialog
+            || self.show_save_workspace_dialog
             || self.show_welcome
+    }
+
+    /// Log an error message to the error history for debugging.
+    pub fn log_error(&mut self, message: impl Into<String>) {
+        let timestamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| format!("{}s", d.as_secs()))
+            .unwrap_or_else(|_| "unknown".to_string());
+        self.error_history.insert(
+            0,
+            ErrorEntry {
+                timestamp,
+                message: message.into(),
+            },
+        );
+        // Keep only the 50 most recent errors.
+        if self.error_history.len() > 50 {
+            self.error_history.pop();
+        }
     }
 
     fn find_bitmap_target_in_bounds(&self, lo: Vec2, hi: Vec2) -> Option<(usize, usize)> {

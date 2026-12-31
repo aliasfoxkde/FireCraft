@@ -6,7 +6,7 @@ git log order (newest first). The generation is additive: the
 entries already in this file are kept, because a squash merge
 leaves a branch's own commits unreachable from the log.
 
-Current version: **0.4.9**.
+Current version: **0.4.10**.
 
 ## 0.4.9
 
@@ -2193,6 +2193,11 @@ Current version: **0.4.9**.
 
 ### Fixes
 
+- **canvas,app**: text Convert to Paths menu, clipboard rotation test, modal dialog check (#472) (bb9c5f96)
+- **ci**: format all isolated workspace targets (#445) (1340bf8d)
+- **ci**: check ide/index.js and use grep -Fq in pages.yml (#473) (21505a55)
+- **ui**: v0.4.10 phase 0 — ratchet, brush smoothing, extensions gap, hamburger menu (#444) (7b49f8de)
+- **persistence**: preserve extension policies across workspace reloads (#419) (8d2fc0a6)
 - **ci**: overwrite cached llvm cov binary on cache miss (649a5a48)
 - **persistence**: guard pending browser snapshots (efdd8ab8)
 - **formats**: refuse lossy group and slice conversions (26eff1bb)
@@ -2224,6 +2229,9 @@ Current version: **0.4.9**.
 
 ### Documentation
 
+- **handoff**: update finish task evidence and blockers (#451) (11242535)
+- **handoff**: add FireCraft finish program pack (#446) (5672fab1)
+- **ci**: record post-change gate timings (#441) (aeee8345)
 - refresh generated changelog (983f2551)
 - record current-main size gate validation (4c3c9557)
 - record browser lifecycle persistence guard (1dc73687)
@@ -2283,6 +2291,11 @@ Current version: **0.4.9**.
 
 ### Refactoring
 
+- extract menus.rs into cohesive submodules (#452) (f1815152)
+- extract setup.rs into cohesive submodules (#450) (340e3e97)
+- extract tools.rs into cohesive submodules (#449) (f6256f28)
+- extract object.rs into cohesive submodules (#448) (0aca8d38)
+- extract edit.rs into cohesive submodules (#447) (87603b63)
 - **app**: split modules for current CI size gate (537e62ea)
 
 ### Style
@@ -2295,6 +2308,25 @@ Current version: **0.4.9**.
 
 ### Chores
 
+- update code_workspace.rs line count in module-size-allow.txt (#471) (55bd4ecf)
+- update code_workspace.rs line count in module-size-allow.txt (#470) (e9a0e7c3)
+- update code_workspace.rs line count in module-size-allow.txt (#469) (77228453)
+- update code_workspace.rs line count in module-size-allow.txt (#468) (bbcc0540)
+- update code_workspace.rs line count in module-size-allow.txt (#467) (f0daec68)
+- update code_workspace.rs line count in module-size-allow.txt (#466) (d98b8754)
+- update code_workspace.rs line count in module-size-allow.txt (#465) (33f369be)
+- update code_workspace.rs line count in module-size-allow.txt (#464) (7b6be1ca)
+- update code_workspace.rs line count in module-size-allow.txt (#463) (1fce0c51)
+- update code_workspace.rs line count in module-size-allow.txt (#462) (50003fbc)
+- update code_workspace.rs line count in module-size-allow.txt (#461) (17f6c4ad)
+- update code_workspace.rs line count in module-size-allow.txt (#460) (0ccbd06f)
+- update code_workspace.rs line count in module-size-allow.txt (#459) (fe8623dc)
+- update code_workspace.rs line count in module-size-allow.txt (#458) (308d3703)
+- update code_workspace.rs line count in module-size-allow.txt (#457) (a3fb4dea)
+- update code_workspace.rs line count in module-size-allow.txt (#456) (1d29b7b0)
+- update code_workspace.rs line count in module-size-allow.txt (#455) (2ae34de3)
+- update code_workspace.rs line count in module-size-allow.txt (#454) (0d14cc7f)
+- update code_workspace.rs line count in module-size-allow.txt (#453) (2db63314)
 - **ci**: speed up gates and track module size (#440) (049d6bbb)
 - **release**: prepare FireCraft v0.4.9 (#414) (bc281e32)
 - **policy**: add issue-closure guard preventing premature closure of user-reported issues (#415) (970f3fc9)
