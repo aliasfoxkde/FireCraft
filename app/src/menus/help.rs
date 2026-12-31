@@ -2,15 +2,25 @@
 
 use super::*;
 
+fn group_header(ui: &mut Ui, label: &str, color: egui::Color32) {
+    ui.add_space(2.0);
+    ui.label(egui::RichText::new(label).size(9.5).strong().color(color));
+}
+
 pub fn help_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     let p = app.palette;
-    if nav.row(ui, p, true, "FireCraft Help & Keyboard Shortcuts…", "F1") {
+
+    group_header(ui, "HELP & SUPPORT", p.text_dim);
+    if nav.row(ui, p, true, "Help & Keyboard Shortcuts…", "F1") {
         app.open_shortcuts_dialog();
     }
-    if nav.row(ui, p, true, "FireCraft Support Center…", "") {
+    if nav.row(ui, p, true, "Support Center…", "") {
         app.show_support_ticket_dialog = true;
     }
-    if nav.row(ui, p, true, "FireCraft Exchange (MCP / CLI)…", "") {
+
+    ui.separator();
+    group_header(ui, "EXTENSIONS & INTEGRATIONS", p.text_dim);
+    if nav.row(ui, p, true, "Exchange (MCP / CLI)…", "") {
         app.show_mcp_dialog = true;
     }
     if nav.row(ui, p, true, "Manage Extensions…", "") {
@@ -18,23 +28,28 @@ pub fn help_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.bottom_collapsed = false;
         app.bottom_tab = 2;
     }
+
+    ui.separator();
+    group_header(ui, "GETTING STARTED & REVIEW", p.text_dim);
+    if nav.row(ui, p, true, "Load Demo", "") {
+        app.load_demo_showcase();
+    }
+    if nav.row(ui, p, true, "Review UI Components…", "") {
+        app.component_catalog_mode = true;
+        app.active_menu = None;
+    }
+    if nav.row(ui, p, true, "Welcome Screen…", "") {
+        app.show_welcome = true;
+    }
+
+    ui.separator();
+    group_header(ui, "APPLICATION", p.text_dim);
     if nav.row(ui, p, true, "About FireCraft…", "") {
         app.show_about_dialog = true;
     }
     if nav.row(ui, p, true, "Check for Updates…", "") {
         app.show_update_dialog = true;
         app.check_for_updates();
-    }
-    ui.separator();
-    if nav.row(ui, p, true, "Welcome Screen…", "") {
-        app.show_welcome = true;
-    }
-    if nav.row(ui, p, true, "Load FireCraft Demo", "") {
-        app.load_demo_showcase();
-    }
-    if nav.row(ui, p, true, "Review UI Components…", "") {
-        app.component_catalog_mode = true;
-        app.active_menu = None;
     }
 }
 

@@ -491,8 +491,12 @@ pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
                 .color(p.selection),
         );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.small_button("Export Now…").clicked() {
-                app.begin_file_dialog(FileMode::Export);
+            if ui
+                .small_button("Export Now…")
+                .on_hover_text("Open Image Preview & Export (Ctrl+Shift+X)")
+                .clicked()
+            {
+                app.open_image_preview_dialog();
             }
         });
     });
@@ -2152,6 +2156,41 @@ pub(super) fn info_panel(ui: &mut Ui, app: &mut FireCraft) {
     if editable && changed {
         app.set_selected_bounds(Vec2::new(x, y), Vec2::new(x + w, y + h));
     }
+
+    ui.separator();
+    let (pw, ph, summary, hover_tip) = {
+        let doc = app.doc();
+        let page = doc.page();
+        let pw = page.width.round() as u32;
+        let ph = page.height.round() as u32;
+        let summary = if app.file_info_author.trim().is_empty() {
+            format!("{pw}×{ph} · {:.0} dpi", doc.dpi)
+        } else {
+            format!("{pw}×{ph} · {}", app.file_info_author.trim())
+        };
+        let tip = format!(
+            "{} · {} ({}%) · {} layer(s)",
+            doc.name,
+            doc.optimize.format,
+            doc.optimize.quality,
+            page.layers.len()
+        );
+        (pw, ph, summary, tip)
+    };
+    let _ = (pw, ph);
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(summary).small().color(p.text_dim))
+            .on_hover_text(hover_tip);
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if ui
+                .small_button("File Info…")
+                .on_hover_text("Open File Info & Document Metadata (Ctrl+Alt+Shift+F)")
+                .clicked()
+            {
+                app.show_file_info = true;
+            }
+        });
+    });
 }
 
 pub(super) fn small_icon_cell(
