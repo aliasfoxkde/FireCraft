@@ -127,7 +127,7 @@ data-retention	./docs/standards/APP-INTEGRATION-CONTRACT.md	b303411ec51baaf18eeb
 # holds no personal addresses. It also matches the export-scale filename
 # the climb plan's export-parity document uses as its example: a file
 # name that carries a scale marker before its extension, not a mailbox.
-email-address	./app/src/panels/mod.rs	2616826d952b2729a53c387ced150611060fe24d73681ca235d5f68b8a528e45	1
+email-address	./app/src/panels/cs6_panels.rs	2616826d952b2729a53c387ced150611060fe24d73681ca235d5f68b8a528e45	1
 email-address	./docs/archive/climb/P4-export-parity.md	70de8b1cfdc1e34390ce5cb5567686e31d0a9c728604c4435dc42878291dfa8d	1
 email-address	./docs/archive/integration/2026-11-26-phase0-baseline.md	40702c8ad0d70e6e30527168b755a11388a794bbc1765ac681a64c1625d6b7c9	1
 email-address	./docs/archive/integration/2026-11-26-phase0-baseline.md	795f1b9707957e5ff3335ba0e0ba245c09ff49a4cc6a95ece94ff730e1388beb	1
