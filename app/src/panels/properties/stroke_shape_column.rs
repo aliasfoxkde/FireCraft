@@ -633,10 +633,13 @@ pub(super) fn draw_stroke_shape_column(
                 });
                 app.doc_mut().dirty = true;
             }
-            if ui
-                .small_button("Trace to Vector (img2svg)")
-                .on_hover_text("Convert this raster bitmap into editable vector paths")
-                .clicked()
+            if app
+                .code_workspace
+                .extension_enabled("org.firecraft.img2svg")
+                && ui
+                    .small_button("Trace to Vector (img2svg)")
+                    .on_hover_text("Convert this raster bitmap into editable vector paths")
+                    .clicked()
             {
                 app.trace_selected_bitmap_to_vector(crate::app::vectorize::TraceOptions::default());
             }

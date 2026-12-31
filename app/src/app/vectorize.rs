@@ -4,9 +4,10 @@
 
 use super::*;
 use crate::doc::{GradientFill, GradientKind, PathHandles};
+use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub struct TraceOptions {
     pub max_colors: usize,
     pub simplify_tolerance: f32,
@@ -29,6 +30,13 @@ impl FireCraft {
     /// Vectorize the currently selected `Shape::Bitmap` into editable vector paths (or a smooth
     /// gradient rectangle when a linear gradient is detected), pushing one Undo step.
     pub fn trace_selected_bitmap_to_vector(&mut self, opts: TraceOptions) -> usize {
+        if !self
+            .code_workspace
+            .extension_enabled("org.firecraft.img2svg")
+        {
+            self.status = "Enable the img2svg extension to trace bitmaps".to_string();
+            return 0;
+        }
         let Some(obj) = self.selected_object() else {
             self.status = "Select a Bitmap image first to Trace to Vector".to_string();
             return 0;
@@ -802,5 +810,17 @@ mod tests {
             1,
             "single undo must remove all traced vector objects and keep the original bitmap"
         );
+    }
+
+    #[test]
+    fn trace_action_is_unavailable_when_img2svg_is_disabled() {
+        let mut app = FireCraft::new(None);
+        app.code_workspace
+            .set_extension_enabled("org.firecraft.img2svg", false);
+        assert_eq!(
+            app.trace_selected_bitmap_to_vector(TraceOptions::default()),
+            0
+        );
+        assert!(app.status.contains("Enable the img2svg extension"));
     }
 }

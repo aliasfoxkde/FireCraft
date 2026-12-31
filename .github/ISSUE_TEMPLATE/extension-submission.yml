@@ -1,0 +1,60 @@
+name: Extension catalog submission
+description: Propose a reviewed FireCraft extension listing. This does not upload or execute a package.
+title: "Extension listing: "
+labels: ["extension-catalog", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Marketplace listings are reviewed as metadata first. Do not attach secrets or
+        claim Fireworks package compatibility. Executable third-party packages are not
+        supported by the current runtime.
+  - type: input
+    id: name
+    attributes:
+      label: Extension name
+      placeholder: Example Studio Helper
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source repository and pinned revision
+      description: Provide a stable URL and commit or release tag.
+    validations:
+      required: true
+  - type: input
+    id: license
+    attributes:
+      label: License and evidence
+      description: Link the license file or state that licensing is unresolved.
+    validations:
+      required: true
+  - type: input
+    id: maintainer
+    attributes:
+      label: Maintainer contact
+      description: Give a public contact or project issue tracker for security and support follow-up.
+    validations:
+      required: true
+  - type: textarea
+    id: purpose
+    attributes:
+      label: Purpose and FireCraft workflows
+      description: Describe the user problem and the supported FireCraft version/targets.
+    validations:
+      required: true
+  - type: textarea
+    id: capabilities
+    attributes:
+      label: Requested capabilities and data handling
+      description: List document, file, network, clipboard, process or secret access requested. Explain each need.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Compatibility, test and rollback evidence
+      description: Include build/test evidence, dependencies, update plan and rollback steps.
+    validations:
+      required: true

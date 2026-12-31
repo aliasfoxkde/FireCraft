@@ -312,6 +312,7 @@ impl AppDefaults {
 }
 
 /// Resets global workspace preferences and application defaults to factory values.
+#[allow(dead_code)]
 pub fn reset_preferences_defaults(app: &mut FireCraft) {
     app.set_theme(crate::theme::ThemeMode::System);
     app.show_rulers = true;

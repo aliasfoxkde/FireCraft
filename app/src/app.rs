@@ -35,6 +35,7 @@ mod find_replace;
 mod object;
 mod panels;
 mod pointer;
+mod preferences;
 mod snap;
 pub use object::symbol_union_bounds;
 
@@ -1078,6 +1079,8 @@ pub struct FireCraft {
     pub show_edges: bool,
     /// egui tooltips master switch (View > Tooltips).
     pub show_tooltips: bool,
+    /// Maximum artwork undo depth per open document session (20–500).
+    pub undo_history_limit: usize,
     /// File > File Info dialog visibility.
     pub show_file_info: bool,
     /// Session templates saved via File > Save As Template (name, document).
@@ -1490,6 +1493,7 @@ impl FireCraft {
             show_slice_overlay: true,
             show_edges: false,
             show_tooltips: true,
+            undo_history_limit: constants::UNDO_LIMIT,
             show_file_info: false,
             user_templates: Vec::new(),
             pending_fit: true,
@@ -7032,6 +7036,7 @@ impl FireCraft {
         let idx = self
             .active_session
             .min(self.sessions.len().saturating_sub(1));
+        self.sessions[idx].undo_limit = self.undo_history_limit.clamp(20, 500);
         &mut self.sessions[idx]
     }
 
@@ -7439,241 +7444,6 @@ impl FireCraft {
         self.prefs_draft_align_canvas = self.align_to_canvas;
         self.prefs_import_json = self.export_preferences_json();
         self.show_preferences_dialog = true;
-    }
-
-    /// Exports all global workspace, snapping, grid, and ruler/guide preferences as pretty JSON.
-    pub fn export_preferences_json(&self) -> String {
-        let payload = serde_json::json!({
-            "schema": "firecraft.preferences.v1",
-            "theme": match self.theme_mode {
-                ThemeMode::Dark => "dark",
-                ThemeMode::Light => "light",
-                ThemeMode::System => "system",
-                ThemeMode::Custom => "custom",
-            },
-            "show_rulers": self.show_rulers,
-            "show_grid": self.show_grid,
-            "grid_size": self.grid_size,
-            "grid_subdivisions": self.grid_subdivisions,
-            "show_guides": self.show_guides,
-            "snap_to_grid": self.snap_to_grid,
-            "snap_to_guides": self.snap_to_guides,
-            "snap_to_objects": self.snap_to_objects,
-            "snap_rotation_angles": self.snap_rotation_angles,
-            "snap_to_canvas_center": self.snap_to_canvas_center,
-            "snap_tolerance": self.snap_tolerance,
-            "align_to_canvas": self.align_to_canvas,
-            "infinite_canvas": self.infinite_canvas,
-            "show_edges": self.show_edges,
-            "show_tooltips": self.show_tooltips,
-            "defaults": self.app_defaults.to_json_value(),
-        });
-        serde_json::to_string_pretty(&payload).unwrap_or_else(|_| "{}".to_string())
-    }
-
-    /// Imports global preferences from a JSON payload exported by `export_preferences_json`.
-    pub fn import_preferences_json(&mut self, raw: &str) -> Result<(), String> {
-        let val: serde_json::Value =
-            serde_json::from_str(raw).map_err(|e| format!("Invalid JSON: {e}"))?;
-        let obj = val
-            .as_object()
-            .ok_or_else(|| "Preferences JSON must be an object".to_string())?;
-        if let Some(theme) = obj.get("theme").and_then(|v| v.as_str()) {
-            let mode = match theme.to_ascii_lowercase().as_str() {
-                "dark" => ThemeMode::Dark,
-                "light" => ThemeMode::Light,
-                "custom" => ThemeMode::Custom,
-                _ => ThemeMode::System,
-            };
-            self.set_theme(mode);
-            self.prefs_draft_theme = mode;
-        }
-        if let Some(v) = obj.get("show_rulers").and_then(|v| v.as_bool()) {
-            self.show_rulers = v;
-        }
-        if let Some(v) = obj.get("show_grid").and_then(|v| v.as_bool()) {
-            self.show_grid = v;
-        }
-        if let Some(v) = obj.get("grid_size").and_then(|v| v.as_f64()) {
-            let g = (v as f32).clamp(2.0, 256.0);
-            self.grid_size = g;
-            self.prefs_draft_grid = g;
-        }
-        if let Some(v) = obj.get("grid_subdivisions").and_then(|v| v.as_u64()) {
-            let n = u32::try_from(v).unwrap_or(4).clamp(1, 16);
-            self.grid_subdivisions = n;
-            self.prefs_draft_grid_subdiv = n;
-        }
-        if let Some(v) = obj.get("show_guides").and_then(|v| v.as_bool()) {
-            self.show_guides = v;
-        }
-        if let Some(v) = obj.get("snap_to_grid").and_then(|v| v.as_bool()) {
-            self.snap_to_grid = v;
-            self.prefs_draft_snap_grid = v;
-        }
-        if let Some(v) = obj.get("snap_to_guides").and_then(|v| v.as_bool()) {
-            self.snap_to_guides = v;
-            self.prefs_draft_snap_guides = v;
-        }
-        if let Some(v) = obj.get("snap_to_objects").and_then(|v| v.as_bool()) {
-            self.snap_to_objects = v;
-            self.prefs_draft_snap_objects = v;
-        }
-        if let Some(v) = obj.get("snap_rotation_angles").and_then(|v| v.as_bool()) {
-            self.snap_rotation_angles = v;
-            self.prefs_draft_snap_rotation_angles = v;
-        }
-        if let Some(v) = obj.get("snap_to_canvas_center").and_then(|v| v.as_bool()) {
-            self.snap_to_canvas_center = v;
-        }
-        if let Some(v) = obj.get("snap_tolerance").and_then(|v| v.as_f64()) {
-            self.snap_tolerance = (v as f32).clamp(1.0, 32.0);
-        }
-        if let Some(v) = obj.get("align_to_canvas").and_then(|v| v.as_bool()) {
-            self.align_to_canvas = v;
-            self.prefs_draft_align_canvas = v;
-        }
-        if let Some(v) = obj.get("infinite_canvas").and_then(|v| v.as_bool()) {
-            self.infinite_canvas = v;
-        }
-        if let Some(v) = obj.get("show_edges").and_then(|v| v.as_bool()) {
-            self.show_edges = v;
-        }
-        if let Some(v) = obj.get("show_tooltips").and_then(|v| v.as_bool()) {
-            self.show_tooltips = v;
-        }
-        if let Some(d) = obj.get("defaults").and_then(|v| v.as_object()) {
-            self.app_defaults.merge_from_json(d);
-        }
-        self.status = "Imported FireCraft preferences".to_string();
-        Ok(())
-    }
-
-    pub fn reset_preferences_defaults(&mut self) {
-        crate::app_defaults::reset_preferences_defaults(self);
-    }
-
-    /// Resolves the portable `FireCraft.config` path on native (next to the executable,
-    /// falling back to the current working directory if needed).
-    #[cfg(not(target_arch = "wasm32"))]
-    pub fn portable_config_path() -> PathBuf {
-        if let Ok(exe) = std::env::current_exe()
-            && let Some(dir) = exe.parent()
-        {
-            return dir.join("FireCraft.config");
-        }
-        std::env::current_dir()
-            .unwrap_or_else(|_| PathBuf::from("."))
-            .join("FireCraft.config")
-    }
-
-    /// Human-readable location of `FireCraft.config` (filesystem path on native,
-    /// sandboxed `localStorage://FireCraft.config` key on Web/WASM for Web OS visibility).
-    pub fn portable_config_location(&self) -> String {
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            Self::portable_config_path().display().to_string()
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            "localStorage://FireCraft.config".to_string()
-        }
-    }
-
-    /// Loads `FireCraft.config` from `path` if present, or creates a fresh default one on first launch.
-    /// Returns `Ok(true)` when an existing config was loaded, `Ok(false)` when newly generated.
-    #[cfg(not(target_arch = "wasm32"))]
-    pub fn bootstrap_portable_config_at(&mut self, path: &std::path::Path) -> Result<bool, String> {
-        if path.exists() {
-            let raw = std::fs::read_to_string(path)
-                .map_err(|e| format!("Could not read {}: {e}", path.display()))?;
-            self.import_preferences_json(&raw)?;
-            Ok(true)
-        } else {
-            let json = self.export_preferences_json();
-            std::fs::write(path, json)
-                .map_err(|e| format!("Could not create {}: {e}", path.display()))?;
-            Ok(false)
-        }
-    }
-
-    /// Startup hook: loads existing `FireCraft.config` or generates one automatically on first launch.
-    pub fn bootstrap_portable_config(&mut self) {
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            let primary = Self::portable_config_path();
-            if self.bootstrap_portable_config_at(&primary).is_err()
-                && let Ok(cwd) = std::env::current_dir()
-            {
-                let fallback = cwd.join("FireCraft.config");
-                if fallback != primary {
-                    let _ = self.bootstrap_portable_config_at(&fallback);
-                }
-            }
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            if let Some(storage) = web_sys::window().and_then(|w| w.local_storage().ok().flatten())
-            {
-                if let Ok(Some(raw)) = storage.get_item("FireCraft.config") {
-                    let _ = self.import_preferences_json(&raw);
-                } else {
-                    let json = self.export_preferences_json();
-                    let _ = storage.set_item("FireCraft.config", &json);
-                }
-            }
-        }
-    }
-
-    /// Writes the current preferences JSON to `FireCraft.config`.
-    pub fn save_portable_config(&mut self) -> Result<String, String> {
-        let json = self.export_preferences_json();
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            let path = Self::portable_config_path();
-            match std::fs::write(&path, &json) {
-                Ok(()) => Ok(path.display().to_string()),
-                Err(primary_err) => {
-                    if let Ok(cwd) = std::env::current_dir() {
-                        let fallback = cwd.join("FireCraft.config");
-                        if std::fs::write(&fallback, &json).is_ok() {
-                            return Ok(fallback.display().to_string());
-                        }
-                    }
-                    Err(format!("Failed to write {}: {primary_err}", path.display()))
-                }
-            }
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            let storage = web_sys::window()
-                .and_then(|w| w.local_storage().ok().flatten())
-                .ok_or_else(|| "Browser localStorage unavailable".to_string())?;
-            storage
-                .set_item("FireCraft.config", &json)
-                .map_err(|_| "Failed to save FireCraft.config in localStorage".to_string())?;
-            Ok("localStorage://FireCraft.config".to_string())
-        }
-    }
-
-    /// Deletes `FireCraft.config`, resets preferences to defaults, and regenerates a clean config.
-    pub fn delete_and_reset_portable_config(&mut self) -> Result<String, String> {
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            let path = Self::portable_config_path();
-            if path.exists() {
-                let _ = std::fs::remove_file(&path);
-            }
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            if let Some(storage) = web_sys::window().and_then(|w| w.local_storage().ok().flatten())
-            {
-                let _ = storage.remove_item("FireCraft.config");
-            }
-        }
-        self.reset_preferences_defaults();
-        self.save_portable_config()
     }
 
     pub fn open_image_preview_dialog(&mut self) {
