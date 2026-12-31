@@ -299,7 +299,7 @@ pub fn new_document_dialog(app: &mut FireCraft) {
                     );
                 }
                 if ui.small_button("Defaults…").clicked() {
-                    app.open_preferences_tab(1);
+                    app.open_preferences_tab(5);
                 }
             });
 

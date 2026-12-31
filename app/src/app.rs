@@ -7990,7 +7990,6 @@ impl FireCraft {
     /// Open the New Document dialog, pre-sizing it to the clipboard image when one
     /// is available. The caller should show the dialog after this returns.
     pub fn open_new_document_dialog(&mut self) {
-        crate::app_defaults::AppDefaults::apply_to_new_doc_draft(self);
         let clipboard_size = self.clipboard_image_size();
         if let Some((w, h)) = clipboard_size {
             self.new_doc_width = w.round().max(1.0);

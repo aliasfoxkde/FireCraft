@@ -677,7 +677,7 @@ fn recommended_bottom_tab_height(tab: usize) -> f32 {
         2 => 168.0,     // Extensions: header + 3 equal-height cards + clean bottom gap
         3 => 176.0,     // Intelligence: header + 3 compact cards + slight bottom gap
         4..=6 => 210.0, // Notebook / Terminal / Debug
-        _ => 138.0,     // Properties / Symbol Properties with subtle bottom breathing room
+        _ => 134.0,     // Properties / Symbol Properties with subtle bottom breathing room
     }
 }
 
