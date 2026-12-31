@@ -56,7 +56,10 @@ impl FireCraft {
                         ),
                         _ => lo,
                     };
-                    obj.set_bounds(new_lo, new_lo + size);
+                    let delta = new_lo - lo;
+                    if delta != Vec2::ZERO {
+                        obj.translate(delta);
+                    }
                 }
             }
         }
@@ -218,7 +221,10 @@ impl FireCraft {
                     _ => Vec2::new(target - size.x, lo.y),
                 };
                 if let Some(obj) = l.objects.get_mut(idx) {
-                    obj.set_bounds(new_lo, new_lo + size);
+                    let delta = new_lo - lo;
+                    if delta != Vec2::ZERO {
+                        obj.translate(delta);
+                    }
                 }
             }
         }
@@ -343,7 +349,10 @@ impl FireCraft {
                     Vec2::new(lo.x, cursor)
                 };
                 if let Some(obj) = l.objects.get_mut(idx) {
-                    obj.set_bounds(new_lo, new_lo + size);
+                    let delta = new_lo - lo;
+                    if delta != Vec2::ZERO {
+                        obj.translate(delta);
+                    }
                 }
                 cursor += if horizontal { size.x } else { size.y } + gap;
             }
