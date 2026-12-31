@@ -7,7 +7,7 @@ app/src/canvas.rs 7364
 app/src/dialogs/setup.rs 2068
 app/src/layout.rs 2049
 app/src/menus.rs 3666
-app/src/panels/bodies.rs 2188
+app/src/panels/bodies.rs 2191
 app/src/panels/bodies/library.rs 2573
 app/src/panels/code_workspace.rs 1757
 app/src/panels/mod.rs 2221

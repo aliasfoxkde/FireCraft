@@ -11,6 +11,47 @@ use std::sync::Arc;
 
 use crate::doc::PathHandles;
 
+/// Snaps `target` onto the nearest 45° ray (0°, 45°, 90°, 135°, 180°, 225°, 270°, 315°)
+/// radiating from `anchor`, preserving the distance between them.
+pub(crate) fn snap_angle_45(anchor: Vec2, target: Vec2) -> Vec2 {
+    let d = target - anchor;
+    let len = d.length();
+    if len <= 0.01 {
+        return target;
+    }
+    let step = std::f32::consts::FRAC_PI_4;
+    let ang = (d.y.atan2(d.x) / step).round() * step;
+    anchor + Vec2::new(ang.cos() * len, ang.sin() * len)
+}
+
+pub(crate) fn snap_optional_45(
+    anchor: Option<Vec2>,
+    target: Option<Vec2>,
+    shift: bool,
+) -> Option<Vec2> {
+    if shift && let (Some(prev), Some(cur)) = (anchor, target) {
+        Some(snap_angle_45(prev, cur))
+    } else {
+        target
+    }
+}
+
+pub(crate) fn pen_preview_points(
+    nodes: &[Vec2],
+    handles: &[PathHandles],
+    cursor: Option<Vec2>,
+    tolerance: f32,
+) -> Vec<Vec2> {
+    let Some(cursor) = cursor else {
+        return flatten_path(nodes, handles, false, tolerance);
+    };
+    let mut preview_nodes = nodes.to_vec();
+    preview_nodes.push(cursor);
+    let mut preview_handles: Vec<_> = handles.iter().take(nodes.len()).copied().collect();
+    preview_handles.resize(preview_nodes.len(), PathHandles::default());
+    flatten_path(&preview_nodes, &preview_handles, false, tolerance)
+}
+
 /// Flatten a path's cubic Bézier segments into a pixel-tolerant polyline. Missing handle entries
 /// represent legacy sharp anchors. This is the shared geometry path for raster painting and hit
 /// testing; SVG export keeps the original cubic commands.
@@ -1005,12 +1046,23 @@ fn segments_intersect(
 #[cfg(test)]
 mod tests {
     use super::{
-        PathTriangulationCache, fillet_polyline, flatten_path, point_in_polygon,
+        PathTriangulationCache, fillet_polyline, flatten_path, point_in_polygon, snap_angle_45,
         triangulate_simple_polygon,
     };
     use crate::doc::PathHandles;
     use eframe::egui::Vec2;
     use std::sync::Arc;
+
+    #[test]
+    fn snap_angle_45_constrains_to_cardinal_and_diagonal_rays() {
+        let a = Vec2::new(10.0, 20.0);
+        let horiz = snap_angle_45(a, Vec2::new(110.0, 28.0));
+        assert!((horiz.y - 20.0).abs() < 0.01 && (horiz.x - 110.32).abs() < 0.1);
+        let vert = snap_angle_45(a, Vec2::new(18.0, 120.0));
+        assert!((vert.x - 10.0).abs() < 0.01 && (vert.y - 120.32).abs() < 0.1);
+        let diag = snap_angle_45(a, Vec2::new(80.0, 82.0));
+        assert!(((diag.x - a.x) - (diag.y - a.y)).abs() < 0.01);
+    }
 
     #[test]
     fn fillet_replaces_a_corner_with_a_tangent_arc() {

@@ -181,4 +181,25 @@ impl FireCraft {
             obj.stroke_edge = clamped;
         });
     }
+
+    pub(crate) fn apply_fill_recursive(obj: &mut Obj, color: Option<Color32>) {
+        if let Shape::Group { children } = &mut obj.kind {
+            for child in children {
+                Self::apply_fill_recursive(child, color);
+            }
+        } else {
+            obj.fill = color;
+            obj.gradient = None;
+        }
+    }
+
+    pub(crate) fn apply_stroke_recursive(obj: &mut Obj, color: Option<Color32>) {
+        if let Shape::Group { children } = &mut obj.kind {
+            for child in children {
+                Self::apply_stroke_recursive(child, color);
+            }
+        } else {
+            obj.stroke = color;
+        }
+    }
 }

@@ -49,6 +49,8 @@ struct UserPreferencesDocument {
     show_right_dock: Option<bool>,
     #[serde(default)]
     show_bottom_inspector: Option<bool>,
+    #[serde(default)]
+    defaults: Option<serde_json::Value>,
 }
 
 impl FireCraft {
@@ -82,6 +84,7 @@ impl FireCraft {
             "show_tools_dock": self.show_tools_dock,
             "show_right_dock": self.show_right_dock,
             "show_bottom_inspector": self.show_bottom_inspector,
+            "defaults": self.app_defaults.to_json_value(),
         });
         serde_json::to_string_pretty(&payload).unwrap_or_else(|_| "{}".to_string())
     }
@@ -180,6 +183,9 @@ impl FireCraft {
         if let Some(value) = preferences.show_bottom_inspector {
             self.show_bottom_inspector = value;
         }
+        if let Some(d) = preferences.defaults.as_ref().and_then(|v| v.as_object()) {
+            self.app_defaults.merge_from_json(d);
+        }
         self.status = "Imported FireCraft preferences".to_string();
         Ok(())
     }
@@ -205,6 +211,7 @@ impl FireCraft {
         self.show_tools_dock = true;
         self.show_right_dock = true;
         self.show_bottom_inspector = true;
+        self.app_defaults = crate::app_defaults::AppDefaults::default();
         for session in &mut self.sessions {
             session.undo_limit = self.undo_history_limit;
         }

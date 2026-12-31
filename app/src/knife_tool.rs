@@ -183,9 +183,14 @@ impl FireCraft {
             return;
         }
         self.push_undo("Knife Cut");
+        let preserved_fill = orig.fill.or(match orig.kind {
+            Shape::Gradient { from, .. } => Some(from),
+            _ => None,
+        });
         let mut second = orig.clone();
         second.name = format!("{} (Cut)", orig.name);
         second.smart_shape = None;
+        second.fill = preserved_fill;
         second.kind = Shape::Path {
             points: right_pts,
             closed: true,
@@ -194,6 +199,7 @@ impl FireCraft {
         second.path_triangulation_cache = crate::geometry::PathTriangulationCache::default();
         if let Some(l) = self.doc_mut().page_mut().layers.get_mut(layer) {
             l.objects[idx].smart_shape = None;
+            l.objects[idx].fill = preserved_fill;
             l.objects[idx].kind = Shape::Path {
                 points: left_pts,
                 closed: true,

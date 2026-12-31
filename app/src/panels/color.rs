@@ -161,6 +161,42 @@ fn model_chip(ui: &mut Ui, p: Palette, label: &str, selected: bool) -> egui::Res
 }
 
 /// Draw a checkerboard-backed swatch so translucent colors stay legible.
+fn paint_target_swatch(
+    painter: &egui::Painter,
+    rect: Rect,
+    color: Color32,
+    active: bool,
+    hovered: bool,
+    p: crate::theme::Palette,
+) {
+    let radius = 2.0;
+    let gutter_bg = if p.is_dark() {
+        Color32::from_rgb(24, 24, 28)
+    } else {
+        Color32::from_gray(244)
+    };
+    painter.rect_filled(rect, radius, gutter_bg);
+    let well = rect.shrink(2.0);
+    paint_checker_swatch(painter, well, color);
+    if color.a() == 0 {
+        painter.line_segment(
+            [
+                pos2(well.left() + 1.0, well.bottom() - 1.0),
+                pos2(well.right() - 1.0, well.top() + 1.0),
+            ],
+            Stroke::new(1.5, Color32::from_rgb(220, 38, 38)),
+        );
+    }
+    let border = if active {
+        Stroke::new(1.5, p.accent)
+    } else if hovered {
+        Stroke::new(1.0, p.text_dim)
+    } else {
+        Stroke::new(1.0, p.stroke)
+    };
+    painter.rect_stroke(rect, radius, border, egui::StrokeKind::Inside);
+}
+
 fn paint_checker_swatch(painter: &egui::Painter, rect: Rect, color: Color32) {
     if color.a() < 255 {
         let cell = 4.0;
@@ -365,21 +401,43 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: Palette) {
             {
                 std::mem::swap(&mut app.fill, &mut app.stroke);
             }
-            if action_icon_button(
-                ui,
-                p,
-                icons::Icon::DropSlash,
-                if edit_stroke {
-                    "Set No Stroke on Selection"
+            let (tr_r, tr_resp) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::click());
+            let tp = ui.painter();
+            tp.rect_filled(tr_r, 0.0, Color32::WHITE);
+            tp.line_segment(
+                [
+                    pos2(tr_r.left() + 2.0, tr_r.bottom() - 2.0),
+                    pos2(tr_r.right() - 2.0, tr_r.top() + 2.0),
+                ],
+                Stroke::new(1.6, Color32::from_rgb(220, 38, 38)),
+            );
+            tp.rect_stroke(
+                tr_r,
+                0.0,
+                Stroke::new(
+                    1.0,
+                    if tr_resp.hovered() {
+                        p.accent
+                    } else {
+                        p.stroke
+                    },
+                ),
+                egui::StrokeKind::Middle,
+            );
+            if tr_resp
+                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                .on_hover_text(if edit_stroke {
+                    "Transparent / No Stroke"
                 } else {
-                    "Set No Fill on Selection"
-                },
-            )
-            .clicked()
+                    "Transparent / No Fill"
+                })
+                .clicked()
             {
                 if edit_stroke {
+                    app.stroke = Color32::TRANSPARENT;
                     app.set_selected_stroke(None);
                 } else {
+                    app.fill = Color32::TRANSPARENT;
                     app.set_selected_fill(None);
                 }
             }
@@ -399,16 +457,14 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: Palette) {
             if edit_stroke { p.accent } else { p.text_dim },
             1.0,
         );
-        let (st_sw, st_sw_resp) = ui.allocate_exact_size(Vec2::new(20.0, 16.0), Sense::click());
-        paint_checker_swatch(ui.painter(), st_sw, app.stroke);
-        ui.painter().rect_stroke(
+        let (st_sw, st_sw_resp) = ui.allocate_exact_size(Vec2::new(22.0, 20.0), Sense::click());
+        paint_target_swatch(
+            ui.painter(),
             st_sw,
-            1.0,
-            Stroke::new(
-                if edit_stroke { 2.0 } else { 1.0 },
-                if edit_stroke { p.accent } else { p.stroke },
-            ),
-            egui::StrokeKind::Outside,
+            app.stroke,
+            edit_stroke,
+            st_sw_resp.hovered(),
+            p,
         );
         if (st_ic_resp.clicked() || st_sw_resp.clicked()) && !edit_stroke {
             edit_stroke = true;
@@ -455,16 +511,14 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: Palette) {
             if !edit_stroke { p.accent } else { p.text_dim },
             1.0,
         );
-        let (fl_sw, fl_sw_resp) = ui.allocate_exact_size(Vec2::new(20.0, 16.0), Sense::click());
-        paint_checker_swatch(ui.painter(), fl_sw, app.fill);
-        ui.painter().rect_stroke(
+        let (fl_sw, fl_sw_resp) = ui.allocate_exact_size(Vec2::new(22.0, 20.0), Sense::click());
+        paint_target_swatch(
+            ui.painter(),
             fl_sw,
-            1.0,
-            Stroke::new(
-                if !edit_stroke { 2.0 } else { 1.0 },
-                if !edit_stroke { p.accent } else { p.stroke },
-            ),
-            egui::StrokeKind::Outside,
+            app.fill,
+            !edit_stroke,
+            fl_sw_resp.hovered(),
+            p,
         );
         if (fl_ic_resp.clicked() || fl_sw_resp.clicked()) && edit_stroke {
             edit_stroke = false;

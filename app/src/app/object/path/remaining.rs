@@ -265,11 +265,8 @@ impl FireCraft {
                     p.x = p.x.round();
                     p.y = p.y.round();
                 }
-            } else if let Some((lo, hi)) = obj.bounds() {
-                obj.set_bounds(
-                    Vec2::new(lo.x.round(), lo.y.round()),
-                    Vec2::new(hi.x.round(), hi.y.round()),
-                );
+            } else if let Some((lo, _)) = obj.bounds() {
+                obj.translate(Vec2::new(lo.x.round() - lo.x, lo.y.round() - lo.y));
             }
         });
         self.status = "Snapped selection coordinates to pixel grid".to_string();

@@ -490,6 +490,11 @@ pub fn extension_manager_window(app: &mut FireCraft) {
                         .desired_width(170.0)
                         .hint_text("Search here…"),
                 );
+                if !app.code_workspace.ext_manager.search.is_empty()
+                    && ui.small_button("×").on_hover_text("Clear search").clicked()
+                {
+                    app.code_workspace.ext_manager.search.clear();
+                }
             });
         });
 

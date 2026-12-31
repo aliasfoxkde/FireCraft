@@ -4,6 +4,7 @@
 mod ai_models;
 mod api_server;
 mod app;
+mod app_defaults;
 mod canvas;
 mod clipboard;
 mod colors;

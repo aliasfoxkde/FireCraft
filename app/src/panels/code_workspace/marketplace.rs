@@ -310,6 +310,11 @@ pub fn extensions_marketplace_window(app: &mut FireCraft) {
                             .hint_text("Search plugins, authors, categories…")
                             .desired_width((win_size.x * 0.24).clamp(140.0, 280.0)),
                     );
+                    if !app.code_workspace.ext_search.is_empty()
+                        && ui.small_button("×").on_hover_text("Clear search").clicked()
+                    {
+                        app.code_workspace.ext_search.clear();
+                    }
                 });
             });
             if app.code_workspace.marketplace_settings_open {

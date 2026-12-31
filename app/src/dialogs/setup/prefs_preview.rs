@@ -31,7 +31,7 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                     (2, "Grid"),
                     (3, "Rulers & Guides"),
                     (4, "Import / Export"),
-                    (5, "Workspace"),
+                    (5, "Defaults"),
                 ] {
                     if ui.selectable_label(app.prefs_tab == idx, lbl).clicked() {
                         app.prefs_tab = idx;
@@ -45,6 +45,9 @@ pub fn preferences_dialog(app: &mut FireCraft) {
             ui.add_space(4.0);
 
             match app.prefs_tab {
+                5 => {
+                    crate::app_defaults::render_defaults_tab(app, ui);
+                }
                 1 => {
                     // Snapping tab
                     ui.checkbox(&mut app.prefs_draft_snap_grid, "Snap to Grid");
@@ -221,11 +224,12 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                         .id_salt("prefs_json_scroll")
                         .max_height(140.0)
                         .show(ui, |ui| {
+                            let json_w = ui.available_width().clamp(240.0, 500.0);
                             ui.add(
                                 egui::TextEdit::multiline(&mut app.prefs_import_json)
                                     .font(egui::FontId::monospace(11.0))
                                     .desired_rows(8)
-                                    .desired_width(f32::INFINITY)
+                                    .desired_width(json_w)
                                     .code_editor(),
                             );
                         });
@@ -253,39 +257,6 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                             }
                         }
                     });
-                }
-                5 => {
-                    ui.label(RichText::new("Panel visibility").strong());
-                    ui.checkbox(&mut app.show_main_toolbar, "Show main toolbar");
-                    ui.checkbox(&mut app.show_tools_dock, "Show Tools panel");
-                    ui.checkbox(&mut app.show_right_dock, "Show right panels");
-                    ui.checkbox(&mut app.show_bottom_inspector, "Show Properties / History area");
-                    ui.separator();
-                    ui.label(RichText::new("History and performance").strong());
-                    ui.horizontal(|ui| {
-                        ui.label("Maximum artwork undo steps per document:");
-                        ui.add(
-                            egui::DragValue::new(&mut app.undo_history_limit)
-                                .range(20..=500)
-                                .speed(10),
-                        );
-                    });
-                    ui.label(
-                        RichText::new("Changing the limit affects future history recording; it does not clear the current history when this dialog opens.")
-                            .small()
-                            .color(p.text_dim),
-                    );
-                    ui.separator();
-                    ui.label(RichText::new("Experimental capabilities").strong());
-                    ui.label(
-                        RichText::new("Experimental extensions and third-party metadata have separate opt-in controls in the Extensions Marketplace. GPU acceleration is not currently exposed as a supported capability.")
-                            .small()
-                            .color(p.text_dim),
-                    );
-                    if ui.button("Open Extensions Marketplace…").clicked() {
-                        app.code_workspace.marketplace_open = true;
-                        app.code_workspace.marketplace_minimized = false;
-                    }
                 }
                 _ => {
                     // General tab
@@ -346,10 +317,6 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if primary_button(ui, p, "OK") {
-                        app.undo_history_limit = app.undo_history_limit.clamp(20, 500);
-                        for session in &mut app.sessions {
-                            session.undo_limit = app.undo_history_limit;
-                        }
                         app.set_theme(app.prefs_draft_theme);
                         app.grid_size = app.prefs_draft_grid.clamp(2.0, 256.0);
                         app.grid_subdivisions = app.prefs_draft_grid_subdiv.clamp(1, 16);
@@ -357,6 +324,7 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                         app.snap_to_guides = app.prefs_draft_snap_guides;
                         app.snap_to_objects = app.prefs_draft_snap_objects;
                         app.align_to_canvas = app.prefs_draft_align_canvas;
+                        crate::app_defaults::AppDefaults::apply_to_new_doc_draft(app);
                         let _ = app.save_portable_config();
                         app.status = "Preferences saved to FireCraft.config".to_string();
                         close_now = true;

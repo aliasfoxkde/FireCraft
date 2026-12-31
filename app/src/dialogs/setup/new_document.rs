@@ -242,31 +242,64 @@ pub fn new_document_dialog(app: &mut FireCraft) {
 
             ui.separator();
             ui.label(RichText::new("Canvas color").strong());
-            ui.horizontal(|ui| {
-                if ui
-                    .radio(
-                        !app.new_doc_transparent && app.new_doc_bg == [1.0, 1.0, 1.0],
-                        "White",
-                    )
-                    .clicked()
-                {
+            let ws_col = p.canvas_pad;
+            let ws_rgb = [
+                f32::from(ws_col.r()) / 255.0,
+                f32::from(ws_col.g()) / 255.0,
+                f32::from(ws_col.b()) / 255.0,
+            ];
+            let is_white = !app.new_doc_transparent && app.new_doc_bg == [1.0, 1.0, 1.0];
+            let is_black = !app.new_doc_transparent && app.new_doc_bg == [0.0, 0.0, 0.0];
+            let is_ws = !app.new_doc_transparent
+                && (app.new_doc_bg[0] - ws_rgb[0]).abs() < 0.01
+                && (app.new_doc_bg[1] - ws_rgb[1]).abs() < 0.01
+                && (app.new_doc_bg[2] - ws_rgb[2]).abs() < 0.01;
+            ui.horizontal_wrapped(|ui| {
+                if ui.radio(is_white, "White").clicked() {
                     app.new_doc_transparent = false;
                     app.new_doc_bg = [1.0, 1.0, 1.0];
+                }
+                if ui.radio(is_black, "Black").clicked() {
+                    app.new_doc_transparent = false;
+                    app.new_doc_bg = [0.0, 0.0, 0.0];
                 }
                 if ui.radio(app.new_doc_transparent, "Transparent").clicked() {
                     app.new_doc_transparent = true;
                 }
                 if ui
-                    .radio(
-                        !app.new_doc_transparent && app.new_doc_bg != [1.0, 1.0, 1.0],
-                        "Custom:",
-                    )
+                    .radio(is_ws, "Match Workspace")
+                    .on_hover_text("Use the active UI theme canvas surround color")
+                    .clicked()
+                {
+                    app.new_doc_transparent = false;
+                    app.new_doc_bg = ws_rgb;
+                }
+                if ui
+                    .radio(!app.new_doc_transparent && !is_white && !is_black && !is_ws, "Custom:")
                     .clicked()
                 {
                     app.new_doc_transparent = false;
                 }
                 if ui.color_edit_button_rgb(&mut app.new_doc_bg).changed() {
                     app.new_doc_transparent = false;
+                }
+            });
+            ui.add_space(2.0);
+            ui.horizontal(|ui| {
+                if ui
+                    .small_button("Save as Default")
+                    .on_hover_text("Save these document size, resolution, and canvas color settings to Preferences")
+                    .clicked()
+                {
+                    crate::app_defaults::AppDefaults::capture_from_new_doc_draft(app);
+                    let _ = app.save_portable_config();
+                    app.status = format!(
+                        "Saved new document defaults ({})",
+                        app.app_defaults.canvas_bg_mode.label()
+                    );
+                }
+                if ui.small_button("Defaults…").clicked() {
+                    app.open_preferences_tab(5);
                 }
             });
 

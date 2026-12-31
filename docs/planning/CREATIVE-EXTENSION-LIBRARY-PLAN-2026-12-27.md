@@ -47,6 +47,7 @@ Expand and organize FireCraft's extension ecosystem while keeping feature state 
 | 5 | Godot Integration | Deterministic one-way asset bundle for Godot 4, manifests and import helper. |
 | 6 | Intuitive 3D Viewer | Read-only GLB/GLTF viewer with orbit/drag/zoom, wireframe/material view and scene metadata. |
 | 7 | Sculta Integration | Native-first separate CLI/MCP bridge and GLB exchange after process/security and GPL-3.0 review. |
+| 8 | Procedural Pattern, Spiral & Texture Generator | Parametric vector spirals/rosettes/spirographs (hypotrochoid/epitrochoid sphere webs, guilloché, radial arrays) and seamless raster textures (halftones, noise/grain, grids, waves) inserted as editable paths or bitmap layers. |
 
 ### Phase 3 — measured expansion
 
@@ -61,6 +62,7 @@ Add reusable asset collections, more atlas profiles, two-way Godot synchronizati
 - **Manga/Comic:** page presets, panels/gutters, balloons/narration/SFX, reading order, trim/bleed and PDF/PNG export. Advanced RTL/vertical typesetting and professional imposition are deferred.
 - **Sculta:** separate CLI, version handshake, per-task work folder, structured output, timeout/cancel/cleanup and GLB exchange. No bundled/static-linked engine or unattended process execution.
 - **File/Media:** user-selected project root, lazy folder tree, thumbnails, metadata, tags/favourites/search and safe rename/move/import/export. No global drive crawl, cloud sync or automatic deletion.
+- **Procedural Pattern, Spiral & Texture Generator:** deterministic pure-Rust generator dialog with live preview for (a) vector geometry: Archimedean/golden/logarithmic spirals, spirograph/hypotrochoid/epitrochoid loops and sphere-web rosettes, guilloché ribbons, radial line/polygon arrays, starbursts, and concentric rings emitted as editable `Shape::Path` objects; (b) seamless raster textures: dot/line halftones, Perlin/value noise, paper/film grain, carbon weave, checker/hatch, and concentric ripples emitted as `Shape::Bitmap` layers or Fireworks texture swatches. Preset save/load, seed control, stroke/gradient binding, and Undo-grouped insertion. No AI generation or external network dependencies.
 
 ## Promotion gates
 
