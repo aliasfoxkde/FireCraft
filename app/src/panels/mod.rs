@@ -61,9 +61,8 @@ use eframe::egui::{
 };
 
 /// A titled, tabbed panel container matching the Fireworks CS6 dock look
-/// (`screenshots/Fireworks_Layout_Design.jpg`). Includes a leading collapse chevron and shared
-/// double-click-to-collapse
-/// behavior. Returns `true` when the header requested a collapse/expand toggle.
+/// (`screenshots/Fireworks_Layout_Design.jpg`) with a leading collapse chevron and shared
+/// double-click behavior. Returns `true` when the header requests a collapse/expand toggle.
 #[allow(clippy::too_many_arguments)]
 pub mod geometry;
 pub(super) use geometry::bounded_popover_rect;
@@ -1726,13 +1725,7 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
             // of each other. Fit as many as the minimum width allows, keep the active tab
             // visible, and expose every tab through an overflow menu.
             let tabs_area_w = (header_rect.width() - 18.0 - ctrl_w).max(0.0);
-            let tabs_clip_r = Rect::from_min_max(
-                pos2(chev_r.right(), header_rect.top()),
-                pos2(
-                    (header_rect.right() - ctrl_w).max(chev_r.right()),
-                    header_rect.bottom(),
-                ),
-            );
+            let tabs_clip_r = geometry::panel_tabs_clip_rect(header_rect, chev_r, ctrl_w);
             let max_visible = ((tabs_area_w / 64.0).floor() as usize).max(1);
             let needs_overflow = group.tabs.len() > max_visible;
             let overflow_w = if needs_overflow { 20.0 } else { 0.0 };

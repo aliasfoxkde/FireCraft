@@ -89,8 +89,8 @@
 | **MERGED** | `Intelligence` tab bottom gap | PR `#442` (`f1829da6`) |
 | **IN PR #480** | Responsive `Align` panel (no `44px` cap) & RGB gradient sliders in `Mixer` | `app/src/panels/bodies.rs`, `app/src/panels/color_mixer.rs` |
 | **IN PR #480** | Unified Stroke/Fill swatch borders (CS6 inner gutter, `StrokeKind::Inside`, subtle caret) | `app/src/panels/color.rs`, `app/src/panels/color_tools.rs` |
-| **IN PR #486** | Replace last 4 raw `egui::color_picker` popups with shared `cs6_color_popup_body` | Local Clippy and app tests passed on reconciled head `9323bb28`; GitHub checks pending |
-| **IN PR #486** | `Mixer` panel mockup match (inline `#HEX` next to swatches + `Dec/Hex` toggle) | Local Clippy and app tests passed on reconciled head `9323bb28`; GitHub checks pending |
+| **MERGED** | Replace last 4 raw `egui::color_picker` popups with shared `cs6_color_popup_body` | PR `#486`, merged as `f24c1568` after required checks passed |
+| **MERGED** | `Mixer` panel mockup match (inline `#HEX` next to swatches + `Dec/Hex` toggle) | PR `#486`, merged as `f24c1568` after required checks passed |
 | **IN PR #487** | Align right-side `⧉` / `≡` button pairs across toolbar, document tab strip, and bottom dock | `app/src/layout/toolbar.rs`, `app/src/layout/chrome.rs` |
 | **IN PR #487** | Rename Optimize panel action to `Image Preview…` and open `File → Image Preview…` | Verified in a local wasm browser run at 1360×860; live Pages still unverified |
 | **IN PR #487** | `Help` menu cleanup: remove `"FireCraft"` (except `About FireCraft…`), 4 groups, alphabetical per group | `app/src/menus/help.rs` |
@@ -123,8 +123,8 @@
 |---|---|---|
 | **MERGED** | Merge PR `#480` (`ab357e6d`) after its gate was green | Merged as `0a4d16be` |
 | **MERGED** | Merge PR `#485` | Merged as `d1e9e049`; gate later passed, but early auto-merge violated the green-before-merge rule |
-| **IN PR #486** | Reconcile color popup branch onto current main | Pushed head `9323bb28`; local Clippy/tests passed, GitHub checks pending |
-| **IN PR #487** | Reconcile UI polish branch and refresh session records | Local fmt, Clippy, and full app tests passed after including merged #488; commit/push and wait for exact-head checks |
+| **MERGED** | Reconcile color popup branch onto current main | Merged as `f24c1568`; required checks passed and branches/worktree cleaned |
+| **IN PR #487** | Reconcile UI polish branch and refresh session records | Module-size gate caught two overruns; extracted Info panel and tab clipping geometry; fmt, module-size, Clippy, app tests, and wasm check pass; update base for #486 and refresh checks |
 | **OPEN** | Delete merged branches/worktrees after preserving needed user data | Verify branch/worktree ownership before cleanup |
 | **OPEN** | Verify live GitHub Pages (`BUILD-INFO.txt`) & run real `computer-use` / browser audit on every `IN PR` item above | Mark `[x]` only with live evidence |
 | **OPEN** | Delete **13 dead pre-split orphan duplicate files** (~7,500 lines) & add `scripts/check_orphans.py` to CI | Listed in `SESSION-AUDIT-AND-REGRESSION-LEDGER-2026-12-30.md` |
