@@ -16,7 +16,7 @@ checksum = "57b212daf2e827b1ccdd778b7eb48ba433e58cb0e4f27b43cd6b7a608425a014"
 
 [[package]]
 name = "app-cli"
-version = "0.4.9"
+version = "0.4.10"
 dependencies = [
  "compose",
  "doc",
@@ -268,7 +268,7 @@ dependencies = [
 
 [[package]]
 name = "color"
-version = "0.4.9"
+version = "0.4.10"
 
 [[package]]
 name = "color_quant"
@@ -284,9 +284,9 @@ checksum = "00c1c79b421ca69d94677a49b2ccf389dab3409952aed790594de8fa03b07989"
 
 [[package]]
 name = "compose"
-version = "0.4.9"
+version = "0.4.10"
 dependencies = [
- "color 0.4.9",
+ "color 0.4.10",
  "doc",
  "filters",
  "geom",
@@ -377,7 +377,7 @@ checksum = "9e9de72ce2ad1f90dc62fa25f0f430ef85eb4b0d8fa0be4f30373bc40a21d28e"
 
 [[package]]
 name = "diagram"
-version = "0.4.9"
+version = "0.4.10"
 dependencies = [
  "serde",
  "serde_json",
@@ -396,7 +396,7 @@ dependencies = [
 
 [[package]]
 name = "doc"
-version = "0.4.9"
+version = "0.4.10"
 dependencies = [
  "diagram",
  "fwpng",
@@ -413,7 +413,7 @@ checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
 
 [[package]]
 name = "engine"
-version = "0.4.9"
+version = "0.4.10"
 dependencies = [
  "base64",
  "compose",
@@ -471,9 +471,9 @@ checksum = "f4beca3cb2444e3304ac30843cc091f44ed58932353cd492ce740067bfce6b12"
 
 [[package]]
 name = "filters"
-version = "0.4.9"
+version = "0.4.10"
 dependencies = [
- "color 0.4.9",
+ "color 0.4.10",
 ]
 
 [[package]]
@@ -615,7 +615,7 @@ dependencies = [
 
 [[package]]
 name = "fwpng"
-version = "0.4.9"
+version = "0.4.10"
 dependencies = [
  "crc32fast",
  "flate2",
@@ -625,7 +625,7 @@ dependencies = [
 
 [[package]]
 name = "geom"
-version = "0.4.9"
+version = "0.4.10"
 dependencies = [
  "kurbo",
 ]
@@ -937,7 +937,7 @@ dependencies = [
 
 [[package]]
 name = "io"
-version = "0.4.9"
+version = "0.4.10"
 dependencies = [
  "base64",
  "color_quant 2.0.0",
@@ -1404,7 +1404,7 @@ checksum = "29c02dfcabcb2d496f41c9cdf9d5a33e115455225c68012e1a98f589e04dbffd"
 
 [[package]]
 name = "raster"
-version = "0.4.9"
+version = "0.4.10"
 dependencies = [
  "serde",
 ]
@@ -1499,7 +1499,7 @@ checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 
 [[package]]
 name = "scripting"
-version = "0.4.9"
+version = "0.4.10"
 dependencies = [
  "boa_engine",
  "boa_gc",
@@ -1758,7 +1758,7 @@ checksum = "55937e1799185b12863d447f42597ed69d9928686b8d88a1df17376a097d8369"
 
 [[package]]
 name = "text"
-version = "0.4.9"
+version = "0.4.10"
 dependencies = [
  "cosmic-text",
  "doc",
@@ -1998,7 +1998,7 @@ checksum = "3a3b425286980a367278453f3b6d28cdcb134b574e5a35824a6ff5eebad50bb6"
 
 [[package]]
 name = "vector"
-version = "0.4.9"
+version = "0.4.10"
 dependencies = [
  "doc",
  "geom",
@@ -2090,7 +2090,7 @@ dependencies = [
 
 [[package]]
 name = "webexport"
-version = "0.4.9"
+version = "0.4.10"
 dependencies = [
  "compose",
  "doc",

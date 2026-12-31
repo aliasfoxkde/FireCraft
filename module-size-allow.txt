@@ -5,7 +5,7 @@ app/src/app.rs 1164 4
 app/src/app/edit.rs 2305
 app/src/canvas.rs 7326
 app/src/dialogs/setup.rs 2068
-app/src/layout.rs 2048
+app/src/layout.rs 2049
 app/src/menus.rs 3666
 app/src/panels/bodies.rs 2188
 app/src/panels/bodies/library.rs 2573

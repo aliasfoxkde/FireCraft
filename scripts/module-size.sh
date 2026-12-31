@@ -34,6 +34,6 @@ while IFS= read -r line; do
 done < <(find "$root/app/src" -name '*.rs' -print0 | xargs -0 wc -l | grep -v ' total$' | sed 's/^ *//')
 
 if [ "$status" -eq 0 ]; then
-    echo "module-size: no file above the hard budget"
+    echo "module-size: no regressions; unlisted files are within budget"
 fi
 exit "$status"

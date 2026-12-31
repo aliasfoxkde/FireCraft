@@ -83,11 +83,11 @@ jobs:
             Permissions-Policy: camera=(), microphone=(), geolocation=()
           EOF
           test -s dist/wasm/ide/index.html
-          test -s dist/wasm/ide/agentic-ide.js
+          test -s dist/wasm/ide/index.js
           test -s dist/wasm/ide/licenses/Monaco-LICENSE.txt
           test -s dist/wasm/ide/licenses/Monaco-ThirdPartyNotices.txt
           test -s dist/wasm/_headers
-          rg -q "frame-ancestors 'self'" dist/wasm/_headers
+          grep -Fq "frame-ancestors 'self'" dist/wasm/_headers
       - name: Build the documentation portal from docs/
         run: python3 scripts/build_docs_site.py
       - name: Stage the Pages site (landing at /, app at /app)
@@ -161,7 +161,7 @@ jobs:
           curl --fail --silent --show-error "$base/app/firecraft_bg.wasm" > /dev/null
           curl --fail --silent --show-error "$base/app/favicon.png" > /dev/null
           curl --fail --silent --show-error "$base/app/ide/index.html" > /dev/null
-          curl --fail --silent --show-error "$base/app/ide/agentic-ide.js" > /dev/null
+          curl --fail --silent --show-error "$base/app/ide/index.js" > /dev/null
           curl --fail --silent --show-error "$base/app/ide/licenses/Monaco-LICENSE.txt" > /dev/null
           curl --fail --silent --show-error "$base/app/manifest.webmanifest" > /dev/null
           curl --fail --silent --show-error "$base/app/sw.js" > /dev/null
