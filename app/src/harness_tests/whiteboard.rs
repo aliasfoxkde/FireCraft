@@ -13,6 +13,10 @@ fn whiteboard_window_uses_canvas_tools_and_canonical_history() {
     harness
         .app
         .code_workspace
+        .set_allow_experimental_extensions(true);
+    harness
+        .app
+        .code_workspace
         .set_extension_enabled("core.whiteboard", true);
     harness.app.code_workspace.whiteboard.open = true;
     let whiteboard_shapes = harness.frame(390.0, 844.0, Vec::new());
@@ -66,28 +70,53 @@ fn whiteboard_window_uses_canvas_tools_and_canonical_history() {
 #[test]
 fn mobile_menu_exposes_extension_manager_and_enabled_whiteboard() {
     let mut harness = Harness::new();
+    harness.app.show_welcome = false;
     harness
         .app
         .code_workspace
         .set_extensions_global_enabled(true);
+    harness
+        .app
+        .code_workspace
+        .set_allow_experimental_extensions(true);
     harness.frame(390.0, 844.0, Vec::new());
     let menu = harness
         .widget_rect("Menu")
         .expect("mobile header should expose the unified menu");
     harness.click(390.0, 844.0, menu.center());
-    let manager = harness
-        .widget_rect("Extensions…")
-        .expect("mobile menu should provide access to extension settings");
+    harness.frame(390.0, 844.0, Vec::new());
+    let manager = harness.widget_rect("Extensions…").unwrap_or_else(|| {
+        panic!(
+            "mobile menu should provide access to extension settings; status={:?}, got {:?}",
+            harness.app.status,
+            harness.widget_labels()
+        )
+    });
     assert!(manager.width() > 0.0);
+    harness.app.code_workspace.ext_manager.open = false;
 
     harness
         .app
         .code_workspace
         .set_extension_enabled("core.whiteboard", true);
+    assert!(
+        harness
+            .app
+            .code_workspace
+            .extension_enabled("core.whiteboard")
+    );
     harness.frame(390.0, 844.0, Vec::new());
     let whiteboard = harness
-        .widget_rect("Whiteboard")
+        .widget_rect("Open Whiteboard from mobile menu")
         .expect("enabled Whiteboard should be directly launchable from the mobile menu");
     harness.click(390.0, 844.0, whiteboard.center());
-    assert!(harness.app.code_workspace.whiteboard.open);
+    assert!(
+        harness.app.code_workspace.whiteboard.open,
+        "the mobile launch click should open Whiteboard; rect={whiteboard:?}, status={:?}, enabled={}",
+        harness.app.status,
+        harness
+            .app
+            .code_workspace
+            .extension_enabled("core.whiteboard")
+    );
 }

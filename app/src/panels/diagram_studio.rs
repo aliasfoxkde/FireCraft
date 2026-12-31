@@ -1808,6 +1808,8 @@ mod tests {
     #[test]
     fn disabled_window_request_is_revoked() {
         let mut app = FireCraft::new(None);
+        app.code_workspace
+            .set_extension_enabled("core.diagram-studio", false);
         app.code_workspace.diagram_studio.open = true;
         show_window(&egui::Context::default(), &mut app);
         assert!(!app.code_workspace.diagram_studio.open);

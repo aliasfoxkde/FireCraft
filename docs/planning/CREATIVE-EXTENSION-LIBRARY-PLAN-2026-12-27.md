@@ -1,10 +1,10 @@
 # Creative Extension Library — delivery plan
 
-**Date:** 2026-12-27 · **Status:** Seven roadmap previews are catalogued; their feature implementations remain planned.
+**Date:** 2026-12-27; scope refreshed 2026-12-30 · **Status:** Seven roadmap previews are catalogued; several bundled extensions exist, while marketplace, settings and trust-model acceptance remains open.
 
 ## Objective
 
-Expand the opt-in creative ecosystem while keeping the default editor uncluttered and the catalogue honest. Each concept has a bounded MVP, dependencies, data boundaries and acceptance criteria. The new entries are metadata-only roadmap previews, not runnable extensions.
+Expand and organize FireCraft's extension ecosystem while keeping feature state honest and third-party code inert until reviewed. This plan also governs bundled extension maturity, Marketplace and its settings, global preferences, img2svg workflow integration, extension documentation, contribution intake and Help-menu organization. Each runnable feature must have an implementation and evidence; metadata-only concepts remain previews.
 
 ## Shared rules
 
@@ -17,14 +17,17 @@ Expand the opt-in creative ecosystem while keeping the default editor uncluttere
 7. Screenshots must come from the tested build. Do not present a mock-up as a working UI capture.
 8. Capability declarations are not grants; every operation is checked by the host at dispatch time.
 9. Executable community packages remain blocked until SDK, permission broker, isolation, signing, update and rollback are approved.
+10. The user-selected bundled default set is img2svg, Intelligence, Debug, Terminal, Diagram Studio, SimpleSculpt3D and Notebook. Enabling these modules exposes their built-in UI only; startup does not call a remote service, launch a process, execute community code or request secrets.
+11. “Experimental” describes maturity, not granted authority. Early modules show the badge and their limitations. GPU acceleration, external integrations and new experimental capabilities remain separately off until enabled in Settings.
+12. Third-party catalogue entries are source references or imported metadata only. Historical ZIP/MXP/JSF/SWF/FLA content is not a FireCraft package and is never installed or executed by this plan.
 
 ## Phases
 
 ### Phase 0 — roadmap catalogue
 - [x] Create a branch from current main.
-- [x] Add seven disabled, non-runnable in-app entries and a separate Planned filter.
+- [x] Add seven non-runnable in-app roadmap entries and a separate Planned filter.
 - [x] Add matching web catalogue entries with MVP links.
-- [ ] Finish documentation/navigation and exact-branch validation.
+- [ ] Finish documentation/navigation and exact-branch validation; the new workstream adds shipped detail pages and maturity states.
 
 ### Phase 1 — shared platform prerequisites
 - [ ] Complete two-tree convergence and define canonical session/command ownership.
@@ -64,3 +67,20 @@ Add reusable asset collections, more atlas profiles, two-way Godot synchronizati
 ## Promotion gates
 
 A roadmap listing becomes a Working MVP only when implementation is in mainline, uses the canonical host/session, passes enable/disable/restart/revoke tests, has unit/integration/UI and end-to-end coverage, documents platform/format/permission limits, passes accessibility/performance checks, includes build-matched screenshots/tutorials and has matching app/catalogue/docs status.
+
+## Phase 4 — Extension ecosystem and settings (current workstream)
+
+1. **Catalogue truth and detail pages:** add typed maturity/source/compatibility metadata; mark early bundled entries Experimental; add a dedicated usage, status, support, platform and permission page for each shipped or separately planned extension. Keep installed, enabled, experimental, third-party, metadata-only and roadmap states distinct.
+2. **Safe startup defaults:** enable only the user-requested bundled integrations for new/default profiles. Preserve explicit saved choices and existing migrated profiles. Startup must not execute an extension, connect to a provider, launch a process or fetch a package.
+3. **Marketplace settings:** add persisted settings for experimental discovery, third-party metadata, source filters, install policy and reset/import/export. Third-party metadata is off by default and remains non-executable. Make import, submit and install labels state accurately what each action does.
+4. **Submission workflow:** document a curated catalogue PR with manifest validation, source/license review, owner contact, API compatibility, provenance/hash, capability justification, security review and rollback. Provide an issue fallback. Do not make the app upload packages or open an unreviewed PR automatically.
+5. **Unified user preferences:** add typed, versioned global preferences for interface/panel visibility, startup behavior and bounded history/performance choices; preserve old `FireCraft.config` and workspace snapshots with migration tests. Keep settings as user data; settings edits do not dirty artwork or add undo entries.
+6. **img2svg usability:** make the existing local Rust tracing pipeline easy to open from Tools and relevant Properties states; show selected bitmap context, preview/trace controls, supported quality/color/detail/background options, results and safe export/copy actions. Add limits/errors and undo/persistence tests. Do not silently download or run an upstream service.
+7. **ADE/IDE and Hybrid Editor:** give each a dedicated page, stable Marketplace metadata and clear mode/persistence/security descriptions; improve missing workflows through acceptance tests. Do not duplicate the canonical document or settings store.
+8. **Help organization:** group learning, support, tools/integrations, updates and about actions without removing or changing existing handlers.
+9. **Third-party references:** add the named historical sources behind explicit third-party discovery. Identify their original target/API and license/maintenance state. Implement clean-room FireCraft ports only when independently scoped and reviewed; never claim compatibility with Fireworks packages.
+10. **Certification:** run native/WASM settings migration, enable/disable/restart/revoke, keyboard/accessibility, Marketplace UI, docs, strict Clippy and exact-head CI checks. Keep unavailable physical-device, runtime sandbox and publisher-signing evidence open.
+
+### Acceptance boundary for the requested defaults
+
+The explicitly requested bundled features may be enabled for a fresh profile because their implementations ship inside the trusted FireCraft build. That does not mean the Experimental badge is a security approval or that optional network/process actions are enabled. User-installed executable extensions remain blocked until the host dispatcher, permission broker, isolation, provenance, update and rollback gates pass.

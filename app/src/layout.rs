@@ -1,6 +1,4 @@
-//! The window layout: menu bar, CS6 Main Toolbar, document tabs + Original/Preview/2-Up/4-Up bar,
-//! left 2-column tool palette, right stacked tab-group dock, bottom Properties Inspector,
-//! status bar, and modal dialogs.
+//! Editor layout for menus, toolbars, tabs, canvas, docks, modal dialogs and responsive controls.
 
 use crate::app::{CanvasViewMode, FileMode, FireCraft};
 use crate::canvas;
@@ -19,7 +17,7 @@ mod dock;
 mod mobile;
 mod toolbar;
 
-const FLOATING_TOOLS_OUTER_WIDTH: f32 = 58.0;
+const FLOATING_TOOLS_OUTER_WIDTH: f32 = 86.0;
 const FLOATING_TOOLS_FRAME_INSET: f32 = 8.0;
 const DOCKED_TOOLS_OUTER_WIDTH: f32 = 66.0;
 
@@ -624,6 +622,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                     .inner_margin(egui::Margin::symmetric(4, 3))
                     .show(ui, |ui| {
                         ui.set_width(tools_w);
+                        ui.set_max_width(tools_w);
                         ui.set_max_height(max_h);
                         tools_top_bar(ui, app);
                         tools_floating_contents(ui, app, "tools_scroll_floating");
@@ -1941,9 +1940,9 @@ mod floating_tools_tests {
                         egui::Frame::new()
                             .inner_margin(egui::Margin::symmetric(4, 3))
                             .show(ui, |ui| {
-                                ui.set_width(
-                                    FLOATING_TOOLS_OUTER_WIDTH - FLOATING_TOOLS_FRAME_INSET,
-                                );
+                                let width = FLOATING_TOOLS_OUTER_WIDTH - FLOATING_TOOLS_FRAME_INSET;
+                                ui.set_width(width);
+                                ui.set_max_width(width);
                                 tools_top_bar(ui, &mut app);
                                 tools_floating_contents(
                                     ui,
@@ -1968,14 +1967,14 @@ mod floating_tools_tests {
         );
         assert!(
             (bounds.width() - FLOATING_TOOLS_OUTER_WIDTH).abs() <= 1.0,
-            "standalone Tools palette should be 56px outer width, got {bounds:?}"
+            "standalone Tools palette should be 86px outer width, got {bounds:?}"
         );
     }
 
     #[test]
-    fn floating_document_tools_keep_a_52px_inner_rail_and_docked_width_is_unchanged() {
+    fn floating_document_tools_keep_the_measured_inner_rail_and_docked_width_is_unchanged() {
         let floating_inner_width = FLOATING_TOOLS_OUTER_WIDTH - FLOATING_TOOLS_FRAME_INSET;
-        assert_eq!(floating_inner_width, 50.0);
+        assert_eq!(floating_inner_width, 78.0);
         assert_eq!(DOCKED_TOOLS_OUTER_WIDTH, 66.0);
     }
 }
