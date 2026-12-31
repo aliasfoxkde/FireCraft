@@ -1278,6 +1278,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                 });
 
             let cur_ver = crate::product_copy::display_version();
+            let mut pending_version_nav: Option<(String, String)> = None;
             egui::ComboBox::from_id_salt("web_version_selector")
                 .width(72.0)
                 .height(360.0)
@@ -1307,23 +1308,22 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                     }
                     ui.separator();
                     ui.label(
-                        egui::RichText::new("RELEASE NOTES & DOWNLOADS (GITHUB)")
+                        egui::RichText::new("SWITCH APP VERSION")
                             .small()
                             .strong()
                             .color(p.text_dim),
                     );
                     ui.label(
                         egui::RichText::new(
-                            "Web app always runs latest; older versions open GitHub downloads.",
+                            "Open the current web app or a published older version.",
                         )
                         .small()
                         .color(p.text_dim),
                     );
                     for (tag, note) in RELEASE_COMPARE_LINKS {
                         if ui.button(format!("{tag} — {note} ↗")).clicked() {
-                            app.open_external_url(&format!(
-                                "https://github.com/aliasfoxkde/FireCraft/releases/tag/{tag}"
-                            ));
+                            pending_version_nav =
+                                Some((tag.to_string(), version_switch_url(tag)));
                             ui.close();
                         }
                     }
@@ -1338,6 +1338,13 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                         ui.close();
                     }
                 });
+            if let Some((tag, version_url)) = pending_version_nav {
+                app.status = format!("Switching to FireCraft {tag}…");
+                #[cfg(target_arch = "wasm32")]
+                crate::navigate_browser_url(&version_url);
+                #[cfg(not(target_arch = "wasm32"))]
+                app.open_external_url(&version_url);
+            }
 
             egui::ComboBox::from_id_salt("demos_examples_menu")
                 .width(78.0)

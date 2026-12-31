@@ -1,6 +1,7 @@
 use super::FireCraft;
 use crate::{constants, theme::ThemeMode};
 use serde::Deserialize;
+#[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
 
 #[derive(Deserialize)]
