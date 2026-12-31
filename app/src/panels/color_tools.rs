@@ -653,47 +653,39 @@ pub(super) fn cs6_color_button(
                                         ui.separator();
                                         // 4. CS6 Footer: Transparent slash box (left) + Inline HSV Wheel toggle (right)
                                         ui.horizontal(|ui| {
-                                            if has_color.is_some() {
-                                                let (tr_r, tr_resp) = ui.allocate_exact_size(
-                                                    Vec2::splat(16.0),
-                                                    Sense::click(),
-                                                );
-                                                let tp = ui.painter();
-                                                tp.rect_filled(tr_r, 0.0, Color32::WHITE);
-                                                tp.line_segment(
-                                                    [
-                                                        pos2(
-                                                            tr_r.left() + 2.0,
-                                                            tr_r.bottom() - 2.0,
-                                                        ),
-                                                        pos2(tr_r.right() - 2.0, tr_r.top() + 2.0),
-                                                    ],
-                                                    Stroke::new(
-                                                        1.6,
-                                                        Color32::from_rgb(220, 38, 38),
-                                                    ),
-                                                );
-                                                tp.rect_stroke(
-                                                    tr_r,
-                                                    0.0,
-                                                    Stroke::new(
-                                                        1.0,
-                                                        if tr_resp.hovered() {
-                                                            p.accent
-                                                        } else {
-                                                            p.stroke
-                                                        },
-                                                    ),
-                                                    egui::StrokeKind::Middle,
-                                                );
-                                                if tr_resp
-                                                    .on_hover_cursor(egui::CursorIcon::PointingHand)
-                                                    .on_hover_text("Transparent / No Color")
-                                                    .clicked()
-                                                {
-                                                    set_none = true;
-                                                    close_pop = true;
-                                                }
+                                            let (tr_r, tr_resp) = ui.allocate_exact_size(
+                                                Vec2::splat(16.0),
+                                                Sense::click(),
+                                            );
+                                            let tp = ui.painter();
+                                            tp.rect_filled(tr_r, 0.0, Color32::WHITE);
+                                            tp.line_segment(
+                                                [
+                                                    pos2(tr_r.left() + 2.0, tr_r.bottom() - 2.0),
+                                                    pos2(tr_r.right() - 2.0, tr_r.top() + 2.0),
+                                                ],
+                                                Stroke::new(1.6, Color32::from_rgb(220, 38, 38)),
+                                            );
+                                            tp.rect_stroke(
+                                                tr_r,
+                                                0.0,
+                                                Stroke::new(
+                                                    1.0,
+                                                    if tr_resp.hovered() {
+                                                        p.accent
+                                                    } else {
+                                                        p.stroke
+                                                    },
+                                                ),
+                                                egui::StrokeKind::Middle,
+                                            );
+                                            if tr_resp
+                                                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                                                .on_hover_text("Transparent / No Color")
+                                                .clicked()
+                                            {
+                                                set_none = true;
+                                                close_pop = true;
                                             }
                                             ui.with_layout(
                                                 egui::Layout::right_to_left(egui::Align::Center),
@@ -859,8 +851,12 @@ pub(super) fn cs6_color_button(
                     });
             });
         ui.ctx().data_mut(|d| d.insert_temp(wheel_id, show_wheel));
-        if set_none && let Some(h) = has_color {
-            *h = false;
+        if set_none {
+            if let Some(h) = has_color {
+                *h = false;
+            } else {
+                *color = Color32::TRANSPARENT;
+            }
             changed = true;
         } else if changed && let Some(h) = has_color {
             *h = true;
