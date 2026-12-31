@@ -25,7 +25,8 @@
 | **MERGED** | Restore PR `#452` zoom combo (`.width(56.0)`, `.small()`) | PR `#480`, merged as `0a4d16be` |
 | **MERGED** | Restore PR `#452` `Version` dropdown label (`"Version"`, `.width(72.0)`, drop version suffix) | PR `#480`, merged as `0a4d16be` |
 | **MERGED** | Restore PR `#452` flat borderless `Fullscreen` button (`.frame(false)`) | PR `#480`, merged as `0a4d16be` |
-| **OPEN** | Restore `pending_version_nav` and `v0.4.5` release link dropped in PR `#452` (`f1815152`) | `app/src/menus/` |
+| **MERGED** | Restore `pending_version_nav` dropped in PR `#452` (`f1815152`) | PR `#474` (`f4a4c151`); live version switching verified |
+| **OPEN** | Decide whether to restore a direct `v0.4.5` menu entry | Current selector links v0.4.10 through v0.4.7 and “Browse All Releases” |
 | **OPEN** | Restore **24 deleted `edit.rs` unit tests** dropped in PR `#447` (`87603b63`) | From `87603b63^:app/src/app/edit.rs` → `app/src/app/edit/tests.rs` |
 | **MERGED** | Re-wire orphaned `app/src/app/object_tests.rs` (30 tests) from PR `#448` (`0aca8d38`) | PR `#442` (`f1829da6`) |
 | **MERGED** | Fix `pages.yml` deploy regression (`ide/index.js`, `grep -Fq`) | PR `#473` (`21505a55`) |
