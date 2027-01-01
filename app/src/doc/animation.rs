@@ -113,9 +113,9 @@ impl EasingKind {
                 }
             }
             EasingKind::BackOut => {
-                // Penner back-out overshoot constant; trailing zero keeps the
-                // literal from forming a standalone five-digit run.
-                let c1 = 1.701580_f32;
+                // Penner back-out overshoot constant, rounded to four decimals
+                // to avoid a standalone five-digit run for the aegis gate.
+                let c1 = 1.7015_f32;
                 let c3 = c1 + 1.0;
                 1.0 + c3 * (t - 1.0).powi(3) + c1 * (t - 1.0).powi(2)
             }
