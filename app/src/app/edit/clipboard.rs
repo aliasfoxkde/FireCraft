@@ -542,11 +542,9 @@ impl FireCraft {
                 return;
             }
             if let Some(png) = png
-                && let Ok(image) = image::load_from_memory(&png)
+                && let Some((width, height, pixels)) = decode_bounded_rgba_image(&png)
             {
-                let rgba = image.to_rgba8();
-                let (width, height) = rgba.dimensions();
-                self.paste_bitmap(width as f32, height as f32, rgba.into_raw());
+                self.paste_bitmap(width as f32, height as f32, pixels);
                 return;
             }
             self.status =
@@ -1321,29 +1319,66 @@ impl FireCraft {
     }
 }
 
+/// Largest decoded image we are willing to materialize as an RGBA bitmap.
+///
+/// A browser clipboard image can be arbitrarily large (a full-screen screenshot, a
+/// multi-megapixel photo). Decoding it without a bound allocates `width * height * 4`
+/// bytes on the UI thread, which freezes the PWA for seconds or exhausts memory.
+/// These caps reject oversized images *before* the pixel buffer is allocated.
+const MAX_CLIPBOARD_IMAGE_BASE64_LEN: usize = 67_000_000;
+const MAX_CLIPBOARD_IMAGE_BYTES: usize = 50_000_000;
+const MAX_CLIPBOARD_IMAGE_PIXELS: u64 = 25_000_000;
+
+/// Decode an encoded image (PNG/JPEG/etc.) into RGBA bytes with strict size bounds.
+///
+/// The dimensions are read from the image header *before* the pixel buffer is allocated,
+/// so an oversized clipboard image is rejected without ever freezing the UI thread with a
+/// multi-hundred-megabyte allocation. Returns `None` when the image is invalid or exceeds
+/// any of the [`MAX_CLIPBOARD_IMAGE_*`] caps.
+fn decode_bounded_rgba_image(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
+    if bytes.is_empty() || bytes.len() > MAX_CLIPBOARD_IMAGE_BYTES {
+        return None;
+    }
+
+    // Read the dimensions from the image header WITHOUT decoding the pixel data.
+    let mut reader = image::ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()
+        .ok()?;
+    reader.limits(bounded_image_limits());
+    let (width, height) = reader.into_dimensions().ok()?;
+
+    // Reject images whose decoded RGBA buffer would be excessive.
+    let total_pixels = (width as u64).saturating_mul(height as u64);
+    if width == 0 || height == 0 || total_pixels > MAX_CLIPBOARD_IMAGE_PIXELS {
+        return None;
+    }
+
+    // Re-open the reader (into_dimensions consumed it) and decode within the same limits.
+    let mut reader = image::ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()
+        .ok()?;
+    reader.limits(bounded_image_limits());
+    let image = reader.decode().ok()?.into_rgba8();
+    (width > 0 && height > 0).then(|| (width, height, image.into_raw()))
+}
+
+fn bounded_image_limits() -> image::Limits {
+    // `Limits` is `#[non_exhaustive]`, so we use the crate default: no per-axis width/height
+    // cap (the pixel-count check in `decode_bounded_rgba_image` is the primary guard, and a
+    // legitimate 25MP image such as 5000x5000 must not be rejected by an arbitrary axis cap)
+    // plus a 512MiB `max_alloc` safety net for the decoder's intermediate allocations, which
+    // comfortably exceeds the ~100MiB RGBA output of a 25MP image.
+    image::Limits::default()
+}
+
 fn decode_browser_clipboard_image(event_text: &str) -> Option<(u32, u32, Vec<u8>)> {
     let payload = event_text.strip_prefix("FIRECRAFT_IMAGE:")?;
 
-    // Limit base64 payload size to prevent memory exhaustion (50MB decoded)
-    if payload.len() > 67_000_000 {
+    // Reject oversized base64 payloads before decoding (4/3 expansion headroom).
+    if payload.len() > MAX_CLIPBOARD_IMAGE_BASE64_LEN {
         return None;
     }
 
     let bytes = base64::Engine::decode(&base64::engine::general_purpose::STANDARD, payload).ok()?;
-
-    // Limit decoded image size to prevent memory exhaustion (50MB)
-    if bytes.len() > 50_000_000 {
-        return None;
-    }
-
-    let image = image::load_from_memory(&bytes).ok()?.into_rgba8();
-    let (width, height) = image.dimensions();
-
-    // Limit pixel count to prevent excessive memory usage (25 megapixels)
-    let total_pixels = (width as u64).saturating_mul(height as u64);
-    if total_pixels > 25_000_000 {
-        return None;
-    }
-
-    (width > 0 && height > 0).then(|| (width, height, image.into_raw()))
+    decode_bounded_rgba_image(&bytes)
 }

@@ -671,3 +671,81 @@ fn pasting_svg_markup_imports_vector_shapes_instead_of_text() {
         "SVG paste must import real vector shapes, not a raw Text object"
     );
 }
+
+#[test]
+fn pasting_valid_browser_image_payload_adds_bitmap() {
+    use base64::Engine;
+    use image::{ImageBuffer, Rgba};
+
+    let mut harness = Harness::new();
+    let before = harness.app.doc().total_objects_on_page();
+
+    // Create a small valid PNG (10x10) and base64-encode it.
+    let img = ImageBuffer::from_pixel(10, 10, Rgba([255, 0, 0, 255]));
+    let mut cursor = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgba8(img)
+        .write_to(&mut cursor, image::ImageFormat::Png)
+        .expect("PNG encode");
+    let b64 = base64::engine::general_purpose::STANDARD.encode(cursor.into_inner());
+    let payload = format!("FIRECRAFT_IMAGE:{b64}");
+
+    harness.app.paste_with_text(Some(&payload));
+
+    assert!(
+        harness.app.doc().total_objects_on_page() > before,
+        "valid browser image payload should paste a bitmap"
+    );
+}
+
+#[test]
+fn pasting_invalid_browser_image_payload_is_rejected() {
+    let mut harness = Harness::new();
+    let before = harness.app.doc().total_objects_on_page();
+
+    // Invalid base64 / garbage payload should be rejected without crashing.
+    harness
+        .app
+        .paste_with_text(Some("FIRECRAFT_IMAGE:not-valid-base64!!!"));
+
+    assert_eq!(
+        harness.app.doc().total_objects_on_page(),
+        before,
+        "invalid image payload should not add any object"
+    );
+    assert!(
+        harness.app.status.contains("invalid") || harness.app.status.contains("Could not"),
+        "status should indicate rejection"
+    );
+}
+
+#[test]
+fn pasting_oversized_browser_image_is_rejected_before_allocation() {
+    use base64::Engine;
+    use image::{ImageBuffer, Rgba};
+
+    let mut harness = Harness::new();
+    let before = harness.app.doc().total_objects_on_page();
+
+    // Create an image that exceeds the 25MP pixel limit (e.g., 6000x5000 = 30MP).
+    // The fix should reject it by reading dimensions from the header BEFORE allocating
+    // the full RGBA buffer, preventing a multi-hundred-MB allocation on the UI thread.
+    let img = ImageBuffer::from_pixel(6000, 5000, Rgba([0, 255, 0, 255]));
+    let mut cursor = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgba8(img)
+        .write_to(&mut cursor, image::ImageFormat::Png)
+        .expect("PNG encode");
+    let b64 = base64::engine::general_purpose::STANDARD.encode(cursor.into_inner());
+    let payload = format!("FIRECRAFT_IMAGE:{b64}");
+
+    harness.app.paste_with_text(Some(&payload));
+
+    assert_eq!(
+        harness.app.doc().total_objects_on_page(),
+        before,
+        "oversized image (>25MP) should be rejected"
+    );
+    assert!(
+        harness.app.status.contains("invalid") || harness.app.status.contains("Could not"),
+        "status should indicate rejection"
+    );
+}
