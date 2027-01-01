@@ -4072,18 +4072,35 @@ impl FireCraft {
                             self.selected_layer = layer;
                             self.select_single(Some(index));
                         }
-                        if alt {
-                            self.duplicate_selected();
+                        // Subselect tool: drag on a path/line (not on a node) starts a
+                        // marquee to select anchor points instead of moving the shape.
+                        // Smart shapes keep their interior-drag move behavior.
+                        let subselect_node_drag = self.tool == Tool::Subselect
+                            && self.selected_subselect_object().is_some_and(|o| {
+                                matches!(o.kind, Shape::Path { .. } | Shape::Line { .. })
+                            });
+                        if subselect_node_drag {
+                            self.drag = Some(Drag {
+                                kind: DragKind::Marquee,
+                                start: doc_pos,
+                                current: doc_pos,
+                                orig_bounds: None,
+                                path: vec![],
+                            });
                         } else {
-                            self.push_undo("Move");
+                            if alt {
+                                self.duplicate_selected();
+                            } else {
+                                self.push_undo("Move");
+                            }
+                            self.drag = Some(Drag {
+                                kind: DragKind::Move,
+                                start: doc_pos,
+                                current: doc_pos,
+                                orig_bounds: None,
+                                path: vec![],
+                            });
                         }
-                        self.drag = Some(Drag {
-                            kind: DragKind::Move,
-                            start: doc_pos,
-                            current: doc_pos,
-                            orig_bounds: None,
-                            path: vec![],
-                        });
                     }
                     None => {
                         let keep_path_for_subselect = self.tool == Tool::Subselect
