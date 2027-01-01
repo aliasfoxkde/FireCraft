@@ -4124,6 +4124,29 @@ fn draw_page(
         }
     }
 
+    // Effects Studio overlay (opt-in extension): procedural effects rendered
+    // live on top of the page content, clipped to the page rect.
+    if !preview_mode
+        && app
+            .code_workspace
+            .extension_enabled(crate::panels::effects_studio::EXTENSION_ID)
+    {
+        let es = &app.code_workspace.effects_studio;
+        if es.any_active() {
+            let page_rect = Rect::from_min_size(
+                origin.to_pos2(),
+                Vec2::new(doc.page().width * zoom, doc.page().height * zoom),
+            );
+            let time = app.ctx.input(|i| i.time) as f32;
+            let clip = painter.with_clip_rect(page_rect);
+            for slot in &es.slots {
+                if slot.enabled {
+                    crate::panels::effects_studio::draw_effect(&clip, page_rect, slot, time);
+                }
+            }
+        }
+    }
+
     if !preview_mode
         && matches!(
             app.tool,

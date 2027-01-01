@@ -33,10 +33,12 @@ mod color_tools;
 mod common_library;
 mod cs6_panels;
 pub mod diagram_studio;
+pub mod effects_studio;
 pub mod extension_manager;
 mod group;
 pub mod image_upscaler;
 pub mod img2svg;
+pub mod photo_lighting;
 mod properties;
 pub mod simple_sculpt3d;
 mod tools;
@@ -552,6 +554,8 @@ fn elide(text: &str, max_width: f32, measure: impl Fn(&str) -> f32) -> String {
 pub(crate) fn show_extension_windows(ctx: &egui::Context, app: &mut FireCraft) {
     diagram_studio::show_window(ctx, app);
     whiteboard::show_window(ctx, app);
+    effects_studio::show_window(ctx, app);
+    photo_lighting::show_window(ctx, app);
     show_hybrid_editor_window(ctx, app);
     simple_sculpt3d::show_window(ctx, app);
 }
