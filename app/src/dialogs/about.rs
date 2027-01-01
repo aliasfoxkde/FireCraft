@@ -45,7 +45,7 @@ pub fn update_dialog(app: &mut FireCraft) {
                 );
             }
             ui.add_space(10.0);
-            
+
             // Platform-specific update actions
             #[cfg(not(target_arch = "wasm32"))]
             {
@@ -65,7 +65,7 @@ pub fn update_dialog(app: &mut FireCraft) {
                     app.apply_pwa_update();
                 }
             }
-            
+
             ui.add_space(10.0);
             ui.separator();
             ui.add_space(6.0);

@@ -562,7 +562,7 @@ fn menu(ui: &mut egui::Ui, app: &mut FireCraft, state: &mut State) {
                                                         .unwrap_or("Panel")
                                                 })
                                                 .unwrap_or("Floating");
-                                            
+
                                             let label = format!("{} ({})", id.title(), group_name);
                                             if ui.selectable_label(false, label).clicked() {
                                                 state.destination = Destination::Panel(id);
