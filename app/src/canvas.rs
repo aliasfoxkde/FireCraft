@@ -237,8 +237,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         if corner_resp.clicked() {
             let all = crate::app::RulerUnit::ALL;
             let cur = all.iter().position(|&u| u == app.ruler_unit).unwrap_or(0);
-            app.ruler_unit = all[(cur + 1) % all.len()];
-            app.status = format!("Ruler units: {}", app.ruler_unit.label());
+            app.set_ruler_unit(all[(cur + 1) % all.len()]);
         }
     }
 
@@ -4013,8 +4012,15 @@ fn draw_page(
     let single_selection = selection_count <= 1;
     if app.onion_skin && !preview_mode && doc.page().states.len() > 1 {
         let cur = doc.page().current_state;
-        if cur > 0 {
-            for layer in &doc.page().states[cur - 1].layers {
+        let range = app.onion_skin_range.clamp(1, 5);
+        let opacity = app.onion_skin_opacity.clamp(0.0, 1.0);
+        // Draw previous states, oldest first, so nearer states paint on top.
+        for back in (1..=range).rev() {
+            if cur < back {
+                continue;
+            }
+            let fade = opacity * (1.0 - (back - 1) as f32 * 0.18);
+            for layer in &doc.page().states[cur - back].layers {
                 if !layer.visible || layer.is_web_layer {
                     continue;
                 }
@@ -4028,7 +4034,7 @@ fn draw_page(
                         obj,
                         origin,
                         zoom,
-                        0.22,
+                        fade,
                         (0, oi),
                         true,
                         single_selection,
@@ -4122,6 +4128,29 @@ fn draw_page(
                 preview_mode,
                 single_selection,
             );
+        }
+    }
+
+    // Effects Studio overlay (opt-in extension): procedural effects rendered
+    // live on top of the page content, clipped to the page rect.
+    if !preview_mode
+        && app
+            .code_workspace
+            .extension_enabled(crate::panels::effects_studio::EXTENSION_ID)
+    {
+        let es = &app.code_workspace.effects_studio;
+        if es.any_active() {
+            let page_rect = Rect::from_min_size(
+                origin.to_pos2(),
+                Vec2::new(doc.page().width * zoom, doc.page().height * zoom),
+            );
+            let time = app.ctx.input(|i| i.time) as f32;
+            let clip = painter.with_clip_rect(page_rect);
+            for slot in &es.slots {
+                if slot.enabled {
+                    crate::panels::effects_studio::draw_effect(&clip, page_rect, slot, time);
+                }
+            }
         }
     }
 
@@ -6184,6 +6213,17 @@ fn paint_inset_contour(
             }
         }
         Shape::Line { .. } => {}
+        Shape::Group { children } => {
+            for child in children {
+                if let Some((lo, hi)) = child.bounds() {
+                    let child_rect = Rect::from_min_max(
+                        to_screen(origin, zoom, lo),
+                        to_screen(origin, zoom, hi),
+                    );
+                    paint_inset_contour(painter, child, child_rect, origin, zoom, band_w, color);
+                }
+            }
+        }
         _ => {
             painter.rect_stroke(
                 base_rect,

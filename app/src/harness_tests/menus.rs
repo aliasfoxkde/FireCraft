@@ -138,6 +138,127 @@ fn diagram_studio_window_menu_and_window_follow_extension_lifecycle() {
     assert!(harness.widget_rect_containing("Diagram Studio").is_some());
 }
 
+/// The Effects Studio extension is opt-in: disabled by default, its window
+/// never appears, and enabling it makes the studio reachable. The disabled
+/// branch of `show_window` force-closes the window, so the `open` flag is a
+/// reliable lifecycle signal (egui window content is not captured in the
+/// headless accessibility tree).
+#[test]
+fn effects_studio_extension_lifecycle() {
+    let mut harness = Harness::new();
+    harness.app.show_welcome = false;
+    harness.frame(1360.0, 860.0, Vec::new());
+
+    // Disabled by default.
+    assert!(
+        !harness
+            .app
+            .code_workspace
+            .extension_enabled("core.effects-studio")
+    );
+
+    // While disabled, show_window force-closes the window (proves it runs).
+    harness.app.code_workspace.effects_studio.open = true;
+    harness.frame(1360.0, 860.0, Vec::new());
+    assert!(!harness.app.code_workspace.effects_studio.open);
+
+    // Enabling the extension makes the window stay open and render safely.
+    harness
+        .app
+        .code_workspace
+        .set_extension_enabled("core.effects-studio", true);
+    assert!(
+        harness
+            .app
+            .code_workspace
+            .extension_enabled("core.effects-studio")
+    );
+    harness.app.code_workspace.effects_studio.open = true;
+    harness.frame(1360.0, 860.0, Vec::new());
+    assert!(harness.app.code_workspace.effects_studio.open);
+
+    // Disabling again closes the window.
+    harness
+        .app
+        .code_workspace
+        .set_extension_enabled("core.effects-studio", false);
+    harness.frame(1360.0, 860.0, Vec::new());
+    assert!(!harness.app.code_workspace.effects_studio.open);
+}
+
+/// Every procedural effect must render on the canvas without panicking, both
+/// static and animated. This exercises each `draw_effect` code path.
+#[test]
+fn effects_studio_all_effects_render_without_panicking() {
+    let mut harness = Harness::new();
+    harness.app.show_welcome = false;
+    harness
+        .app
+        .code_workspace
+        .set_extension_enabled("core.effects-studio", true);
+
+    // Enable every effect slot and render a static frame.
+    for slot in &mut harness.app.code_workspace.effects_studio.slots {
+        slot.enabled = true;
+        slot.params.animate = false;
+    }
+    harness.frame(1360.0, 860.0, Vec::new());
+
+    // Now animate them (drives the time-based branches) and render again.
+    for slot in &mut harness.app.code_workspace.effects_studio.slots {
+        slot.params.animate = true;
+    }
+    harness.frame_at(1360.0, 860.0, 12.5, Vec::new());
+    harness.frame_at(1360.0, 860.0, 25.0, Vec::new());
+}
+
+/// The Photo Lighting extension is opt-in: disabled by default, its window
+/// never appears, and enabling it makes the studio reachable. The disabled
+/// branch of `show_window` force-closes the window, so the `open` flag is a
+/// reliable lifecycle signal.
+#[test]
+fn photo_lighting_extension_lifecycle() {
+    let mut harness = Harness::new();
+    harness.app.show_welcome = false;
+    harness.frame(1360.0, 860.0, Vec::new());
+
+    // Disabled by default.
+    assert!(
+        !harness
+            .app
+            .code_workspace
+            .extension_enabled("core.photo-lighting")
+    );
+
+    // While disabled, show_window force-closes the window (proves it runs).
+    harness.app.code_workspace.photo_lighting.open = true;
+    harness.frame(1360.0, 860.0, Vec::new());
+    assert!(!harness.app.code_workspace.photo_lighting.open);
+
+    // Enabling the extension makes the window stay open and render safely.
+    harness
+        .app
+        .code_workspace
+        .set_extension_enabled("core.photo-lighting", true);
+    assert!(
+        harness
+            .app
+            .code_workspace
+            .extension_enabled("core.photo-lighting")
+    );
+    harness.app.code_workspace.photo_lighting.open = true;
+    harness.frame(1360.0, 860.0, Vec::new());
+    assert!(harness.app.code_workspace.photo_lighting.open);
+
+    // Disabling again closes the window.
+    harness
+        .app
+        .code_workspace
+        .set_extension_enabled("core.photo-lighting", false);
+    harness.frame(1360.0, 860.0, Vec::new());
+    assert!(!harness.app.code_workspace.photo_lighting.open);
+}
+
 /// 16.6 menu matrix: every menu, every row. Down moves the highlight,
 /// Enter triggers it, and a triggered row closes the menu — so walking
 /// Down/Enter until the menu closes proves each enabled row is wired to

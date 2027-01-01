@@ -1443,6 +1443,7 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
                     ("Amber", egui::Color32::from_rgb(228, 168, 56)),
                     ("Red", egui::Color32::from_rgb(220, 88, 88)),
                     ("White", egui::Color32::from_rgb(235, 238, 244)),
+                    ("Black", egui::Color32::from_rgb(0, 0, 0)),
                 ] {
                     let (r, resp) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::click());
                     ui.painter().rect_filled(r, 2.0, col);

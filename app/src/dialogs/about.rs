@@ -45,29 +45,25 @@ pub fn update_dialog(app: &mut FireCraft) {
                 );
             }
             ui.add_space(10.0);
-            ui.horizontal(|ui| {
-                if primary_button(ui, p, "Check Now") {
-                    app.check_for_updates();
+
+            // Platform-specific update actions
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                if app.update_latest_version.is_some() {
+                    let btn = ui.add(egui::Button::new("Download & Install").fill(p.accent));
+                    if btn.on_hover_text("Downloads the latest release for your platform and launches the installer").clicked() {
+                        app.download_and_install_update();
+                    }
                 }
-                if app.update_latest_version.is_some()
-                    && ui
-                        .button("Download & Install")
-                        .on_hover_text("Downloads the latest release for your platform and launches the installer")
-                        .clicked()
-                {
-                    app.download_and_install_update();
-                }
-                if ui
-                    .button("Update & Reload PWA")
-                    .on_hover_text("Clears cached PWA assets, refreshes service worker, and reloads the latest release")
-                    .clicked()
-                {
+            }
+            #[cfg(target_arch = "wasm32")]
+            {
+                let btn = ui.add(egui::Button::new("Update & Reload PWA").fill(p.accent));
+                if btn.on_hover_text("Clears cached PWA assets, refreshes service worker, and reloads the latest release").clicked() {
                     app.apply_pwa_update();
                 }
-                if ui.button("Open Releases Page").clicked() {
-                    app.open_update_release_page();
-                }
-            });
+            }
+
             ui.add_space(10.0);
             ui.separator();
             ui.add_space(6.0);
@@ -106,12 +102,15 @@ pub fn update_dialog(app: &mut FireCraft) {
             ui.add_space(8.0);
             dialog_footer_rule(ui, p);
             ui.horizontal(|ui| {
-                if ui.button("Copy Version Info").clicked() {
+                if ui.small_button("Copy Version Info").clicked() {
                     app.ctx.copy_text(format!(
                         "FireCraft v{} ({})",
                         crate::product_copy::display_version(),
                         std::env::consts::OS
                     ));
+                }
+                if ui.small_button("Release page ↗").clicked() {
+                    app.open_update_release_page();
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if primary_button(ui, p, "Close") {

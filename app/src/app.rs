@@ -422,6 +422,35 @@ impl RulerUnit {
         }
     }
 
+    /// Returns a sensible default grid size for this unit at the given DPI.
+    pub fn default_grid_size(self, dpi: f32) -> f32 {
+        match self {
+            RulerUnit::Pixels => 20.0,
+            RulerUnit::Inches => {
+                // 0.25 inches in pixels
+                0.25 * self.px_per_unit(dpi)
+            }
+            RulerUnit::Centimeters => {
+                // 0.5 cm in pixels
+                0.5 * self.px_per_unit(dpi)
+            }
+            RulerUnit::Millimeters => {
+                // 5 mm in pixels
+                5.0 * self.px_per_unit(dpi)
+            }
+        }
+    }
+
+    /// Returns a sensible default grid subdivision count for this unit.
+    pub fn default_grid_subdivisions(self) -> u32 {
+        match self {
+            RulerUnit::Pixels => 4,
+            RulerUnit::Inches => 4,
+            RulerUnit::Centimeters => 5,
+            RulerUnit::Millimeters => 10,
+        }
+    }
+
     pub fn subdivisions(self) -> usize {
         match self {
             RulerUnit::Pixels => 5,
@@ -1087,6 +1116,10 @@ pub struct FireCraft {
     pub user_templates: Vec<(String, crate::doc::Document)>,
     pub infinite_canvas: bool,
     pub onion_skin: bool,
+    /// Number of previous states shown in onion skin (0–5).
+    pub onion_skin_range: usize,
+    /// Opacity of onion-skin ghost states (0.0–1.0).
+    pub onion_skin_opacity: f32,
     pub align_to_canvas: bool,
     pub font_catalog: crate::fonts::FontCatalog,
     pub space_mode: String,
@@ -1501,6 +1534,8 @@ impl FireCraft {
             last_viewport_size: None,
             infinite_canvas: false,
             onion_skin: false,
+            onion_skin_range: 1,
+            onion_skin_opacity: 0.22,
             align_to_canvas: false,
             font_catalog: {
                 let mut fc = crate::fonts::FontCatalog::new();
@@ -1539,7 +1574,7 @@ impl FireCraft {
             stamp_aligned: true,
             grid_size: 20.0,
             grid_subdivisions: 4,
-            grid_color: Color32::from_rgb(138, 146, 160),
+            grid_color: Color32::from_rgb(81, 180, 255),
             eraser_stroke_orig_alpha: Vec::new(),
             eraser_stroke_max_strength: Vec::new(),
             polygon_sides: 5,
@@ -2947,6 +2982,8 @@ impl FireCraft {
         self.show_slices = true;
         self.infinite_canvas = false;
         self.onion_skin = false;
+        self.onion_skin_range = 1;
+        self.onion_skin_opacity = 0.22;
         self.api_config = crate::api_server::ApiAccessConfig::default();
         self.memory_entries.clear();
         self.memory_draft.clear();
@@ -5554,6 +5591,8 @@ impl FireCraft {
         if pixel_w == 0 || pixel_h == 0 || size.x <= 0.0 || size.y <= 0.0 {
             return false;
         }
+
+        // Pre-compute values outside the hot loop
         let px_per_doc_x = pixel_w as f32 / size.x;
         let px_per_doc_y = pixel_h as f32 / size.y;
         let center_x = (doc_pos.x - at.x) * px_per_doc_x;
@@ -5563,6 +5602,15 @@ impl FireCraft {
         let src_a = (fill.a() as f32 / 255.0) * opacity * flow;
         let [sr, sg, sb, _] = fill.to_srgba_unmultiplied();
         let old_key = flush.then(|| Self::bitmap_texture_key(pixels, pixel_w, pixel_h));
+
+        // Pre-compute falloff parameters
+        let inner_radius = if feather > f32::EPSILON {
+            radius * (1.0 - feather)
+        } else {
+            0.0
+        };
+        let radius_range = (radius - inner_radius).max(f32::EPSILON);
+
         let mut changed = false;
         for y in (center_y.floor() as isize - radius_y).max(0)
             ..=(center_y.ceil() as isize + radius_y).min(pixel_h as isize - 1)
@@ -5584,9 +5632,7 @@ impl FireCraft {
                 let falloff = if feather <= f32::EPSILON {
                     1.0
                 } else {
-                    let inner = radius * (1.0 - feather);
-                    let t =
-                        ((distance - inner) / (radius - inner).max(f32::EPSILON)).clamp(0.0, 1.0);
+                    let t = ((distance - inner_radius) / radius_range).clamp(0.0, 1.0);
                     1.0 - t * t * (3.0 - 2.0 * t)
                 };
                 let sa = (src_a * falloff).clamp(0.0, 1.0);
@@ -5597,14 +5643,19 @@ impl FireCraft {
                 let da = pixels[idx + 3] as f32 / 255.0;
                 let out_a = sa + da * (1.0 - sa);
                 if out_a > 0.0 {
-                    let blend = |s: u8, d: u8| -> u8 {
-                        (((s as f32 * sa) + (d as f32 * da * (1.0 - sa))) / out_a)
-                            .round()
-                            .clamp(0.0, 255.0) as u8
-                    };
-                    pixels[idx] = blend(sr, pixels[idx]);
-                    pixels[idx + 1] = blend(sg, pixels[idx + 1]);
-                    pixels[idx + 2] = blend(sb, pixels[idx + 2]);
+                    let inv_out_a = 1.0 / out_a;
+                    let blend_factor = da * (1.0 - sa);
+                    pixels[idx] = ((sr as f32 * sa + pixels[idx] as f32 * blend_factor) * inv_out_a)
+                        .round()
+                        .clamp(0.0, 255.0) as u8;
+                    pixels[idx + 1] = ((sg as f32 * sa + pixels[idx + 1] as f32 * blend_factor)
+                        * inv_out_a)
+                        .round()
+                        .clamp(0.0, 255.0) as u8;
+                    pixels[idx + 2] = ((sb as f32 * sa + pixels[idx + 2] as f32 * blend_factor)
+                        * inv_out_a)
+                        .round()
+                        .clamp(0.0, 255.0) as u8;
                     pixels[idx + 3] = (out_a * 255.0).round().clamp(0.0, 255.0) as u8;
                     changed = true;
                 }
@@ -5629,6 +5680,8 @@ impl FireCraft {
         let spacing = (self.brush_size * self.brush_spacing.clamp(0.05, 2.0)).clamp(0.5, 48.0);
         let scatter = self.brush_scatter.clamp(0.0, 2.0) * (self.brush_size * 0.5);
         let steps = (distance / spacing).ceil().max(1.0) as usize;
+
+        // Cache texture key lookup to avoid repeated layer/object searches
         let old_key = self
             .doc()
             .page()
@@ -5659,10 +5712,15 @@ impl FireCraft {
                     None
                 }
             });
+
         let mut any_changed = false;
+        // Pre-compute interpolation factors to avoid repeated division
+        let inv_steps = 1.0 / steps as f32;
+        let delta = to - from;
+
         for step in 1..=steps {
-            let t = step as f32 / steps as f32;
-            let mut pos = from + (to - from) * t;
+            let t = step as f32 * inv_steps;
+            let mut pos = from + delta * t;
             if scatter > 0.01 {
                 // Deterministic pseudo-random offset derived from step & position (no RNG state needed).
                 let h1 = ((pos.x * 12.9898 + pos.y * 78.233 + step as f32 * 37.719).sin()
@@ -5679,11 +5737,14 @@ impl FireCraft {
             }
             any_changed |= self.paint_brush_dab_with_feather(pos, feather_override, false);
         }
+
         if any_changed {
             self.doc_mut().page_mut().sync_state();
             if let Some(key) = old_key {
                 self.textures.remove(&key);
             }
+            // Request immediate repaint for smooth brush strokes
+            self.ctx.request_repaint();
         }
     }
 
@@ -9726,6 +9787,7 @@ impl FireCraft {
         }
     }
 
+    #[allow(dead_code)] // Only used in wasm32 builds
     pub fn apply_pwa_update(&mut self) {
         #[cfg(target_arch = "wasm32")]
         {
@@ -9953,7 +10015,41 @@ impl FireCraft {
 
     /// Samples the visible color at `doc_pos` from bitmaps, gradients, vector fills/strokes,
     /// or the page background, returning `(color, hit_layer_and_index)`.
+    /// When clicking outside the canvas or on transparent areas, returns the actual visual color
+    /// (canvas_pad surround, checkerboard light/dark, or page background).
     pub fn sample_color_at(&self, doc_pos: Vec2) -> (Color32, Option<(usize, usize)>) {
+        let page = self.doc().page();
+
+        // Calculate page bounds in document space
+        let page_size = Vec2::new(page.width, page.height);
+        let page_rect = egui::Rect::from_min_size(egui::Pos2::ZERO, page_size);
+
+        // Check if click is outside the page bounds
+        if !page_rect.contains(doc_pos.to_pos2()) {
+            // Outside canvas: return the canvas_pad surround color
+            return (self.palette.canvas_pad, None);
+        }
+
+        // Check if page is transparent and we're clicking on it
+        if page.transparent_bg {
+            // Calculate checkerboard pattern position
+            let tile = 12.0_f32;
+            let tx = (doc_pos.x / tile).floor() as i32;
+            let ty = (doc_pos.y / tile).floor() as i32;
+
+            // Checkerboard: light (245,245,245) and dark (212,212,212)
+            let checker_color = if (tx + ty) % 2 == 0 {
+                Color32::from_rgb(245, 245, 245)
+            } else {
+                Color32::from_rgb(212, 212, 212)
+            };
+
+            // If no object is hit, return the checkerboard color
+            if canvas::hit_test(self, doc_pos).is_none() {
+                return (checker_color, None);
+            }
+        }
+
         if let Some((layer, index)) = canvas::hit_test(self, doc_pos) {
             let obj = &self.doc().page().layers[layer].objects[index];
             if let Shape::Bitmap {
@@ -9985,6 +10081,18 @@ impl FireCraft {
                             Some((layer, index)),
                         );
                     }
+                    // Transparent pixel on bitmap: fall through to checkerboard or bg
+                    if page.transparent_bg {
+                        let tile = 12.0_f32;
+                        let tx = (doc_pos.x / tile).floor() as i32;
+                        let ty = (doc_pos.y / tile).floor() as i32;
+                        let checker_color = if (tx + ty) % 2 == 0 {
+                            Color32::from_rgb(245, 245, 245)
+                        } else {
+                            Color32::from_rgb(212, 212, 212)
+                        };
+                        return (checker_color, Some((layer, index)));
+                    }
                 }
             }
             if let Some(g) = obj.gradient.as_ref()
@@ -10007,9 +10115,34 @@ impl FireCraft {
             if let Some(c) = obj.fill.or(obj.stroke) {
                 return (c, Some((layer, index)));
             }
-            return (self.doc().page().bg_color, Some((layer, index)));
+            // Object has no fill/stroke: return checkerboard or bg
+            if page.transparent_bg {
+                let tile = 12.0_f32;
+                let tx = (doc_pos.x / tile).floor() as i32;
+                let ty = (doc_pos.y / tile).floor() as i32;
+                let checker_color = if (tx + ty) % 2 == 0 {
+                    Color32::from_rgb(245, 245, 245)
+                } else {
+                    Color32::from_rgb(212, 212, 212)
+                };
+                return (checker_color, Some((layer, index)));
+            }
+            return (page.bg_color, Some((layer, index)));
         }
-        (self.doc().page().bg_color, None)
+
+        // No object hit: return checkerboard or bg
+        if page.transparent_bg {
+            let tile = 12.0_f32;
+            let tx = (doc_pos.x / tile).floor() as i32;
+            let ty = (doc_pos.y / tile).floor() as i32;
+            let checker_color = if (tx + ty) % 2 == 0 {
+                Color32::from_rgb(245, 245, 245)
+            } else {
+                Color32::from_rgb(212, 212, 212)
+            };
+            return (checker_color, None);
+        }
+        (page.bg_color, None)
     }
 
     /// Flood-fills matching pixels in a bitmap object at `raw_doc_pos` using `wand_tolerance`
@@ -10603,6 +10736,19 @@ impl FireCraft {
         self.theme_mode = mode;
         self.palette = theme::resolve(mode, &self.custom_palette);
         self.status = format!("Theme: {}", mode.label());
+    }
+
+    /// Sets the ruler unit and dynamically rescales the grid to a sensible
+    /// default for the new unit (px / in / cm / mm), so grid lines always
+    /// match the ruler scale.
+    pub fn set_ruler_unit(&mut self, unit: RulerUnit) {
+        self.ruler_unit = unit;
+        let dpi = self.doc().dpi as f32;
+        self.grid_size = unit.default_grid_size(dpi).clamp(2.0, 256.0);
+        self.grid_subdivisions = unit.default_grid_subdivisions();
+        self.prefs_draft_grid = self.grid_size;
+        self.prefs_draft_grid_subdiv = self.grid_subdivisions;
+        self.status = format!("Ruler units: {}", unit.label());
     }
 
     /// Apply a tweaked custom palette to the app and switch to Custom mode.

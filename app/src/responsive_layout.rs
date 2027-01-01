@@ -538,6 +538,41 @@ fn menu(ui: &mut egui::Ui, app: &mut FireCraft, state: &mut State) {
                             });
                             ui.separator();
                             ui.label(
+                                RichText::new("PANELS")
+                                    .small()
+                                    .strong()
+                                    .color(app.palette.text_dim),
+                            );
+                            egui::ComboBox::from_id_salt("responsive_menu_panels")
+                                .width(ui.available_width())
+                                .selected_text("Select panel…")
+                                .show_ui(ui, |ui| {
+                                    for id in PanelId::ALL {
+                                        if !matches!(
+                                            id,
+                                            PanelId::Layers | PanelId::Pages | PanelId::States
+                                        ) {
+                                            // Find which panel group this panel belongs to
+                                            let group_name = app.panel_groups.iter()
+                                                .find(|g| g.tabs.contains(&id))
+                                                .map(|g| {
+                                                    // Get the first panel's title as group name
+                                                    g.tabs.first()
+                                                        .map(|first_id| first_id.title())
+                                                        .unwrap_or("Panel")
+                                                })
+                                                .unwrap_or("Floating");
+
+                                            let label = format!("{} ({})", id.title(), group_name);
+                                            if ui.selectable_label(false, label).clicked() {
+                                                state.destination = Destination::Panel(id);
+                                                state.menu_open = false;
+                                            }
+                                        }
+                                    }
+                                });
+                            ui.separator();
+                            ui.label(
                                 RichText::new("EXTENSIONS")
                                     .small()
                                     .strong()

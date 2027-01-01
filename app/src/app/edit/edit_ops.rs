@@ -24,6 +24,14 @@ impl FireCraft {
     }
 
     pub fn delete_selected(&mut self) {
+        // When Subselection has path nodes selected, delete those nodes instead of the whole object
+        if !self.selected_path_nodes.is_empty()
+            && let Some(obj) = self.selected_subselect_object()
+            && matches!(&obj.kind, Shape::Path { .. } | Shape::Line { .. })
+        {
+            self.delete_selected_path_nodes();
+            return;
+        }
         if self.bitmap_selection.is_some() {
             if self.clear_bitmap_selection_pixels("Delete Pixels") {
                 self.status = "Deleted selected pixels".to_string();
@@ -291,5 +299,105 @@ impl FireCraft {
                 self.status = "Cloned object in place".to_string();
             }
         }
+    }
+
+    fn delete_selected_path_nodes(&mut self) {
+        let Some(top_idx) = self.selected else {
+            return;
+        };
+        let path = self.selected_group_path.clone();
+        let layer = self.selected_layer;
+
+        // Navigate to the target object (currently only top-level or single-level group children)
+        let mut current_idx = top_idx;
+        for &child_idx in &path {
+            let page = self.doc().page();
+            let Some(obj) = page
+                .layers
+                .get(layer)
+                .and_then(|l| l.objects.get(current_idx))
+            else {
+                self.status = "Cannot delete path nodes from nested group children yet".to_string();
+                return;
+            };
+            let Shape::Group { children } = &obj.kind else {
+                self.status = "Cannot delete path nodes from nested group children yet".to_string();
+                return;
+            };
+            if child_idx >= children.len() {
+                self.status = "Cannot delete path nodes from nested group children yet".to_string();
+                return;
+            }
+            current_idx = child_idx;
+        }
+
+        self.push_undo("Delete Path Node");
+        let mut deleted_count = 0usize;
+
+        // Clone selected_path_nodes before mutable borrow
+        let mut sorted_nodes = self.selected_path_nodes.clone();
+        sorted_nodes.sort_unstable();
+        sorted_nodes.dedup();
+
+        {
+            let page = self.doc_mut().page_mut();
+            let Some(obj) = page
+                .layers
+                .get_mut(layer)
+                .and_then(|l| l.objects.get_mut(current_idx))
+            else {
+                return;
+            };
+
+            match &mut obj.kind {
+                Shape::Path {
+                    points,
+                    closed,
+                    handles,
+                } => {
+                    if points.len() < 3 {
+                        self.status =
+                            "Cannot delete nodes: Path needs at least 3 points".to_string();
+                        return;
+                    }
+
+                    // Clone to avoid borrow conflict
+                    let mut new_points = points.clone();
+                    let mut new_handles = handles.clone();
+
+                    // Remove nodes in reverse order to avoid index shifting
+                    for &node_idx in sorted_nodes.iter().rev() {
+                        if node_idx < new_points.len() {
+                            new_points.remove(node_idx);
+                            if node_idx < new_handles.len() {
+                                new_handles.remove(node_idx);
+                            }
+                            deleted_count += 1;
+                        }
+                    }
+
+                    // Guard: closed paths need at least 3 points after deletion
+                    if *closed && new_points.len() < 3 {
+                        self.status =
+                            "Cannot delete nodes: closed Path needs at least 3 points".to_string();
+                        return;
+                    }
+
+                    *points = new_points;
+                    *handles = new_handles;
+                }
+                Shape::Line { .. } => {
+                    self.status = "Cannot delete nodes from a Line object".to_string();
+                    return;
+                }
+                _ => {
+                    self.status = "Selected object is not a Path or Line".to_string();
+                    return;
+                }
+            }
+        }
+
+        self.selected_path_nodes.clear();
+        self.status = format!("Deleted {} path node(s)", deleted_count);
     }
 }

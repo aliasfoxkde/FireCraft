@@ -1323,8 +1323,27 @@ impl FireCraft {
 
 fn decode_browser_clipboard_image(event_text: &str) -> Option<(u32, u32, Vec<u8>)> {
     let payload = event_text.strip_prefix("FIRECRAFT_IMAGE:")?;
+
+    // Limit base64 payload size to prevent memory exhaustion (50MB decoded)
+    if payload.len() > 67_000_000 {
+        return None;
+    }
+
     let bytes = base64::Engine::decode(&base64::engine::general_purpose::STANDARD, payload).ok()?;
+
+    // Limit decoded image size to prevent memory exhaustion (50MB)
+    if bytes.len() > 50_000_000 {
+        return None;
+    }
+
     let image = image::load_from_memory(&bytes).ok()?.into_rgba8();
     let (width, height) = image.dimensions();
+
+    // Limit pixel count to prevent excessive memory usage (25 megapixels)
+    let total_pixels = (width as u64).saturating_mul(height as u64);
+    if total_pixels > 25_000_000 {
+        return None;
+    }
+
     (width > 0 && height > 0).then(|| (width, height, image.into_raw()))
 }

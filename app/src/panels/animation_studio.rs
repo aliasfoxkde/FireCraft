@@ -59,6 +59,46 @@ const TWEEN_PRESETS: &[TweenPreset] = &[
         end_scale: 0.95,
         end_opacity: 0.35,
     },
+    TweenPreset {
+        label: "Spin Out",
+        frames: 12,
+        easing: EasingKind::EaseOut,
+        delta: Vec2::ZERO,
+        end_scale: 0.2,
+        end_opacity: 0.0,
+    },
+    TweenPreset {
+        label: "Zoom In",
+        frames: 8,
+        easing: EasingKind::BackOut,
+        delta: Vec2::ZERO,
+        end_scale: 1.8,
+        end_opacity: 1.0,
+    },
+    TweenPreset {
+        label: "Shake",
+        frames: 10,
+        easing: EasingKind::ElasticOut,
+        delta: Vec2::new(40.0, 0.0),
+        end_scale: 1.0,
+        end_opacity: 1.0,
+    },
+    TweenPreset {
+        label: "Drop Fade",
+        frames: 12,
+        easing: EasingKind::BounceOut,
+        delta: Vec2::new(0.0, 160.0),
+        end_scale: 0.8,
+        end_opacity: 0.0,
+    },
+    TweenPreset {
+        label: "Pulse",
+        frames: 8,
+        easing: EasingKind::EaseInOutQuad,
+        delta: Vec2::ZERO,
+        end_scale: 1.25,
+        end_opacity: 0.6,
+    },
 ];
 
 fn anim_minimized_id() -> egui::Id {
@@ -235,6 +275,26 @@ fn move_state(app: &mut FireCraft, from: usize, to: usize) {
 fn apply_fps_delay_to_all(app: &mut FireCraft) {
     let delay_cs = (100 / app.anim_fps.clamp(1, 60)).max(1);
     app.push_undo("Apply Uniform Frame Delay");
+    let page = app.doc_mut().page_mut();
+    for st in &mut page.states {
+        st.delay_cs = delay_cs;
+    }
+    app.doc_mut().dirty = true;
+    app.status = format!("Applied {delay_cs}/100s delay to all states");
+}
+
+/// Common frame-rate delay presets (delay in 1/100s of a second).
+const FRAME_DELAY_PRESETS: &[(&str, u32)] = &[
+    ("12 fps", 8),
+    ("15 fps", 7),
+    ("20 fps", 5),
+    ("24 fps", 4),
+    ("30 fps", 3),
+    ("60 fps", 2),
+];
+
+fn apply_frame_delay_preset(app: &mut FireCraft, delay_cs: u32) {
+    app.push_undo("Apply Frame Delay Preset");
     let page = app.doc_mut().page_mut();
     for st in &mut page.states {
         st.delay_cs = delay_cs;
@@ -448,6 +508,18 @@ pub fn animation_studio_window(app: &mut FireCraft) {
                     apply_fps_delay_to_all(app);
                     ui.close();
                 }
+                ui.separator();
+                ui.label(
+                    RichText::new("Frame Delay Presets")
+                        .small()
+                        .color(p.text_dim),
+                );
+                for (label, delay_cs) in FRAME_DELAY_PRESETS {
+                    if ui.button(*label).clicked() {
+                        apply_frame_delay_preset(app, *delay_cs);
+                        ui.close();
+                    }
+                }
             });
             ui.menu_button(RichText::new("Tween").small(), |ui| {
                 let has_sel = app.selected.is_some() || !app.selected_set.is_empty();
@@ -486,6 +558,20 @@ pub fn animation_studio_window(app: &mut FireCraft) {
                     ui.close();
                 }
                 ui.checkbox(&mut app.onion_skin, "Onion Skin");
+                if app.onion_skin {
+                    ui.add(
+                        egui::Slider::new(&mut app.onion_skin_range, 1..=5)
+                            .text("Onion Range")
+                            .fixed_decimals(0),
+                    );
+                    let mut op_pct = app.onion_skin_opacity * 100.0;
+                    if ui
+                        .add(egui::Slider::new(&mut op_pct, 5.0..=100.0).text("Onion Opacity"))
+                        .changed()
+                    {
+                        app.onion_skin_opacity = op_pct / 100.0;
+                    }
+                }
                 ui.separator();
                 for lm in AnimationLoopMode::ALL {
                     if ui
@@ -1023,6 +1109,25 @@ mod tests {
         });
         out.textures_delta.clear();
         assert!(app.show_animation_studio);
+    }
+
+    #[test]
+    fn frame_delay_preset_applies_to_all_states() {
+        let mut app = FireCraft::new(None);
+        app.add_state();
+        app.add_state();
+        apply_frame_delay_preset(&mut app, 4);
+        for st in &app.doc().page().states {
+            assert_eq!(st.delay_cs, 4);
+        }
+        assert!((total_duration_secs(&app) - 0.12).abs() < 1e-4);
+    }
+
+    #[test]
+    fn onion_skin_defaults_are_sane() {
+        let app = FireCraft::new(None);
+        assert!((1..=5).contains(&app.onion_skin_range));
+        assert!((0.0..=1.0).contains(&app.onion_skin_opacity));
     }
 
     #[test]

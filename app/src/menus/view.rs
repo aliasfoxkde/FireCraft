@@ -67,9 +67,8 @@ pub fn view_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             &format!("  Unit: {}", ru.label()),
             "",
         ) {
-            app.ruler_unit = ru;
+            app.set_ruler_unit(ru);
             app.show_rulers = true;
-            app.status = format!("Ruler units: {}", ru.label());
         }
     }
     nav.submenu(ui, p, app.frames as u64, "Grid", |ui, nav| {
