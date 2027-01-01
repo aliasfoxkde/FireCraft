@@ -312,7 +312,11 @@ impl FireCraft {
         let mut current_idx = top_idx;
         for &child_idx in &path {
             let page = self.doc().page();
-            let Some(obj) = page.layers.get(layer).and_then(|l| l.objects.get(current_idx)) else {
+            let Some(obj) = page
+                .layers
+                .get(layer)
+                .and_then(|l| l.objects.get(current_idx))
+            else {
                 self.status = "Cannot delete path nodes from nested group children yet".to_string();
                 return;
             };
@@ -337,14 +341,23 @@ impl FireCraft {
 
         {
             let page = self.doc_mut().page_mut();
-            let Some(obj) = page.layers.get_mut(layer).and_then(|l| l.objects.get_mut(current_idx)) else {
+            let Some(obj) = page
+                .layers
+                .get_mut(layer)
+                .and_then(|l| l.objects.get_mut(current_idx))
+            else {
                 return;
             };
 
             match &mut obj.kind {
-                Shape::Path { points, closed, handles } => {
+                Shape::Path {
+                    points,
+                    closed,
+                    handles,
+                } => {
                     if points.len() < 3 {
-                        self.status = "Cannot delete nodes: Path needs at least 3 points".to_string();
+                        self.status =
+                            "Cannot delete nodes: Path needs at least 3 points".to_string();
                         return;
                     }
 
@@ -365,7 +378,8 @@ impl FireCraft {
 
                     // Guard: closed paths need at least 3 points after deletion
                     if *closed && new_points.len() < 3 {
-                        self.status = "Cannot delete nodes: closed Path needs at least 3 points".to_string();
+                        self.status =
+                            "Cannot delete nodes: closed Path needs at least 3 points".to_string();
                         return;
                     }
 

@@ -527,7 +527,11 @@ impl StylePreset {
                     Some(Color32::from_rgb(180, 40, 15)),
                     2.0,
                     vec![
-                        glow(12.0, Color32::from_rgba_unmultiplied(255, 120, 30, 200), false),
+                        glow(
+                            12.0,
+                            Color32::from_rgba_unmultiplied(255, 120, 30, 200),
+                            false,
+                        ),
                         LiveEffect::InnerShadow {
                             distance: 3.0,
                             blur: 4.0,

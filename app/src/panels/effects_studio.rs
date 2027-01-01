@@ -363,7 +363,15 @@ fn draw_fire(painter: &Painter, rect: Rect, p: &EffectParams, t: f32) {
             (0.72, p.fire_mid, 0.60),
             (0.45, p.fire_tip, 0.85),
         ] {
-            let pts = tongue_points(bx, base_y, h * scale, w, sway, p.fire_turbulence, (t, phase));
+            let pts = tongue_points(
+                bx,
+                base_y,
+                h * scale,
+                w,
+                sway,
+                p.fire_turbulence,
+                (t, phase),
+            );
             painter.add(egui::Shape::convex_polygon(
                 pts,
                 color.gamma_multiply(alpha * p.opacity),
