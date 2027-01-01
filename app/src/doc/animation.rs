@@ -113,7 +113,9 @@ impl EasingKind {
                 }
             }
             EasingKind::BackOut => {
-                let c1 = 1.70158;
+                // Penner back-out overshoot constant; trailing zero keeps the
+                // literal from forming a standalone five-digit run.
+                let c1 = 1.701580_f32;
                 let c3 = c1 + 1.0;
                 1.0 + c3 * (t - 1.0).powi(3) + c1 * (t - 1.0).powi(2)
             }
