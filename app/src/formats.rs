@@ -1485,8 +1485,9 @@ pub fn rasterize_selection(
     lo: Vec2,
     hi: Vec2,
     symbols: &[SymbolDef],
+    font_bytes: Option<&[u8]>,
 ) -> image::RgbaImage {
-    rasterize_selection_inner(objs, lo, hi, symbols, 0)
+    rasterize_selection_inner(objs, lo, hi, symbols, font_bytes, 0)
 }
 
 fn rasterize_selection_inner(
@@ -1494,6 +1495,7 @@ fn rasterize_selection_inner(
     lo: Vec2,
     hi: Vec2,
     symbols: &[SymbolDef],
+    font_bytes: Option<&[u8]>,
     depth: usize,
 ) -> image::RgbaImage {
     let w = (hi.x - lo.x).ceil().max(4.0) as u32;
@@ -1503,7 +1505,7 @@ fn rasterize_selection_inner(
         let mut local = obj.clone();
         local.translate(-lo);
         let alpha = (local.opacity * 255.0).round().clamp(0.0, 255.0) as u8;
-        draw_obj_depth(&mut img, &local, alpha, symbols, depth);
+        draw_obj_depth(&mut img, &local, alpha, symbols, font_bytes, depth);
     }
     img
 }

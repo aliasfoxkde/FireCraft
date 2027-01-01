@@ -434,7 +434,12 @@ impl FireCraft {
             return;
         }
         self.push_undo("Flatten Selection");
-        let img = crate::formats::rasterize_selection(&objs, lo, hi, &self.doc().symbols);
+        let font_bytes = objs.iter().find_map(|o| match &o.kind {
+            Shape::Text { font_family, .. } => self.font_catalog.resolve_font_bytes(font_family),
+            _ => None,
+        });
+        let img =
+            crate::formats::rasterize_selection(&objs, lo, hi, &self.doc().symbols, font_bytes);
         let (w, h) = (img.width() as f32, img.height() as f32);
         let first_idx = locations
             .iter()

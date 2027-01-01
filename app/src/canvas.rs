@@ -5283,7 +5283,7 @@ fn draw_obj(
                 && hi.x > lo.x
                 && hi.y > lo.y
             {
-                let img = crate::formats::rasterize_selection(&objects, lo, hi, &all_symbols);
+                let img = crate::formats::rasterize_selection(&objects, lo, hi, &all_symbols, None);
                 let (iw, ih) = (img.width(), img.height());
                 if iw > 0 && ih > 0 {
                     let raw = img.as_raw().clone();

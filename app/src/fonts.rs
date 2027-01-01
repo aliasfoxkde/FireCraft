@@ -264,6 +264,23 @@ impl FontCatalog {
         self.entries.keys().cloned().collect()
     }
 
+    /// Resolves a font family name to its bytes, mapping generic family names
+    /// (used by default text objects) to their bundled font equivalents.
+    pub fn resolve_font_bytes(&self, family: &str) -> Option<&[u8]> {
+        if let Some(bytes) = self.custom_bytes.get(family) {
+            return Some(bytes.as_slice());
+        }
+        let mapped = match family {
+            "Sans-Serif" => "Inter",
+            "Serif" => "Playfair Display",
+            "Monospace" => "JetBrains Mono",
+            "Display" => "Oswald",
+            "Geometric" => "Inter",
+            _ => return None,
+        };
+        self.custom_bytes.get(mapped).map(|v| v.as_slice())
+    }
+
     pub fn loaded_count(&self) -> usize {
         self.entries.values().filter(|e| e.loaded).count()
     }

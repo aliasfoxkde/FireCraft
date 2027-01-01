@@ -214,7 +214,7 @@ impl FireCraft {
         if !lo.x.is_finite() || !hi.x.is_finite() {
             return None;
         }
-        let img = crate::formats::rasterize_selection(copied, lo, hi, symbols);
+        let img = crate::formats::rasterize_selection(copied, lo, hi, symbols, None);
         let (w, h) = img.dimensions();
         if w == 0 || h == 0 {
             return None;
@@ -784,6 +784,8 @@ impl FireCraft {
         let mut indices = Vec::with_capacity(objects.len());
         for mut object in objects {
             object.translate(Vec2::new(16.0, 16.0));
+            // Reset blend mode to Normal to avoid isolation path issues on paste.
+            object.blend_mode = crate::doc::BlendMode::Normal;
             indices.push(self.push_object(object));
         }
         self.selected = indices.last().copied();
@@ -1335,7 +1337,7 @@ const MAX_CLIPBOARD_IMAGE_PIXELS: u64 = 25_000_000;
 /// so an oversized clipboard image is rejected without ever freezing the UI thread with a
 /// multi-hundred-megabyte allocation. Returns `None` when the image is invalid or exceeds
 /// any of the [`MAX_CLIPBOARD_IMAGE_*`] caps.
-fn decode_bounded_rgba_image(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
+pub fn decode_bounded_rgba_image(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
     if bytes.is_empty() || bytes.len() > MAX_CLIPBOARD_IMAGE_BYTES {
         return None;
     }

@@ -37,6 +37,7 @@ mod panels;
 mod pointer;
 mod preferences;
 mod snap;
+pub use edit::clipboard::decode_bounded_rgba_image;
 pub use object::symbol_union_bounds;
 
 pub use files::FileIntent;
@@ -3969,8 +3970,9 @@ impl FireCraft {
                     });
                     return;
                 }
-                if let Some(auto_h) =
-                    canvas::hit_test_auto_handle_for_pointer(self, raw_doc_pos, touch)
+                if self.selected_object_count() <= 1
+                    && let Some(auto_h) =
+                        canvas::hit_test_auto_handle_for_pointer(self, raw_doc_pos, touch)
                 {
                     let kind = match auto_h {
                         0 => {
@@ -4151,8 +4153,11 @@ impl FireCraft {
                     if matches!(
                         self.doc().page().layers[layer].objects[index].kind,
                         Shape::Bitmap { .. }
-                    ) && self.try_select_bitmap_wand(layer, index, raw_doc_pos, shift)
-                    {
+                    ) {
+                        if self.try_select_bitmap_wand(layer, index, raw_doc_pos, shift) {
+                            return;
+                        }
+                        self.status = "Magic Wand: no matching pixels found".to_string();
                         return;
                     }
                     let target_fill = self.doc().page().layers[layer].objects[index].fill;
