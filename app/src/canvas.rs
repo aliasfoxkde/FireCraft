@@ -4012,8 +4012,15 @@ fn draw_page(
     let single_selection = selection_count <= 1;
     if app.onion_skin && !preview_mode && doc.page().states.len() > 1 {
         let cur = doc.page().current_state;
-        if cur > 0 {
-            for layer in &doc.page().states[cur - 1].layers {
+        let range = app.onion_skin_range.clamp(1, 5);
+        let opacity = app.onion_skin_opacity.clamp(0.0, 1.0);
+        // Draw previous states, oldest first, so nearer states paint on top.
+        for back in (1..=range).rev() {
+            if cur < back {
+                continue;
+            }
+            let fade = opacity * (1.0 - (back - 1) as f32 * 0.18);
+            for layer in &doc.page().states[cur - back].layers {
                 if !layer.visible || layer.is_web_layer {
                     continue;
                 }
@@ -4027,7 +4034,7 @@ fn draw_page(
                         obj,
                         origin,
                         zoom,
-                        0.22,
+                        fade,
                         (0, oi),
                         true,
                         single_selection,

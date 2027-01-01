@@ -1116,6 +1116,10 @@ pub struct FireCraft {
     pub user_templates: Vec<(String, crate::doc::Document)>,
     pub infinite_canvas: bool,
     pub onion_skin: bool,
+    /// Number of previous states shown in onion skin (0–5).
+    pub onion_skin_range: usize,
+    /// Opacity of onion-skin ghost states (0.0–1.0).
+    pub onion_skin_opacity: f32,
     pub align_to_canvas: bool,
     pub font_catalog: crate::fonts::FontCatalog,
     pub space_mode: String,
@@ -1530,6 +1534,8 @@ impl FireCraft {
             last_viewport_size: None,
             infinite_canvas: false,
             onion_skin: false,
+            onion_skin_range: 1,
+            onion_skin_opacity: 0.22,
             align_to_canvas: false,
             font_catalog: {
                 let mut fc = crate::fonts::FontCatalog::new();
@@ -2976,6 +2982,8 @@ impl FireCraft {
         self.show_slices = true;
         self.infinite_canvas = false;
         self.onion_skin = false;
+        self.onion_skin_range = 1;
+        self.onion_skin_opacity = 0.22;
         self.api_config = crate::api_server::ApiAccessConfig::default();
         self.memory_entries.clear();
         self.memory_draft.clear();
@@ -5583,7 +5591,7 @@ impl FireCraft {
         if pixel_w == 0 || pixel_h == 0 || size.x <= 0.0 || size.y <= 0.0 {
             return false;
         }
-        
+
         // Pre-compute values outside the hot loop
         let px_per_doc_x = pixel_w as f32 / size.x;
         let px_per_doc_y = pixel_h as f32 / size.y;
@@ -5594,7 +5602,7 @@ impl FireCraft {
         let src_a = (fill.a() as f32 / 255.0) * opacity * flow;
         let [sr, sg, sb, _] = fill.to_srgba_unmultiplied();
         let old_key = flush.then(|| Self::bitmap_texture_key(pixels, pixel_w, pixel_h));
-        
+
         // Pre-compute falloff parameters
         let inner_radius = if feather > f32::EPSILON {
             radius * (1.0 - feather)
@@ -5602,7 +5610,7 @@ impl FireCraft {
             0.0
         };
         let radius_range = (radius - inner_radius).max(f32::EPSILON);
-        
+
         let mut changed = false;
         for y in (center_y.floor() as isize - radius_y).max(0)
             ..=(center_y.ceil() as isize + radius_y).min(pixel_h as isize - 1)
@@ -5640,10 +5648,12 @@ impl FireCraft {
                     pixels[idx] = ((sr as f32 * sa + pixels[idx] as f32 * blend_factor) * inv_out_a)
                         .round()
                         .clamp(0.0, 255.0) as u8;
-                    pixels[idx + 1] = ((sg as f32 * sa + pixels[idx + 1] as f32 * blend_factor) * inv_out_a)
+                    pixels[idx + 1] = ((sg as f32 * sa + pixels[idx + 1] as f32 * blend_factor)
+                        * inv_out_a)
                         .round()
                         .clamp(0.0, 255.0) as u8;
-                    pixels[idx + 2] = ((sb as f32 * sa + pixels[idx + 2] as f32 * blend_factor) * inv_out_a)
+                    pixels[idx + 2] = ((sb as f32 * sa + pixels[idx + 2] as f32 * blend_factor)
+                        * inv_out_a)
                         .round()
                         .clamp(0.0, 255.0) as u8;
                     pixels[idx + 3] = (out_a * 255.0).round().clamp(0.0, 255.0) as u8;
@@ -5670,7 +5680,7 @@ impl FireCraft {
         let spacing = (self.brush_size * self.brush_spacing.clamp(0.05, 2.0)).clamp(0.5, 48.0);
         let scatter = self.brush_scatter.clamp(0.0, 2.0) * (self.brush_size * 0.5);
         let steps = (distance / spacing).ceil().max(1.0) as usize;
-        
+
         // Cache texture key lookup to avoid repeated layer/object searches
         let old_key = self
             .doc()
@@ -5702,12 +5712,12 @@ impl FireCraft {
                     None
                 }
             });
-        
+
         let mut any_changed = false;
         // Pre-compute interpolation factors to avoid repeated division
         let inv_steps = 1.0 / steps as f32;
         let delta = to - from;
-        
+
         for step in 1..=steps {
             let t = step as f32 * inv_steps;
             let mut pos = from + delta * t;
@@ -5727,7 +5737,7 @@ impl FireCraft {
             }
             any_changed |= self.paint_brush_dab_with_feather(pos, feather_override, false);
         }
-        
+
         if any_changed {
             self.doc_mut().page_mut().sync_state();
             if let Some(key) = old_key {
@@ -10009,37 +10019,37 @@ impl FireCraft {
     /// (canvas_pad surround, checkerboard light/dark, or page background).
     pub fn sample_color_at(&self, doc_pos: Vec2) -> (Color32, Option<(usize, usize)>) {
         let page = self.doc().page();
-        
+
         // Calculate page bounds in document space
         let page_size = Vec2::new(page.width, page.height);
         let page_rect = egui::Rect::from_min_size(egui::Pos2::ZERO, page_size);
-        
+
         // Check if click is outside the page bounds
         if !page_rect.contains(doc_pos.to_pos2()) {
             // Outside canvas: return the canvas_pad surround color
             return (self.palette.canvas_pad, None);
         }
-        
+
         // Check if page is transparent and we're clicking on it
         if page.transparent_bg {
             // Calculate checkerboard pattern position
             let tile = 12.0_f32;
             let tx = (doc_pos.x / tile).floor() as i32;
             let ty = (doc_pos.y / tile).floor() as i32;
-            
+
             // Checkerboard: light (245,245,245) and dark (212,212,212)
             let checker_color = if (tx + ty) % 2 == 0 {
                 Color32::from_rgb(245, 245, 245)
             } else {
                 Color32::from_rgb(212, 212, 212)
             };
-            
+
             // If no object is hit, return the checkerboard color
             if canvas::hit_test(self, doc_pos).is_none() {
                 return (checker_color, None);
             }
         }
-        
+
         if let Some((layer, index)) = canvas::hit_test(self, doc_pos) {
             let obj = &self.doc().page().layers[layer].objects[index];
             if let Shape::Bitmap {
@@ -10119,7 +10129,7 @@ impl FireCraft {
             }
             return (page.bg_color, Some((layer, index)));
         }
-        
+
         // No object hit: return checkerboard or bg
         if page.transparent_bg {
             let tile = 12.0_f32;
