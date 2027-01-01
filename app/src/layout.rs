@@ -703,7 +703,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         };
         let area_resp = area.show(ui.ctx(), |ui| {
             ui.set_width(fwidth);
-            panels::panel_group_widget(ui, app, live_idx, true);
+            panels::panel_group_widget(ui, app, live_idx, true, fwidth);
         });
         if !app.panel_groups.iter().any(|g| g.id == gid) {
             continue;
@@ -1626,11 +1626,6 @@ mod properties_width_tests {
             .iter()
             .map(|(_, r)| r.right())
             .fold(f32::NEG_INFINITY, f32::max);
-        eprintln!(
-            "panel_title_rects count={} min_left={min_title_left} max_right={max_title_right} width={}",
-            app.panel_title_rects.len(),
-            max_title_right - min_title_left
-        );
         assert!(
             min_title_left >= 2560.0 - 540.0 && max_title_right <= 2560.0 + 1.0,
             "Right dock title rects out of viewport bounds: left={min_title_left}, right={max_title_right}"

@@ -556,9 +556,10 @@ fn at10_color_palette_space_switch_through_the_ui() {
     harness.app.color_tab = 0;
     harness.frame(W, H, Vec::new());
     harness.frame(W, H, Vec::new());
+    // The Palette header exposes the color model as a row of "Type" chips.
     let rect = harness
         .widget_rect("CMYK")
-        .expect("the CMYK color-space tab is labelled");
+        .expect("the CMYK color-space chip is labelled");
     harness.click(W, H, rect.center());
     assert_eq!(
         harness.app.color_tab, 2,
@@ -567,24 +568,7 @@ fn at10_color_palette_space_switch_through_the_ui() {
 }
 
 #[test]
-fn at10_color_mixer_tab_switches_through_the_ui() {
-    let mut harness = Harness::new();
-    blank(&mut harness);
-    harness.app.color_subtab = 0;
-    harness.frame(W, H, Vec::new());
-    harness.frame(W, H, Vec::new());
-    let rect = harness
-        .widget_rect("Mixers")
-        .expect("the Mixers tab is labelled");
-    harness.click(W, H, rect.center());
-    assert_eq!(
-        harness.app.color_subtab, 1,
-        "clicking Mixers opens the mixer"
-    );
-}
-
-#[test]
-fn at10_color_mixer_channels_update_the_fill() {
+fn at10_color_palette_channels_update_the_fill() {
     let mut harness = Harness::new();
     blank(&mut harness);
     draw_rect(
@@ -592,9 +576,9 @@ fn at10_color_mixer_channels_update_the_fill() {
         Pos2::new(520.0, 340.0),
         Pos2::new(660.0, 440.0),
     );
-    // The integrated color mixer writes the active target directly and pushes
-    // it onto the selection (see `color_mixer_panel_inner`); there is no
-    // `apply_mixer_rgb` helper on the flat model.
+    // The unified Palette writes the active target directly and pushes it onto
+    // the selection (see `apply_active_color`); there is no `apply_mixer_rgb`
+    // helper on the flat model.
     harness.app.fill = egui::Color32::from_rgb(12, 34, 56);
     harness.app.set_selected_fill(Some(harness.app.fill));
     assert_eq!(
@@ -604,7 +588,7 @@ fn at10_color_mixer_channels_update_the_fill() {
             harness.app.fill.b()
         ),
         (12, 34, 56),
-        "the mixer channels become the current fill"
+        "the palette channels become the current fill"
     );
     assert!(
         harness
@@ -613,7 +597,7 @@ fn at10_color_mixer_channels_update_the_fill() {
             .expect("rect selected")
             .fill
             .is_some(),
-        "the mixer applies the fill to the selection"
+        "the palette applies the fill to the selection"
     );
 }
 
@@ -674,7 +658,9 @@ fn at10_auto_shape_gallery_click_inserts_through_the_ui() {
 fn at10_blender_ramp_click_sets_the_fill_through_the_ui() {
     let mut harness = Harness::new();
     blank(&mut harness);
-    harness.app.color_subtab = 2;
+    harness
+        .app
+        .focus_or_open_panel(crate::app::PanelId::Blender);
     harness.frame(W, H, Vec::new());
     harness.frame(W, H, Vec::new());
     // Step 0 of the ramp is the stroke color.

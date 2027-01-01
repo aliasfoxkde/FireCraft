@@ -21,7 +21,9 @@ mod rasterization;
 mod svg_import;
 #[path = "formats/svg_paths.rs"]
 mod svg_paths;
-pub use rasterization::{blend, draw_obj, draw_obj_content, draw_obj_depth, rasterize};
+pub use rasterization::{
+    blend, blend_channel, draw_obj, draw_obj_content, draw_obj_depth, rasterize,
+};
 #[cfg(not(target_arch = "wasm32"))]
 pub use svg_import::looks_like_svg;
 pub use svg_import::{open_svg, parse_svg_str};

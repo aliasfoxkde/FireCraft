@@ -271,7 +271,8 @@ pub enum PanelId {
     Layers,
     Styles,
     ColorPalette,
-    ColorMixer,
+    Blender,
+    PathPoints,
     Swatches,
     Info,
     SpecialChars,
@@ -287,7 +288,7 @@ pub enum PanelId {
 
 #[allow(dead_code)]
 impl PanelId {
-    pub const ALL: [PanelId; 21] = [
+    pub const ALL: [PanelId; 22] = [
         PanelId::Optimize,
         PanelId::History,
         PanelId::Align,
@@ -297,7 +298,8 @@ impl PanelId {
         PanelId::Layers,
         PanelId::Styles,
         PanelId::ColorPalette,
-        PanelId::ColorMixer,
+        PanelId::Blender,
+        PanelId::PathPoints,
         PanelId::Swatches,
         PanelId::Info,
         PanelId::SpecialChars,
@@ -322,7 +324,8 @@ impl PanelId {
             PanelId::Layers => "Layers",
             PanelId::Styles => "Styles",
             PanelId::ColorPalette => "Color Palette",
-            PanelId::ColorMixer => "Color Mixer",
+            PanelId::Blender => "Blender",
+            PanelId::PathPoints => "Path Points",
             PanelId::Swatches => "Swatches",
             PanelId::Info => "Info",
             PanelId::SpecialChars => "Special Characters",
@@ -340,7 +343,8 @@ impl PanelId {
     pub fn short_tab(self) -> &'static str {
         match self {
             PanelId::ColorPalette => "Palette",
-            PanelId::ColorMixer => "Mixer",
+            PanelId::Blender => "Blender",
+            PanelId::PathPoints => "Points",
             PanelId::SpecialChars => "Chars",
             PanelId::ImageEditing => "Image",
             PanelId::AutoShapes => "Shapes",
@@ -365,7 +369,7 @@ impl PanelId {
             PanelId::Styles => "Ctrl+F11",
             PanelId::DocumentLibrary => "Shift+F11",
             PanelId::Url => "Alt+Shift+F10",
-            PanelId::ColorMixer => "Shift+F9",
+            PanelId::Blender => "Shift+F9",
             PanelId::Swatches => "Ctrl+F9",
             PanelId::Info => "Alt+Shift+F12",
             PanelId::Behaviors => "Shift+F3",
@@ -998,7 +1002,6 @@ pub struct FireCraft {
     pub library_tab: usize,
     pub bottom_tab: usize,
     pub color_tab: usize,
-    pub color_subtab: usize,
     pub active_menu: Option<usize>,
     pub active_menu_item: usize,
     pub show_main_toolbar: bool,
@@ -1329,6 +1332,8 @@ pub struct FireCraft {
     pub file_dialog_type_filter: usize,
     pub clipboard: Option<Obj>,
     pub clipboard_set: Vec<Obj>,
+    /// Last CSS text copied via the CSS Properties panel, for cross-object paste.
+    pub last_copied_css: Option<String>,
     /// Fingerprint `(width, height, fnv1a_hash)` of the last RGBA image written to the system
     /// clipboard by FireCraft, so pasting back into FireCraft preserves internal objects while
     /// external clipboard images still take precedence.
@@ -1441,7 +1446,6 @@ impl FireCraft {
             library_tab: 2,
             bottom_tab: 0,
             color_tab: 0,
-            color_subtab: 0,
             active_menu: None,
             active_menu_item: 0,
             show_main_toolbar: true,
@@ -1726,6 +1730,7 @@ impl FireCraft {
             file_dialog_filter: String::new(),
             file_dialog_type_filter: 0,
             clipboard: None,
+            last_copied_css: None,
             clipboard_set: Vec::new(),
             clipboard_image_hash: None,
             #[cfg(target_arch = "wasm32")]

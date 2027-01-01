@@ -24,7 +24,13 @@ fn tab_click_without_drag(resp: &egui::Response) -> bool {
     })
 }
 
-pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is_floating: bool) {
+pub fn panel_group_widget(
+    ui: &mut Ui,
+    app: &mut FireCraft,
+    group_idx: usize,
+    is_floating: bool,
+    dock_width: f32,
+) {
     let Some(group) = app.panel_groups.get(group_idx).cloned() else {
         return;
     };
@@ -64,7 +70,7 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
             // so the whole window follows the pointer. Docked widgets keep click_and_drag so
             // the header can drive the tear-off/merge drag flow.
             let (header_rect, header_resp) = ui.allocate_exact_size(
-                Vec2::new(ui.available_width(), header_h),
+                Vec2::new(dock_width, header_h),
                 if is_floating {
                     Sense::hover()
                 } else {

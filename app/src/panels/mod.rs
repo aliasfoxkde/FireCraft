@@ -20,15 +20,15 @@ mod tabs;
 pub use animation_studio::animation_studio_window;
 use bodies::{
     align_panel, auto_shapes_tab, css_properties_tab, document_library_tab, history_panel,
-    image_editing_tab, info_panel, layers_tab, optimize_panel, pages_tab, paths_panel,
-    special_chars_tab, states_tab, styles_panel, swatches_panel,
+    image_editing_tab, info_panel, layers_tab, optimize_panel, pages_tab, path_points_panel,
+    paths_panel, special_chars_tab, states_tab, styles_panel, swatches_panel,
 };
 pub use bodies::{builtin_knowledge_entries, intelligence_panel, start_panel};
 pub use brush_studio::brush_studio_window;
 pub mod agentic_ide;
+mod blender;
 pub mod code_workspace;
 mod color;
-mod color_mixer;
 mod color_tools;
 mod common_library;
 mod cs6_panels;
@@ -43,13 +43,13 @@ mod properties;
 pub mod simple_sculpt3d;
 mod tools;
 pub mod whiteboard;
+pub use blender::blender_panel;
 pub use code_workspace::{
     CodeSplitPane, CodeWorkspaceState, code_split_pane, debug_terminal_panel,
     extensions_manager_panel, extensions_marketplace_window, notebook_bottom_panel,
     show_hybrid_editor_window, terminal_panel,
 };
 pub use color::*;
-use color_mixer::color_mixer_panel;
 use color_tools::cs6_color_button;
 use common_library::common_library_panel;
 use cs6_panels::{auto_shape_props_panel, behaviors_panel, url_panel};
@@ -456,9 +456,14 @@ static PANELS: &[PanelDescriptor] = &[
         render: color_panel,
     },
     PanelDescriptor {
-        id: PanelId::ColorMixer,
+        id: PanelId::Blender,
         default_height: 186.0,
-        render: color_mixer_panel,
+        render: blender_panel,
+    },
+    PanelDescriptor {
+        id: PanelId::PathPoints,
+        default_height: 210.0,
+        render: path_points_panel,
     },
     PanelDescriptor {
         id: PanelId::Swatches,

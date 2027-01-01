@@ -12,6 +12,7 @@ impl FireCraft {
                     PanelId::History,
                     PanelId::Align,
                     PanelId::Path,
+                    PanelId::PathPoints,
                 ],
                 active_tab: 0,
                 zone: DockZone::RightOuter,
@@ -41,7 +42,7 @@ impl FireCraft {
                 id: 3,
                 tabs: vec![
                     PanelId::ColorPalette,
-                    PanelId::ColorMixer,
+                    PanelId::Blender,
                     PanelId::Swatches,
                     PanelId::CssProperties,
                 ],
@@ -106,7 +107,7 @@ impl FireCraft {
             },
             PanelGroup {
                 id: 12,
-                tabs: vec![PanelId::ColorPalette, PanelId::ColorMixer, PanelId::Info],
+                tabs: vec![PanelId::ColorPalette, PanelId::Blender, PanelId::Info],
                 active_tab: 0,
                 zone: DockZone::RightInner,
                 collapsed: false,
@@ -189,7 +190,7 @@ impl FireCraft {
         // Exact multi-column snapped floating panels
         let mut groups = Self::dual_column_groups();
         let floating_specs: &[(u64, PanelId, f32, f32, f32)] = &[
-            (21, PanelId::ColorMixer, 290.0, 68.0, 128.0),
+            (21, PanelId::Blender, 290.0, 68.0, 128.0),
             (22, PanelId::Info, 290.0, 224.0, 96.0),
             (23, PanelId::Url, 290.0, 348.0, 110.0),
             (24, PanelId::Behaviors, 290.0, 486.0, 110.0),

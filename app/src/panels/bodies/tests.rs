@@ -44,6 +44,7 @@ fn primary_panel_bodies_render_empty_and_populated_states() {
     assert_panel_renders(&mut app, history_panel);
     assert_panel_renders(&mut app, align_panel);
     assert_panel_renders(&mut app, paths_panel);
+    assert_panel_renders(&mut app, path_points_panel);
     assert_panel_renders(&mut app, swatches_panel);
     assert_panel_renders(&mut app, info_panel);
 

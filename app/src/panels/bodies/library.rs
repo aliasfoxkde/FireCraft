@@ -1682,6 +1682,7 @@ fn css_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                             ui.separator();
                             if ui.button("Copy CSS").clicked() {
                                 app.ctx.copy_text(css_snapshot.clone());
+                                app.last_copied_css = Some(css_snapshot.clone());
                                 app.status = "CSS properties copied to clipboard".to_string();
                                 ui.close();
                             }
@@ -1713,6 +1714,25 @@ fn css_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                                 app.doc_mut().dirty = true;
                                 let noun = if count == 1 { "property" } else { "properties" };
                                 app.status = format!("Applied {count} CSS {noun}");
+                                ui.close();
+                            }
+                            if single_sel
+                                && app.last_copied_css.is_some()
+                                && ui.button("Paste CSS from Clipboard").clicked()
+                            {
+                                if let Some(css) = app.last_copied_css.clone() {
+                                    app.push_undo("Paste CSS Properties");
+                                    let mut count = 0usize;
+                                    app.with_selected_mut(|obj| {
+                                        count = crate::formats::apply_css_declarations_to_object(
+                                            obj, &css,
+                                        );
+                                    });
+                                    app.doc_mut().page_mut().sync_state();
+                                    app.doc_mut().dirty = true;
+                                    let noun = if count == 1 { "property" } else { "properties" };
+                                    app.status = format!("Pasted {count} CSS {noun}");
+                                }
                                 ui.close();
                             }
                             ui.separator();
@@ -1793,11 +1813,33 @@ fn css_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                 .clicked()
             {
                 app.ctx.copy_text(display_text.clone());
+                if code_mode == 0 {
+                    app.last_copied_css = Some(display_text.clone());
+                }
                 app.status = match code_mode {
                     1 => "HTML + CSS snippet copied to clipboard".to_string(),
                     2 => "SVG markup copied to clipboard".to_string(),
                     _ => "CSS properties copied to clipboard".to_string(),
                 };
+            }
+            if selected.len() == 1
+                && code_mode == 0
+                && app.last_copied_css.is_some()
+                && ui
+                    .small_button("Paste")
+                    .on_hover_text("Paste CSS from clipboard onto selected object")
+                    .clicked()
+                && let Some(css) = app.last_copied_css.clone()
+            {
+                app.push_undo("Paste CSS Properties");
+                let mut count = 0usize;
+                app.with_selected_mut(|obj| {
+                    count = crate::formats::apply_css_declarations_to_object(obj, &css);
+                });
+                app.doc_mut().page_mut().sync_state();
+                app.doc_mut().dirty = true;
+                let noun = if count == 1 { "property" } else { "properties" };
+                app.status = format!("Pasted {count} CSS {noun}");
             }
             if selected.len() == 1
                 && code_mode == 0

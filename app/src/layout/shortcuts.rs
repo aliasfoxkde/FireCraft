@@ -454,7 +454,7 @@ pub(super) fn shortcuts_with_deferred_close(
                             Some(Shortcut::FocusPanel(PanelId::Swatches))
                         }
                         (Key::F9, false, true, false) => {
-                            Some(Shortcut::FocusPanel(PanelId::ColorMixer))
+                            Some(Shortcut::FocusPanel(PanelId::Blender))
                         }
                         (Key::F10, false, true, false) => {
                             Some(Shortcut::FocusPanel(PanelId::History))

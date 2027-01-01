@@ -40,7 +40,7 @@ mod history;
 mod optimize;
 mod swatches;
 
-pub(super) use align_paths::{align_panel, paths_panel};
+pub(super) use align_paths::{align_panel, path_points_panel, paths_panel};
 pub(super) use history::history_panel;
 pub(super) use optimize::optimize_panel;
 pub(super) use swatches::{small_icon_cell, swatches_panel};
