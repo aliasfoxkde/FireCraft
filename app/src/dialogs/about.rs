@@ -58,10 +58,8 @@ pub fn update_dialog(app: &mut FireCraft) {
             }
             #[cfg(target_arch = "wasm32")]
             {
-                if primary_button(ui, p, "Update & Reload PWA")
-                    .on_hover_text("Clears cached PWA assets, refreshes service worker, and reloads the latest release")
-                    .clicked()
-                {
+                let btn = ui.add(egui::Button::new("Update & Reload PWA").fill(p.accent));
+                if btn.on_hover_text("Clears cached PWA assets, refreshes service worker, and reloads the latest release").clicked() {
                     app.apply_pwa_update();
                 }
             }
