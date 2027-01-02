@@ -1104,8 +1104,19 @@ pub fn generate_html_for_object(obj: &Obj) -> String {
 /// Parses CSS3 declarations from the editable CSS Properties panel and applies
 /// supported properties (`width`, `height`, `opacity`, `border-radius`,
 /// `background-color`, `border`, `left`, `top`) onto `obj`.
+/// When `style_only` is true, position and size properties (`left`, `top`,
+/// `width`, `height`) are skipped, applying only visual styles.
 /// Returns the number of properties applied.
 pub fn apply_css_declarations_to_object(obj: &mut Obj, css: &str) -> usize {
+    apply_css_declarations_to_object_with_options(obj, css, false)
+}
+
+/// Parses CSS3 declarations with options to control which properties are applied.
+pub fn apply_css_declarations_to_object_with_options(
+    obj: &mut Obj,
+    css: &str,
+    style_only: bool,
+) -> usize {
     let body = css
         .split_once('{')
         .map(|(_, rest)| rest.split_once('}').map(|(b, _)| b).unwrap_or(rest))
@@ -1149,22 +1160,22 @@ pub fn apply_css_declarations_to_object(obj: &mut Obj, css: &str) -> usize {
         let key = k.trim().to_ascii_lowercase();
         let val = v.trim();
         match key.as_str() {
-            "left" => {
+            "left" if !style_only => {
                 if let Some(n) = parse_px(val) {
                     req_left = Some(n);
                 }
             }
-            "top" => {
+            "top" if !style_only => {
                 if let Some(n) = parse_px(val) {
                     req_top = Some(n);
                 }
             }
-            "width" => {
+            "width" if !style_only => {
                 if let Some(n) = parse_px(val).filter(|&n| n >= 1.0) {
                     req_width = Some(n);
                 }
             }
-            "height" => {
+            "height" if !style_only => {
                 if let Some(n) = parse_px(val).filter(|&n| n >= 1.0) {
                     req_height = Some(n);
                 }

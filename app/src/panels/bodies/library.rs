@@ -1735,6 +1735,25 @@ fn css_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                                 }
                                 ui.close();
                             }
+                            if single_sel
+                                && app.last_copied_css.is_some()
+                                && ui.button("Paste Style Only").clicked()
+                            {
+                                if let Some(css) = app.last_copied_css.clone() {
+                                    app.push_undo("Paste CSS Style Only");
+                                    let mut count = 0usize;
+                                    app.with_selected_mut(|obj| {
+                                        count = crate::formats::apply_css_declarations_to_object_with_options(
+                                            obj, &css, true,
+                                        );
+                                    });
+                                    app.doc_mut().page_mut().sync_state();
+                                    app.doc_mut().dirty = true;
+                                    let noun = if count == 1 { "property" } else { "properties" };
+                                    app.status = format!("Pasted {count} CSS {noun} (style only)");
+                                }
+                                ui.close();
+                            }
                             ui.separator();
                             if ui.button("Reset to Object CSS").clicked() {
                                 reset_draft = true;
@@ -1840,6 +1859,27 @@ fn css_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                 app.doc_mut().dirty = true;
                 let noun = if count == 1 { "property" } else { "properties" };
                 app.status = format!("Pasted {count} CSS {noun}");
+            }
+            if selected.len() == 1
+                && code_mode == 0
+                && app.last_copied_css.is_some()
+                && ui
+                    .small_button("Style")
+                    .on_hover_text("Paste CSS style only (skip position and size)")
+                    .clicked()
+                && let Some(css) = app.last_copied_css.clone()
+            {
+                app.push_undo("Paste CSS Style Only");
+                let mut count = 0usize;
+                app.with_selected_mut(|obj| {
+                    count = crate::formats::apply_css_declarations_to_object_with_options(
+                        obj, &css, true,
+                    );
+                });
+                app.doc_mut().page_mut().sync_state();
+                app.doc_mut().dirty = true;
+                let noun = if count == 1 { "property" } else { "properties" };
+                app.status = format!("Pasted {count} CSS {noun} (style only)");
             }
             if selected.len() == 1
                 && code_mode == 0
