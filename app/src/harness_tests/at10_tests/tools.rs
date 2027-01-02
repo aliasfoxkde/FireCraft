@@ -1186,3 +1186,122 @@ fn at10_reorder_brings_the_selection_to_the_front() {
         "the reordered object is now on top"
     );
 }
+
+#[test]
+fn at10_subselect_drag_on_path_selects_nodes_not_move() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    // Draw a rectangle and convert to path
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(660.0, 440.0),
+    );
+    harness.app.convert_selected_to_path();
+    // Switch to Subselect tool
+    harness.app.set_tool(crate::app::Tool::Subselect);
+    // Probe the screen-to-document mapping
+    let probe = Pos2::new(600.0, 400.0);
+    harness.frame(W, H, vec![egui::Event::PointerMoved(probe)]);
+    let doc_at_probe = harness
+        .app
+        .cursor_doc_pos
+        .expect("the frame tracks the pointer over the canvas");
+    let zoom = harness.app.doc().zoom;
+    let origin = probe.to_vec2() - doc_at_probe * zoom;
+    // Click on the path (not on a node) to select it
+    // The path has 4 corners; click in the middle of an edge
+    let path_obj = harness.app.selected_object().expect("path selected");
+    let nodes = match &path_obj.kind {
+        Shape::Path { points, .. } => points.clone(),
+        other => panic!("expected a path, got {other:?}"),
+    };
+    assert!(nodes.len() >= 2, "path should have at least 2 nodes");
+    // Click a quarter of the way along the top edge: on the stroke but far
+    // from every selection handle (corners + edge midpoints) and from nodes.
+    let edge_x = nodes[0].x + (nodes[1].x - nodes[0].x) * 0.25;
+    let edge_y = nodes[0].y;
+    let click_target = Pos2::new(origin.x + edge_x * zoom, origin.y + edge_y * zoom);
+    harness.click(W, H, click_target);
+    assert!(
+        harness.app.selected_object().is_some(),
+        "path should be selected"
+    );
+    // Record original bounds
+    let orig_bounds = harness.app.selected_object().unwrap().bounds();
+    // Drag from the edge midpoint to cover all nodes.
+    // This should start a Marquee drag (with the Subselect fix) and select nodes.
+    let drag_start = click_target;
+    let drag_end = Pos2::new(origin.x + 500.0 * zoom, origin.y + 350.0 * zoom);
+    harness.drag(W, H, drag_start, drag_end);
+    // Verify: nodes should be selected, not the path moved
+    assert!(
+        !harness.app.selected_path_nodes.is_empty(),
+        "nodes should be selected via marquee"
+    );
+    let new_bounds = harness.app.selected_object().unwrap().bounds();
+    assert_eq!(
+        orig_bounds, new_bounds,
+        "path should not move when dragging with Subselect tool"
+    );
+}
+
+#[test]
+fn at10_delete_key_removes_selected_nodes_not_the_whole_path() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(660.0, 440.0),
+    );
+    harness.app.convert_selected_to_path();
+    harness.app.set_tool(crate::app::Tool::Subselect);
+    // Probe the screen-to-document mapping, then invert it.
+    let probe = Pos2::new(600.0, 400.0);
+    harness.frame(W, H, vec![egui::Event::PointerMoved(probe)]);
+    let doc_at_probe = harness
+        .app
+        .cursor_doc_pos
+        .expect("the frame tracks the pointer over the canvas");
+    let zoom = harness.app.doc().zoom;
+    let origin = probe.to_vec2() - doc_at_probe * zoom;
+    let node = match &harness.app.selected_object().expect("path selected").kind {
+        Shape::Path { points, .. } => points[0],
+        other => panic!("expected a path, got {other:?}"),
+    };
+    let target = Pos2::new(origin.x + node.x * zoom, origin.y + node.y * zoom);
+    // Shift+click the anchor: this is the flow that works for the user.
+    click_with(&mut harness, target, Modifiers::SHIFT);
+    assert_eq!(
+        harness.app.selected_path_nodes,
+        vec![0],
+        "shift+click selects the anchor"
+    );
+    let base = harness.app.doc().total_objects_on_page();
+    // Press Delete: must remove the selected node, not the whole object.
+    harness.frame(
+        W,
+        H,
+        vec![key_event(egui::Key::Delete, true, Modifiers::NONE)],
+    );
+    harness.frame(
+        W,
+        H,
+        vec![key_event(egui::Key::Delete, false, Modifiers::NONE)],
+    );
+    assert_eq!(
+        harness.app.doc().total_objects_on_page(),
+        base,
+        "Delete must not remove the whole object when nodes are selected"
+    );
+    let Shape::Path { points, .. } = harness
+        .app
+        .selected_object()
+        .expect("path still exists")
+        .kind
+    else {
+        panic!("expected a path");
+    };
+    assert_eq!(points.len(), 3, "the selected anchor is removed");
+}

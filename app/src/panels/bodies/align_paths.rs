@@ -371,7 +371,8 @@ pub(in crate::panels) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
     });
 }
 
-/// Path panel (CS6 top-right tab 3): exact Fireworks CS6 4-group icon grid (`screenshots/Fireworks_Layout_Design.jpg`).
+/// Path panel (CS6 top-right tab 3): Combine Paths and Alter Paths groups; the
+/// Edit Points / Select Points groups live in [`path_points_panel`].
 pub(in crate::panels) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
     let has_sel = app.selected.is_some() || !app.selected_set.is_empty();
@@ -465,10 +466,17 @@ pub(in crate::panels) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
             _ => {}
         }
     }
+}
 
-    ui.separator();
+/// Path Points panel: the Edit Points and Select Points sections split out of
+/// the Path panel into a dedicated point-editing surface (CS6 keeps anchor
+/// editing on its own panel).
+pub(in crate::panels) fn path_points_panel(ui: &mut Ui, app: &mut FireCraft) {
+    let p = app.palette;
+    let has_sel = app.selected.is_some() || !app.selected_set.is_empty();
+    ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
 
-    // 3. Edit Points (14 icons)
+    // 1. Edit Points (14 icons)
     path_section_header(ui, p, "EDIT POINTS");
     let edit_pts = [
         (icons::PathIcon::AddPoints, has_sel, "Add Points"),
@@ -534,7 +542,7 @@ pub(in crate::panels) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
 
     ui.separator();
 
-    // 4. Select Points (5 icons + framed CS6 node-chain visual indicator)
+    // 2. Select Points (5 icons + framed CS6 node-chain visual indicator)
     path_section_header(ui, p, "SELECT POINTS");
     let select_pts = [
         (

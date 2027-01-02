@@ -10,12 +10,12 @@ fn panel_mini_icon(id: PanelId) -> icons::Icon {
         PanelId::Optimize => icons::Icon::Slice,
         PanelId::History => icons::Icon::Undo,
         PanelId::Align => icons::Icon::Group,
-        PanelId::Path => icons::Icon::Pen,
+        PanelId::Path | PanelId::PathPoints => icons::Icon::Pen,
         PanelId::Pages => icons::Icon::New,
         PanelId::States => icons::Icon::Duplicate,
         PanelId::Layers => icons::Icon::Folder,
         PanelId::Styles => icons::Icon::Star,
-        PanelId::ColorPalette | PanelId::ColorMixer | PanelId::Swatches => icons::Icon::Picker,
+        PanelId::ColorPalette | PanelId::Blender | PanelId::Swatches => icons::Icon::Picker,
         PanelId::Info => icons::Icon::Select,
         PanelId::SpecialChars => icons::Icon::Text,
         PanelId::ImageEditing => icons::Icon::Brush,
@@ -361,15 +361,15 @@ pub(super) fn dock_column(ui: &mut Ui, app: &mut FireCraft, zone: DockZone) {
     ui.set_max_width(outer_max_w);
     egui::ScrollArea::vertical()
         .id_salt(("dock_scroll", zone as u8))
-        .auto_shrink([false, false])
+        .auto_shrink([true, false])
         .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
         .show(ui, |ui| {
-            let dock_w = ui.available_width().max(160.0);
+            let dock_w = outer_max_w;
             ui.set_width(dock_w);
             ui.set_max_width(dock_w);
             ui.spacing_mut().item_spacing.y = 0.0;
             for idx in indices {
-                panels::panel_group_widget(ui, app, idx, false);
+                panels::panel_group_widget(ui, app, idx, false, dock_w);
                 ui.add_space(2.0);
             }
             if app.dragging_panel.is_some() {

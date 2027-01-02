@@ -1,6 +1,6 @@
 //! Edit operations module: undo/redo, delete, duplicate, group, clipboard.
 
-mod clipboard;
+pub mod clipboard;
 mod edit_ops;
 mod undo_redo;
 

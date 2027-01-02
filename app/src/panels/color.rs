@@ -1,4 +1,5 @@
-//! Color Palette panel body (Selector | Mixers | Blender).
+//! Color Palette panel body: the unified CS6 Palette view (model chips, SV
+//! field, hue strip, channel sliders, hex inputs, harmony strip, quick swatches).
 
 use super::*;
 use crate::theme::Palette;
@@ -131,33 +132,6 @@ fn action_icon_button(ui: &mut Ui, p: Palette, icon: icons::Icon, tip: &str) -> 
     let icon_rect = rect.shrink(3.0);
     icons::draw(ui.painter(), icon_rect, icon, p.text, 1.0);
     resp.on_hover_text(tip)
-}
-
-/// Draw a subtle underline tab button so nested tab rows do not visually compete.
-fn underline_tab(ui: &mut Ui, p: Palette, label: &str, selected: bool) -> egui::Response {
-    let text = RichText::new(label)
-        .small()
-        .color(if selected { p.text } else { p.text_dim });
-    let resp = ui.selectable_label(selected, text);
-    let rect = resp.rect;
-    if selected {
-        let bar = Rect::from_min_max(
-            pos2(rect.left() + 2.0, rect.bottom() - 2.0),
-            pos2(rect.right() - 2.0, rect.bottom()),
-        );
-        ui.painter().rect_filled(bar, 1.0, p.accent);
-    }
-    resp
-}
-
-/// Draw a compact segmented pill button for the HLS/HSV/CMYK/RGB model switcher.
-fn model_chip(ui: &mut Ui, p: Palette, label: &str, selected: bool) -> egui::Response {
-    ui.selectable_label(
-        selected,
-        RichText::new(label)
-            .small()
-            .color(if selected { p.text } else { p.text_dim }),
-    )
 }
 
 /// Draw a checkerboard-backed swatch so translucent colors stay legible.
@@ -386,13 +360,40 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: Palette) {
         .ctx()
         .data(|d| d.get_temp::<bool>(target_stroke_id()).unwrap_or(false));
 
-    // Row 1: Sub-tabs (Selector | Mixers | Blender) + No-Fill / Swap icons
+    // Row 1: Color model picker + quick swatches + No-Fill / Swap icons
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
-        for (i, label) in ["Selector", "Mixers", "Blender"].iter().enumerate() {
-            if underline_tab(ui, p, label, app.color_subtab == i).clicked() {
-                app.color_subtab = i;
+        ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+        ui.label(RichText::new("Type").small().color(p.text_dim));
+        for (i, name) in ["HLS", "HSV", "CMYK", "RGB"].iter().enumerate() {
+            if ui
+                .selectable_label(
+                    app.color_tab == i,
+                    RichText::new(*name).small().color(if app.color_tab == i {
+                        p.text
+                    } else {
+                        p.text_dim
+                    }),
+                )
+                .clicked()
+            {
+                app.color_tab = i;
             }
+        }
+        // Quick swatches: the current fill/stroke plus the first palette swatches.
+        let quick = quick_swatches(app);
+        for c in quick {
+            let (sw, resp) = ui.allocate_exact_size(Vec2::new(14.0, 16.0), Sense::click());
+            paint_target_swatch(ui.painter(), sw, c, false, resp.hovered(), p);
+            if resp.clicked() {
+                apply_active_color(app, edit_stroke, c);
+            }
+            if resp.secondary_clicked() {
+                apply_opposite_color(app, edit_stroke, c);
+            }
+            resp.on_hover_text(format!(
+                "{}\nLeft-click: Fill  •  Right-click: Stroke",
+                colors::hex_of(c)
+            ));
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
@@ -557,27 +558,6 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: Palette) {
 
     ui.ctx()
         .data_mut(|d| d.insert_temp(target_stroke_id(), edit_stroke));
-
-    if app.color_subtab == 1 {
-        draw_mixers_tab(ui, app, p, edit_stroke);
-        return;
-    }
-
-    if app.color_subtab == 2 {
-        draw_blender_tab(ui, app, p);
-        return;
-    }
-
-    // Selector tab: subtle color-model switcher
-    let spaces = ["HLS", "HSV", "CMYK", "RGB"];
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
-        for (i, name) in spaces.iter().enumerate() {
-            if model_chip(ui, p, name, app.color_tab == i).clicked() {
-                app.color_tab = i;
-            }
-        }
-    });
 
     let cur = active_color(app, edit_stroke);
     let mut hsv = colors::rgb_to_hsv(cur);
@@ -834,129 +814,15 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: Palette) {
         .data_mut(|d| d.insert_temp(harmony_mode_id(), mode));
 }
 
-fn draw_mixers_tab(ui: &mut Ui, app: &mut FireCraft, p: Palette, edit_stroke: bool) {
-    let original = active_color(app, edit_stroke);
-    let mut col = original;
-    let [rr, gg, bb, _] = col.to_srgba_unmultiplied();
-    let (mut r, mut g, mut b) = (rr as f32, gg as f32, bb as f32);
-    let mut changed = false;
-
-    ui.label(
-        RichText::new(if edit_stroke {
-            "RGB & HSB — Editing Stroke"
-        } else {
-            "RGB & HSB — Editing Fill"
-        })
-        .small()
-        .color(p.text_dim),
-    );
-    changed |= gradient_slider_row(ui, p, "R", &mut r, 0.0..=255.0, "", |t| {
-        Color32::from_rgb((t * 255.0) as u8, gg, bb)
-    });
-    changed |= gradient_slider_row(ui, p, "G", &mut g, 0.0..=255.0, "", |t| {
-        Color32::from_rgb(rr, (t * 255.0) as u8, bb)
-    });
-    changed |= gradient_slider_row(ui, p, "B", &mut b, 0.0..=255.0, "", |t| {
-        Color32::from_rgb(rr, gg, (t * 255.0) as u8)
-    });
-    if changed {
-        col = Color32::from_rgb(
-            r.round().clamp(0.0, 255.0) as u8,
-            g.round().clamp(0.0, 255.0) as u8,
-            b.round().clamp(0.0, 255.0) as u8,
-        );
-    }
-
-    ui.add_space(2.0);
-    let mut hsv = colors::rgb_to_hsv(col);
-    let (base_h, base_s, base_v) = (hsv.h, hsv.s, hsv.v);
-    let (mut s_pct, mut v_pct) = (hsv.s * 100.0, hsv.v * 100.0);
-    let mut changed_h = false;
-    changed_h |= gradient_slider_row(ui, p, "H", &mut hsv.h, 0.0..=360.0, "°", |t| {
-        colors::hsv_to_rgb(colors::Hsv {
-            h: t * 360.0,
-            s: 1.0,
-            v: 1.0,
-        })
-    });
-    changed_h |= gradient_slider_row(ui, p, "S", &mut s_pct, 0.0..=100.0, "%", |t| {
-        colors::hsv_to_rgb(colors::Hsv {
-            h: base_h,
-            s: t,
-            v: base_v.max(0.2),
-        })
-    });
-    changed_h |= gradient_slider_row(ui, p, "B", &mut v_pct, 0.0..=100.0, "%", |t| {
-        colors::hsv_to_rgb(colors::Hsv {
-            h: base_h,
-            s: base_s,
-            v: t,
-        })
-    });
-    if changed_h {
-        hsv.s = (s_pct / 100.0).clamp(0.0, 1.0);
-        hsv.v = (v_pct / 100.0).clamp(0.0, 1.0);
-        col = colors::hsv_to_rgb(hsv);
-    }
-
-    if col != original {
-        apply_active_color(app, edit_stroke, col);
-    }
-}
-
-fn draw_blender_tab(ui: &mut Ui, app: &mut FireCraft, p: Palette) {
-    ui.horizontal(|ui| {
-        ui.label(
-            RichText::new("Stroke → Fill Blend Ramp")
-                .small()
-                .color(p.text_dim),
-        );
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.label(
-                RichText::new("LMB: Fill • RMB: Stroke")
-                    .small()
-                    .color(p.text_dim),
-            );
-        });
-    });
-
-    let steps = 12usize;
-    let avail = ui.available_width().max(120.0);
-    let cell_w = ((avail - (steps as f32 - 1.0) * 2.0) / steps as f32).clamp(8.0, 24.0);
-    let [sr, sg, sb, _] = app.stroke.to_srgba_unmultiplied();
-    let [fr, fg, fb, _] = app.fill.to_srgba_unmultiplied();
-
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
-        for step in 0..steps {
-            let t = step as f32 / (steps - 1) as f32;
-            let c = Color32::from_rgb(
-                (sr as f32 * (1.0 - t) + fr as f32 * t).round() as u8,
-                (sg as f32 * (1.0 - t) + fg as f32 * t).round() as u8,
-                (sb as f32 * (1.0 - t) + fb as f32 * t).round() as u8,
-            );
-            let (cell, resp) = ui.allocate_exact_size(Vec2::new(cell_w, 68.0), Sense::click());
-            ui.painter().rect_filled(cell, 2.0, c);
-            ui.painter().rect_stroke(
-                cell,
-                2.0,
-                Stroke::new(1.0, if resp.hovered() { p.accent } else { p.stroke }),
-                egui::StrokeKind::Inside,
-            );
-            if resp.clicked() {
-                app.fill = c;
-                app.set_selected_fill(Some(c));
-            }
-            if resp.secondary_clicked() {
-                app.stroke = c;
-                app.set_selected_stroke(Some(c));
-            }
-            let hex = colors::hex_of(c);
-            resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &hex));
-            resp.on_hover_text(format!(
-                "Step {}/{steps}  {hex}\nLeft-click: Fill  •  Right-click: Stroke",
-                step + 1,
-            ));
+/// Quick swatches shown in the Palette header: the current fill and stroke
+/// followed by the first palette swatches, deduplicated.
+fn quick_swatches(app: &FireCraft) -> Vec<Color32> {
+    let mut out = vec![app.fill, app.stroke];
+    for &c in app.swatches.iter().take(6) {
+        if !out.contains(&c) {
+            out.push(c);
         }
-    });
+    }
+    out.truncate(8);
+    out
 }

@@ -434,7 +434,12 @@ impl FireCraft {
             return;
         }
         self.push_undo("Flatten Selection");
-        let img = crate::formats::rasterize_selection(&objs, lo, hi, &self.doc().symbols);
+        let font_bytes = objs.iter().find_map(|o| match &o.kind {
+            Shape::Text { font_family, .. } => self.font_catalog.resolve_font_bytes(font_family),
+            _ => None,
+        });
+        let img =
+            crate::formats::rasterize_selection(&objs, lo, hi, &self.doc().symbols, font_bytes);
         let (w, h) = (img.width() as f32, img.height() as f32);
         let first_idx = locations
             .iter()
@@ -514,7 +519,8 @@ impl FireCraft {
     pub fn copy_selected_css(&mut self) {
         if let Some(obj) = self.selected_object() {
             let css = crate::formats::generate_css_for_object(&obj);
-            self.ctx.copy_text(css);
+            self.ctx.copy_text(css.clone());
+            self.last_copied_css = Some(css);
             self.library_tab = 4; // Focus CSS tab
             self.status = "Copied CSS3 rules to clipboard".to_string();
         }

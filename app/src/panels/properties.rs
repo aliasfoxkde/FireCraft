@@ -678,6 +678,139 @@ fn draw_freeform_tool_controls(
     }
 }
 
+/// Text options UI for the Properties inspector.
+/// Extracted so it can be called from both single-select and multi-select branches.
+fn text_options_ui(ui: &mut Ui, app: &mut FireCraft, obj: &Obj) {
+    let p = app.palette;
+    if let Shape::Text {
+        text,
+        size,
+        bold,
+        italic,
+        font_family,
+        ..
+    } = &obj.kind
+    {
+        if ui
+            .small_button(format!("✎ Edit Text ({} chars)", text.chars().count()))
+            .on_hover_text("Edit text inline on the canvas (double-click text)")
+            .clicked()
+        {
+            app.tool = Tool::Text;
+            app.focus_canvas = true;
+            app.status = "Text tool active — click text on canvas to edit".to_string();
+        }
+        let mut sz = *size;
+        let size_resp = ui.add(
+            egui::DragValue::new(&mut sz)
+                .range(6.0..=240.0)
+                .suffix(" pt"),
+        );
+        if size_resp.drag_started() || size_resp.gained_focus() {
+            app.push_undo("Text Size");
+        }
+        if size_resp.changed() {
+            app.set_selected_text_size(sz);
+        }
+        let mut family = font_family.clone();
+        let all_families = app.font_catalog.family_names();
+        egui::ComboBox::from_id_salt("prop_text_font")
+            .width(106.0)
+            .selected_text(family.as_str())
+            .show_ui(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.add(
+                        TextEdit::singleline(&mut app.font_catalog.search_query)
+                            .hint_text("Filter fonts…")
+                            .desired_width(110.0),
+                    );
+                    if !app.font_catalog.search_query.is_empty()
+                        && ui.small_button("×").on_hover_text("Clear filter").clicked()
+                    {
+                        app.font_catalog.search_query.clear();
+                    }
+                    if ui
+                        .small_button("↻")
+                        .on_hover_text("Reload OS System Fonts")
+                        .clicked()
+                    {
+                        app.reload_system_fonts();
+                    }
+                });
+                ui.separator();
+                let q = app.font_catalog.search_query.to_ascii_lowercase();
+                egui::ScrollArea::vertical()
+                    .max_height(240.0)
+                    .show(ui, |ui| {
+                        for fam in &all_families {
+                            if !q.is_empty() && !fam.to_ascii_lowercase().contains(&q) {
+                                continue;
+                            }
+                            let tag = app
+                                .font_catalog
+                                .entries
+                                .get(fam)
+                                .map(|e| e.origin.label())
+                                .unwrap_or("");
+                            let label = if tag.is_empty() || tag == "Built-in" {
+                                fam.clone()
+                            } else {
+                                format!("{fam}  ({tag})")
+                            };
+                            if ui.selectable_label(family == *fam, label).clicked() {
+                                family = fam.clone();
+                                app.set_selected_font_family(fam);
+                            }
+                        }
+                    });
+                ui.separator();
+                ui.label(
+                    RichText::new(format!(
+                        "{} loaded · {} OS fonts",
+                        app.font_catalog.loaded_count(),
+                        app.font_catalog.system_count()
+                    ))
+                    .small()
+                    .color(p.text_dim),
+                );
+            });
+        if ui
+            .add(egui::Button::new(RichText::new("B").strong()).selected(*bold))
+            .on_hover_text("Toggle Bold (Ctrl+B)")
+            .clicked()
+        {
+            app.toggle_selected_text_bold();
+        }
+        if ui
+            .add(egui::Button::new(RichText::new("I").italics()).selected(*italic))
+            .on_hover_text("Toggle Italic (Ctrl+I)")
+            .clicked()
+        {
+            app.toggle_selected_text_italic();
+        }
+        if ui
+            .selectable_label(obj.text_style.underline, RichText::new("U").underline())
+            .on_hover_text("Underline")
+            .clicked()
+        {
+            app.toggle_selected_text_underline();
+        }
+        for (align, glyph, tip) in [
+            (crate::doc::TextAlign::Left, "◧", "Align Left"),
+            (crate::doc::TextAlign::Center, "◫", "Align Center"),
+            (crate::doc::TextAlign::Right, "◨", "Align Right"),
+        ] {
+            if ui
+                .selectable_label(obj.text_style.align == align, glyph)
+                .on_hover_text(tip)
+                .clicked()
+            {
+                app.set_selected_text_align(align);
+            }
+        }
+    }
+}
+
 /// The bottom Properties Inspector (CS6 bottom dock):
 /// When an object is selected: Name, Type, editable X/Y/W/H, Fill, Stroke, Width, Opacity,
 /// Corner Radius / Star Points / Text Font / Slice URL, plus Live Filters (+) stack.
@@ -1080,6 +1213,14 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                     }
                 });
             });
+            // Show text options if primary selection is text
+            if let Some(primary_obj) = primary.as_ref()
+                && matches!(primary_obj.kind, Shape::Text { .. })
+            {
+                ui.separator();
+                ui.label(RichText::new("Text Options:").small().color(p.text_dim));
+                text_options_ui(ui, app, primary_obj);
+            }
         });
         return;
     }

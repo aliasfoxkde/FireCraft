@@ -268,7 +268,7 @@ pub fn blend_with_mode(
 }
 
 pub fn draw_obj(img: &mut image::RgbaImage, obj: &Obj, alpha: u8, symbols: &[SymbolDef]) {
-    draw_obj_depth(img, obj, alpha, symbols, 0);
+    draw_obj_depth(img, obj, alpha, symbols, None, 0);
 }
 
 pub fn draw_obj_depth(
@@ -276,13 +276,14 @@ pub fn draw_obj_depth(
     obj: &Obj,
     alpha: u8,
     symbols: &[SymbolDef],
+    font_bytes: Option<&[u8]>,
     depth: usize,
 ) {
     if alpha == 0 {
         return;
     }
     raster_effects::render_drop_shadows(img, obj, alpha, symbols, depth);
-    draw_obj_content(img, obj, alpha, symbols, depth);
+    draw_obj_content(img, obj, alpha, symbols, font_bytes, depth);
 }
 
 pub fn draw_obj_content(
@@ -290,6 +291,7 @@ pub fn draw_obj_content(
     obj: &Obj,
     alpha: u8,
     symbols: &[SymbolDef],
+    font_bytes: Option<&[u8]>,
     depth: usize,
 ) {
     let to_px = |p: Vec2| -> (i32, i32) { (p.x.round() as i32, p.y.round() as i32) };
@@ -454,6 +456,26 @@ pub fn draw_obj_content(
                 let out_a = ((ca as f32 / 255.0) * alpha as f32).round() as u8;
                 let color = image::Rgba::<u8>([r, g, bl, out_a]);
                 let (bx, by) = to_px(*at);
+
+                // Try real font rendering if font bytes are available.
+                // Skip for rotated or text-on-path objects: the outline path does not
+                // apply those transforms, so the bitmap fallback (which does) is used.
+                let has_rotation = obj.rotation_rad.abs() > 1e-6;
+                let has_text_on_path = obj
+                    .effects
+                    .iter()
+                    .any(|e| matches!(e, LiveEffect::TextOnPath { enabled: true, .. }));
+                if let Some(fb) = font_bytes
+                    && !has_rotation
+                    && !has_text_on_path
+                    && let Some(outline_shape) = crate::text_outline::text_to_outline_group(obj, fb)
+                {
+                    let outline_obj = Obj::new(outline_shape, obj.fill, None);
+                    draw_obj_content(img, &outline_obj, alpha, symbols, None, depth + 1);
+                    return;
+                }
+
+                // Fallback to bitmap font.
                 let px_scale = (size / 7.0).max(1.0);
                 let adv = (6.0 * px_scale).round() as i32;
                 let top_y = by - (7.0 * px_scale).round() as i32;
@@ -762,7 +784,8 @@ pub fn draw_obj_content(
                 && hi.x > lo.x
                 && hi.y > lo.y
             {
-                let src = rasterize_selection_inner(&def.objects, lo, hi, symbols, depth + 1);
+                let src =
+                    rasterize_selection_inner(&def.objects, lo, hi, symbols, font_bytes, depth + 1);
                 let (x0, y0) = to_px(*at);
                 let x1 = x0 + (size.x * scale.x).round() as i32;
                 let y1 = y0 + (size.y * scale.y).round() as i32;
@@ -812,11 +835,11 @@ pub fn draw_obj_content(
                 let mut content =
                     image::RgbaImage::from_pixel(width, height, image::Rgba([0, 0, 0, 0]));
                 for child in body {
-                    draw_obj_depth(&mut content, child, alpha, symbols, depth);
+                    draw_obj_depth(&mut content, child, alpha, symbols, font_bytes, depth);
                 }
                 let mut mask =
                     image::RgbaImage::from_pixel(width, height, image::Rgba([0, 0, 0, 0]));
-                draw_obj_depth(&mut mask, mask_child, alpha, symbols, depth);
+                draw_obj_depth(&mut mask, mask_child, alpha, symbols, font_bytes, depth);
                 for ((dst, src), mask_px) in
                     img.pixels_mut().zip(content.pixels()).zip(mask.pixels())
                 {
@@ -839,7 +862,7 @@ pub fn draw_obj_content(
                 }
             } else {
                 for ch in children {
-                    draw_obj_depth(img, ch, alpha, symbols, depth);
+                    draw_obj_depth(img, ch, alpha, symbols, font_bytes, depth);
                 }
             }
         }

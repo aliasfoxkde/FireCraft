@@ -2971,7 +2971,7 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                         (PanelId::Styles, "Styles", "Ctrl+F11"),
                         (PanelId::CommonLibrary, "Library", "F7"),
                         (PanelId::Url, "URL", "Alt+Shift+F10"),
-                        (PanelId::ColorMixer, "Color Mixer", "Shift+F9"),
+                        (PanelId::Blender, "Blender", "Shift+F9"),
                         (PanelId::Swatches, "Swatches", "Ctrl+F9"),
                         (PanelId::Info, "Info", "Alt+Shift+F12"),
                         (PanelId::Behaviors, "Behaviors", "Shift+F3"),
@@ -5283,7 +5283,7 @@ fn draw_obj(
                 && hi.x > lo.x
                 && hi.y > lo.y
             {
-                let img = crate::formats::rasterize_selection(&objects, lo, hi, &all_symbols);
+                let img = crate::formats::rasterize_selection(&objects, lo, hi, &all_symbols, None);
                 let (iw, ih) = (img.width(), img.height());
                 if iw > 0 && ih > 0 {
                     let raw = img.as_raw().clone();

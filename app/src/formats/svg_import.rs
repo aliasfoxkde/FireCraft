@@ -103,10 +103,11 @@ pub(super) fn open_raster_bytes(path: &Path, bytes: &[u8]) -> Result<Document, S
             }
         }
     }
-    let img =
-        image::load_from_memory(bytes).map_err(|e| format!("Could not read the image: {e}"))?;
-    let rgba = img.to_rgba8();
-    let (w, h) = rgba.dimensions();
+    // Use bounded decode to prevent freeze on large images.
+    let (w, h, pixels) = crate::app::decode_bounded_rgba_image(bytes)
+        .ok_or_else(|| "Image too large or invalid".to_string())?;
+    let rgba = image::RgbaImage::from_raw(w, h, pixels)
+        .ok_or_else(|| "Could not construct image from decoded pixels".to_string())?;
     let mut doc = Document::new(w as f32, h as f32);
     let name = path
         .file_name()

@@ -21,7 +21,9 @@ mod rasterization;
 mod svg_import;
 #[path = "formats/svg_paths.rs"]
 mod svg_paths;
-pub use rasterization::{blend, draw_obj, draw_obj_content, draw_obj_depth, rasterize};
+pub use rasterization::{
+    blend, blend_channel, draw_obj, draw_obj_content, draw_obj_depth, rasterize,
+};
 #[cfg(not(target_arch = "wasm32"))]
 pub use svg_import::looks_like_svg;
 pub use svg_import::{open_svg, parse_svg_str};
@@ -1102,8 +1104,19 @@ pub fn generate_html_for_object(obj: &Obj) -> String {
 /// Parses CSS3 declarations from the editable CSS Properties panel and applies
 /// supported properties (`width`, `height`, `opacity`, `border-radius`,
 /// `background-color`, `border`, `left`, `top`) onto `obj`.
+/// When `style_only` is true, position and size properties (`left`, `top`,
+/// `width`, `height`) are skipped, applying only visual styles.
 /// Returns the number of properties applied.
 pub fn apply_css_declarations_to_object(obj: &mut Obj, css: &str) -> usize {
+    apply_css_declarations_to_object_with_options(obj, css, false)
+}
+
+/// Parses CSS3 declarations with options to control which properties are applied.
+pub fn apply_css_declarations_to_object_with_options(
+    obj: &mut Obj,
+    css: &str,
+    style_only: bool,
+) -> usize {
     let body = css
         .split_once('{')
         .map(|(_, rest)| rest.split_once('}').map(|(b, _)| b).unwrap_or(rest))
@@ -1147,22 +1160,22 @@ pub fn apply_css_declarations_to_object(obj: &mut Obj, css: &str) -> usize {
         let key = k.trim().to_ascii_lowercase();
         let val = v.trim();
         match key.as_str() {
-            "left" => {
+            "left" if !style_only => {
                 if let Some(n) = parse_px(val) {
                     req_left = Some(n);
                 }
             }
-            "top" => {
+            "top" if !style_only => {
                 if let Some(n) = parse_px(val) {
                     req_top = Some(n);
                 }
             }
-            "width" => {
+            "width" if !style_only => {
                 if let Some(n) = parse_px(val).filter(|&n| n >= 1.0) {
                     req_width = Some(n);
                 }
             }
-            "height" => {
+            "height" if !style_only => {
                 if let Some(n) = parse_px(val).filter(|&n| n >= 1.0) {
                     req_height = Some(n);
                 }
@@ -1483,8 +1496,9 @@ pub fn rasterize_selection(
     lo: Vec2,
     hi: Vec2,
     symbols: &[SymbolDef],
+    font_bytes: Option<&[u8]>,
 ) -> image::RgbaImage {
-    rasterize_selection_inner(objs, lo, hi, symbols, 0)
+    rasterize_selection_inner(objs, lo, hi, symbols, font_bytes, 0)
 }
 
 fn rasterize_selection_inner(
@@ -1492,6 +1506,7 @@ fn rasterize_selection_inner(
     lo: Vec2,
     hi: Vec2,
     symbols: &[SymbolDef],
+    font_bytes: Option<&[u8]>,
     depth: usize,
 ) -> image::RgbaImage {
     let w = (hi.x - lo.x).ceil().max(4.0) as u32;
@@ -1501,7 +1516,7 @@ fn rasterize_selection_inner(
         let mut local = obj.clone();
         local.translate(-lo);
         let alpha = (local.opacity * 255.0).round().clamp(0.0, 255.0) as u8;
-        draw_obj_depth(&mut img, &local, alpha, symbols, depth);
+        draw_obj_depth(&mut img, &local, alpha, symbols, font_bytes, depth);
     }
     img
 }

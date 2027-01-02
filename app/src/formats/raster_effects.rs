@@ -95,7 +95,7 @@ fn draw_raster_shadow(
     let mut silhouette = obj.clone();
     silhouette.effects.clear();
     silhouette.translate(Vec2::new(-(x0 as f32) + offset.x, -(y0 as f32) + offset.y));
-    draw_obj_content(&mut mask, &silhouette, alpha, symbols, depth);
+    draw_obj_content(&mut mask, &silhouette, alpha, symbols, None, depth);
 
     let alpha_mask = image::GrayImage::from_fn(width, height, |x, y| {
         image::Luma([mask.get_pixel(x, y).0[3]])
@@ -245,6 +245,6 @@ fn draw_vector_shadow_layers(
             _ => unreachable!("only filled vector silhouettes use this path"),
         }
         silhouette.translate(offset);
-        draw_obj_content(img, &silhouette, shadow_alpha, symbols, depth);
+        draw_obj_content(img, &silhouette, shadow_alpha, symbols, None, depth);
     }
 }

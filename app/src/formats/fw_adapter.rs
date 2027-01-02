@@ -179,15 +179,38 @@ pub fn detect_format(name: &Path, bytes: &[u8]) -> DetectedFormat {
         return DetectedFormat::Svg;
     }
     if let Some(payload) = extract_firecraft_payload(bytes) {
-        if is_fireworks_bytes(bytes)
-            && let Ok(value) = serde_json::from_slice::<serde_json::Value>(&payload)
-            && let Some(marker_value) = value.get(NATIVE_MKTS_MARKER_KEY)
-        {
-            let matches_native_tree = marker_value
-                .as_str()
-                .is_some_and(|recorded| bytes_mkts_marker(bytes).as_deref() == Some(recorded));
-            if !matches_native_tree {
-                return DetectedFormat::NativeFireworksPng;
+        if is_fireworks_bytes(bytes) {
+            // Targeted byte search for the marker key instead of full JSON parse.
+            let marker_key = format!("\"{}\"", NATIVE_MKTS_MARKER_KEY);
+            if let Some(key_pos) = payload
+                .windows(marker_key.len())
+                .position(|w| w == marker_key.as_bytes())
+            {
+                // Skip the colon separator (and any whitespace) after the key.
+                let mut value_start = key_pos + marker_key.len();
+                while value_start < payload.len()
+                    && matches!(payload[value_start], b':' | b' ' | b'\t' | b'\r' | b'\n')
+                {
+                    value_start += 1;
+                }
+                if value_start < payload.len() && payload[value_start] == b'"' {
+                    if let Some(value_end) = payload[value_start + 1..]
+                        .iter()
+                        .position(|&b| b == b'"')
+                        .map(|p| value_start + 1 + p)
+                    {
+                        let recorded =
+                            String::from_utf8_lossy(&payload[value_start + 1..value_end]);
+                        let matches_native_tree =
+                            bytes_mkts_marker(bytes).as_deref() == Some(&recorded);
+                        if !matches_native_tree {
+                            return DetectedFormat::NativeFireworksPng;
+                        }
+                    }
+                } else {
+                    // Malformed marker (not a string value) — trust native tree.
+                    return DetectedFormat::NativeFireworksPng;
+                }
             }
         }
         return DetectedFormat::FireCraftJsonPng;
