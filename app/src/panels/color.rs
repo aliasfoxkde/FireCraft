@@ -380,6 +380,175 @@ fn gradient_slider_row(
     changed
 }
 
+/// Quick swatches row: current fill/stroke plus the first palette swatches.
+fn palette_quick_swatches(ui: &mut Ui, app: &mut FireCraft, p: Palette, edit_stroke: bool) {
+    let quick = quick_swatches(app);
+    for c in quick {
+        let (sw, resp) = ui.allocate_exact_size(Vec2::new(14.0, 16.0), Sense::click());
+        paint_target_swatch(ui.painter(), sw, c, false, resp.hovered(), p);
+        if resp.clicked() {
+            apply_active_color(app, edit_stroke, c);
+        }
+        if resp.secondary_clicked() {
+            apply_opposite_color(app, edit_stroke, c);
+        }
+        resp.on_hover_text(format!(
+            "{}\nLeft-click: Fill  •  Right-click: Stroke",
+            colors::hex_of(c)
+        ));
+    }
+}
+
+/// Right-aligned header icons: eyedropper, color wheel, no-fill, swap.
+fn palette_header_icons(ui: &mut Ui, app: &mut FireCraft, p: Palette, edit_stroke: bool) {
+    // Eyedropper: arms the canvas picker for the active target.
+    let (eye_r, eye_resp) = ui.allocate_exact_size(Vec2::new(20.0, 18.0), Sense::click());
+    let eye_bg = if eye_resp.hovered() {
+        p.stroke
+    } else {
+        p.panel_alt
+    };
+    ui.painter().rect_filled(eye_r, 2.0, eye_bg);
+    ui.painter().rect_stroke(
+        eye_r,
+        2.0,
+        Stroke::new(
+            1.0,
+            if eye_resp.hovered() {
+                p.accent
+            } else {
+                p.stroke
+            },
+        ),
+        egui::StrokeKind::Inside,
+    );
+    icons::draw(
+        ui.painter(),
+        eye_r.shrink(3.0),
+        icons::Icon::Picker,
+        p.text,
+        1.0,
+    );
+    if eye_resp
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text("Eyedropper (I) — sample color from canvas")
+        .clicked()
+    {
+        let target = if edit_stroke {
+            "tools_stroke_swatch"
+        } else {
+            "tools_fill_swatch"
+        };
+        ui.ctx().data_mut(|d| {
+            d.insert_temp(egui::Id::unique("firecraft_activate_eyedropper"), true);
+            d.insert_temp(
+                egui::Id::unique("firecraft_activate_eyedropper_target"),
+                target.to_string(),
+            );
+        });
+    }
+    // Color-wheel icon: opens the interactive wheel picker popup.
+    let (wh_r, wh_resp) = ui.allocate_exact_size(Vec2::new(20.0, 18.0), Sense::click());
+    let wh_bg = if wh_resp.hovered() {
+        p.stroke
+    } else {
+        p.panel_alt
+    };
+    ui.painter().rect_filled(wh_r, 2.0, wh_bg);
+    ui.painter().rect_stroke(
+        wh_r,
+        2.0,
+        Stroke::new(
+            1.0,
+            if wh_resp.hovered() {
+                p.accent
+            } else {
+                p.stroke
+            },
+        ),
+        egui::StrokeKind::Inside,
+    );
+    paint_color_wheel_icon(
+        ui.painter(),
+        wh_r.shrink(3.0),
+        if wh_resp.hovered() { p.accent } else { p.text },
+    );
+    let wheel_open_id = egui::Id::unique("firecraft_palette_wheel_open");
+    let mut wheel_open = ui
+        .ctx()
+        .data(|d| d.get_temp::<bool>(wheel_open_id).unwrap_or(false));
+    if wh_resp
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text("Interactive Color Wheel")
+        .clicked()
+    {
+        wheel_open = !wheel_open;
+        ui.ctx()
+            .data_mut(|d| d.insert_temp(wheel_open_id, wheel_open));
+    }
+    if wheel_open {
+        let mut active = active_color(app, edit_stroke);
+        let win = egui::Window::new("Color Wheel")
+            .resizable(false)
+            .collapsible(false)
+            .default_width(220.0)
+            .show(ui.ctx(), |ui| {
+                if super::color_tools::draw_hsv_color_wheel_picker(ui, &mut active, p) {
+                    apply_active_color(app, edit_stroke, active);
+                }
+            });
+        // Window::show returns None when the window is not rendered (closed).
+        if win.is_none() {
+            ui.ctx().data_mut(|d| d.remove::<bool>(wheel_open_id));
+        }
+    }
+    // Transparent / no-fill icon.
+    let (tr_r, tr_resp) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::click());
+    let tp = ui.painter();
+    tp.rect_filled(tr_r, 0.0, Color32::WHITE);
+    tp.line_segment(
+        [
+            pos2(tr_r.left() + 2.0, tr_r.bottom() - 2.0),
+            pos2(tr_r.right() - 2.0, tr_r.top() + 2.0),
+        ],
+        Stroke::new(1.6, Color32::from_rgb(220, 38, 38)),
+    );
+    tp.rect_stroke(
+        tr_r,
+        0.0,
+        Stroke::new(
+            1.0,
+            if tr_resp.hovered() {
+                p.accent
+            } else {
+                p.stroke
+            },
+        ),
+        egui::StrokeKind::Middle,
+    );
+    if tr_resp
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(if edit_stroke {
+            "Transparent / No Stroke"
+        } else {
+            "Transparent / No Fill"
+        })
+        .clicked()
+    {
+        if edit_stroke {
+            app.stroke = Color32::TRANSPARENT;
+            app.set_selected_stroke(None);
+        } else {
+            app.fill = Color32::TRANSPARENT;
+            app.set_selected_fill(None);
+        }
+    }
+    // Swap icon.
+    if action_icon_button(ui, p, icons::Icon::Swap, "Swap Fill & Stroke Colors (X)").clicked() {
+        std::mem::swap(&mut app.fill, &mut app.stroke);
+    }
+}
+
 fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: Palette) {
     let mut edit_stroke = ui
         .ctx()
@@ -387,193 +556,106 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: Palette) {
 
     // Row 1 (CS6 Palette): Type dropdown + harmony-mode dropdown + quick swatches
     // + right-aligned eyedropper / color-wheel / no-fill / swap icons.
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
-        ui.label(RichText::new("Type").small().color(p.text_dim));
-        // Color model dropdown (CS6 Palette "Type" combo).
-        let model_names = ["HLS", "HSV", "CMYK", "RGB"];
-        let type_combo = egui::ComboBox::from_id_salt("palette_type_combo")
-            .selected_text(RichText::new(model_names[app.color_tab.min(3)]).small())
-            .width(72.0)
-            .show_ui(ui, |ui| {
-                for (i, name) in model_names.iter().enumerate() {
-                    if ui.selectable_label(app.color_tab == i, *name).clicked() {
-                        app.color_tab = i;
+    // The header wraps onto a second line in narrow docks so every control
+    // stays visible and clickable at the 210pt minimum width.
+    let avail_w = ui.available_width();
+    let wrap = avail_w < 340.0;
+    if wrap {
+        // Narrow dock: dropdowns + icons on line 1, quick swatches on line 2.
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+            ui.label(RichText::new("Type").small().color(p.text_dim));
+            let model_names = ["HLS", "HSV", "CMYK", "RGB"];
+            let type_combo = egui::ComboBox::from_id_salt("palette_type_combo")
+                .selected_text(RichText::new(model_names[app.color_tab.min(3)]).small())
+                .width(64.0)
+                .show_ui(ui, |ui| {
+                    for (i, name) in model_names.iter().enumerate() {
+                        if ui.selectable_label(app.color_tab == i, *name).clicked() {
+                            app.color_tab = i;
+                        }
                     }
-                }
+                });
+            type_combo.response.widget_info(|| {
+                egui::WidgetInfo::labeled(
+                    egui::Role::ComboBox,
+                    true,
+                    format!("Type: {}", model_names[app.color_tab.min(3)]),
+                )
             });
-        type_combo.response.widget_info(|| {
-            egui::WidgetInfo::labeled(
-                egui::Role::ComboBox,
-                true,
-                format!("Type: {}", model_names[app.color_tab.min(3)]),
-            )
-        });
-        // Harmony-mode dropdown (moved from the bottom strip to the header).
-        let mut mode = ui.ctx().data(|d| {
-            d.get_temp::<HarmonyMode>(harmony_mode_id())
-                .unwrap_or(HarmonyMode::All)
-        });
-        egui::ComboBox::from_id_salt("palette_harmony_combo")
-            .selected_text(RichText::new(mode.label()).small())
-            .width(84.0)
-            .show_ui(ui, |ui| {
-                for m in HarmonyMode::ALL {
-                    if ui.selectable_label(mode == m, m.label()).clicked() {
-                        mode = m;
+            let mut mode = ui.ctx().data(|d| {
+                d.get_temp::<HarmonyMode>(harmony_mode_id())
+                    .unwrap_or(HarmonyMode::All)
+            });
+            egui::ComboBox::from_id_salt("palette_harmony_combo")
+                .selected_text(RichText::new(mode.label()).small())
+                .width(76.0)
+                .show_ui(ui, |ui| {
+                    for m in HarmonyMode::ALL {
+                        if ui.selectable_label(mode == m, m.label()).clicked() {
+                            mode = m;
+                        }
                     }
-                }
+                });
+            ui.ctx()
+                .data_mut(|d| d.insert_temp(harmony_mode_id(), mode));
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
+                palette_header_icons(ui, app, p, edit_stroke);
             });
-        ui.ctx()
-            .data_mut(|d| d.insert_temp(harmony_mode_id(), mode));
-        // Quick swatches: the current fill/stroke plus the first palette swatches.
-        let quick = quick_swatches(app);
-        for c in quick {
-            let (sw, resp) = ui.allocate_exact_size(Vec2::new(14.0, 16.0), Sense::click());
-            paint_target_swatch(ui.painter(), sw, c, false, resp.hovered(), p);
-            if resp.clicked() {
-                apply_active_color(app, edit_stroke, c);
-            }
-            if resp.secondary_clicked() {
-                apply_opposite_color(app, edit_stroke, c);
-            }
-            resp.on_hover_text(format!(
-                "{}\nLeft-click: Fill  •  Right-click: Stroke",
-                colors::hex_of(c)
-            ));
-        }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
-            // Eyedropper: arms the canvas picker for the active target.
-            let (eye_r, eye_resp) = ui.allocate_exact_size(Vec2::new(20.0, 18.0), Sense::click());
-            let eye_bg = if eye_resp.hovered() {
-                p.stroke
-            } else {
-                p.panel_alt
-            };
-            ui.painter().rect_filled(eye_r, 2.0, eye_bg);
-            ui.painter().rect_stroke(
-                eye_r,
-                2.0,
-                Stroke::new(
-                    1.0,
-                    if eye_resp.hovered() {
-                        p.accent
-                    } else {
-                        p.stroke
-                    },
-                ),
-                egui::StrokeKind::Inside,
-            );
-            icons::draw(
-                ui.painter(),
-                eye_r.shrink(3.0),
-                icons::Icon::Picker,
-                p.text,
-                1.0,
-            );
-            if eye_resp
-                .on_hover_cursor(egui::CursorIcon::PointingHand)
-                .on_hover_text("Eyedropper (I) — sample color from canvas")
-                .clicked()
-            {
-                let target = if edit_stroke {
-                    "tools_stroke_swatch"
-                } else {
-                    "tools_fill_swatch"
-                };
-                ui.ctx().data_mut(|d| {
-                    d.insert_temp(egui::Id::unique("firecraft_activate_eyedropper"), true);
-                    d.insert_temp(
-                        egui::Id::unique("firecraft_activate_eyedropper_target"),
-                        target.to_string(),
-                    );
-                });
-            }
-            // Color-wheel icon: opens the interactive wheel picker.
-            let (wh_r, wh_resp) = ui.allocate_exact_size(Vec2::new(20.0, 18.0), Sense::click());
-            let wh_bg = if wh_resp.hovered() {
-                p.stroke
-            } else {
-                p.panel_alt
-            };
-            ui.painter().rect_filled(wh_r, 2.0, wh_bg);
-            ui.painter().rect_stroke(
-                wh_r,
-                2.0,
-                Stroke::new(
-                    1.0,
-                    if wh_resp.hovered() {
-                        p.accent
-                    } else {
-                        p.stroke
-                    },
-                ),
-                egui::StrokeKind::Inside,
-            );
-            paint_color_wheel_icon(
-                ui.painter(),
-                wh_r.shrink(3.0),
-                if wh_resp.hovered() { p.accent } else { p.text },
-            );
-            if wh_resp
-                .on_hover_cursor(egui::CursorIcon::PointingHand)
-                .on_hover_text("Interactive Color Wheel")
-                .clicked()
-            {
-                ui.ctx().data_mut(|d| {
-                    d.insert_temp(egui::Id::unique("firecraft_palette_show_wheel"), true);
-                });
-            }
-            // Transparent / no-fill icon.
-            let (tr_r, tr_resp) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::click());
-            let tp = ui.painter();
-            tp.rect_filled(tr_r, 0.0, Color32::WHITE);
-            tp.line_segment(
-                [
-                    pos2(tr_r.left() + 2.0, tr_r.bottom() - 2.0),
-                    pos2(tr_r.right() - 2.0, tr_r.top() + 2.0),
-                ],
-                Stroke::new(1.6, Color32::from_rgb(220, 38, 38)),
-            );
-            tp.rect_stroke(
-                tr_r,
-                0.0,
-                Stroke::new(
-                    1.0,
-                    if tr_resp.hovered() {
-                        p.accent
-                    } else {
-                        p.stroke
-                    },
-                ),
-                egui::StrokeKind::Middle,
-            );
-            if tr_resp
-                .on_hover_cursor(egui::CursorIcon::PointingHand)
-                .on_hover_text(if edit_stroke {
-                    "Transparent / No Stroke"
-                } else {
-                    "Transparent / No Fill"
-                })
-                .clicked()
-            {
-                if edit_stroke {
-                    app.stroke = Color32::TRANSPARENT;
-                    app.set_selected_stroke(None);
-                } else {
-                    app.fill = Color32::TRANSPARENT;
-                    app.set_selected_fill(None);
-                }
-            }
-            // Swap icon.
-            if action_icon_button(ui, p, icons::Icon::Swap, "Swap Fill & Stroke Colors (X)")
-                .clicked()
-            {
-                std::mem::swap(&mut app.fill, &mut app.stroke);
-            }
         });
-    });
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+            palette_quick_swatches(ui, app, p, edit_stroke);
+        });
+    } else {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+            ui.label(RichText::new("Type").small().color(p.text_dim));
+            // Color model dropdown (CS6 Palette "Type" combo).
+            let model_names = ["HLS", "HSV", "CMYK", "RGB"];
+            let type_combo = egui::ComboBox::from_id_salt("palette_type_combo")
+                .selected_text(RichText::new(model_names[app.color_tab.min(3)]).small())
+                .width(72.0)
+                .show_ui(ui, |ui| {
+                    for (i, name) in model_names.iter().enumerate() {
+                        if ui.selectable_label(app.color_tab == i, *name).clicked() {
+                            app.color_tab = i;
+                        }
+                    }
+                });
+            type_combo.response.widget_info(|| {
+                egui::WidgetInfo::labeled(
+                    egui::Role::ComboBox,
+                    true,
+                    format!("Type: {}", model_names[app.color_tab.min(3)]),
+                )
+            });
+            // Harmony-mode dropdown (moved from the bottom strip to the header).
+            let mut mode = ui.ctx().data(|d| {
+                d.get_temp::<HarmonyMode>(harmony_mode_id())
+                    .unwrap_or(HarmonyMode::All)
+            });
+            egui::ComboBox::from_id_salt("palette_harmony_combo")
+                .selected_text(RichText::new(mode.label()).small())
+                .width(84.0)
+                .show_ui(ui, |ui| {
+                    for m in HarmonyMode::ALL {
+                        if ui.selectable_label(mode == m, m.label()).clicked() {
+                            mode = m;
+                        }
+                    }
+                });
+            ui.ctx()
+                .data_mut(|d| d.insert_temp(harmony_mode_id(), mode));
+            // Quick swatches: the current fill/stroke plus the first palette swatches.
+            palette_quick_swatches(ui, app, p, edit_stroke);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
+                palette_header_icons(ui, app, p, edit_stroke);
+            });
+        });
+    }
 
     // Row 2: Active target Stroke & Fill selectors + aligned hex inputs
     ui.horizontal(|ui| {

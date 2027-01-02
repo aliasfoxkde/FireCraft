@@ -882,7 +882,11 @@ pub(super) fn cs6_color_button(
 
 /// Compact, balanced circular HSV Color Wheel panel rendered inside the Fill & Stroke
 /// color dialog (zero duplicate RGB/Alpha controls; fits side-by-side with the swatch matrix).
-fn draw_hsv_color_wheel_picker(ui: &mut Ui, color: &mut Color32, p: crate::theme::Palette) -> bool {
+pub(crate) fn draw_hsv_color_wheel_picker(
+    ui: &mut Ui,
+    color: &mut Color32,
+    p: crate::theme::Palette,
+) -> bool {
     let mut changed = false;
     let mut hsv = colors::rgb_to_hsv(*color);
     let col_w = ui.available_width().max(196.0);
