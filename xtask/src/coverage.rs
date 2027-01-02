@@ -60,15 +60,14 @@ const FUNCTION_THRESHOLD: f64 = 76.7;
 
 /// Minimum line coverage for the standalone `app/` graph (percentage).
 ///
-/// Measured 2026-12-31 with rustc 1.99.1 on a clean profrw state:
-/// 64.95% lines (65509/100854). Floor set just below to avoid
+/// Measured 2027-01-01 with rustc 1.100.0: 65.84% lines. Floor set just below to avoid
 /// false failures from minor instrumentation variance.
-const APP_LINE_THRESHOLD: f64 = 64.5;
+const APP_LINE_THRESHOLD: f64 = 65.8;
 
 /// Minimum function coverage for the standalone `app/` graph (percentage).
 ///
-/// Measured 2026-12-31 with rustc 1.99.1: 69.52% funcs (4234/6090).
-const APP_FUNCTION_THRESHOLD: f64 = 69.0;
+/// Measured 2027-01-01 with rustc 1.100.0: 70.11% funcs.
+const APP_FUNCTION_THRESHOLD: f64 = 70.1;
 
 /// The rustc the floors were measured with.
 ///
