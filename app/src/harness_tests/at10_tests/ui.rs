@@ -556,14 +556,24 @@ fn at10_color_palette_space_switch_through_the_ui() {
     harness.app.color_tab = 0;
     harness.frame(W, H, Vec::new());
     harness.frame(W, H, Vec::new());
-    // The Palette header exposes the color model as a row of "Type" chips.
+    // The Palette header exposes the color model as a "Type" dropdown (CS6 style).
+    let combo = harness
+        .widget_rect_containing("Type: HLS")
+        .unwrap_or_else(|| {
+            panic!(
+                "the Type dropdown shows the current model: {:?}",
+                harness.widget_labels()
+            )
+        });
+    harness.click(W, H, combo.center());
+    harness.frame(W, H, Vec::new());
     let rect = harness
         .widget_rect("CMYK")
-        .expect("the CMYK color-space chip is labelled");
+        .expect("the CMYK entry is labelled in the open dropdown");
     harness.click(W, H, rect.center());
     assert_eq!(
         harness.app.color_tab, 2,
-        "clicking CMYK switches the color space"
+        "choosing CMYK switches the color space"
     );
 }
 
